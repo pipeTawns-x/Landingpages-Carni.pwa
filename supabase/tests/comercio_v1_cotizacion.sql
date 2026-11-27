@@ -322,7 +322,7 @@ SELECT is(public.quote_cart('[{"product_id": 9003, "mode": "pieces", "amount": "
           'lines keep the order of p_items (second line)');
 SELECT is(public.quote_cart('[{"product_id": 9001, "mode": "money", "amount": "100"}]') #> '{lines,0}',
           '{"pieces": null, "product_id": 9001, "sale_mode": "money", "unit_price": "200.00", "warnings": [],
-            "quantity_kg": "0.500", "discount_mxn": "0.00", "line_total_mxn": "100.00", "line_total_usd": "5.49"}'::jsonb,
+            "quantity_kg": "0.500", "discount_mxn": "0.00", "line_total_mxn": "100.00", "line_total_usd": "5.48"}'::jsonb,
           'money and kilos travel as text, pieces as null, warnings as an array');
 SELECT is(public.quote_cart('[{"product_id": 9003, "mode": "pieces", "amount": 2}]') #>> '{lines,0,pieces}', '2',
           'pieces travel as a JSON integer');

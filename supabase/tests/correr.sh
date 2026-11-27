@@ -80,6 +80,20 @@ crear_base() {
   adm -d "$DB" -f - < "$AQUI/andamio/00_proyecto.sql" || return 1
 }
 
+# supabase/seed.sql is written for the full schema: it fills price_unit, stock_unit and sale_modes,
+# which comercio-v1 migration 1 adds (and derives itself for the rows that already exist). The base
+# stage runs before that migration, so it loads the seed without those three columns. The check
+# below fails loudly if the seed changes shape and this rewrite stops matching.
+seed_base() {
+  sed -E \
+    -e 's/^(     image_url, stock, min_quantity_kg, is_active),$/\1)/' \
+    -e '/^     price_unit, stock_unit, sale_modes\)$/d' \
+    -e 's/^    true,$/    true/' \
+    -e '/^    v\.unidad,$/d' \
+    -e "/^    CASE WHEN v\.unidad = 'kg' THEN/d" \
+    "$REPO/supabase/seed.sql"
+}
+
 aplicar_base() {
   local f
   for f in $(base_migrations); do
@@ -87,7 +101,11 @@ aplicar_base() {
     sed 's/^CREATE ROLE django NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;$/-- (role django already exists in the cluster)/' "$f" \
       | pgu -1 -d "$DB" -f - || { echo "base migration failed: $(basename "$f")" >&2; return 1; }
   done
-  pgu -1 -d "$DB" -f - < "$REPO/supabase/seed.sql" > /dev/null || return 1
+  if [ "$(seed_base | grep -c 'price_unit\|v\.unidad')" -ne 0 ]; then
+    echo "seed.sql changed shape: seed_base no longer strips the comercio-v1 columns" >&2
+    return 1
+  fi
+  seed_base | pgu -1 -d "$DB" -f - > /dev/null || return 1
   adm -d "$DB" -f - < "$AQUI/andamio/10_django.sql" || return 1
 }
 
@@ -219,6 +237,16 @@ case "$cmd" in
     for f in $(posteriores); do
       t="$(prueba_de "$f")"
       if [ -e "$t" ]; then correr_prueba "$t"; else echo "-- AVISO: $(basename "$f") no tiene prueba"; fi
+    done
+    # Tests that need two sessions (lock order) are shell scripts that print TAP lines.
+    for s in "$AQUI"/*_bloqueo.sh; do
+      [ -e "$s" ] || continue
+      salida="$(bash "$s" 2>&1)"
+      oks=$(printf '%s\n' "$salida" | grep -c '^ok ')
+      fails=$(printf '%s\n' "$salida" | grep -c '^not ok ')
+      printf '%s\n' "$salida" | grep '^not ok ' | sed 's/^/--   /'
+      echo "-- $(basename "$s" .sh): $oks ok, $fails fallas"
+      TOTAL=$((TOTAL + oks + fails)); FALLAS=$((FALLAS + fails))
     done
     FALTAN=""
     for n in 1 2 3 4 5; do [ -n "$(migracion "$n")" ] || FALTAN="$FALTAN $n"; done

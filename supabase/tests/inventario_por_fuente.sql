@@ -52,17 +52,17 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- shape and privileges
-SELECT is(t.col('products', 'source_product_id'), 'integer', 'products.source_product_id exists');
-SELECT is(t.col('purchase_lots', 'supplier'), 'text', 'purchase_lots.supplier exists');
-SELECT ok(NOT t.can_exec('anon', 'public.record_shrink(integer, numeric, text, text, text)'),
+SELECT is(t.col('products', 'source_product_id'), 'integer|NULL|', 'products.source_product_id exists');
+SELECT is(t.col('purchase_lots', 'supplier'), 'text|NULL|', 'purchase_lots.supplier exists');
+SELECT ok(NOT t.can_exec('anon', 'record_shrink(integer, numeric, text, text, text)'),
           'anon cannot record shrink');
-SELECT ok(NOT t.can_exec('authenticated', 'public.cut_source(integer, jsonb, text, text)'),
+SELECT ok(NOT t.can_exec('authenticated', 'cut_source(integer, jsonb, text, text)'),
           'a signed-in customer cannot cut a source');
-SELECT ok(t.can_exec('django', 'public.record_stock_count(integer, numeric, text, text)'),
+SELECT ok(t.can_exec('django', 'record_stock_count(integer, numeric, text, text)'),
           'django records counts');
 SELECT is(t.privs('anon', 'stock_counts'), '', 'anon reads no counts');
 SELECT is(t.code($$UPDATE public.products SET source_product_id = 9602 WHERE id = 9603$$),
-          'P0001', 'a source cannot have a source (one level)');
+          'source_cycle', 'a source cannot have a source (one level)');
 SELECT is(t.code($$UPDATE public.products SET source_product_id = 9606 WHERE id = 9606$$),
           '23514', 'a product cannot be its own source');
 
@@ -93,7 +93,7 @@ SELECT is(public.cut_source(9601, '[{"product_id": 9603, "kg": "3"}, {"product_i
                             'ya cortado', 'carnicero'),
           2.700::numeric, '3 kg to molida and 3 kg to molida mixta leave 2.7 kg');
 SELECT is(t.code($$SELECT public.cut_source(9601, '[{"product_id": 9603, "kg": "5"}]')$$),
-          'P0001', 'a cut above the source is refused');
+          'insufficient_stock', 'a cut above the source is refused');
 SELECT t.reset();
 SELECT is(t.stock(9603), 3.000::numeric, 'molida holds its 3 kg');
 
@@ -102,10 +102,10 @@ SELECT is(t.move(t.order_of('[[9603, "weight", "4"]]'), 'confirmed'), '',
 SELECT is(t.stock(9603), 0.000::numeric, 'molida used its own 3 kg first');
 SELECT is(t.stock(9601), 1.700::numeric, 'and the pierna gave the last kilo');
 
-SELECT is(t.move(t.order_of('[[9602, "weight", "2"]]'), 'confirmed'), 'P0001',
+SELECT is(t.move(t.order_of('[[9602, "weight", "2"]]'), 'confirmed'), 'insufficient_stock',
           'a sale above own stock plus source is refused');
 SELECT is(t.stock(9601), 1.700::numeric, 'and the pierna never goes negative');
-SELECT is(t.move(t.order_of('[[9606, "weight", "3"]]'), 'confirmed'), 'P0001',
+SELECT is(t.move(t.order_of('[[9606, "weight", "3"]]'), 'confirmed'), 'insufficient_stock',
           'a product without a source keeps the old rule: only its own stock');
 
 -- Cancel: the kilos go back to the source they came from.
@@ -116,15 +116,15 @@ SELECT is(t.stock(9601), 1.700::numeric, 'the kilo is back on the pierna');
 
 -- ---------------------------------------------------------------- S14.3 shrink and count
 SELECT t.as_django();
-SELECT is(t.code($$SELECT public.record_shrink(9601, 0.2, 'stolen', 'x', 'carnicero')$$), 'P0001',
+SELECT is(t.code($$SELECT public.record_shrink(9601, 0.2, 'stolen', 'x', 'carnicero')$$), 'invalid_shrink_kind',
           'an unknown shrink kind is refused');
-SELECT is(t.code($$SELECT public.record_shrink(9601, 0.2, 'drying', ' ', 'carnicero')$$), 'P0001',
+SELECT is(t.code($$SELECT public.record_shrink(9601, 0.2, 'drying', ' ', 'carnicero')$$), 'note_required',
           'a shrink without a note is refused');
 SELECT is(public.record_shrink(9601, 0.2, 'drying', 'oreo 24 h', 'carnicero'), 1.500::numeric,
           'drying of 200 g lowers the pierna');
-SELECT is(t.code($$SELECT public.record_shrink(9601, 5, 'expiry', 'caducó', 'carnicero')$$), 'P0001',
+SELECT is(t.code($$SELECT public.record_shrink(9601, 5, 'expiry', 'caducó', 'carnicero')$$), 'insufficient_stock',
           'a shrink never leaves the stock below zero');
-SELECT is(t.code($$SELECT public.record_stock_count(9601, 1.4, '', 'carnicero')$$), 'P0001',
+SELECT is(t.code($$SELECT public.record_stock_count(9601, 1.4, '', 'carnicero')$$), 'note_required',
           'a count 6.67 % off without a note is refused (above 5 %)');
 SELECT ok(public.record_stock_count(9601, 1.4, 'merma no explicada', 'carnicero') > 0,
           'with a note it is recorded');

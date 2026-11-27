@@ -10,7 +10,7 @@
       "money: line_total = amount (el cliente paga lo que pidió); quantity_kg = round(amount_mxn / unit_price, 3).",
       "pieces con peso por pieza: kg = pieces * avg_piece_weight_kg * (thickness_in / thickness_default_in); sin grosor el factor es 1.",
       "pieces con price_unit piece o package: line_total = pieces * unit_price; quantity_kg = 0.",
-      "house_rate = round(rate * (1 - buffer_pct/100), 4); total_usd = ceil(total_mxn / house_rate * 100) / 100.",
+      "house_rate = round(rate * (1 - buffer_pct/100), 4); total_usd = round(total_mxn / house_rate, 2), half up (20261126000004; it was ceil before).",
       "money en USD: total_usd = amount; total_mxn = round(amount * house_rate, 2).",
       "Una tasa con más de 4 días apaga el USD (fx_unavailable)."
     ]

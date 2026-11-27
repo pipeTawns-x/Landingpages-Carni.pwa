@@ -69,12 +69,15 @@ ALTER TABLE public.product_cut_specs
 -- 3. Movements: shrink and count ----------------------------------------------------------------
 ALTER TABLE public.stock_movements
     ADD COLUMN via_product_id integer REFERENCES public.products (id) ON DELETE RESTRICT,
-    ADD COLUMN shrink_kind text CHECK (shrink_kind IN ('trim', 'drying', 'expiry')),
+    ADD COLUMN shrink_kind text,
     DROP CONSTRAINT stock_movements_reason_check,
     ADD CONSTRAINT stock_movements_reason_check
         CHECK (reason IN ('purchase', 'sale', 'cancel', 'adjustment', 'cut', 'shrink', 'count')),
+    -- One named CHECK holds both rules: an inline column CHECK would also be auto-named
+    -- stock_movements_shrink_kind_check and collide with this one.
     ADD CONSTRAINT stock_movements_shrink_kind_check
-        CHECK ((reason = 'shrink') = (shrink_kind IS NOT NULL)),
+        CHECK ((reason = 'shrink') = (shrink_kind IS NOT NULL)
+               AND (shrink_kind IS NULL OR shrink_kind IN ('trim', 'drying', 'expiry'))),
     ADD CONSTRAINT stock_movements_shrink_note_check
         CHECK (reason <> 'shrink' OR (note IS NOT NULL AND btrim(note) <> '' AND staff_ref IS NOT NULL));
 CREATE INDEX idx_stock_movements_via ON public.stock_movements (via_product_id, created_at)
@@ -509,7 +512,7 @@ GRANT SELECT ON public.panel_source_stock TO django;
 GRANT SELECT ON public.panel_stock_counts TO django;
 
 -- DOWN
--- Reverse order. Refuses while any row uses what it removes: those rows are stock history.
+-- -- Reverse order. Refuses while any row uses what it removes: those rows are stock history.
 -- DO $$
 -- BEGIN
 --     IF EXISTS (SELECT 1 FROM public.stock_movements WHERE reason IN ('shrink', 'count') OR via_product_id IS NOT NULL)
@@ -525,7 +528,134 @@ GRANT SELECT ON public.panel_stock_counts TO django;
 -- DROP FUNCTION public.record_shrink(integer, numeric, text, text, text);
 -- DROP FUNCTION public.cut_source(integer, jsonb, text, text);
 -- DROP FUNCTION public.register_source_entry(integer, numeric, numeric, text, text, text);
--- Then restore set_order_status from 20261119000003_lote_al_confirmar.sql:151-277, unchanged.
+-- -- Restore set_order_status from 20261119000003_lote_al_confirmar.sql:151-277, unchanged:
+-- CREATE OR REPLACE FUNCTION public.set_order_status(
+--     p_order_id   uuid,
+--     p_new_status text,
+--     p_actor      text DEFAULT NULL
+-- ) RETURNS text
+-- LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+-- AS $$
+-- DECLARE
+--     v_from    text;
+--     v_allowed text[];
+--     v_row     record;
+-- BEGIN
+--     IF p_new_status IS NULL
+--        OR p_new_status NOT IN ('pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled') THEN
+--         RAISE EXCEPTION 'invalid_status: %', coalesce(p_new_status, 'NULL');
+--     END IF;
+--
+--     SELECT o.status INTO v_from FROM public.orders o WHERE o.id = p_order_id FOR UPDATE;
+--     IF NOT FOUND THEN
+--         RAISE EXCEPTION 'order_not_found: %', coalesce(p_order_id::text, 'NULL');
+--     END IF;
+--
+--     v_allowed := CASE v_from
+--         WHEN 'pending'   THEN ARRAY['confirmed', 'cancelled']
+--         WHEN 'confirmed' THEN ARRAY['preparing', 'cancelled']
+--         WHEN 'preparing' THEN ARRAY['ready', 'cancelled']
+--         WHEN 'ready'     THEN ARRAY['delivered', 'cancelled']
+--         ELSE ARRAY[]::text[]
+--     END;
+--     IF NOT (p_new_status = ANY (v_allowed)) THEN
+--         RAISE EXCEPTION 'invalid_transition: % -> %', v_from, p_new_status;
+--     END IF;
+--
+--     IF v_from = 'pending' AND p_new_status = 'confirmed' THEN
+--         -- Bloqueo de los productos con seguimiento, siempre por id ascendente.
+--         PERFORM 1
+--         FROM public.products p
+--         WHERE p.track_stock
+--           AND p.id IN (SELECT oi.product_id FROM public.order_items oi WHERE oi.order_id = p_order_id)
+--         ORDER BY p.id
+--         FOR UPDATE;
+--
+--         FOR v_row IN
+--             SELECT oi.product_id AS pid, p.name AS pname, p.stock AS stock,
+--                    sum(CASE WHEN p.stock_unit = 'piece' THEN coalesce(oi.pieces, 0)::numeric
+--                             ELSE oi.quantity_kg END) AS need
+--             FROM public.order_items oi
+--             JOIN public.products p ON p.id = oi.product_id
+--             WHERE oi.order_id = p_order_id AND p.track_stock
+--             GROUP BY oi.product_id, p.name, p.stock
+--             ORDER BY oi.product_id
+--         LOOP
+--             IF v_row.need > v_row.stock THEN
+--                 RAISE EXCEPTION 'insufficient_stock: % needs %, only % in stock',
+--                     v_row.pname, v_row.need, v_row.stock;
+--             END IF;
+--         END LOOP;
+--
+--         FOR v_row IN
+--             SELECT oi.product_id AS pid,
+--                    sum(CASE WHEN p.stock_unit = 'piece' THEN coalesce(oi.pieces, 0)::numeric
+--                             ELSE oi.quantity_kg END) AS need
+--             FROM public.order_items oi
+--             JOIN public.products p ON p.id = oi.product_id
+--             WHERE oi.order_id = p_order_id AND p.track_stock
+--             GROUP BY oi.product_id
+--             ORDER BY oi.product_id
+--         LOOP
+--             IF v_row.need > 0 THEN
+--                 UPDATE public.products SET stock = stock - v_row.need WHERE id = v_row.pid;
+--                 INSERT INTO public.stock_movements (product_id, delta, reason, order_id, staff_ref)
+--                 VALUES (v_row.pid, -v_row.need, 'sale', p_order_id, left(p_actor, 100));
+--             END IF;
+--         END LOOP;
+--
+--         -- Lots: the pieces leave their lots, the whole order at once.
+--         PERFORM public._take_order_lots(p_order_id);
+--
+--         -- Costo congelado: kilos con rendimiento, o piezas. Sin costo capturado no hay fila.
+--         INSERT INTO public.order_item_costs
+--             (order_item_id, cost_per_kg_frozen, cost_per_piece_frozen, yield_pct_frozen, total_cost_frozen)
+--         SELECT oi.id,
+--                CASE WHEN p.price_unit =  'kg' THEN pc.cost_per_kg END,
+--                CASE WHEN p.price_unit <> 'kg' THEN pc.cost_per_piece END,
+--                CASE WHEN p.price_unit =  'kg' THEN pc.yield_pct END,
+--                CASE WHEN p.price_unit = 'kg'
+--                     THEN round(oi.quantity_kg * pc.cost_per_kg / (pc.yield_pct / 100), 2)
+--                     ELSE round(coalesce(oi.pieces, 0) * pc.cost_per_piece, 2) END
+--         FROM public.order_items oi
+--         JOIN public.products p ON p.id = oi.product_id
+--         JOIN public.product_costs pc ON pc.product_id = oi.product_id
+--         WHERE oi.order_id = p_order_id
+--           AND ((p.price_unit = 'kg' AND pc.cost_per_kg IS NOT NULL)
+--                OR (p.price_unit <> 'kg' AND pc.cost_per_piece IS NOT NULL))
+--         ON CONFLICT (order_item_id) DO NOTHING;
+--
+--     ELSIF p_new_status = 'cancelled' AND v_from <> 'pending' THEN
+--         PERFORM 1
+--         FROM public.products p
+--         WHERE p.id IN (SELECT m.product_id FROM public.stock_movements m WHERE m.order_id = p_order_id)
+--         ORDER BY p.id
+--         FOR UPDATE;
+--
+--         FOR v_row IN
+--             SELECT m.product_id AS pid, -sum(m.delta) AS qty
+--             FROM public.stock_movements m
+--             WHERE m.order_id = p_order_id AND m.reason IN ('sale', 'cancel')
+--             GROUP BY m.product_id
+--             HAVING sum(m.delta) < 0
+--             ORDER BY m.product_id
+--         LOOP
+--             UPDATE public.products SET stock = stock + v_row.qty WHERE id = v_row.pid;
+--             INSERT INTO public.stock_movements (product_id, delta, reason, order_id, staff_ref)
+--             VALUES (v_row.pid, v_row.qty, 'cancel', p_order_id, left(p_actor, 100));
+--         END LOOP;
+--
+--         -- Lots: every piece goes back to the lot it came from.
+--         PERFORM public._return_order_lots(p_order_id);
+--     END IF;
+--
+--     UPDATE public.orders SET status = p_new_status WHERE id = p_order_id;
+--     INSERT INTO public.order_status_log (order_id, from_status, to_status, actor)
+--     VALUES (p_order_id, v_from, p_new_status, left(p_actor, 100));
+--
+--     RETURN p_new_status;
+-- END;
+-- $$;
 -- DROP TABLE public.stock_counts;
 -- DROP TABLE public.inventory_settings;
 -- DROP INDEX public.idx_stock_movements_via;
