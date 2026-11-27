@@ -141,7 +141,14 @@ def piece_price(product, piece_weight_kg):
     It lived in `panel.views_compras` (the purchases page); it moved here so that the contract and
     the page share one rule, and that module imports it back under the same name.
     """
-    return price_for_weight(product.price_per_kg, Decimal(piece_weight_kg))
+    if isinstance(piece_weight_kg, Decimal):
+        if not piece_weight_kg.is_finite():
+            raise PricingError("invalid_amount", "a piece weight is a finite Decimal")
+        weight = piece_weight_kg
+    else:
+        # Like `close_price`: an int or plain digits, never a float or a bool (GGA).
+        weight = _decimal_text(piece_weight_kg, _WEIGHT_TEXT, "a weight in kilos")
+    return price_for_weight(product.price_per_kg, weight)
 
 
 def _positive_price(value: object) -> Decimal:
@@ -267,6 +274,10 @@ def close_price(
         and mode == "pieces"
         and not {"size_id", "piece_weight_kg"} & set(line)
     ):
+        # F-46: the fixed route checks the sale modes like every other route does.
+        if "pieces" not in (product.sale_modes or []):
+            name = getattr(product, "name", None) or "the product"
+            raise PricingError("sale_mode_not_allowed", f"{name} is not sold by pieces")
         return _close_fixed_piece(product, line, per_kg, standard_piece)
     _check_product_sells(product, mode)
     if mode == "money":
@@ -324,7 +335,10 @@ def _close_fixed_piece(
         price_per_kg=per_piece,
         weight_kg=weight.quantize(MILLI),
         total=(per_piece * quantity).quantize(CENT, rounding=ROUND_HALF_UP),
-        warnings=[],
+        # F-46: a product counted in pieces warns when the shelf holds fewer than asked.
+        warnings=["low_stock"]
+        if product.stock_unit == "piece" and quantity > Decimal(product.stock)
+        else [],
     )
 
 

@@ -19,7 +19,7 @@ def page_of(request, products, per_page):
 
 
 def listing(request, per_page):
-    query = request.GET.get("q", "").strip()[: catalog.SEARCH_MAX_LENGTH]
+    query = catalog.clean_query(request.GET.get("q", "")).strip()[: catalog.SEARCH_MAX_LENGTH]
     products, category_id = catalog.filtered(
         catalog.active_products(), query, request.GET.get("category", "").strip()
     )
@@ -92,6 +92,19 @@ def currency_of(value):
     return value if value in domain.CURRENCY_LABELS else domain.DEFAULT_CURRENCY
 
 
+# The currency the customer last picked, on the sheet or in the cart. A money line is read in the
+# cart's currency, so the cart must open in the currency the line was typed in.
+CURRENCY_SESSION_KEY = "tienda_currency"
+
+
+def chosen_currency(request, value=None):
+    """`value` when it is a currency of the store (and remember it); else the one remembered."""
+    if value in domain.CURRENCY_LABELS:
+        request.session[CURRENCY_SESSION_KEY] = value
+        return value
+    return currency_of(request.session.get(CURRENCY_SESSION_KEY))
+
+
 def wants_json(request):
     """True when the client asks for JSON (`Accept: application/json`), as a script does.
 
@@ -106,3 +119,27 @@ def with_labels(order):
     order.channel_label = domain.CHANNEL_LABELS.get(order.channel, order.channel)
     order.moves = [(to, domain.MOVE_LABELS[to]) for to in domain.TRANSITIONS.get(order.status, ())]
     return order
+
+
+class BodyRefused(Exception):
+    """A JSON body that is too large (413) or is not a JSON object (400)."""
+
+    def __init__(self, status):
+        super().__init__(status)
+        self.status = status
+
+
+def json_body(request, limit):
+    """The JSON object of a request, read only when its size is within `limit` bytes."""
+    import json
+
+    declared = request.META.get("CONTENT_LENGTH") or "0"
+    if not declared.isdecimal() or int(declared) > limit or len(request.body) > limit:
+        raise BodyRefused(413)
+    try:
+        data = json.loads(request.body or b"{}")
+    except (ValueError, UnicodeDecodeError):
+        raise BodyRefused(400) from None
+    if not isinstance(data, dict):
+        raise BodyRefused(400)
+    return data

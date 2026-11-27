@@ -5,7 +5,9 @@
   the cut when it is sold by pieces, free notes for the butcher and a live subtotal. The number of
   the subtotal is the store's (ventas:producto_cotizar, JSON); the browser never computes a price.
   It is a plain POST form: without script every field is there and the cart page shows the price.
-  src/products/configurador.ts shows the fields of the chosen way and asks for the subtotal.
+  src/products/configurador.ts shows the fields of the chosen way and asks for the subtotal in the
+  chosen currency (pesos or dollars at the house rate). The currency travels with the line, so the
+  cart opens in it (ventas.views.comun.chosen_currency).
 {% endcomment %}<section class="ficha" aria-labelledby="ficha-titulo">
   <nav class="ficha__migas" aria-label="Dónde estás">
     <a class="ficha__volver" href="{% url 'ventas:catalogo' %}">Todo el catálogo</a>
@@ -33,6 +35,12 @@
           {% for value, label in modes %}<label class="ficha__modo"><input type="radio" name="mode" value="{{ value }}" data-modo{% if forloop.first %} checked{% endif %} class="visually-hidden"><span>{{ label }}</span></label>
           {% endfor %}
         </div>
+
+        <fieldset class="ficha__modos" data-moneda>
+          <legend class="visually-hidden">Moneda</legend>
+          {% for value, label in currencies %}<label class="ficha__modo ficha__modo--chico"><input type="radio" name="currency" value="{{ value }}"{% if value == currency %} checked{% endif %} class="visually-hidden"><span>{{ label }}</span></label>
+          {% endfor %}
+        </fieldset>
 
         <div class="ficha__campos">
           <div class="ficha__campo">

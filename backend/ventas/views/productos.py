@@ -18,7 +18,7 @@ from django.views.decorators.http import require_safe
 from ventas import catalog, domain, services, throttle
 from ventas.forms import CartLineForm
 from ventas.views.carrito import line_data
-from ventas.views.comun import currency_of, listing, modes_of, moved_to
+from ventas.views.comun import chosen_currency, currency_of, listing, modes_of, moved_to
 
 # One template with two modes: the catalogue when the context has no `product`, the page of a
 # product when it has one.
@@ -75,6 +75,8 @@ def producto(request, pk):
     context = {
         "product": product,
         "modes": [(mode, modes[mode]) for mode in MODE_ORDER if mode in modes],
+        "currency": chosen_currency(request),
+        "currencies": list(domain.CURRENCY_LABELS.items()),
         "units": domain.UNITS,
         "asks_thickness": catalog.asks_thickness(product),
         "thickness": _thickness(product),
@@ -138,7 +140,7 @@ def buscar(request):
     """
     if throttle.too_many(request, "buscar", SEARCHES_PER_MINUTE):
         return JsonResponse({"resultados": [], "error": "Demasiadas búsquedas."}, status=429)
-    query = request.GET.get("q", "").strip()
+    query = catalog.clean_query(request.GET.get("q", "")).strip()
     if len(query) < SEARCH_MIN_LENGTH:
         return JsonResponse({"resultados": []})
     products, _ = catalog.filtered(

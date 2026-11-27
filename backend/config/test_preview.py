@@ -54,7 +54,6 @@ print(json.dumps({
     "name": str(settings.DATABASES["default"]["NAME"]),
     "root_urlconf": settings.ROOT_URLCONF,
     "supabase_url": settings.SUPABASE_URL,
-    "service_role_key": settings.SUPABASE_SERVICE_ROLE_KEY,
     "publishable_key": settings.SUPABASE_PUBLISHABLE_KEY,
     "secret_key": settings.SECRET_KEY,
     "preview": settings.CARNI_PREVIEW,
@@ -148,7 +147,6 @@ class PreviewSettingsTests(SimpleTestCase):
     def test_settings_ignore_supabase_values_and_secrets_from_the_shell(self):
         code, output = load_preview_settings(
             SUPABASE_URL="https://real-project.supabase.co",
-            SUPABASE_SERVICE_ROLE_KEY="shell-service-role",
             SUPABASE_PUBLISHABLE_KEY="shell-publishable",
             DJANGO_SECRET_KEY="shell-secret",
         )
@@ -156,7 +154,6 @@ class PreviewSettingsTests(SimpleTestCase):
         self.assertEqual(code, 0, output)
         loaded = json.loads(output)
         self.assertEqual(loaded["supabase_url"], "http://supabase.test")
-        self.assertEqual(loaded["service_role_key"], "")
         self.assertNotIn("shell", loaded["publishable_key"])
         self.assertNotEqual(loaded["secret_key"], "shell-secret")
 

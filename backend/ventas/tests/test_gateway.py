@@ -115,6 +115,17 @@ class ErrorCodesTests(SimpleTestCase):
                     "below_minimum_quantity",
                     "note_too_long",
                     "reason_required",
+                    # 20261126000001 (stock per product) and 20261126000002 (payments).
+                    "order_not_pending",
+                    "amount_mismatch",
+                    "invalid_expiry",
+                    "payment_not_found",
+                    "session_already_set",
+                    "invalid_provider",
+                    "unit_mismatch",
+                    "same_product",
+                    # 20261126000003 (the Checkout order).
+                    "invalid_customer",
                 ]
             ),
         )

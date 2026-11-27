@@ -20,6 +20,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, UniqueConstraint
+from django.utils import timezone
 
 from inventory.models import Product, ReadOnlyModel
 from inventory.pricing import (
@@ -192,3 +193,193 @@ class DeliveryZone(models.Model):
                 f"Esta zona se traslapa con «{overlapping.name}» "
                 f"({overlapping.from_km}-{overlapping.to_km} km)."
             )
+
+
+class ShopSettings(models.Model):
+    """The one row of the store's checkout rules (`public.shop_settings`, T9 contract §5).
+
+    Owned by Supabase like every table of `public`; the panel edits it (T7d). A missing row means
+    "no rule": no free shipping, no store minimum or maximum, no weight cap per line.
+    `checkout_minutes` is how long a payment session keeps the stock reserved (30 to 1440).
+    """
+
+    id = models.BooleanField(primary_key=True, default=True)
+    free_shipping_from_mxn = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    order_min_mxn = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    order_max_mxn = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    max_line_weight_kg = models.DecimalField(max_digits=8, decimal_places=3, null=True, blank=True)
+    checkout_minutes = models.PositiveIntegerField(default=30)
+    delivery_window_hours = models.PositiveIntegerField(default=4)
+
+    class Meta:
+        managed = False
+        db_table = "shop_settings"
+        constraints = [
+            CheckConstraint(
+                condition=Q(checkout_minutes__gte=30) & Q(checkout_minutes__lte=1440),
+                name="shop_settings_checkout_minutes_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "shop settings"
+
+    @classmethod
+    def current(cls) -> "ShopSettings":
+        """The row in force, or an unsaved one with no rules when the table is empty."""
+        return cls.objects.filter(pk=True).first() or cls()
+
+
+class OrderPayment(ReadOnlyModel):
+    """The card charge of one order (`public.order_payments`, T9 contract §5).
+
+    It is the state of the charge, not of the order: the order keeps its own machine
+    (`set_order_status`). Money in minor units (`amount_minor`, centavos or cents), never a float.
+    Read-only here: the `django` role has SELECT only, and writes go through the SECURITY DEFINER
+    doors of 20261126000002 (`open_order_payment`, `confirm_order_payment`, ...).
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open"
+        PAID = "paid"
+        EXPIRED = "expired"
+        MISMATCH = "mismatch"
+        REFUND_PENDING = "refund_pending"
+        REFUNDED = "refunded"
+
+    order_id = models.UUIDField(unique=True)
+    provider = models.TextField(default="stripe")
+    session_id = models.TextField(unique=True, null=True, blank=True)  # noqa: DJ001
+    payment_intent_id = models.TextField(null=True, blank=True)  # noqa: DJ001
+    amount_minor = models.BigIntegerField()
+    currency = models.TextField()  # "mxn" or "usd", as Stripe writes it
+    expires_at = models.DateTimeField(null=True, blank=True)
+    status = models.TextField(choices=Status.choices, default=Status.OPEN)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "order_payments"
+        constraints = [
+            CheckConstraint(condition=Q(amount_minor__gt=0), name="order_payments_amount_pos"),
+            CheckConstraint(
+                condition=Q(currency__in=["mxn", "usd"]), name="order_payments_currency"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"payment of {self.order_id} ({self.status})"
+
+
+class PaymentEvent(ReadOnlyModel):
+    """One webhook event already processed (`public.payment_events`): the idempotency key."""
+
+    event_id = models.TextField(primary_key=True)
+    type = models.TextField()
+    order_id = models.UUIDField(null=True, blank=True)
+    received_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "payment_events"
+
+    def __str__(self) -> str:
+        return self.event_id
+
+
+class StockReservation(ReadOnlyModel):
+    """Stock set aside for a pending order while its payment is open (`stock_reservations`).
+
+    `reserve_order_stock` writes it and `set_order_status` consumes or releases it; Django only
+    reads it (the panel and the tests).
+    """
+
+    order_id = models.UUIDField()
+    product_id = models.BigIntegerField()
+    qty = models.DecimalField(max_digits=10, decimal_places=3)
+    expires_at = models.DateTimeField()
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = "stock_reservations"
+
+    def __str__(self) -> str:
+        return f"{self.qty} of {self.product_id} for {self.order_id}"
+
+
+class StockMovement(models.Model):
+    """One row of the stock ledger (`public.stock_movements`), the history of `products.stock`.
+
+    In production the `django` role only reads it: the SECURITY DEFINER functions write it
+    (`change_product_stock`, `transfer_product_stock`, 20261126000001). The SQLite door of
+    `inventory.stock` (tests and local preview) writes it through the ORM, inside the same
+    transaction that changes the stock. `via_product_id` is the other product of a transfer.
+    It lives in `ventas`, which has no migrations, so mirroring it adds no migration state.
+    """
+
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="+", db_column="product_id"
+    )
+    delta = models.DecimalField(max_digits=10, decimal_places=3)
+    reason = models.TextField()
+    order_id = models.UUIDField(null=True, blank=True)
+    lot_id = models.BigIntegerField(null=True, blank=True)
+    staff_ref = models.TextField(null=True, blank=True)  # noqa: DJ001
+    note = models.TextField(null=True, blank=True)  # noqa: DJ001
+    via_product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="+",
+        db_column="via_product_id",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "stock_movements"
+        constraints = [
+            CheckConstraint(condition=~Q(delta=0), name="stock_movements_delta_not_zero"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.delta} of {self.product_id} ({self.reason})"
+
+
+class StoreSettings(models.Model):
+    """The store's minimum order by delivery type (`public.store_settings`, one row, id = 1).
+
+    The rule `_create_order` enforces for every order (20261113000002): `min_order_delivery` to
+    the door, `min_order_pickup` at the counter (0 = no minimum). The card checkout and the FAQ of
+    the landing read the same row. With no row, the defaults of the table apply.
+    """
+
+    DEFAULT_PICKUP = Decimal("0")
+    DEFAULT_DELIVERY = Decimal("150")
+
+    id = models.IntegerField(primary_key=True, default=1)
+    min_order_pickup = models.DecimalField(max_digits=10, decimal_places=2, default=DEFAULT_PICKUP)
+    min_order_delivery = models.DecimalField(
+        max_digits=10, decimal_places=2, default=DEFAULT_DELIVERY
+    )
+
+    class Meta:
+        managed = False
+        db_table = "store_settings"
+
+    def __str__(self) -> str:
+        return "store settings"
+
+    @classmethod
+    def current(cls) -> "StoreSettings":
+        return cls.objects.filter(pk=1).first() or cls()
+
+    def minimum_for(self, delivery_type: str) -> Decimal:
+        return self.min_order_delivery if delivery_type == "delivery" else self.min_order_pickup

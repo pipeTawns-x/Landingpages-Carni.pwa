@@ -53,6 +53,11 @@ def active_products():
     )
 
 
+def clean_query(text):
+    """The search text without NUL bytes (Postgres refuses them in a text parameter, F-22)."""
+    return text.replace("\x00", "")
+
+
 def filtered(products, query, category_id):
     """Narrow `products` by free text (name or description) and by category.
 
@@ -65,3 +70,57 @@ def filtered(products, query, category_id):
         category = int(category_id)
         return products.filter(category_id=category), str(category)
     return products, ""
+
+
+OFFER_COUNT = 4
+OFFERS_CATEGORY = "ofertas"
+
+
+def running_offers():
+    """The offers block of the landing, from the real catalogue.
+
+    An offer is an active product of an active category with a promotion running now
+    (`starts_at <= now < ends_at`, the window `quote_cart` charges), at the price the promotion
+    leaves. With no promotion running it falls back to the active products of the `ofertas`
+    category at their list price, so the section never invents a discount. Each offer is
+    `{producto, precio, antes, hasta}`; `antes` and `hasta` are None for the fallback.
+    """
+    from django.utils import timezone
+
+    from inventory.models import Promotion
+
+    now = timezone.now()
+    running = (
+        Promotion.objects.filter(
+            is_active=True,
+            starts_at__lte=now,
+            ends_at__gt=now,
+            product__is_active=True,
+            product__category__is_active=True,
+        )
+        .select_related("product", "product__category")
+        .order_by("ends_at", "pk")
+    )
+    offers, seen = [], set()
+    for promotion in running:
+        product = promotion.product
+        if product.pk in seen:
+            continue
+        seen.add(product.pk)
+        offers.append(
+            {
+                "producto": product,
+                "precio": promotion.price_for(product.price_per_kg),
+                "antes": product.price_per_kg,
+                "hasta": promotion.ends_at,
+            }
+        )
+        if len(offers) == OFFER_COUNT:
+            break
+    if offers:
+        return offers
+    packages = active_products().filter(category__slug=OFFERS_CATEGORY)[:OFFER_COUNT]
+    return [
+        {"producto": product, "precio": product.price_per_kg, "antes": None, "hasta": None}
+        for product in packages
+    ]

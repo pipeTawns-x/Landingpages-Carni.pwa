@@ -63,11 +63,9 @@ services:
         sync: false
       - key: SUPABASE_JWKS_URL
         sync: false
-      # The sign-in page of the store hands the publishable key to the browser; the service role
-      # key stays on the server and only uploads product photos to Storage.
+      # The sign-in page and the panel's photo upload hand the publishable key to the browser.
+      # Django holds no service-role key: the admin uploads photos with their own session.
       - key: SUPABASE_PUBLISHABLE_KEY
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: STORE_ORIGIN
         sync: false

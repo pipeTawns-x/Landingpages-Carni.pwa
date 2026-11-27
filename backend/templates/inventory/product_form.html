@@ -1,10 +1,13 @@
 {% extends "panel/base.html" %}
+{% load static %}
 {% comment %}
   Products, create and edit (/panel/productos/nuevo/ and /panel/productos/<id>/editar/). It is
   kit/productos/form.html as the redesign delivered it (pruebas 2d7cf5d3, sync point S3), applied
-  over the light template of the M13. Fieldsets stand in for tabs, and there is no JavaScript.
+  over the light template of the M13. Fieldsets stand in for tabs. The only script is static/panel/foto.js, which
+  uploads a photo from the browser with the admin's own Supabase session and writes its address in image_url.
 
-  Context of the view: product_form, spec_form, is_update and, when editing, product. The controls
+  Context of the view: product_form, spec_form, is_update, photo_upload (public values for the
+  upload, None until the product is saved) and, when editing, product. The controls
   are drawn by Django with the classes that inventory/forms.py gives each widget, inside the
   wrappers of the design (the "$" and the unit are text over the padding of the control, and the
   arrow of a select is an icon). A form without action posts to the page it is on.
@@ -30,7 +33,7 @@
     {% endif %}
   </nav>
 
-  <form method="post" enctype="multipart/form-data" class="flex flex-col gap-5 lg:gap-6">
+  <form method="post" class="flex flex-col gap-5 lg:gap-6">
     {% csrf_token %}
 
     {% if product_form.errors or spec_form.errors %}
@@ -125,6 +128,7 @@
           <label for="{{ product_form.stock.id_for_label }}" class="text-ui font-semibold">Existencia<span class="font-normal text-text-muted"> · obligatorio</span></label>
           <div class="relative">
             {{ product_form.stock }}
+            {{ product_form.stock_seen }}
           </div>
           {% include "inventory/_field_error.html" with field=product_form.stock %}
           <p id="help-stock" class="text-meta text-text-muted">Piezas o kilos disponibles. La tienda no muestra el número.</p>
@@ -140,19 +144,30 @@
           <p class="text-meta text-text-muted">Si lo desactivas, deja de verse en la tienda.</p>
         </div>
         <div class="flex flex-col gap-2 lg:col-span-2">
-          <label for="{{ product_form.photo.id_for_label }}" class="text-ui font-semibold">Foto del producto</label>
+          <span class="text-ui font-semibold">Foto del producto</span>
           {% if product_form.instance.image_src %}
-          <img src="{{ product_form.instance.image_src }}" alt="Foto actual de {{ product_form.instance.name|default:'este producto' }}" class="h-32 rounded-control border border-border object-cover" loading="lazy" />
+          <img src="{{ product_form.instance.image_src }}" alt="Foto actual de {{ product_form.instance.name|default:'este producto' }}" class="h-32 rounded-control border border-border object-cover" loading="lazy" data-foto-vista />
           {% endif %}
-          {{ product_form.photo }}
-          {% include "inventory/_field_error.html" with field=product_form.photo %}
-          <p id="help-photo" class="text-meta text-text-muted">JPG, PNG o WebP de hasta 5 MB. Si no eliges una foto, se conserva la actual.</p>
+          {% if photo_upload %}
+          <div id="foto-producto" class="flex flex-col gap-2" data-supabase-url="{{ photo_upload.supabase_url }}" data-supabase-key="{{ photo_upload.supabase_key }}" data-supabase-js="{% static 'tienda/vendor/supabase-js.mjs' %}" data-bucket="{{ photo_upload.bucket }}" data-producto="{{ photo_upload.product_id }}" data-max-bytes="{{ photo_upload.max_bytes }}" data-destino="{{ product_form.image_url.id_for_label }}" hidden>
+            <label for="foto-archivo" class="text-meta text-text-muted">Elige una foto nueva</label>
+            <input type="file" id="foto-archivo" class="w-full text-ui" accept="{{ photo_upload.accept }}" aria-describedby="help-photo foto-estado" />
+            <progress class="w-full" max="100" value="0" data-foto-progreso hidden></progress>
+            <p id="foto-estado" class="text-ui text-text" role="status" aria-live="polite" data-foto-estado></p>
+          </div>
+          <p id="help-photo" class="text-meta text-text-muted">JPG, PNG, WebP o AVIF de hasta 5 MB. Se sube con tu sesión de administrador y su dirección queda en «Imagen (ruta)»; guarda el producto para conservarla.</p>
+          <script type="module" src="{% static 'panel/foto.js' %}"></script>
+          {% elif is_update %}
+          <p id="help-photo" class="text-meta text-text-muted">La subida de fotos no está configurada en este sitio (falta la llave publicable de Supabase). Puedes escribir una ruta de la tienda en «Imagen (ruta)».</p>
+          {% else %}
+          <p id="help-photo" class="text-meta text-text-muted">Guarda el producto para poder subir su foto.</p>
+          {% endif %}
         </div>
         <div class="flex flex-col gap-2 lg:col-span-2">
           <label for="{{ product_form.image_url.id_for_label }}" class="text-ui font-semibold">Imagen (ruta)</label>
           {{ product_form.image_url }}
           {% include "inventory/_field_error.html" with field=product_form.image_url %}
-          <p id="help-image_url" class="text-meta text-text-muted">Ruta de la imagen en la tienda, por ejemplo /img/products/tomahawk.webp.</p>
+          <p id="help-image_url" class="text-meta text-text-muted">Ruta de la imagen en la tienda, por ejemplo /img/products/tomahawk.webp, o la dirección de la foto que subiste aquí.</p>
         </div>
       </div>
     </fieldset>

@@ -11,6 +11,7 @@ every one is wrapped in `panel_admin_required`: only an admin whose session a
 Supabase handoff opened gets in, not just any Django user.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
@@ -19,18 +20,48 @@ from django.shortcuts import get_object_or_404, redirect, render
 from inventory import services, storage
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import Category, CutSpec, Product
-from panel.access import panel_admin_required
+from inventory.sources import InventoryError
+from panel.access import PANEL_SESSION_KEY, panel_admin_required
+from ventas import services as ventas_services
+from ventas.views.acceso import publishable_key
 
 PRODUCTS_PER_PAGE = 20
-PHOTO_WITH_PRICE_CHANGE = (
-    "Hay un cambio de precio o de cantidad mínima, que se confirma en otra pantalla y no puede "
-    "llevar la foto. Guarda primero ese cambio sin foto y sube la foto después."
+
+
+def _photo_upload(product):
+    """What the browser needs to upload a photo of a saved product with the admin's session.
+
+    Only public values: the project URL, the publishable key and the bucket. A product that is
+    not saved yet has no folder in the bucket, and a site without the publishable key cannot
+    sign the upload: both get nothing.
+    """
+    key = publishable_key()
+    if product is None or product.pk is None or not key:
+        return None
+    return {
+        "supabase_url": settings.SUPABASE_URL,
+        "supabase_key": key,
+        "bucket": storage.BUCKET,
+        "accept": storage.ACCEPT,
+        "max_bytes": storage.MAX_BYTES,
+        "product_id": product.pk,
+    }
+
+
+STOCK_CHANGED = (
+    "La existencia cambió mientras editabas (por ejemplo, una venta) y ya no alcanza para ese "
+    "número. Recarga la página, revisa la existencia y guarda de nuevo. No se guardó nada."
 )
+STOCK_REFUSED = "No se pudo cambiar la existencia: {detail}. No se guardó nada."
 
 
-def _photo_failed(product_form, error):
-    """Show a Storage failure as an error of the photo field; nothing was saved."""
-    product_form.add_error("photo", f"No se pudo subir la foto. {error} Inténtalo de nuevo.")
+def _stock_refusal(error):
+    """The message for a stock change the ledger refused; the whole save was rolled back."""
+    if error.code == "insufficient_stock":
+        return STOCK_CHANGED
+    if error.code == "invalid_amount":
+        return STOCK_REFUSED.format(detail="un producto por pieza se cuenta en piezas enteras")
+    return STOCK_REFUSED.format(detail=error.code)
 
 
 def _render_form(request, product_form, spec_form, product=None):
@@ -41,6 +72,7 @@ def _render_form(request, product_form, spec_form, product=None):
     }
     if product is not None:
         context["product"] = product
+    context["photo_upload"] = _photo_upload(product)
     return render(request, "inventory/product_form.html", context)
 
 
@@ -95,14 +127,16 @@ def product_detail(request, product_id):
 def product_create(request):
     """Create a product and, optionally, its cut spec."""
     if request.method == "POST":
-        product_form = ProductForm(request.POST, request.FILES)
+        product_form = ProductForm(request.POST)
         spec_form = CutSpecForm(request.POST)
 
         if product_form.is_valid() and spec_form.is_valid():
             try:
-                product = services.save_product(product_form, spec_form)
-            except storage.StorageError as error:
-                _photo_failed(product_form, error)
+                product = services.save_product(
+                    product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+                )
+            except (InventoryError, ventas_services.GatewayError) as error:
+                product_form.add_error("stock", _stock_refusal(error))
             else:
                 messages.success(request, f'Producto "{product.name}" creado correctamente.')
                 return redirect("inventory:detail", product_id=product.id)
@@ -114,6 +148,7 @@ def product_create(request):
         "product_form": product_form,
         "spec_form": spec_form,
         "is_update": False,
+        "photo_upload": None,
     }
     return render(request, "inventory/product_form.html", context)
 
@@ -142,7 +177,7 @@ def product_update(request, product_id):
     old_price_unit = product.price_unit
 
     if request.method == "POST":
-        product_form = ProductForm(request.POST, request.FILES, instance=product)
+        product_form = ProductForm(request.POST, instance=product)
         spec_form = CutSpecForm(request.POST, instance=spec)
 
         if product_form.is_valid() and spec_form.is_valid():
@@ -156,11 +191,6 @@ def product_update(request, product_id):
             )
 
             if change.needs_confirmation and request.POST.get("confirm") != "1":
-                if product_form.cleaned_data["photo"]:
-                    # The confirmation page cannot carry a file, and a photo must not vanish
-                    # without a word: nothing is saved and the admin is told what to do.
-                    product_form.add_error("photo", PHOTO_WITH_PRICE_CHANGE)
-                    return _render_form(request, product_form, spec_form, product)
                 hidden_fields = {
                     key: value
                     for key, value in request.POST.items()
@@ -182,9 +212,11 @@ def product_update(request, product_id):
                 return render(request, "inventory/product_confirm_price_change.html", context)
 
             try:
-                product = services.save_product(product_form, spec_form)
-            except storage.StorageError as error:
-                _photo_failed(product_form, error)
+                product = services.save_product(
+                    product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+                )
+            except (InventoryError, ventas_services.GatewayError) as error:
+                product_form.add_error("stock", _stock_refusal(error))
             else:
                 messages.success(request, f'Producto "{product.name}" actualizado correctamente.')
                 return redirect("inventory:detail", product_id=product.id)
@@ -197,6 +229,7 @@ def product_update(request, product_id):
         "spec_form": spec_form,
         "is_update": True,
         "product": product,
+        "photo_upload": _photo_upload(product),
     }
     return render(request, "inventory/product_form.html", context)
 

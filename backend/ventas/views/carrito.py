@@ -20,6 +20,8 @@ checkout is throttled per client IP and per session (`CHECKOUT_THROTTLE_*` in se
 """
 
 import logging
+from dataclasses import replace
+from decimal import Decimal
 
 from django import forms
 from django.conf import settings
@@ -29,12 +31,20 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
-from ventas import cart, catalog, domain, services, throttle
+from ventas import cart, catalog, checkout_total, domain, services, throttle
 from ventas.context_processors import bag_payload
 from ventas.forms import CartLineForm, store_phone_validator
 from ventas.models import PanelOrder
 from ventas.throttle import client_ip
-from ventas.views.comun import currency_of, modes_of, quote_rows, wants_json
+from ventas.views.comun import (
+    BodyRefused,
+    chosen_currency,
+    currency_of,
+    json_body,
+    modes_of,
+    quote_rows,
+    wants_json,
+)
 
 logger = logging.getLogger("ventas.checkout")
 
@@ -142,7 +152,14 @@ def line_data(post):
 
 
 def _safe_next(request, default):
+    """The page named in `next`, only when it is an absolute path of this site.
+
+    A bare name such as `productos` has no scheme and no host, so the host check accepts it, and
+    `redirect()` would then try to reverse it as a URL name and fail with a 500 (F-21).
+    """
     target = request.POST.get("next", "")
+    if not target.startswith("/") or target.startswith("//"):
+        return default
     allowed = url_has_allowed_host_and_scheme(
         target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     )
@@ -223,6 +240,8 @@ def agregar(request, pk):
     if product is None:
         return _product_gone(request, target)
     status, text = _save_line(request, product, "{name} se agregó a tu carrito.")
+    if status == 200:
+        chosen_currency(request, request.POST.get("currency"))
     return _answer(request, status, text, target)
 
 
@@ -250,6 +269,29 @@ def quitar(request, pk):
     return _answer(request, 200, "Se quitó el producto de tu carrito.", target)
 
 
+def _dollars_of_the_charge(quote, rows):
+    """Show the dollars the card payment charges: total_mxn / house_rate, half up.
+
+    `quote_cart` rounds the dollars up; the card payment (`create_order_checkout`) and
+    `checkout_total.usd_total` round half up (contract §2.2). The page uses the rule of the
+    charge, so the cart and the payment never differ by a cent. Lines follow the same rule.
+    """
+    if quote is None or quote.total_usd is None or not quote.fx:
+        return quote
+    rate = Decimal(str(quote.fx["house_rate"]))
+    for row in rows:
+        quoted = row.get("quote")
+        if quoted is not None and quoted.line_total_usd is not None:
+            row["quote"] = replace(
+                quoted, line_total_usd=checkout_total.usd_total(quoted.line_total_mxn, rate)
+            )
+    return replace(
+        quote,
+        lines=[row["quote"] for row in rows],
+        total_usd=checkout_total.usd_total(quote.total_mxn, rate),
+    )
+
+
 def _cart_context(request, currency, order_form=None, ask_store=True):
     """What the cart page shows. Its quote is the one call to the database of the page, so it
     spends the budget of the client like a write does (`CART_WRITES_PER_MINUTE`).
@@ -264,6 +306,7 @@ def _cart_context(request, currency, order_form=None, ask_store=True):
         messages.error(request, domain.TOO_MANY_REQUESTS_MESSAGE)
     if lines and ask_store and not over_the_limit:
         rows, quote, currency, blocked = quote_rows(request, lines, currency)
+        quote = _dollars_of_the_charge(quote, rows)
     else:
         rows, quote, blocked = [{"line": line} for line in lines], None, True
     products = {
@@ -307,7 +350,7 @@ def _cart_page(request, context, status=None):
 
 @require_safe
 def carrito(request):
-    currency = currency_of(request.GET.get("currency"))
+    currency = chosen_currency(request, request.GET.get("currency"))
     return _cart_page(request, _cart_context(request, currency))
 
 
@@ -390,3 +433,53 @@ def confirmado(request):
         "delivery_label": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),
     }
     return render(request, "ventas/tienda/pedido_confirmado.html", context)
+
+
+# The live total of the redesigned cart: one call per change, from one client.
+TOTALS_PER_MINUTE = 60
+
+
+def quote_request(request, data):
+    """Total the cart a JSON body names (or the session cart when it names none).
+
+    The body is `{"currency", "delivery": {"type", "zone_id"}, "items": [...]}`; see
+    `ventas.checkout_total` for the shape of a line. Shared by the total and the payment.
+    """
+    items = data.get("items")
+    if items is None:
+        items = [checkout_total.from_session_line(line) for line in public_lines(request)]
+    delivery = data.get("delivery") or {}
+    if not isinstance(delivery, dict):
+        raise checkout_total.QuoteRefused("invalid_delivery_type")
+    return checkout_total.quote_order(
+        items,
+        currency=data.get("currency", domain.DEFAULT_CURRENCY),
+        delivery_type=delivery.get("type", "pickup"),
+        zone_id=delivery.get("zone_id"),
+    )
+
+
+def refusal_json(refusal, status=400):
+    return JsonResponse(
+        {"error": refusal.message, "code": refusal.code, "line": refusal.line}, status=status
+    )
+
+
+@require_POST
+def total(request):
+    """`POST /carrito/total/`: the server-side total of a cart, as JSON (#3439 §5).
+
+    CSRF applies (the script sends `X-CSRFToken`); the limit per client is checked before the
+    body is read or the database is asked. It changes nothing: no cart, no order, no stock.
+    """
+    if throttle.too_many(request, "carrito-total", TOTALS_PER_MINUTE):
+        return JsonResponse({"error": domain.TOO_MANY_REQUESTS_MESSAGE}, status=429)
+    try:
+        quote = quote_request(request, json_body(request, checkout_total.MAX_BODY_BYTES))
+    except BodyRefused as refused:
+        return JsonResponse({"error": domain.GENERIC_REFUSAL}, status=refused.status)
+    except checkout_total.QuoteRefused as refusal:
+        return refusal_json(refusal)
+    except services.GatewayUnavailable:
+        return JsonResponse({"error": domain.UNAVAILABLE_MESSAGE}, status=503)
+    return JsonResponse(quote.as_json())

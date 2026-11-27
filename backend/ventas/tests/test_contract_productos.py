@@ -5,7 +5,6 @@ inputs of the catalogue, and the JSON of the live quote. Every number comes from
 store (`FakeGateway`, the cases file the SQL tests read); the browser never names a price.
 """
 
-from decimal import Decimal
 from unittest import mock
 
 from django.core.cache import cache
@@ -14,7 +13,7 @@ from django.urls import reverse
 
 from inventory.models import Product
 from ventas import domain, services
-from ventas.tests.support import FakeGateway, ceil_cents, make_store
+from ventas.tests.support import FakeGateway, make_store
 
 
 class ContractCase(TestCase):
@@ -74,9 +73,9 @@ class QuoteContractTests(ContractCase):
     def test_the_answer_says_its_currency_and_the_total_in_dollars(self):
         data = self.quote(mode="weight", amount="0.5", unit="kg").json()
 
-        expected = ceil_cents(Decimal("100.00") / self.gateway.house_rate())
+        # $100.00 at 18.2378 is 5.4831...: 5.48 half up (20261126000004), 5.49 was the old ceil.
         self.assertEqual(data["moneda"], "MXN")
-        self.assertEqual(data["total_usd"], f"{expected:.2f}")
+        self.assertEqual(data["total_usd"], "5.48")
         # The keys the first version had are still there, with the same meaning.
         self.assertEqual(
             (data["total"], data["descuento"], data["kg"], data["piezas"]),

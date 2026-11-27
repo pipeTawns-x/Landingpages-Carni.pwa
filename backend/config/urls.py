@@ -28,6 +28,8 @@ urlpatterns = [
     # The orders board of the panel (ventas/orders_urls.py, namespace `orders`).
     path("panel/pedidos/", include("ventas.orders_urls")),
     # /tienda/ and /panel/ventas/...: the sales of the store (ventas/urls.py).
+    # Server-side cart total and card payment (ventas/checkout_urls.py, namespace `checkout`).
+    path("", include("ventas.checkout_urls")),
     path("", include("ventas.urls")),
     path("panel/", include("panel.urls")),
 ]

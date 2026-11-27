@@ -47,6 +47,11 @@ def require_env(name: str) -> str:
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = require_env("DJANGO_SECRET_KEY")
 
+# Card payments (docs/contratos/pagos-y-entrega.md). Optional on purpose: without them the
+# payment views answer 503 and log the missing variable name; they never use a default.
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").strip().lower() in {"1", "true", "yes"}
 
@@ -213,12 +218,6 @@ SUPABASE_URL = parse_http_url(require_env("SUPABASE_URL"), "SUPABASE_URL").rstri
 # goes here. Not required at import (the rest of the site works without it); without it the
 # sign-in page answers 503 and says it is not configured.
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
-
-# The server-only key that lets Django write product photos to Supabase Storage. Optional: without
-# it the rest of the panel works and the photo field answers that uploads are not configured. It is
-# a secret: never put it in a template, a context or a VITE_* variable. The bucket accepts writes
-# from this role only (supabase/migrations/20261117000001_product_images_bucket.sql).
-SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 
 # How the signature is checked. Production signs with asymmetric keys that the
 # project publishes (JWKS); the local Supabase signs with a shared secret

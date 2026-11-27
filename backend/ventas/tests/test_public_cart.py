@@ -583,3 +583,94 @@ class CheckoutThrottleTests(StoreTestCase):
         before = len(self.gateway.orders)
         self.order_from(Client(), REMOTE_ADDR="10.0.2.2")
         self.assertEqual(len(self.gateway.orders), before)
+
+
+class CartDollarsMatchTheChargeTests(StoreTestCase):
+    """The cart page shows the dollars the card payment charges: total_mxn / rate, half up.
+
+    `quote_cart`, `create_order_checkout` and `quote_order` all round half up (contract §2.2;
+    20261126000004 moved `quote_cart` from ceil). 2 kg of bistec are $400.00 MXN; at 18.2378
+    that is 21.9324...: 21.93, the amount Stripe charges (21.94 was the old ceil).
+    """
+
+    def test_the_double_of_quote_cart_rounds_half_up_like_the_sql(self):
+        line = {
+            "product_id": self.store["bistec"].pk,
+            "mode": "weight",
+            "amount": "2",
+            "unit": "kg",
+            "thickness_in": None,
+            "note": None,
+        }
+
+        quote = self.gateway.quote_cart([line], "USD")
+
+        self.assertEqual(quote.total_mxn, Decimal("400.00"))
+        self.assertEqual(quote.total_usd, Decimal("21.93"))
+        self.assertEqual(quote.lines[0].line_total_usd, Decimal("21.93"))
+
+    def test_the_page_shows_the_dollars_of_the_charge(self):
+        from ventas.checkout_total import usd_total
+
+        self.add(amount="2")
+
+        response = self.page(currency="USD")
+
+        quote = response.context["quote"]
+        self.assertEqual(quote.total_mxn, Decimal("400.00"))
+        self.assertEqual(quote.total_usd, Decimal("21.93"))
+        self.assertEqual(quote.total_usd, usd_total(quote.total_mxn, Decimal("18.2378")))
+        self.assertContains(response, "US$21.93 USD")
+        self.assertNotContains(response, "US$21.94 USD")
+
+    def test_pesos_keep_no_dollars(self):
+        self.add(amount="2")
+
+        quote = self.page().context["quote"]
+
+        self.assertEqual(quote.total_mxn, Decimal("400.00"))
+
+
+class SheetCurrencyCarriesToTheCartTests(StoreTestCase):
+    """The sheet asks in the currency the customer picks (configurador.ts). A money line is read
+    in the cart's currency, so the cart opens in the currency the line was added in: 10 dollars
+    never become 10 pesos."""
+
+    def setUp(self):
+        super().setUp()
+        ids = {key: self.store[key].pk for key in ("bistec", "molida", "camiseta")}
+        self.gateway = FakeGateway.from_cases(ids, fx_age_days=0)
+        patcher = mock.patch("ventas.services.get_gateway", return_value=self.gateway)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_line_added_in_dollars_opens_the_cart_in_dollars(self):
+        self.add(mode="money", amount="10", currency="USD")
+
+        response = self.page()
+
+        self.assertEqual(response.context["currency"], "USD")
+        self.assertEqual(self.gateway.quotes[-1][1], "USD")
+
+    def test_the_cart_choice_wins_and_is_remembered(self):
+        self.add(mode="money", amount="10", currency="USD")
+
+        self.assertEqual(self.page(currency="MXN").context["currency"], "MXN")
+        self.assertEqual(self.page().context["currency"], "MXN")
+
+    def test_without_a_choice_the_cart_is_in_pesos(self):
+        self.add()
+
+        self.assertEqual(self.page().context["currency"], "MXN")
+
+    def test_an_unknown_currency_is_ignored(self):
+        self.add(currency="EUR")
+
+        self.assertEqual(self.page().context["currency"], "MXN")
+
+    def test_the_sheet_starts_in_the_remembered_currency(self):
+        self.add(mode="money", amount="10", currency="USD")
+
+        html = self.client.get(reverse("ventas:producto", args=[self.store["bistec"].pk]))
+
+        self.assertRegex(html.content.decode(), r'value="USD"[^>]*checked')

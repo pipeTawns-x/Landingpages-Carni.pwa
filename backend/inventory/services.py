@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from django.db import IntegrityError, transaction
 
-from inventory import storage
+from inventory import stock
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import CutSpec, Favorite, OrderItem, Product, StoreCutSpec
 
@@ -121,20 +121,37 @@ def delete_or_deactivate(product: Product) -> DeleteOutcome:
     return DeleteOutcome(deactivated=False, favorites_removed=references.favorites)
 
 
-def save_product(product_form: ProductForm, spec_form: CutSpecForm) -> Product:
-    """Save a validated product form and, when it applies, its cut spec and its photo.
+FORM_STOCK_REASON = "Edición del producto en el panel"
+
+
+def save_product(
+    product_form: ProductForm, spec_form: CutSpecForm, staff_ref: str | None = None
+) -> Product:
+    """Save a validated product form and, when it applies, its cut spec.
 
     The spec table stays clean: a spec is stored only if it already exists or
     if staff filled in at least one of its fields. A zero counts as filled in.
+    The photo is not handled here: the browser uploads it and the form only keeps its address.
 
-    A photo is uploaded after the product row exists (its id is part of the object path) and its
-    public URL replaces `image_url`. Everything runs in one transaction: if Storage fails the
-    `storage.StorageError` propagates and no product, spec or URL is left behind. Without a photo
-    the stored image is untouched.
+    The stock is never written by the form itself. What the admin typed is applied as the
+    difference from the stock the form showed (`stock_seen`), through `inventory.stock`, which
+    locks the row and writes the `stock_movements` row. A sale made while the form was open is
+    kept; a removal larger than what is left raises `InventoryError` and nothing is saved.
     """
-    photo = product_form.cleaned_data.get("photo")
     with transaction.atomic():
-        product = product_form.save()
+        product = product_form.save(commit=False)
+        wanted = Decimal(product.stock)
+        if product.pk is None:
+            seen = Decimal("0")
+            product.stock = seen
+            product.save()
+        else:
+            locked = Product.objects.select_for_update().filter(pk=product.pk)
+            current = locked.values_list("stock", flat=True).get()
+            seen = product_form.cleaned_data.get("stock_seen")
+            seen = Decimal(current) if seen is None else seen
+            product.stock = current
+            product.save(update_fields=_FIELDS_BUT_STOCK)
         spec = spec_form.save(commit=False)
 
         if spec.pk or spec_form.has_spec_data():
@@ -142,11 +159,25 @@ def save_product(product_form: ProductForm, spec_form: CutSpecForm) -> Product:
             spec.save()
         sync_store_spec(product, by_piece=spec_form.cleaned_data.get("sells_by_piece", False))
 
-        if photo:
-            product.image_url = storage.upload_product_image(photo, product.pk)
-            product.save(update_fields=["image_url"])
+        delta = (wanted - seen).quantize(stock.MILLI)
+        if delta:
+            outcome = stock.change_stock(
+                product.pk,
+                "add" if delta > 0 else "remove",
+                format(abs(delta), "f"),
+                FORM_STOCK_REASON,
+                staff_ref or "panel",
+            )
+            product.stock = outcome.stocks[product.pk]
 
     return product
+
+
+_FIELDS_BUT_STOCK = [
+    field.name
+    for field in Product._meta.concrete_fields
+    if not field.primary_key and field.name != "stock"
+]
 
 
 def _weight_or_none(value):

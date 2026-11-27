@@ -90,3 +90,35 @@ Fixtures for the Django tests come from `preview_seed` (deterministic keys), nev
 - 866.7 g is shown with one decimal, but stock is kept to the gram (0.867 kg).
 - `cut_source` is a new function next to `cut_lot`, because `cut_lot` cuts piece lots
   (`purchase_lots.pieces_left`) and a kg source has no pieces.
+
+## 6. Stock per product (T14, S19.7, A8): migration `20261126000001_inventario_por_producto.sql`
+
+Written, not applied. Proven on the throwaway database of `supabase/tests/correr.sh`
+(`supabase/tests/inventario_por_producto.sql`, 53 assertions, and `inventario_por_producto_bloqueo.sh`,
+3 two-session checks). No new table: `products.stock` stays the on-hand number and `stock_movements`
+the ledger. Both functions are `SECURITY DEFINER`, `search_path = ''`, EXECUTE only for `django`.
+
+| Function | Returns | Rules (same as `backend/inventory/stock.py`) |
+|---|---|---|
+| `change_product_stock(p_product_id integer, p_mode text, p_qty numeric, p_reason text, p_staff_ref text)` | `numeric`, the new stock | `p_mode` in `set`, `add`, `remove`; `set` accepts 0, `add`/`remove` need > 0; up to 1 000 000; whole pieces for `stock_unit = 'piece'`; a `set` equal to the stock writes no row; otherwise one `adjustment` row with `note = reason`; the product becomes `track_stock = true`. |
+| `transfer_product_stock(p_from_id integer, p_to_id integer, p_qty numeric, p_to_qty numeric, p_reason text, p_staff_ref text)` | `jsonb` `{from_product_id, from_stock, to_product_id, to_stock}` (stocks as text) | Locks both rows `ORDER BY id FOR UPDATE` before reading. Same unit: `p_to_qty` NULL or equal to `p_qty`. Different unit: `p_to_qty` required (`unit_mismatch`). Two paired `transfer` rows, each with `via_product_id` = the other product. |
+
+Error codes (prefix before `:`): `invalid_amount`, `reason_required` (1-200 characters),
+`invalid_staff_ref` (1-100), `product_not_found`, `insufficient_stock`, `same_product`, `unit_mismatch`.
+
+Ledger: reason `transfer` added; CHECK `stock_movements_transfer_check` requires `via_product_id`
+(different from `product_id`), a non-blank `note` and `staff_ref` on every transfer row.
+`panel_source_reconciliation` counts neither `cut` nor `transfer` as unexplained drop of a source.
+
+### 6.1 Las vistas del panel (implementadas, ronda 1)
+
+Código: `backend/panel/views_stock.py`, rutas en `backend/panel/urls.py`; reglas en `backend/inventory/stock.py` (`change_stock`, `transfer_stock`: en PostgreSQL llaman a `change_product_stock` / `transfer_product_stock`; en SQLite aplican el mismo plan con el ORM, filas bloqueadas por id ascendente). Pruebas: `backend/panel/test_stock_views.py`. Todas exigen administrador del panel; quién lo hizo sale de la sesión, nunca del formulario.
+
+| Ruta | Método | Entrada | Respuesta |
+|---|---|---|---|
+| `/panel/inventario/stock/` | GET | — | `{"products": [{"id", "name", "unit": "kg"\|"piece", "stock": "60.000"}]}` |
+| `/panel/inventario/stock/ajustar/` | POST (CSRF) | `product_id`, `mode` (`set`, `add`, `remove`), `qty`, `reason` | `{"product_id", "stock"}` |
+| `/panel/inventario/stock/traspasar/` | POST (CSRF) | `from_id`, `to_id`, `qty`, `to_qty` (solo entre unidades distintas), `reason` | `{"from": {"product_id", "stock"}, "to": {...}}` |
+| `/panel/inventario/stock/movimientos/` | GET | `product_id` y `limit` opcionales (máx. 200) | `{"movements": [{"id", "product_id", "product_name", "delta", "reason", "note", "staff_ref", "via_product_id", "created_at"}]}` más nuevo primero |
+
+Rechazo: 400 `{"code", "error"}` con `invalid_amount`, `reason_required`, `insufficient_stock`, `unit_mismatch`, `same_product`; producto inexistente → 404; GET a una escritura → 405; sin CSRF → 403.

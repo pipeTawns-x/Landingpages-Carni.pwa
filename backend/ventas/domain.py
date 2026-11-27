@@ -70,6 +70,18 @@ ERROR_MESSAGES = {
     "below_minimum_quantity": "La cantidad está por debajo del mínimo de este producto.",
     "note_too_long": "La nota es demasiado larga (el máximo es 500 caracteres).",
     "reason_required": "Escribe por qué cambia el stock (máximo 200 caracteres).",
+    "out_of_range": "No hacemos envíos a esa zona: elige otra zona o recoge en tienda.",
+    "above_maximum_order": "El pedido pasa del máximo que se puede pagar en línea.",
+    "line_too_heavy": "Una línea de piezas pasa del peso máximo por línea.",
+    "order_not_pending": "Ese pedido ya no está pendiente de pago.",
+    "amount_mismatch": "El monto del cobro no coincide con el total del pedido.",
+    "invalid_expiry": "El plazo para pagar no es válido.",
+    "payment_not_found": "No encontramos el cobro de ese pedido.",
+    "session_already_set": "Ese cobro ya tiene una sesión de pago.",
+    "invalid_provider": "El proveedor de pago no es válido.",
+    "unit_mismatch": "Los productos se cuentan en unidades distintas: escribe cuánto llega.",
+    "same_product": "Un traspaso necesita dos productos distintos.",
+    "invalid_customer": "No encontramos tu cuenta: vuelve a iniciar sesión.",
 }
 WARNING_MESSAGES = {
     "low_stock": "Poco stock: puede que no alcance.",

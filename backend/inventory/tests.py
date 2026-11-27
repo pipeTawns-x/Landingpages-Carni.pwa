@@ -26,9 +26,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, connection
-from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import strip_tags
@@ -48,10 +47,9 @@ from inventory.models import (
     price_per_lb_for,
     store_image_url,
 )
-from inventory.storage import FakeStorage
-from inventory.test_storage import png_bytes
 from panel.test_frame import anchors, current_links
 from panel.tests import hand_off, insert_profile, sign_in_as_panel_admin
+from ventas.models import StockMovement
 
 # What every title of the panel ends with.
 PANEL_TITLE = "Panel · Carnicería El Señor de La Misericordia"
@@ -2851,9 +2849,11 @@ class FractionalStockTests(TestCase):
         self.assertRegex(html, r'name="stock"[^>]*step="0\.001"|step="0\.001"[^>]*name="stock"')
 
 
-@override_settings(SUPABASE_SERVICE_ROLE_KEY="server-key")
-class ProductPhotoUploadTests(TestCase):
-    """The product form takes a photo, sends it to Storage and keeps its public URL."""
+PHOTO_PREFIX = "http://supabase.test/storage/v1/object/public/product-images/"
+
+
+class ProductPhotoTests(TestCase):
+    """The browser uploads the photo; the product form only accepts its address and keeps it."""
 
     fixtures = ["categories.json"]
 
@@ -2871,13 +2871,9 @@ class ProductPhotoUploadTests(TestCase):
         self.update_url = reverse("inventory:update", args=[self.product.pk])
         self.create_url = reverse("inventory:create")
         sign_in_as_panel_admin(self.client)
-        self.fake = FakeStorage()
-        patcher = mock.patch("inventory.storage.get_gateway", return_value=self.fake)
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
-    def post_data(self, photo=None, **overrides):
-        data = {
+    def post_data(self, **overrides):
+        return {
             "name": self.product.name,
             "category": self.product.category_id,
             "price_per_kg": "549.00",
@@ -2887,141 +2883,239 @@ class ProductPhotoUploadTests(TestCase):
             "image_url": "/img/products/old.webp",
             **overrides,
         }
-        if photo is not None:
-            data["photo"] = photo
-        return data
-
-    def upload(self, content=None, name="corte.png", content_type="image/png"):
-        return SimpleUploadedFile(
-            name, png_bytes() if content is None else content, content_type=content_type
-        )
 
     def stored(self):
         return Product.objects.get(pk=self.product.pk)
 
-    def test_the_form_is_multipart_and_shows_the_current_image(self):
-        response = self.client.get(self.update_url)
+    def bucket_url(self, product_id=None, name="3f2a9c1e.webp"):
+        return f"{PHOTO_PREFIX}{product_id or self.product.pk}/{name}"
 
-        self.assertContains(response, 'enctype="multipart/form-data"')
-        self.assertContains(response, 'name="photo"')
-        self.assertContains(response, "Foto del producto")
-        self.assertContains(response, "/img/products/old.webp")
+    def test_the_edit_page_carries_what_the_browser_needs_to_upload(self):
+        html = self.client.get(self.update_url).content.decode()
+        root = re.search(r"<div[^>]*id=\"foto-producto\"[^>]*>", html)
 
-    def test_a_valid_photo_is_uploaded_and_its_url_becomes_the_image(self):
-        response = self.client.post(self.update_url, self.post_data(self.upload()))
+        self.assertIsNotNone(root, html)
+        tag = unescape(root.group(0))
+        self.assertIn('data-supabase-url="http://supabase.test"', tag)
+        self.assertIn('data-supabase-key="sb_publishable_only_for_tests"', tag)
+        self.assertIn(f'data-producto="{self.product.pk}"', tag)
+        self.assertIn('data-bucket="product-images"', tag)
+        self.assertIn('data-supabase-js="/static/tienda/vendor/supabase-js', tag)
+        self.assertIn('src="/static/panel/foto.js', html)
+        self.assertIn('accept="image/jpeg,image/png,image/webp,image/avif"', html)
+        self.assertIn("/img/products/old.webp", html)
+
+    def test_the_form_no_longer_sends_a_file_to_django(self):
+        html = self.client.get(self.update_url).content.decode()
+
+        self.assertNotIn('enctype="multipart/form-data"', html)
+        self.assertNotIn('name="photo"', html)
+        self.assertNotIn("photo", ProductForm().fields)
+
+    def test_a_new_product_is_told_to_save_before_adding_a_photo(self):
+        html = self.client.get(self.create_url).content.decode()
+
+        self.assertNotIn('id="foto-producto"', html)
+        self.assertIn("Guarda el producto para poder subir su foto", html)
+
+    def test_the_address_of_an_uploaded_photo_of_this_product_is_saved(self):
+        url = self.bucket_url()
+        response = self.client.post(self.update_url, self.post_data(image_url=url))
 
         self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
-        self.assertEqual(len(self.fake.uploads), 1)
-        image, product_id, url = self.fake.uploads[0]
-        self.assertEqual((image.content_type, product_id), ("image/png", self.product.pk))
         self.assertEqual(self.stored().image_url, url)
 
-    def test_a_photo_on_a_new_product_is_uploaded_under_the_new_id(self):
-        data = self.post_data(self.upload(), name="Ribeye", image_url="")
-        self.client.post(self.create_url, data)
-
-        created = Product.objects.get(name="Ribeye")
-        self.assertEqual(self.fake.uploads[0][1], created.pk)
-        self.assertEqual(created.image_url, self.fake.uploads[0][2])
-
-    def test_without_a_file_the_old_image_stays_and_nothing_is_uploaded(self):
-        self.client.post(self.update_url, self.post_data(name="New York 2"))
-
-        self.assertEqual(self.fake.uploads, [])
-        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
-        self.assertEqual(self.stored().name, "New York 2")
-
-    def assertRejected(self, response, text):
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, text)
-        self.assertEqual(self.fake.uploads, [])
-        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
-
-    def test_an_oversized_file_is_refused(self):
-        big = self.upload(png_bytes() + b"\x00" * (5 * 1024 * 1024))
-        self.assertRejected(self.client.post(self.update_url, self.post_data(big)), "5 MB")
-
-    def test_a_script_named_like_an_image_is_refused(self):
-        fake_image = self.upload(b"<?php system($_GET[1]); ?>", name="corte.png")
-        self.assertRejected(
-            self.client.post(self.update_url, self.post_data(fake_image)), "JPG, PNG o WebP"
-        )
-
-    def test_a_real_image_with_a_wrong_extension_is_accepted_by_its_bytes(self):
+    def test_a_path_of_the_store_is_still_accepted(self):
         response = self.client.post(
-            self.update_url,
-            self.post_data(self.upload(name="corte.exe", content_type="text/plain")),
+            self.update_url, self.post_data(image_url="img/products/nuevo.webp")
         )
 
         self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
-        self.assertTrue(self.fake.uploads[0][2].endswith(".png"))
+        self.assertEqual(self.stored().image_url, "/img/products/nuevo.webp")
 
-    @override_settings(SUPABASE_SERVICE_ROLE_KEY="")
-    def test_a_missing_server_key_refuses_the_photo_but_not_the_rest_of_the_form(self):
-        self.assertRejected(
-            self.client.post(self.update_url, self.post_data(self.upload())),
-            "SUPABASE_SERVICE_ROLE_KEY",
-        )
-        # Without a photo the same form still saves.
-        self.client.post(self.update_url, self.post_data(name="Sin foto"))
-        self.assertEqual(self.stored().name, "Sin foto")
+    def test_an_empty_address_clears_the_photo(self):
+        self.client.post(self.update_url, self.post_data(image_url=""))
 
-    def test_a_storage_error_saves_nothing_and_says_so(self):
-        self.fake.fail = True
-        response = self.client.post(
-            self.update_url, self.post_data(self.upload(), name="Cambio perdido")
-        )
+        self.assertEqual(self.stored().image_url, "")
 
+    def assertRefused(self, response, text):
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No se pudo subir la foto")
-        self.assertEqual(self.stored().name, "New York")
+        self.assertContains(response, text)
         self.assertEqual(self.stored().image_url, "/img/products/old.webp")
 
-    def test_a_storage_error_on_create_leaves_no_product_behind(self):
-        self.fake.fail = True
-        self.client.post(self.create_url, self.post_data(self.upload(), name="Fantasma"))
-
-        self.assertFalse(Product.objects.filter(name="Fantasma").exists())
-
-    def test_a_photo_sent_with_a_price_change_is_not_dropped_silently(self):
-        response = self.client.post(
-            self.update_url, self.post_data(self.upload(), price_per_kg="600.00")
+    def test_the_photo_of_another_product_is_refused(self):
+        url = self.bucket_url(product_id=self.product.pk + 1)
+        self.assertRefused(
+            self.client.post(self.update_url, self.post_data(image_url=url)),
+            "no es de este producto",
         )
 
-        self.assertTemplateUsed(response, "inventory/product_form.html")
-        self.assertContains(response, "cambio de precio")
-        self.assertEqual(self.fake.uploads, [])
-        self.assertEqual(self.stored().price_per_kg, Decimal("549.00"))
+    def test_addresses_outside_the_store_and_the_bucket_are_refused(self):
+        for url in (
+            "https://evil.example/a.webp",
+            "javascript:alert(1)",
+            "//evil.example/a.webp",
+            "/img/../../etc/passwd",
+            f"{PHOTO_PREFIX}{self.product.pk}/a.gif",
+        ):
+            with self.subTest(url=url):
+                self.assertRefused(
+                    self.client.post(self.update_url, self.post_data(image_url=url)),
+                    "no es de este producto",
+                )
 
-    def test_a_price_change_without_a_photo_still_goes_through_confirmation(self):
-        response = self.client.post(self.update_url, self.post_data(price_per_kg="600.00"))
+    def test_a_new_product_cannot_take_a_bucket_address(self):
+        data = self.post_data(name="Ribeye", image_url=self.bucket_url(product_id=999))
+        response = self.client.post(self.create_url, data)
 
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Product.objects.filter(name="Ribeye").exists())
+
+    def test_an_old_address_left_untouched_is_not_checked_again(self):
+        Product.objects.filter(pk=self.product.pk).update(image_url="https://cdn.example/a.png")
+        response = self.client.post(
+            self.update_url, self.post_data(image_url="https://cdn.example/a.png", name="Otro")
+        )
+
+        self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
+        self.assertEqual(self.stored().name, "Otro")
+
+    def test_a_new_photo_travels_through_the_price_confirmation(self):
+        url = self.bucket_url()
+        response = self.client.post(
+            self.update_url, self.post_data(image_url=url, price_per_kg="600.00")
+        )
         self.assertTemplateUsed(response, "inventory/product_confirm_price_change.html")
+        self.assertContains(response, url)
 
-    def test_an_anonymous_visitor_cannot_upload(self):
-        anonymous = Client()
-        for url in (self.update_url, self.create_url):
-            response = anonymous.post(url, self.post_data(self.upload()))
-            self.assertRedirects(response, reverse("panel:acceso"), fetch_redirect_response=False)
-        self.assertEqual(self.fake.uploads, [])
+        self.client.post(
+            self.update_url, self.post_data(image_url=url, price_per_kg="600.00", confirm="1")
+        )
+        self.assertEqual(self.stored().image_url, url)
+        self.assertEqual(self.stored().price_per_kg, Decimal("600.00"))
 
-    def test_a_customer_cannot_upload(self):
-        customer = Client()
+    def test_an_anonymous_visitor_or_a_customer_cannot_change_the_photo(self):
         insert_profile(uuid.uuid4(), "customer")
-        response = customer.post(self.update_url, self.post_data(self.upload()))
-
-        self.assertRedirects(response, reverse("panel:acceso"), fetch_redirect_response=False)
-        self.assertEqual(self.fake.uploads, [])
+        for client in (Client(), Client()):
+            response = client.post(self.update_url, self.post_data(image_url=self.bucket_url()))
+            self.assertRedirects(response, reverse("panel:acceso"), fetch_redirect_response=False)
+        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
 
     def test_a_post_without_the_csrf_token_is_refused(self):
         strict = Client(enforce_csrf_checks=True)
         sign_in_as_panel_admin(strict)
-        response = strict.post(self.update_url, self.post_data(self.upload()))
+        response = strict.post(self.update_url, self.post_data(image_url=self.bucket_url()))
 
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.fake.uploads, [])
+        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
 
-    def test_the_server_key_is_never_rendered(self):
-        response = self.client.get(self.update_url)
+    def test_no_server_secret_reaches_the_page(self):
+        html = self.client.get(self.update_url).content.decode()
 
-        self.assertNotContains(response, "server-key")
+        self.assertNotIn(settings.SECRET_KEY, html)
+        self.assertNotIn(settings.SUPABASE_JWT_SECRET, html)
+        self.assertNotIn("service_role", html.lower())
+
+
+class ProductFormStockLedgerTests(TestCase):
+    """Chato, 2026-11-27: the general form saved `products.stock` without a ledger row and could
+    overwrite a sale made after the form was opened. Every stock change of the form now goes
+    through `inventory.stock` (row lock plus a `stock_movements` row), and what the admin typed is
+    applied as the difference from the stock the form showed."""
+
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            category=Category.objects.first(),
+            name="Picaña",
+            price_per_kg=Decimal("420.00"),
+            stock=Decimal("12"),
+        )
+
+    def setUp(self):
+        self.url = reverse("inventory:update", args=[self.product.pk])
+        sign_in_as_panel_admin(self.client)
+
+    def post_data(self, **overrides):
+        return {
+            "name": self.product.name,
+            "category": self.product.category_id,
+            "price_per_kg": "420.00",
+            "min_quantity_kg": "0",
+            "stock": "12",
+            "stock_seen": "12",
+            "is_active": "on",
+            **overrides,
+        }
+
+    def stock(self):
+        return Product.objects.get(pk=self.product.pk).stock
+
+    def movements(self):
+        return list(
+            StockMovement.objects.filter(product_id=self.product.pk).values_list("delta", "reason")
+        )
+
+    def test_the_form_carries_the_stock_it_showed(self):
+        html = self.client.get(self.url).content.decode()
+
+        self.assertRegex(html, r'name="stock_seen"[^>]*value="12"|value="12"[^>]*name="stock_seen"')
+
+    def test_a_stock_change_writes_its_ledger_row(self):
+        response = self.client.post(self.url, self.post_data(stock="15"))
+
+        self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
+        self.assertEqual(self.stock(), Decimal("15"))
+        self.assertEqual(self.movements(), [(Decimal("3.000"), "adjustment")])
+
+    def test_saving_other_fields_writes_no_ledger_row(self):
+        self.client.post(self.url, self.post_data(name="Picaña premium"))
+
+        self.assertEqual(self.stock(), Decimal("12"))
+        self.assertEqual(self.movements(), [])
+
+    def test_a_sale_made_while_the_form_was_open_is_not_overwritten(self):
+        # The race: the form opened with 12; a sale takes 2 before the admin saves 15.
+        Product.objects.filter(pk=self.product.pk).update(stock=Decimal("10"))
+
+        self.client.post(self.url, self.post_data(stock="15", stock_seen="12"))
+
+        self.assertEqual(self.stock(), Decimal("13"))
+        self.assertEqual(self.movements(), [(Decimal("3.000"), "adjustment")])
+
+    def test_an_untouched_stock_keeps_a_sale_made_while_the_form_was_open(self):
+        Product.objects.filter(pk=self.product.pk).update(stock=Decimal("10"))
+
+        self.client.post(self.url, self.post_data(name="Picaña premium", stock_seen="12"))
+
+        self.assertEqual(self.stock(), Decimal("10"))
+        self.assertEqual(Product.objects.get(pk=self.product.pk).name, "Picaña premium")
+
+    def test_a_removal_larger_than_what_is_left_is_refused_and_saves_nothing(self):
+        Product.objects.filter(pk=self.product.pk).update(stock=Decimal("1"))
+
+        response = self.client.post(
+            self.url, self.post_data(stock="2", stock_seen="12", name="No se guarda")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "existencia cambió")
+        self.assertEqual(self.stock(), Decimal("1"))
+        self.assertEqual(Product.objects.get(pk=self.product.pk).name, "Picaña")
+        self.assertEqual(self.movements(), [])
+
+    def test_a_new_product_records_its_opening_stock(self):
+        data = self.post_data(name="Vacío", stock="4.5")
+        data.pop("stock_seen")
+        self.client.post(reverse("inventory:create"), data)
+
+        created = Product.objects.get(name="Vacío")
+        self.assertEqual(created.stock, Decimal("4.5"))
+        self.assertEqual(
+            list(
+                StockMovement.objects.filter(product_id=created.pk).values_list("delta", flat=True)
+            ),
+            [Decimal("4.500")],
+        )

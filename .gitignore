@@ -90,3 +90,7 @@ docs/brain/videos/transcripts/*.txt
 docs/brain/videos/transcripts/subs/
 # Local AI runtime state
 .atl/
+
+# Clones of the in-memory test database that `manage.py test --parallel` writes on macOS
+# (spawn); config/test_runner.py removes them, a run cut short can leave them.
+backend/default_*.sqlite3

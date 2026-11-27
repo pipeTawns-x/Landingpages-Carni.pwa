@@ -43,6 +43,11 @@ def _is_usable(zone) -> bool:
     )
 
 
+def is_usable(zone) -> bool:
+    """Whether a zone can be offered: active, with finite numbers (see `_is_usable`)."""
+    return _is_usable(zone)
+
+
 def zone_for_distance(zones: Iterable, km: Decimal | int):
     """The active zone that covers the distance, or None when it is beyond the last one."""
     distance = _distance(km)

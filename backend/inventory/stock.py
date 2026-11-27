@@ -24,6 +24,8 @@ import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from django.db import connection, transaction
+
 from inventory.pricing import MILLI
 from inventory.sources import InventoryError
 
@@ -228,3 +230,105 @@ def plan_transfer(
         LedgerEntry(target.product_id, arriving, "transfer", note, who, source.product_id),
     )
     return Plan(changes, entries)
+
+
+# The doors ------------------------------------------------------------------------------------
+#
+# `change_stock` and `transfer_stock` are what the panel calls. On PostgreSQL they call the
+# SECURITY DEFINER functions through `ventas.services` (the `django` role cannot write the ledger);
+# elsewhere (SQLite: the tests and the local preview) they apply the plan over the ORM. Both lock
+# the products by ascending id and change the stock and the ledger in one transaction.
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """The stock each touched product ends up with, by product id."""
+
+    stocks: dict[int, Decimal]
+
+
+def holding_of(product) -> Holding:
+    return Holding(product.pk, product.name, product.stock_unit, Decimal(product.stock))
+
+
+def _locked(ids):
+    from inventory.models import Product
+
+    rows = Product.objects.select_for_update().filter(pk__in=ids).order_by("pk")
+    found = {row.pk: row for row in rows}
+    missing = [pid for pid in ids if pid not in found]
+    if missing:
+        raise InventoryError("product_not_found", str(missing[0]))
+    return found
+
+
+def _apply(plan: Plan) -> Outcome:
+    from inventory.models import Product
+    from ventas.models import StockMovement
+
+    for change in plan.changes:
+        Product.objects.filter(pk=change.product_id).update(stock=change.stock)
+    StockMovement.objects.bulk_create(
+        StockMovement(
+            product_id=entry.product_id,
+            delta=entry.delta,
+            reason=entry.reason,
+            note=entry.note,
+            staff_ref=entry.staff_ref,
+            via_product_id=entry.via_product_id,
+        )
+        for entry in plan.entries
+    )
+    return Outcome({change.product_id: change.stock for change in plan.changes})
+
+
+def _on_postgres() -> bool:
+    return connection.vendor == "postgresql"
+
+
+def change_stock(product_id: int, mode: str, qty: object, reason: object, staff_ref: object):
+    """Set, add or remove the stock of one product; return the `Outcome`."""
+    quantity = parse_quantity(qty)
+    if _on_postgres():
+        from ventas import services
+
+        stock = services.get_gateway().change_product_stock(
+            product_id, mode, quantity, reason, staff_ref
+        )
+        return Outcome({product_id: Decimal(stock).quantize(MILLI)})
+    with transaction.atomic():
+        product = _locked([product_id])[product_id]
+        return _apply(plan_change(holding_of(product), mode, quantity, reason, staff_ref))
+
+
+def transfer_stock(
+    from_id: int, to_id: int, qty: object, to_qty: object, reason: object, staff_ref: object
+):
+    """Move stock from one product to another; return the `Outcome` of both."""
+    quantity = parse_quantity(qty)
+    arriving = None if to_qty in (None, "") else parse_quantity(to_qty)
+    if _on_postgres():
+        from ventas import services
+
+        result = services.get_gateway().transfer_product_stock(
+            from_id, to_id, quantity, arriving, reason, staff_ref
+        )
+        return Outcome(
+            {
+                int(result["from_product_id"]): Decimal(result["from_stock"]).quantize(MILLI),
+                int(result["to_product_id"]): Decimal(result["to_stock"]).quantize(MILLI),
+            }
+        )
+    if from_id == to_id:
+        raise InventoryError("same_product", "a transfer needs two different products")
+    with transaction.atomic():
+        rows = _locked(sorted({from_id, to_id}))
+        plan = plan_transfer(
+            holding_of(rows[from_id]),
+            holding_of(rows[to_id]),
+            quantity,
+            arriving,
+            reason,
+            staff_ref,
+        )
+        return _apply(plan)

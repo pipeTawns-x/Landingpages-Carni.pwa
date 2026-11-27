@@ -204,3 +204,47 @@ class MerchandiseTests(SimpleTestCase):
 
         self.assertEqual(closed.total, Decimal("500.00"))
         self.assertEqual(sources.deduction_kg(closed), Decimal("0.000"))
+
+
+class FixedPieceGuardTests(SimpleTestCase):
+    """F-46: the fixed-price route checked neither `sale_modes` nor the stock in pieces."""
+
+    def test_a_product_not_sold_by_piece_refuses_the_fixed_piece_route(self):
+        no_pieces = product(price_unit="piece", sale_modes=["money"], stock_unit="piece")
+
+        with self.assertRaises(PricingError) as caught:
+            pricing.close_price(no_pieces, {"mode": "pieces", "quantity": 1})
+
+        self.assertEqual(caught.exception.code, "sale_mode_not_allowed")
+
+    def test_more_pieces_than_the_shelf_holds_warns_low_stock(self):
+        closed = pricing.close_price(
+            milanesa(), {"mode": "pieces", "quantity": 61}, standard_piece=MILANESA_PIECE
+        )
+
+        self.assertEqual(closed.warnings, ["low_stock"])
+        self.assertEqual(closed.total, Decimal("1220.00"))
+
+    def test_pieces_within_the_shelf_keep_no_warning(self):
+        closed = pricing.close_price(
+            milanesa(), {"mode": "pieces", "quantity": 60}, standard_piece=MILANESA_PIECE
+        )
+
+        self.assertEqual(closed.warnings, [])
+        self.assertEqual(closed.total, Decimal("1200.00"))
+
+
+class PiecePriceInputTests(SimpleTestCase):
+    """`piece_price` refuses a float weight like `close_price` does (GGA): a float carries binary
+    error (0.1 + 0.2) into money."""
+
+    def test_a_float_weight_is_refused(self):
+        for weight in (7.3, True, float("nan")):
+            with self.subTest(weight=weight):
+                with self.assertRaises(PricingError) as caught:
+                    pricing.piece_price(product(), weight)
+                self.assertEqual(caught.exception.code, "invalid_amount")
+
+    def test_a_decimal_or_its_text_keeps_working(self):
+        self.assertEqual(pricing.piece_price(product(), Decimal("7.3")), Decimal("2190.00"))
+        self.assertEqual(pricing.piece_price(product(), "7.3"), Decimal("2190.00"))

@@ -287,6 +287,17 @@ class NextAfterWriteTests(CartContractCase):
                     response, reverse("ventas:carrito"), fetch_redirect_response=False
                 )
 
+    def test_a_relative_next_without_a_slash_goes_to_the_cart_not_a_500(self):
+        # F-21: `productos` has no scheme and no host, and `redirect()` would try to reverse it.
+        for name in ("tienda_quitar", "tienda_actualizar"):
+            for target in ("productos", "x.y", "//evil.example/"):
+                with self.subTest(name=name, target=target):
+                    self.add()
+                    response = self.post(name, next=target)
+                    self.assertRedirects(
+                        response, reverse("ventas:carrito"), fetch_redirect_response=False
+                    )
+
     def test_a_line_that_is_not_there_also_goes_back_to_the_page_named_in_next(self):
         for name in ("tienda_quitar", "tienda_actualizar"):
             with self.subTest(name=name):

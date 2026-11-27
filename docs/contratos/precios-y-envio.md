@@ -264,3 +264,55 @@ Orden de aplicación: después de `20261119000003`. `claude-db lint-migration.mj
 6. **Sin semilla:** ni los tamaños ni las zonas de la competencia se siembran; los pone el dueño desde el panel.
 7. **Tope de `fee` (F-31), decisión de producto, sin cambio.** La migración rechaza `NaN` pero no pone un máximo al costo de envío: un error de teclado ($1 000 000) pasaría. Si Eduardo quiere un tope, se agrega un CHECK y una validación en `DeliveryZone`; mientras la migración no esté aplicada no cuesta nada.
 8. **Mínimo y máximo del total, tope de peso por línea de piezas y política de `low_stock` (F-32):** valores de Eduardo antes de T9 (ver §4, punto 6).
+
+## 9. El total del carrito en el servidor: `POST /carrito/total/` (implementado, ronda 1)
+
+Código: `backend/ventas/checkout_total.py` (`quote_order`), vista `ventas.views.carrito.total`, rutas en `backend/ventas/checkout_urls.py` (namespace `checkout`; `config/urls.py` la monta con `path("", include("ventas.checkout_urls"))`). Pruebas: `backend/ventas/tests/test_checkout_total.py`. El pago (`POST /pagos/checkout/`) usa la misma función y el mismo cuerpo.
+
+**Petición** (JSON, `X-CSRFToken`, límite de 60 por minuto por cliente antes de leer la base, cuerpo de 32 KB como máximo):
+
+```json
+{
+  "currency": "MXN",
+  "delivery": {"type": "delivery", "zone_id": 3},
+  "items": [
+    {"product_id": 11, "mode": "weight", "weight": "1.5", "unit": "kg"},
+    {"product_id": 11, "mode": "weight", "grams": 850},
+    {"product_id": 11, "mode": "money", "amount": "260.00"},
+    {"product_id": 12, "mode": "pieces", "quantity": 3},
+    {"product_id": 11, "mode": "pieces", "quantity": 2, "size_id": 4}
+  ]
+}
+```
+
+- Sin `items`, se totaliza el carrito de la sesión (`tienda_cart`).
+- Peso: `weight` + `unit` (`g`, `kg` o `lb`; 1 lb = 453.59237 g, mitad hacia arriba al gramo) o `grams`. `unit` en otro modo → `invalid_items`.
+- Dinero: `amount` en la moneda del pedido; en USD se pasa a pesos con `house_rate` antes de cerrar el precio.
+- Pieza: precio fijo por pieza para un producto por pieza (su peso estándar sale de `product_cut_specs`), o `size_id` / `piece_weight_kg` para uno por kilo. Un producto solo por pieza rechaza peso y dinero (`sale_mode_not_allowed`).
+- Cualquier campo que decide el servidor (`total`, `unit_price`, `currency` por línea) → `invalid_items`. Más de 50 líneas → `too_many_lines` sin consultar la base.
+- Envío: `pickup` cuesta 0; `delivery` necesita `zone_id` de una zona activa (si no, `out_of_range`, aun con envío gratis). Con `shop_settings.free_shipping_from_mxn` y subtotal mayor o igual, el envío es 0.
+- USD: `total_usd = total_mxn / house_rate`, al centavo, mitad hacia arriba (lo mismo que guarda `create_order_checkout`). Tasa `stale` o `missing` → `fx_unavailable`.
+
+**Respuesta 200:**
+
+```json
+{
+  "currency": "MXN",
+  "lines": [{"product_id": 11, "name": "Pierna", "mode": "weight", "source": "weight", "size_id": null,
+             "quantity": null, "unit_price": null, "price_per_kg": "300.00", "weight_kg": "1.000",
+             "total": "300.00", "currency": "MXN", "warnings": []}],
+  "subtotal_mxn": "300.00",
+  "delivery": {"type": "delivery", "zone": {"id": 3, "name": "Centro"}, "fee_mxn": "50.00",
+               "free_shipping": false, "free_shipping_from_mxn": null},
+  "total_mxn": "350.00",
+  "total_usd": null,
+  "house_rate": null,
+  "payable": true,
+  "blocking": [],
+  "blocking_messages": []
+}
+```
+
+`blocking` lista lo que se puede cotizar pero no pagar (F-32): `insufficient_stock` (alguna línea con `low_stock`), `below_minimum_order` (mínimo de Stripe sobre el cobro: 10.00 MXN / 0.50 USD; y el mínimo de la tienda por tipo de entrega, `store_settings.min_order_delivery` o `min_order_pickup`, sobre el subtotal de las líneas sin envío, la misma regla que `_create_order`; sin fila, 150 a domicilio y 0 al recoger), `above_maximum_order` (`order_max_mxn`) y `line_too_heavy` (línea de piezas sobre `max_line_weight_kg`). El pago rechaza una cotización con `payable: false` con 409.
+
+**Rechazo 400:** `{"error": "<frase para la persona>", "code": "<código>", "line": <índice o null>}`. 413 cuerpo grande, 429 límite, 403 sin CSRF, 503 base no disponible.

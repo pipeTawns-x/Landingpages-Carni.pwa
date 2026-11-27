@@ -5,6 +5,8 @@ it needs (the project URL and the publishable key, never a service key) and open
 session once an admin has signed in (`panel:sesion`, covered in panel/tests.py).
 """
 
+import base64
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -189,6 +191,39 @@ class AccessPageTests(TestCase):
         self.assertNotIn(settings.SUPABASE_JWT_SECRET, html)
         self.assertNotIn("service_role", html.lower())
         self.assertNotIn("SERVICE_KEY", html.upper())
+
+    def test_a_secret_key_in_the_publishable_slot_is_never_printed(self):
+        # F-35: an operator who pastes a secret key or a legacy service-role JWT in the wrong
+        # variable must get "not configured", never a page that publishes it to everyone. Django
+        # holds no master key to compare with, so the key is judged by its own shape.
+        def legacy_jwt(role):
+            payload = base64.urlsafe_b64encode(json.dumps({"role": role}).encode()).rstrip(b"=")
+            return f"eyJhbGciOiJIUzI1NiJ9.{payload.decode()}.signature-only-for-tests"
+
+        for key in (
+            "sb_secret_only_for_tests",
+            legacy_jwt("service_role"),
+            legacy_jwt("supabase_admin"),
+        ):
+            with (
+                self.subTest(key=key),
+                override_settings(SUPABASE_PUBLISHABLE_KEY=key),
+            ):
+                response = self.get()
+
+                self.assertEqual(response.status_code, 503)
+                html = response.content.decode()
+                self.assertNotIn(key, html)
+                self.assertNotIn("data-supabase-key", html)
+
+    def test_a_legacy_anon_jwt_is_still_a_publishable_key(self):
+        payload = base64.urlsafe_b64encode(json.dumps({"role": "anon"}).encode()).rstrip(b"=")
+        key = f"eyJhbGciOiJIUzI1NiJ9.{payload.decode()}.signature-only-for-tests"
+        with override_settings(SUPABASE_PUBLISHABLE_KEY=key):
+            response = self.get()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, key)
 
     def test_without_the_publishable_key_the_page_says_it_is_not_configured(self):
         with override_settings(SUPABASE_PUBLISHABLE_KEY=""):

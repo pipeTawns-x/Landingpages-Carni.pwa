@@ -4,7 +4,8 @@
 -- stack local de Supabase y no en la base de trabajo comercio_v1_test de correr.sh. Se corre contra
 -- el stack local, ya aplicada la migracion:
 --   supabase test db --local           (o: psql ... -f supabase/tests/product_images_bucket.sql)
--- Es pgTAP; todo va en una transaccion que se revierte. NO se ha ejecutado todavia.
+-- Es pgTAP; todo va en una transaccion que se revierte. Supone aplicadas tambien las migraciones
+-- posteriores del bucket (20261127000001_product_images_admin_upload.sql).
 
 BEGIN;
 SELECT plan(10);
@@ -17,8 +18,8 @@ SELECT is(
     'el limite es de 5 MB');
 SELECT is(
     (SELECT allowed_mime_types FROM storage.buckets WHERE id = 'product-images'),
-    ARRAY['image/jpeg', 'image/png', 'image/webp'],
-    'solo jpeg, png y webp');
+    ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+    'solo jpeg, png, webp y avif (avif desde 20261127000001)');
 
 -- Un objeto de prueba, creado como superusuario (sin RLS).
 INSERT INTO storage.objects (bucket_id, name) VALUES ('product-images', '1/prueba.png');

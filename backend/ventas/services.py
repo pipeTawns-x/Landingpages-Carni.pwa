@@ -53,6 +53,15 @@ ERROR_CODES = (
     "below_minimum_quantity",
     "note_too_long",
     "reason_required",
+    "order_not_pending",
+    "amount_mismatch",
+    "invalid_expiry",
+    "payment_not_found",
+    "session_already_set",
+    "invalid_provider",
+    "unit_mismatch",
+    "same_product",
+    "invalid_customer",
 )
 _CODE_PATTERN = re.compile(r"\b(" + "|".join(ERROR_CODES) + r")\b")
 RULE_SQLSTATE = "P0001"
@@ -249,6 +258,107 @@ class PostgresGateway:
             ],
         )
         return result if isinstance(result, uuid.UUID) else uuid.UUID(str(result))
+
+    def create_checkout_order(
+        self,
+        *,
+        lines,
+        shipping_mxn,
+        currency,
+        fx_rate,
+        customer_name,
+        customer_phone,
+        user_id,
+        delivery_type,
+        delivery_address,
+        notes,
+        channel,
+        provider,
+    ):
+        """Transaction 1 of the card payment, in one door (20261126000003).
+
+        Checks the lines Django closed (it never reprices), stores the pending order, reserves its
+        stock until `now() + checkout_minutes` and opens the payment. Returns `order_id`,
+        `public_ref`, `total_mxn`, `total_usd`, `amount_minor`, `currency` and `expires_at`.
+        """
+        result = self._call(
+            "SELECT public.create_order_checkout(%s::jsonb, %s, %s, %s, %s, %s, %s::uuid, %s, "
+            "%s::jsonb, %s, %s, %s)",
+            [
+                json.dumps(list(lines)),
+                shipping_mxn,
+                currency,
+                fx_rate,
+                customer_name,
+                customer_phone,
+                None if user_id is None else str(user_id),
+                delivery_type,
+                json.dumps(delivery_address or {}),
+                _blank_to_none(notes),
+                channel,
+                provider,
+            ],
+        )
+        data = json.loads(result) if isinstance(result, str | bytes) else result
+        return {**data, "order_id": uuid.UUID(str(data["order_id"]))}
+
+    def attach_checkout_session(self, order_id, session_id, expires_at):
+        """Remember the provider's session of the charge (the same session again is a no-op)."""
+        return self._call(
+            "SELECT public.attach_checkout_session(%s::uuid, %s, %s)",
+            [str(order_id), session_id, expires_at],
+        )
+
+    def confirm_order_payment(
+        self, event_id, session_id, order_id, amount_minor, currency, payment_intent
+    ):
+        """The paid webhook in one transaction. Returns duplicate_event, unknown_session,
+        already_processed, mismatch, paid or refund_pending."""
+        return self._call(
+            "SELECT public.confirm_order_payment(%s, %s, %s::uuid, %s, %s, %s)",
+            [
+                event_id,
+                session_id,
+                None if order_id is None else str(order_id),
+                amount_minor,
+                currency,
+                payment_intent,
+            ],
+        )
+
+    def expire_order_payment(self, event_id, session_id):
+        """Cancel the pending order of an expired session. Returns duplicate_event,
+        unknown_session, already_processed or expired."""
+        return self._call("SELECT public.expire_order_payment(%s, %s)", [event_id, session_id])
+
+    def abandon_order_payment(self, order_id):
+        """The provider failed before a session existed: cancel the order and expire the payment.
+        Returns expired, has_session, already_processed or unknown_order (contract §10.1)."""
+        return self._call("SELECT public.abandon_order_payment(%s::uuid)", [str(order_id)])
+
+    def note_payment_attempt(self, order_id):
+        """Touch `updated_at` of an open or refund_pending payment so the sweep tries it after
+        the others next run (20261126000005). Returns noted or not_found."""
+        return self._call("SELECT public.note_payment_attempt(%s::uuid)", [str(order_id)])
+
+    def settle_refund(self, order_id):
+        """refund_pending -> refunded once the provider accepted the refund."""
+        return self._call("SELECT public.settle_refund(%s::uuid)", [str(order_id)])
+
+    def change_product_stock(self, product_id, mode, qty, reason, staff_ref):
+        """Set, add or remove the stock of one product (20261126000001); the new stock."""
+        return self._call(
+            "SELECT public.change_product_stock(%s, %s, %s, %s, %s)",
+            [product_id, mode, qty, reason, staff_ref],
+        )
+
+    def transfer_product_stock(self, from_id, to_id, qty, to_qty, reason, staff_ref):
+        """Move stock between two products (20261126000001); both new stocks, as text."""
+        result = self._call(
+            "SELECT public.transfer_product_stock(%s, %s, %s, %s, %s, %s)",
+            [from_id, to_id, qty, to_qty, reason, staff_ref],
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
 
     def panel_kpis(self):
         """The numbers of the home of the panel (shape D4), money and kilos as text."""

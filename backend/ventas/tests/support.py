@@ -8,7 +8,7 @@ functions read, so a number the double gives is a number the database has to giv
 
 import json
 import uuid
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -21,6 +21,7 @@ from inventory.models import Category, CutSpec, Product
 from panel.tests import sign_in_as_panel_admin
 from ventas.models import PanelOrder
 from ventas.services import GatewayError, Quote, QuoteLine
+from ventas.tests.payment_doors import PaymentDoors, StockDoors
 
 # backend/ventas/tests/support.py -> the root of the repository is three levels up.
 CASES_PATH = Path(__file__).resolve().parents[3] / "supabase" / "tests" / "cotizacion-casos.json"
@@ -65,15 +66,16 @@ def q3(value):
     return value.quantize(MILLI, rounding=ROUND_HALF_UP)
 
 
-def ceil_cents(value):
-    return ((value * 100).to_integral_value(rounding=ROUND_CEILING) / 100).quantize(CENT)
+def usd_cents(value):
+    """Dollars to the cent, half up: `round(x, 2)` of quote_line and quote_cart (20261126000004)."""
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def _digits(value):
     return "".join(ch for ch in value or "" if ch.isdigit())
 
 
-class FakeGateway:
+class FakeGateway(PaymentDoors, StockDoors):
     """The Postgres functions of the store, as the cases file describes them.
 
     `products` maps a product id to the data `public.products` and `product_cut_specs` would
@@ -236,13 +238,13 @@ class FakeGateway:
 
     def _cart_total_usd(self, lines, currency, total_mxn):
         """Datos' formula: the money lines asked in dollars add up exactly, and the rest of the
-        cart gets one single ceiling to the cent (not one per line)."""
+        cart is rounded once, half up to the cent (not one per line; 20261126000004)."""
         if not self.usd_available():
             return None
         in_dollars = [line for line in lines if currency == "USD" and line.sale_mode == "money"]
         exact_usd = sum((line.line_total_usd for line in in_dollars), Decimal("0.00"))
         rest_mxn = total_mxn - sum((line.line_total_mxn for line in in_dollars), Decimal("0.00"))
-        return exact_usd + ceil_cents(rest_mxn / self.house_rate())
+        return exact_usd + usd_cents(rest_mxn / self.house_rate())
 
     def create_order_staff(self, **order):
         self._fail_if_asked("create_order_staff")
@@ -381,7 +383,7 @@ class FakeGateway:
                 total_mxn = q2(kg_exact * unit_price)
 
         if total_usd is None and self.usd_available():
-            total_usd = ceil_cents(total_mxn / self.house_rate())
+            total_usd = usd_cents(total_mxn / self.house_rate())
         quantity_kg = q3(kg_exact)
         return QuoteLine(
             product_id=item["product_id"],

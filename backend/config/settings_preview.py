@@ -85,6 +85,12 @@ ROOT_URLCONF = "config.urls_preview"
 # The barrier is runserver bound to 127.0.0.1 plus this middleware, which answers 404 to any
 # request that does not come from loopback; ALLOWED_HOSTS only checks a header the client writes.
 MIDDLEWARE = ["config.urls_preview.LoopbackOnlyMiddleware", *MIDDLEWARE]  # noqa: F405
+# settings_test drops WhiteNoise, so the preview puts it back to serve public/ (WHITENOISE_ROOT):
+# without it every /img/ asset answers 404 and the screenshots show broken images.
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1,
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+)
 
 # The store is the preview itself, so the CSP names no other origin.
 STORE_ORIGIN = "http://127.0.0.1:8000"

@@ -25,7 +25,7 @@ Las skills `carni-stripe` y `carni-order-flow` describen el stack anterior (Reac
 cliente ──POST JSON /pagos/checkout/──▶ Django (límite, ≤50 líneas, total, topes)
                                           │ transacción 1: pedido pending + reserva + order_payments(open)
                                           ▼
-                                      Stripe: crear sesión (expires_at = ahora + 30 min, idempotente)
+                                      Stripe: crear sesión (expires_at ≥ creación + 30 min, idempotente)
 cliente ◀── {"url": ...} ── Django     │
 cliente ── window.location.assign(url) ─▶ checkout.stripe.com ── paga ──▶ Stripe
 Stripe ──POST /pagos/stripe/webhook/ (cuerpo crudo firmado)──▶ Django
@@ -68,6 +68,8 @@ Stripe ──POST /pagos/stripe/webhook/ (cuerpo crudo firmado)──▶ Django
 ### 2.4 Reserva del stock de la fuente (S15.8, supuesto A2)
 
 **Plazo:** la sesión de Checkout se crea con `expires_at = ahora + 30 minutos`. La regla de Stripe: `expires_at` "can be anywhere from 30 minutes to 24 hours after Checkout Session creation. By default, this value is 24 hours from creation" (https://docs.stripe.com/api/checkout/sessions/create). Se toma el mínimo porque es carne con existencia limitada (el patrón de Stripe "Manage limited inventory", https://docs.stripe.com/payments/checkout/managing-limited-inventory). El valor vive en `shop_settings.checkout_minutes` (30 a 1440; fuera de ese rango se rechaza al escribir).
+
+**Cómo se cuenta (J1 del juicio, 2026-11-26).** Regla de Eduardo: "`expires_at` va entre 30 minutos y 24 horas desde que se crea la sesión. Usa 30 minutos y alinea la reserva de stock con ese mismo plazo." La sesión se crea después de la transacción 1, así que el plazo no se cuenta desde el `now()` de esa transacción: Django lo calcula justo antes de llamar a Stripe (`ventas/payments/checkout.py`, `session_deadline`) como ahora + `checkout_minutes` (nunca menos de 30) + 2 minutos de margen (red y reloj), redondeado **hacia arriba** al segundo, y nunca más de 24 horas desde ese momento. El adaptador manda `expires_at` con `ceil`, nunca truncado. La reserva que hace `create_order_checkout` es provisional: `attach_checkout_session` guarda ese mismo plazo en `order_payments.expires_at` y mueve a él las reservas abiertas del pedido, así la base y Stripe tienen un solo plazo.
 
 **Reserva:** una función nueva `reserve_order_stock(p_order_id, p_expires_at)`, SECURITY DEFINER con `search_path ''`, EXECUTE solo para `django`:
 
@@ -118,6 +120,13 @@ Tres capas, la primera es la principal:
 1. El evento `checkout.session.expired` (§2.6).
 2. Un barrido acotado (por ejemplo 20 pedidos) al inicio de cada `POST /pagos/checkout/`: pedidos `pending` con `order_payments.expires_at + gracia < now()`. Para cada uno pide a Stripe expirar la sesión (`POST /v1/checkout/sessions/{id}/expire`): si la expira o ya estaba expirada → cancela el pedido; si Stripe dice que se completó → no la cancela (el webhook la confirma). También reintenta los `refund_pending`.
 3. El comando `manage.py expire_unpaid_orders`, el mismo barrido sin tope, para un cron. Programarlo en Render es configuración de despliegue: **Decisión de Eduardo**.
+
+Implementación (J2 del juicio, 2026-11-26). Regla de Eduardo: "un barrido en cada pago y el comando `expire_unpaid_orders`. Debe ser idempotente; libera el stock apartado y deja el pedido Cancelado. Si hubo cobro, reembolso con reintento. Nunca queda dinero cobrado sin pedido." Un solo servicio, `ventas/payments/sweep.py`, que llaman la vista (tope de 20 por paso; si falla se registra y el pago sigue) y el comando (sin tope, `--limit` opcional). Usa solo las puertas de la §10, que bloquean y vuelven a revisar el estado, así que correrlo dos veces no cambia nada más:
+
+- Pago `open` con sesión, pedido `pending` y `expires_at + 10 min < now()`: `POST /v1/checkout/sessions/{id}/expire`; si Stripe lo rechaza, se lee la sesión (`GET /v1/checkout/sessions/{id}`). `expired` → `expire_order_payment(NULL, session_id)` (cancela y libera la reserva); `complete` → no se toca (el webhook confirma); sin respuesta → queda para la siguiente vuelta.
+- Pago `open` sin sesión (falló `attach_checkout_session` o `abandon_order_payment`), pedido `pending` y `created_at + checkout_minutes + 10 min < now()`: `abandon_order_payment` lo cancela; no hay sesión que pedirle a Stripe.
+- Pago `refund_pending` con `payment_intent_id`: reembolso con `Idempotency-Key: refund-<payment_intent>`; aceptado, o Stripe responde `charge_already_refunded` → `settle_refund`. Si falla, sigue `refund_pending` y la siguiente vuelta lo reintenta.
+- Si Stripe no responde, esa vuelta deja de llamarlo (nada se reintenta en bucle); los pasos que no lo necesitan siguen. Sin `STRIPE_SECRET_KEY` solo corre el paso sin sesión.
 
 Cancelar un `pending` no repone stock (nunca se descontó): solo libera la reserva. Así el pedido caducado también libera el cupo de la regla de 3 pendientes por teléfono.
 
@@ -284,3 +293,87 @@ T10:
 8. **Llaves:** `STRIPE_SECRET_KEY` (modo prueba), `STRIPE_WEBHOOK_SECRET` y `DELIVERY_CODE_PEPPER` en `backend/.env`. Para el webhook local: `stripe listen --forward-to localhost:<puerto>/pagos/stripe/webhook/` te da su propio `whsec_…`.
 9. **Precio de la web:** se cobra con `close_price` (recomendación §8.3 del contrato de precios); `quote_line` del SQL queda para el panel. Por eso el pedido de Checkout se guarda con una función que recibe las líneas ya cerradas por Django, no con `create_order_web` (que cotiza con `quote_cart` y no conoce los tamaños). La paridad de las dos rutas la sigue fijando `GoldenCaseParityTests`.
 10. **PayPal (T9b):** opcional; mismo total, mismo `order_payments` con `provider = 'paypal'`, webhook verificado con la API de verificación de PayPal. Solo si alcanza.
+
+## 10. Migración escrita: `20261126000002_pagos_y_entrega.sql` (T9 y T10 juntos)
+
+Escrita, NO aplicada. Probada en la base desechable de `supabase/tests/correr.sh`
+(`supabase/tests/pagos_y_entrega.sql`, 79 aserciones). Una sola migración en vez de las dos de la §8.
+No agrega estados de pedido. Tablas de la §5 con RLS, sin políticas para `anon` ni `authenticated`;
+`django` lee todas y edita solo `shop_settings`. Valores por omisión de `shop_settings`: los de la §9
+(50.00 / 20 000.00 MXN, 30 kg, 30 min, 4 h).
+
+Funciones (todas `SECURITY DEFINER`, `search_path ''`, EXECUTE solo `django`). Firma exacta y resultado:
+
+| Función | Devuelve | Notas |
+|---|---|---|
+| `reserve_order_stock(p_order_id uuid, p_expires_at timestamptz)` | `integer` filas | pedido `pending`; expira entre ahora y 24 h (`invalid_expiry`); reemplaza las reservas abiertas del mismo pedido; `insufficient_stock` si no alcanza. |
+| `open_order_payment(p_order_id uuid, p_provider text, p_amount_minor bigint, p_currency text)` | `bigint` id | `p_currency` en minúsculas y igual a la del pedido; el monto debe ser `orders.total` (o `total_usd`) × 100, si no `amount_mismatch`. |
+| `attach_checkout_session(p_order_id uuid, p_session_id text, p_expires_at timestamptz)` | `void` | idempotente con la misma sesión; otra sesión: `session_already_set`. Reemplazada en `20261126000003` (misma firma y permisos): plazo entre ahora y 24 h (`invalid_expiry`), y mueve las reservas abiertas del pedido `pending` a ese plazo (§2.4). |
+| `record_payment_event(p_event_id text, p_type text, p_order_id uuid)` | `boolean` (nuevo) | para los eventos que solo se registran. |
+| `confirm_order_payment(p_event_id text, p_session_id text, p_order_id uuid, p_amount_minor bigint, p_currency text, p_payment_intent text)` | `text`: `duplicate_event`, `unknown_session`, `already_processed`, `mismatch`, `paid`, `refund_pending` | registra el evento, bloquea el pago y el pedido, llama `set_order_status(..., 'confirmed', 'stripe')`. Con `refund_pending`, Django reembolsa después y llama `settle_refund`. También devuelve `refund_pending` cuando el pago llega con el pedido ya cancelado o el pago ya `expired` ("lo mismo si el pago llega cuando el pedido ya caducó"). El código de entrega lo emite Django en la misma transacción con `issue_delivery_code`. |
+| `expire_order_payment(p_event_id text, p_session_id text)` | `text`: `duplicate_event`, `unknown_session`, `already_processed`, `expired` | `p_event_id` NULL para el barrido (§2.7). |
+| `abandon_order_payment(p_order_id uuid)` | `text`: `unknown_order`, `has_session`, `already_processed`, `expired` | §2.5: Stripe falló o no respondió y el pago quedó `open` sin sesión; cancela el pedido (libera la reserva) y deja el pago `expired`. Con sesión, usar `expire_order_payment`. |
+| `settle_refund(p_order_id uuid)` | `text`: `refunded`, `not_pending` | |
+| `note_payment_attempt(p_order_id uuid)` (`20261126000005`) | `text`: `noted`, `not_found` | Solo sube `updated_at` de un pago `open` o `refund_pending`, para que el barrido (§2.7, `ORDER BY updated_at, id`, índice `idx_order_payments_sweep`) deje atrás la fila que falló. No cambia estados; se puede repetir. |
+| `issue_delivery_code(p_order_id uuid, p_code_hmac bytea, p_nonce bytea, p_expires_at timestamptz)` | `void` | HMAC de 32 bytes y nonce de 16; pedido `confirmed`, `preparing` o `ready` (si no, `order_not_payable`). Reemitir reinicia intentos, bloqueo y uso. El pepper nunca llega a la base. |
+| `redeem_delivery_code(p_order_id uuid, p_code_hmac bytea, p_actor text, p_channel text)` | `jsonb` `{"result": ...}` y `attempts_left` si `wrong` | orden: `not_found`, `used`, `locked`, `expired`, `not_ready`, `wrong`, `ok`; `p_channel` en `counter` o `whatsapp`. Un fallo se guarda; al quinto, `locked`. `ok` pasa el pedido a `delivered`. |
+
+**Cambio al contrato §6.2:** la comparación del HMAC se hace dentro de `redeem_delivery_code`, no con
+`hmac.compare_digest` en Django: Django busca el pedido por `public_ref`, calcula
+`HMAC(pepper, "verify|" + order_id + "|" + código)` y lo pasa. Comparar dos salidas de HMAC sin conocer
+el pepper no da nada aprovechable por tiempo, y así `django` no necesita permiso de escritura sobre la tabla.
+
+`set_order_status`: `pending → confirmed` toma el reparto de `_order_stock_needs` (stock menos reservas
+activas de otros pedidos, gracia de 10 min) y consume las reservas propias; cualquier `cancelled` libera
+las abiertas. Mismos estados, errores y orden de bloqueo.
+
+### 10.1 Pedido de Checkout: `20261126000003_pedido_de_checkout.sql`
+
+Escrita, NO aplicada (`supabase/tests/pedido_de_checkout.sql`, 48 aserciones). Es la "transacción 1" de la §2.5
+en una sola llamada: crea el pedido `pending` (`payment_method = 'tarjeta'`) con las líneas que cerró Django
+(§9 punto 9, sin volver a cotizar), reserva hasta `now() + shop_settings.checkout_minutes` y abre `order_payments`.
+
+`create_order_checkout(p_lines jsonb, p_shipping_mxn numeric, p_currency text, p_fx_rate numeric,
+p_customer_name text, p_customer_phone text, p_user_id uuid, p_delivery_type text, p_delivery_address jsonb,
+p_notes text, p_channel text, p_provider text)` → `jsonb` `{order_id, public_ref, total_mxn, total_usd,
+amount_minor, currency, expires_at, checkout_minutes}`. `expires_at` es el plazo provisional de la reserva;
+`checkout_minutes` le sirve a Django para contar el plazo real desde la creación de la sesión (§2.4).
+
+- Línea: `{product_id, sale_mode (money|weight|pieces), quantity_kg, pieces, unit_price, line_total_mxn,
+  discount_mxn, note ≤ 150}`; de 1 a 50 líneas; montos al centavo y pesos al gramo, sin `NaN`.
+- La base no recotiza: revisa producto activo, modo permitido, total = suma de `line_total_mxn` + envío,
+  topes de `shop_settings` y, en USD, `total_usd = round(total / tasa, 2)` (mínimo 0.50).
+- Mínimo por tipo de entrega (`20261126000006_minimo_por_entrega.sql`): los productos (sin envío) deben llegar a
+  `store_settings.min_order_pickup` o `min_order_delivery` según `p_delivery_type`, la misma regla de `_create_order`
+  (el mínimo de la tienda es el de `store_settings`). Lo cobrado conserva solo los pisos de Stripe: 10.00 MXN y 0.50 USD.
+  Todos fallan con `below_minimum_order`. `shop_settings.order_min_mxn` ya no lo lee ninguna función: queda sin uso
+  (borrar la columna es otro paso, revisado aparte). `django` tiene `SELECT` sobre `store_settings`.
+- `p_channel` en `web` o `whatsapp`; nombre siempre; teléfono obligatorio sin cuenta; tope de 3 pendientes
+  por teléfono con la misma llave de bloqueo que `create_order_web`.
+- Códigos: `invalid_items`, `invalid_customer_name`, `invalid_customer_phone`, `invalid_customer`,
+  `invalid_channel`, `invalid_delivery_type`, `invalid_address`, `notes_too_long`, `invalid_currency`,
+  `too_many_pending`, `product_not_found`, `sale_mode_not_allowed`, `line_too_heavy`, `below_minimum_order`,
+  `above_maximum_order`, `insufficient_stock`.
+- `public_ref` sale en la respuesta: arma `success_url` con él antes de crear la sesión (`attach_checkout_session` no lo devuelve; no hace falta).
+- Después: Stripe con el plazo de `session_deadline` y `amount_minor`, luego `attach_checkout_session` con ese mismo
+  plazo, que lo guarda en el pago y mueve ahí las reservas abiertas (bloquea el pago y luego el pedido).
+
+### 10.2 El barrido endurecido (`backend/ventas/payments/sweep.py`)
+
+Regla de Eduardo: "Nunca queda dinero cobrado sin pedido".
+
+- **Webhook perdido.** Una sesión que Stripe reporta `complete` mientras nuestro pago sigue `open` ya no solo se cuenta: se concilia con el mismo camino que el webhook (`webhook.settle_paid_session`), con el id de evento `sweep-<session_id>`. Así queda idempotente: un segundo barrido, o el evento real que llega tarde, da `duplicate_event` o `already_processed`. Resultados posibles:
+  - `paid`: el pedido queda confirmado;
+  - `refund_pending`: se pide el reembolso (`refund-<payment_intent>`) y se liquida con `settle_refund`;
+  - `mismatch`: se registra un error y el cobro queda para revisión.
+
+  Entran también los pagos abiertos de un pedido que se canceló mientras se pagaba.
+- **Presupuesto.**
+  - El barrido corre en `POST /pagos/checkout/` solo después de que el cuerpo y el cliente validan.
+  - Hace a lo más `REQUEST_STRIPE_CALLS = 3` llamadas a Stripe por petición; lo que queda sin intentar se reporta como `skipped`.
+  - El comando `expire_unpaid_orders` no tiene tope.
+  - El reembolso inmediato de una sesión conciliada usa el mismo camino que el webhook y no descuenta del presupuesto: es raro y es dinero que se debe.
+- **Rotación.** Cada fila se intenta una sola vez por corrida; una negativa HTTP no se repite en la misma corrida. Una fila que Stripe no resolvió llama a `note_payment_attempt(order_id)`, una puerta nueva pedida al lead de base de datos para `20261126000005`, que toca `updated_at`.
+  - Las filas nunca intentadas van en orden de vencimiento.
+  - Una fila ya intentada (con `updated_at` posterior a su vencimiento) espera detrás de las demás, en el orden en que se intentó.
+- **Reembolso sin `payment_intent`.** Un `refund_pending` sin `payment_intent_id` se registra con nivel error y cuenta en `report.manual`: hay que reembolsarlo a mano. El webhook hace lo mismo cuando la sesión no trae `payment_intent`. Nunca se salta en silencio.

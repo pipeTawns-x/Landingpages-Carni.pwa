@@ -15,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from inventory.models import Category, Product
+from inventory.models import Category, Product, ProductCost
 from panel.test_frame import anchors
 from ventas.tests.support import make_store
 
@@ -257,3 +257,72 @@ class MigratedStorePagesTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
                 self.assertTemplateUsed(response, template)
+
+
+class PrivateCostTests(TestCase):
+    """F-24: the real private cost lives in `product_costs`, not in the metadata of a product.
+
+    The row carries distinctive numbers, and a product named "Costilla de res" proves that the
+    word "cost" inside a cut name is not mistaken for a leak.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        store = make_store()
+        cls.product = Product.objects.create(
+            category=store["meat"],
+            name="Costilla de res",
+            price_per_kg=Decimal("189.00"),
+            metadata={"cost_per_kg": "777.7777"},
+        )
+        ProductCost.objects.create(
+            product=cls.product,
+            cost_per_kg=Decimal("777.7777"),
+            cost_per_piece=Decimal("888.8888"),
+            yield_pct=Decimal("66.66"),
+        )
+
+    def test_no_public_page_shows_the_cost_row(self):
+        pages = (
+            reverse("ventas:catalogo"),
+            reverse("ventas:producto", args=[self.product.pk]),
+            reverse("ventas:buscar") + "?q=Costilla",
+        )
+        for url in pages:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 200)
+                body = response.content.decode()
+                for leak in ("777.7", "777,7", "888.8", "888,8", "66.66"):
+                    self.assertNotIn(leak, body)
+                for key in ("cost_per_kg", "cost_per_piece", "yield_pct", "costo"):
+                    self.assertNotIn(key, body)
+        self.assertContains(self.client.get(pages[0]), "Costilla de res")
+
+
+class SearchNulByteTests(TestCase):
+    """F-22: Postgres refuses a NUL byte in a text parameter, so the search never sends one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        make_store()
+
+    def test_the_listing_and_the_live_search_drop_the_nul_byte(self):
+        from ventas import catalog
+
+        urls = (
+            reverse("ventas:catalogo") + "?q=a%00b",
+            reverse("ventas:buscar") + "?q=%00a%00b",
+        )
+        for url in urls:
+            with (
+                self.subTest(url=url),
+                mock.patch.object(catalog, "filtered", wraps=catalog.filtered) as spy,
+            ):
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 200)
+                spy.assert_called_once()
+                self.assertNotIn("\x00", spy.call_args.args[1])
+                self.assertEqual(spy.call_args.args[1], "ab")

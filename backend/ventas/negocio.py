@@ -1,8 +1,8 @@
 """The business data every public page shows: name, motto, contact and opening hours.
 
 It is the same data the store kept in src/data/negocio.ts, moved here when the pages moved into
-Django, so the header and the footer of the templates read one source. No e-mail: the business
-answers by phone and WhatsApp.
+Django, so the header and the footer of the templates read one source. One e-mail, the one of the
+footer (#3439, A10).
 """
 
 from urllib.parse import quote
@@ -14,6 +14,7 @@ NEGOCIO = {
     "lema": "Siempre contando con la mejor calidad y frescura",
     "telefono": "+52 444 271 5470",
     "telefono_href": "tel:+524442715470",
+    "correo": "contacto@carniceriasenmisericordia.com",
     "whatsapp_href": "https://wa.me/524442715470",
     "direccion": _ADDRESS,
     "mapa_href": "https://www.google.com/maps/search/?api=1&query="

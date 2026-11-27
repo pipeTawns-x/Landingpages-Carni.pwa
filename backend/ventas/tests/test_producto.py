@@ -228,3 +228,45 @@ class QuoteTests(ProductTestCase):
 
         self.assertEqual(response.status_code, 503)
         self.assertEqual(json.loads(response.content)["error"], domain.UNAVAILABLE_MESSAGE)
+
+
+class QuoteCurrencyTests(ProductTestCase):
+    """Chato, 2026-11-27: the sheet was pinned to MXN. It asks in the currency the customer
+    picks, and the dollars follow the rule of the charge: total_mxn / house rate, half up, the
+    same as the cart and the card payment (checkout_total.usd_total)."""
+
+    def setUp(self):
+        super().setUp()
+        ids = {key: self.store[key].pk for key in ("bistec", "molida", "camiseta")}
+        self.gateway = FakeGateway.from_cases(ids, fx_age_days=0)
+        patcher = mock.patch("ventas.services.get_gateway", return_value=self.gateway)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def quote(self, **params):
+        url = reverse("ventas:producto_cotizar", args=[self.store["bistec"].pk])
+        return json.loads(self.client.get(url, params).content)
+
+    def test_the_currency_reaches_the_store(self):
+        data = self.quote(mode="money", amount="10", currency="USD")
+
+        self.assertEqual(self.gateway.quotes[-1][1], "USD")
+        self.assertEqual(data["moneda"], "USD")
+        self.assertEqual(data["total_usd"], "10.00")
+
+    def test_the_dollars_of_a_weight_line_use_the_house_rate_half_up(self):
+        from decimal import Decimal
+
+        from ventas import checkout_total
+
+        data = self.quote(mode="weight", amount="0.5", unit="kg", currency="USD")
+
+        expected = checkout_total.usd_total(Decimal(data["total"]), self.gateway.house_rate())
+        self.assertEqual(data["total_usd"], f"{expected:.2f}")
+
+    def test_the_sheet_lets_the_customer_pick_the_currency(self):
+        html = self.html()
+
+        self.assertIn('name="currency" value="MXN"', html)
+        self.assertIn('name="currency" value="USD"', html)
+        self.assertIn("data-moneda", html)

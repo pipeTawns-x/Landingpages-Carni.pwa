@@ -7,13 +7,14 @@ how Tailwind finds them. A class that is not in the redesign's kit does not belo
 """
 
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 
 from inventory import storage
-from inventory.models import CutSpec, Product, price_per_kg_from
+from inventory.models import CutSpec, Product, price_per_kg_from, store_image_url
 
 # The shell of every control of the panel: 48 px tall, the control radius, the border of a control
 # (never the decorative one), and text that is larger on a phone so the browser does not zoom.
@@ -114,18 +115,11 @@ class ProductForm(forms.ModelForm):
         widget=forms.Select(attrs={"class": SELECT}),
     )
 
-    # The photo is not a model field: `clean_photo` turns it into a `storage.ProductImage` and
-    # `services.save_product` uploads it and writes the public URL into `image_url`.
-    photo = forms.FileField(
-        required=False,
-        label="Foto del producto",
-        widget=forms.FileInput(
-            attrs={
-                "class": "w-full text-ui",
-                "accept": "image/jpeg,image/png,image/webp",
-                "aria-describedby": "help-photo",
-            }
-        ),
+    # The stock the form showed when it was opened. What the admin types in `stock` is applied as
+    # the difference from this number (services.save_product), so a sale made while the form was
+    # open is never overwritten. Missing (an old post): the stock found when saving.
+    stock_seen = forms.DecimalField(
+        required=False, max_digits=10, decimal_places=3, widget=forms.HiddenInput
     )
 
     def __init__(self, *args, **kwargs):
@@ -147,27 +141,27 @@ class ProductForm(forms.ModelForm):
         stock = self.initial.get("stock")
         if isinstance(stock, Decimal):
             self.initial["stock"] = format(stock.normalize(), "f")
+            self.initial["stock_seen"] = self.initial["stock"]
 
-    def clean_photo(self):
-        """Accept a JPEG, PNG or WebP by its bytes (never by its name), up to 5 MB.
+    def clean_image_url(self):
+        """Keep a path of the store or the bucket address of a photo of THIS product.
 
-        Returns a `storage.ProductImage`, or None when no file was sent. Without the server key
-        the photo is refused here, so the rest of the form still saves.
+        The browser uploads the photo to Storage with the admin's own session and writes its
+        public address here; Django only checks it. An address that did not change is not
+        checked again, so a product that already points somewhere older can still be saved.
         """
-        upload = self.cleaned_data.get("photo")
-        if not upload:
-            return None
-        if not storage.storage_configured():
-            raise ValidationError(
-                "La carga de fotos no está configurada: falta SUPABASE_SERVICE_ROLE_KEY en el "
-                "servidor. El resto del producto se puede guardar sin foto."
-            )
-        if upload.size > storage.MAX_BYTES:
-            raise ValidationError(storage.REJECTED_SIZE)
-        try:
-            return storage.inspect_image(upload.read())
-        except storage.ImageRejected as error:
-            raise ValidationError(str(error)) from error
+        address = (self.cleaned_data.get("image_url") or "").strip()
+        if "image_url" not in self.changed_data or not address:
+            return address
+        if storage.is_bucket_url(address) or "://" in address or address.startswith("//"):
+            try:
+                return storage.check_product_photo_url(address, self.instance.pk)
+            except storage.ImageRejected as error:
+                raise ValidationError(str(error)) from error
+        path = store_image_url(address)
+        if not path or urlsplit(path).scheme:
+            raise ValidationError(storage.REJECTED_URL)
+        return path
 
     def clean_price_unit(self):
         return self.cleaned_data["price_unit"] or self.instance.price_unit
@@ -253,7 +247,4 @@ class CutSpecForm(forms.ModelForm):
 
     def has_spec_data(self):
         """True when a field of the spec itself was filled in (a zero counts as filled in)."""
-        return any(
-            self.cleaned_data.get(name) not in (None, "", [])
-            for name in self._meta.fields
-        )
+        return any(self.cleaned_data.get(name) not in (None, "", []) for name in self._meta.fields)
