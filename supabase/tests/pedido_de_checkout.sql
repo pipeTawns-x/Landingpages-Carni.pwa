@@ -136,8 +136,8 @@ SELECT is(t.co('[{"product_id": 9902, "sale_mode": "weight", "quantity_kg": "1",
           'sale_mode_not_allowed', 'a piece-only product refuses weight');
 SELECT is(t.co('[{"product_id": 9903, "sale_mode": "weight", "quantity_kg": "1", "unit_price": "100.00", "line_total_mxn": "100.00"}]'),
           'product_not_found', 'an inactive product is refused');
-SELECT is(t.co('[{"product_id": 9901, "sale_mode": "weight", "quantity_kg": "0.05", "unit_price": "400.00", "line_total_mxn": "20.00"}]'),
-          'below_minimum_order', 'below the shop minimum (50 MXN) is refused');
+SELECT is(t.co('[{"product_id": 9901, "sale_mode": "weight", "quantity_kg": "0.02", "unit_price": "400.00", "line_total_mxn": "8.00"}]'),
+          'below_minimum_order', 'below the Stripe floor (10 MXN) is refused (20261126000006: the store minimum lives in store_settings)');
 SELECT is(t.co('[{"product_id": 9901, "sale_mode": "weight", "quantity_kg": "9", "unit_price": "4000.00", "line_total_mxn": "36000.00"}]'),
           'above_maximum_order', 'above the shop maximum (20 000 MXN) is refused');
 SELECT is(t.co('[{"product_id": 9902, "sale_mode": "pieces", "pieces": 4, "quantity_kg": "31", "unit_price": "30.00", "line_total_mxn": "120.00"}]'),
