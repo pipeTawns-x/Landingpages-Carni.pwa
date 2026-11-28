@@ -1,13 +1,22 @@
 {% comment %}
-  The magnifier of the header: a dialog whose form sends the visitor to the catalogue already
-  filtered (`?q=`). It is a plain GET form, so the search works without script; the island only
-  opens the dialog.
-{% endcomment %}<dialog class="landing-search" data-store-search aria-labelledby="store-search-title">
-  <h2 id="store-search-title">Buscar cortes y productos</h2>
-  <form action="{% url 'ventas:catalogo' %}" method="get" role="search">
-    <label for="store-search-input">Buscar productos</label>
-    <input id="store-search-input" type="search" name="q" value="{{ query }}" autocomplete="off" maxlength="80" autofocus>
-    <button type="submit">Buscar</button>
-  </form>
-  <button type="button" data-search-close>Cerrar búsqueda</button>
-</dialog>
+  The search of the header, as Louis Vuitton does it: a field that drops under the bar, the
+  suggestions of real products under it, and the page still visible, dimmed, below. It is a native
+  popover opened by #searchBtn, and its form is a plain GET to the catalogue (`?q=`), so it works
+  without script. src/ui/site-shell.ts adds the live suggestions from ventas:buscar (JSON of the
+  active products whose name matches); they are written with textContent, never as HTML.
+{% endcomment %}<div class="site-search" id="site-search" popover aria-labelledby="store-search-title" data-store-search data-search-endpoint="{% url 'ventas:buscar' %}">
+  <div class="site-search__panel">
+    <h2 class="visually-hidden" id="store-search-title">Buscar cortes y productos</h2>
+    <form class="site-search__form" action="{% url 'ventas:catalogo' %}" method="get" role="search">
+      <label class="visually-hidden" for="store-search-input">Buscar productos</label>
+      <svg class="site-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+      <input class="site-search__input" id="store-search-input" type="search" name="q" value="{{ query }}" placeholder="Busca un corte: arrachera, chuleta…" autocomplete="off" maxlength="80" autofocus aria-controls="store-search-results">
+      <button class="site-search__submit" type="submit">Buscar</button>
+      <button type="button" class="site-header__button" popovertarget="site-search" popovertargetaction="hide" aria-label="Cerrar búsqueda" data-search-close>
+        <svg class="site-icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </form>
+    <p class="site-search__hint" data-search-status aria-live="polite">Escribe al menos dos letras para ver sugerencias.</p>
+    <ul class="site-search__results" id="store-search-results" data-search-results role="list"></ul>
+  </div>
+</div>

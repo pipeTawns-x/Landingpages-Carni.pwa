@@ -48,95 +48,15 @@
   {% vite_asset "src/entry/home.tsx" %}
 </head>
 
-<body class="dark-premium django-landing" data-server-store>
+<body class="dark-premium django-landing" data-server-store data-embers>
   <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
   <h1 class="visually-hidden">Cortes Premium a Tu Puerta - Carnicería El Señor de La Misericordia</h1>
   <!-- Alerta Offline -->
   <div class="offline-alert alert alert-warning d-none" role="alert">
-    <i class="bi bi-wifi-off me-2"></i> Estás en modo offline. Algunas funciones pueden estar limitadas.
+    <svg class="site-icon me-2" aria-hidden="true"><use href="#i-wifi-off"></use></svg> Estás en modo offline. Algunas funciones pueden estar limitadas.
   </div>
 
-  <!-- Main Header Maximalista Unificado -->
-  <!-- `--over-media` solo en la landing: es la única página con video detrás. -->
-  <header class="main-header main-header--over-media" id="mainHeader">
-    <!-- Tres zonas: izquierda y derecha ocupan lo que necesitan; el centro se lleva el resto y
-         ahí el logo queda centrado de verdad. -->
-    <nav class="navbar main-header__nav-container container-fluid px-2 px-md-3 px-lg-5">
-
-      <!-- ── Izquierda: menú y búsqueda ── -->
-      <div class="header-zone header-zone--left">
-        <button class="hamburger-btn" type="button" id="menuToggle" aria-expanded="false" aria-controls="mobileDrawer" aria-label="Abrir menú de navegación">
-          <span></span>
-          <span></span>
-          <span></span>
-        </button>
-        <button class="header-search" type="button" id="searchBtn" aria-label="Buscar productos">
-          <i class="bi bi-search" aria-hidden="true"></i>
-          <span class="header-search__label">Buscar cortes y productos</span>
-        </button>
-      </div>
-
-      <!-- ── Centro: el logo ── -->
-      <div class="header-zone header-zone--center">
-        <a class="navbar-brand main-header__logo-container" href="/">
-          <img width="428" height="124" src="/img/recursos_web/logo-user.webp" alt="Carnicería El Señor de La Misericordia" class="main-header__logo" decoding="async">
-        </a>
-      </div>
-
-      <!-- ── Derecha: carrito y cuenta ── -->
-      <div class="header-zone header-zone--right">
-        <a class="header-icon-btn header-icon-btn--round position-relative" href="/carrito/" id="cartBtn" aria-label="Carrito">
-          <i class="bi bi-cart3" aria-hidden="true"></i>
-          {% with cantidad=bolsa|length %}{% if cantidad %}<span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle main-header__cart-count">{{ cantidad }}</span>{% endif %}{% endwith %}
-        </a>
-        <a href="/acceso/" class="header-icon-btn header-icon-btn--round" aria-label="Entrar o registrarse">
-          <i class="bi bi-person" aria-hidden="true"></i>
-        </a>
-      </div>
-    </nav>
-  </header>
-
-  <!-- Drawer móvil -->
-  <div class="drawer-overlay" id="drawerOverlay"></div>
-  <aside class="mobile-drawer" id="mobileDrawer" aria-hidden="true" inert>
-    <div class="mobile-drawer__header">
-      <div class="d-flex align-items-center gap-2">
-        <img width="428" height="124" src="/img/recursos_web/logo-user.webp" alt="Carnicería" class="mobile-drawer__logo" loading="lazy" decoding="async">
-        <div>
-          <p class="mb-0 fw-bold">Carnicería Premium</p>
-          <small class="text-muted">El Señor de La Misericordia</small>
-        </div>
-      </div>
-      <button class="mobile-drawer__close" type="button" id="drawerClose" aria-label="Cerrar menú">
-        <i class="bi bi-x-lg" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <nav class="mobile-drawer__nav">
-      <a href="/" class="mobile-drawer__link mobile-drawer__link--active">Inicio</a>
-      <a href="/productos/" class="mobile-drawer__link">Productos</a>
-      <a href="/acceso/" class="mobile-drawer__link">Club Misericordia</a>
-      <a href="#sobre-nosotros" class="mobile-drawer__link">Sobre Nosotros</a>
-      <a href="#contacto" class="mobile-drawer__link">Contacto</a>
-    </nav>
-
-    <div class="mobile-drawer__section">
-      <p class="mobile-drawer__section-title">Categorías destacadas</p>
-      <div class="mobile-drawer__chips">
-        {% for tile in bento %}<a href="/productos/?category={{ tile.categoria.pk }}" class="chip">{{ tile.categoria.name }}</a>
-        {% endfor %}
-      </div>
-    </div>
-
-    <div class="mobile-drawer__footer">
-      <a class="btn btn-outline-light w-100 mb-2" href="/productos/">
-        <i class="bi bi-eye me-2" aria-hidden="true"></i>Ver productos
-      </a>
-      <a class="btn btn-danger w-100" href="/carrito/">
-        <i class="bi bi-cart3 me-2" aria-hidden="true"></i>Mi carrito
-      </a>
-    </div>
-  </aside>
+  {% include "ventas/parciales/_cabecera.html" with activo="inicio" sobre_video=True %}
 
   <main id="contenido">
     <!-- SECCIÓN 1: HERO — video de fondo + logo. Sin título textual (el logo ya lo dice) y sin
@@ -182,7 +102,7 @@
               <div class="category-card__lift">
                 <img src="{{ tile.foto }}" alt="{{ tile.categoria.name }}" width="800" height="600" loading="lazy" decoding="async" class="category-img">
                 <div class="category-body">
-                  <h3 class="category-title"><i class="bi {{ tile.icono }} me-2" aria-hidden="true"></i>{{ tile.categoria.name }}</h3>
+                  <h3 class="category-title"><svg class="site-icon category-title__icon" aria-hidden="true"><use href="#i-{{ tile.icono }}"></use></svg>{{ tile.categoria.name }}</h3>
                   <div class="category-reveal">
                     <div class="category-reveal__inner">
                       <p class="category-desc">{{ tile.descripcion }}</p>
@@ -256,222 +176,82 @@
       {% endif %}
     </div>
 
+    <!-- Entre lo que se lleva la gente y las ofertas, una sola imagen a todo lo ancho (S19.5):
+         un corte fresco sobre la tabla, sin texto encima que compita con la foto. -->
+    <figure class="landing-promo-image" data-promo-image data-rise>
+      <img src="/img/comercio-v1/portada-mostrador.webp" srcset="/img/comercio-v1/portada-mostrador-800.webp 800w, /img/comercio-v1/portada-mostrador.webp 1344w" sizes="(min-width: 1344px) 1344px, 100vw" width="1344" height="768" alt="Un corte de res fresco sobre la tabla de madera, con el cuchillo al lado" loading="lazy" decoding="async">
+      <figcaption>Cortado al momento, en Agua Marina 110.</figcaption>
+    </figure>
+
+    <!-- OFERTAS: productos reales con un descuento vigente (o los paquetes de la categoría
+         Ofertas cuando no corre ninguno): `ofertas` del contexto, regla en ventas.catalog.running_offers(). -->
+    {% if ofertas %}
+    <section id="ofertas" class="landing-offers" aria-labelledby="ofertas-titulo">
+      <div class="landing-offers__head">
+        <p class="landing-eyebrow">Precios de temporada</p>
+        <h2 id="ofertas-titulo" class="landing-offers__title">Ofertas</h2>
+      </div>
+      <ul class="landing-offers__grid" role="list">
+        {% for oferta in ofertas %}
+        <li class="landing-offer" data-rise>
+          <a class="landing-offer__link" href="{% url 'ventas:producto' oferta.producto.pk %}">
+            {% if oferta.producto.image_src %}<img class="landing-offer__img" src="{{ oferta.producto.image_src }}" alt="" width="640" height="480" loading="lazy" decoding="async">{% endif %}
+            <span class="landing-offer__body">
+              <span class="landing-offer__name">{{ oferta.producto.name }}</span>
+              <span class="landing-offer__price">${{ oferta.precio }}<span class="landing-offer__unit"> / {{ oferta.producto.unit_label }}</span></span>
+              {% if oferta.antes %}<s class="landing-offer__before">Antes ${{ oferta.antes }}</s>{% endif %}
+              {% if oferta.hasta %}<span class="landing-offer__until">Hasta el {{ oferta.hasta|date:"j \d\e F" }}</span>{% endif %}
+            </span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
     <!-- Reseñas reales del perfil de Google del negocio. Van justo antes de "Sobre Nosotros":
          primero habla el cliente, después la carnicería. Sus textos viven en src/data/resenas.ts
          y las monta src/landing/server-store.tsx. -->
     <div id="resenasReactRoot"></div>
 
-    <!-- SECCIÓN 4: SOBRE NOSOTROS + UBICACIÓN -->
-    <section id="sobre-nosotros" class="landing-detail-1 about-section py-5">
-      <div class="container-fluid px-2 px-md-3 px-lg-5">
-        <h2 class="landing-detail-2 text-center fw-bold mb-5">Sobre Nosotros</h2>
-
-        <div class="row g-4 g-lg-5">
-          <!-- Card: Quiénes Somos -->
-          <div class="col-12 col-lg-6">
-            <div class="landing-detail-3 card border-0 rounded-3 h-100" data-rise>
-              <h3 class="landing-detail-4 fw-bold mb-3"><i class="landing-detail-5 bi bi-info-circle me-2" aria-hidden="true"></i>Quiénes Somos</h3>
-              <p class="landing-detail-6">Carnicería El Señor de La Misericordia es una carnicería premium
-                que ofrece los mejores cortes y productos cárnicos frescos. Nos destacamos por nuestro compromiso con la
-                excelencia y la satisfacción del cliente.</p>
-              <p class="landing-detail-6">Los clientes valoran nuestra atención personalizada, la
-                confianza en la procedencia de nuestros productos y los precios justos. Somos parte de la comunidad
-                local.</p>
-            </div>
-          </div>
-
-          <!-- Card: Ubicación -->
-          <div class="col-12 col-lg-6">
-            <div class="landing-detail-7 card border-0 rounded-3 h-100" data-rise>
-              <h3 class="landing-detail-8 fw-bold mb-3"><i class="landing-detail-9 bi bi-geo-alt me-2" aria-hidden="true"></i>Ubicación</h3>
-              <p class="landing-detail-10">
-                <strong>Carnicería El Señor de La Misericordia</strong><br>
-                Agua Marina 110, Manuel J. Othon<br>
-                78150 San Luis Potosí, S.L.P.<br>
-                México
-              </p>
-              <a href="{{ negocio.mapa_href }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-danger btn-sm">
-                <i class="bi bi-map me-2" aria-hidden="true"></i>Cómo llegar
-              </a>
-            </div>
-          </div>
-
-          <!-- Full Width: Horario -->
-          <div class="col-12">
-            <div class="landing-detail-11 card border-0 rounded-3" data-rise>
-              <h3 class="fw-bold mb-3"><i class="bi bi-clock me-2" aria-hidden="true"></i>Horario de Atención</h3>
-              <div class="row g-3">
-                <div class="col-12 col-md-6">
-                  <p class="mb-1 fw-bold">Lunes a Sábado</p>
-                  <p class="landing-detail-12 mb-0">8:00 - 17:00</p>
-                </div>
-                <div class="col-12 col-md-6">
-                  <p class="mb-1 fw-bold">Domingos y Festivos</p>
-                  <p class="landing-detail-12 mb-0">Cerrado</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- SECCIÓN 4: SOBRE NOSOTROS. La ubicación y el horario viven ahora en Contacto, al final. -->
+    <section id="sobre-nosotros" class="landing-about" aria-labelledby="sobre-nosotros-titulo">
+      <div class="landing-about__media" data-rise>
+        <img src="/img/mascota/don-carlos-register.webp" srcset="/img/mascota/don-carlos-register.webp 640w, /img/mascota/don-carlos-register@2x.webp 1100w" sizes="(min-width: 992px) 40vw, 100vw" width="640" height="640" alt="Don Carlos, el carnicero de la casa, te recibe con los brazos abiertos" loading="lazy" decoding="async">
+      </div>
+      <div class="landing-about__copy">
+        <p class="landing-eyebrow">Sobre Nosotros</p>
+        <h2 id="sobre-nosotros-titulo" class="landing-about__title">{{ negocio.lema }}</h2>
+        <h3 class="landing-about__subtitle">Quiénes Somos</h3>
+        <p>Carnicería El Señor de La Misericordia es una carnicería premium de San Luis Potosí que
+          ofrece los mejores cortes y productos cárnicos frescos. Nos destacamos por nuestro
+          compromiso con la excelencia y la satisfacción del cliente.</p>
+        <p>Los clientes valoran nuestra atención personalizada, la confianza en la procedencia de
+          nuestros productos y los precios justos. Somos parte de la comunidad local.</p>
+        <ul class="landing-about__facts" role="list">
+          <li><strong>Por peso, por precio o por pieza</strong><span>Tú eliges cómo pedir cada corte.</span></li>
+          <li><strong>Cortado al momento</strong><span>Con el grosor que prefieras.</span></li>
+          <li><strong>Recoge o recibe</strong><span>En tienda o a domicilio en zonas participantes.</span></li>
+        </ul>
       </div>
     </section>
 
-    <!-- SECCIÓN 5: PREGUNTAS FRECUENTES. No estaba en index.html: los menús y los pies de las demás
-         páginas enlazan a ella (/#preguntas), así que vive aquí. -->
-    <section id="preguntas" class="landing-detail-1 faq-section py-5" aria-labelledby="preguntas-titulo">
-      <div class="container-fluid px-2 px-md-3 px-lg-5">
-        <h2 id="preguntas-titulo" class="landing-detail-2 text-center fw-bold mb-5">Preguntas frecuentes</h2>
-        <div class="landing-faq">
-          {% for pregunta, respuesta in preguntas %}<details data-rise><summary>{{ pregunta }}</summary><p>{{ respuesta }}</p></details>
-          {% endfor %}
-        </div>
+    <!-- SECCIÓN 5: PREGUNTAS FRECUENTES sobre mosaicos negros (S19.5). Los menús y los pies de las
+         demás páginas enlazan aquí (/#preguntas). -->
+    <section id="preguntas" class="landing-faq-tiles" aria-labelledby="preguntas-titulo">
+      <h2 id="preguntas-titulo" class="landing-faq-tiles__title">Preguntas frecuentes</h2>
+      <div class="landing-faq faq-tiles">
+        {% for pregunta, respuesta in preguntas %}<details class="faq-tile" data-rise><summary>{{ pregunta }}</summary><p>{{ respuesta }}</p></details>
+        {% endfor %}
       </div>
     </section>
 
-    <!-- SECCIÓN 6: CONTACTO DIRECTO -->
-    <section id="contacto" class="landing-detail-13 contact-section py-5">
-      <div class="container-fluid px-2 px-md-3 px-lg-5">
-        <h2 class="landing-detail-2 text-center fw-bold mb-5">Contacto Directo</h2>
-
-        <div class="row g-4">
-          <!-- Teléfono -->
-          <div class="col-12 col-md-6 col-lg-4">
-            <div class="landing-detail-3 card border-0 rounded-3 h-100 text-center contact-direct-card" data-rise>
-              <i class="landing-detail-14 bi bi-telephone-fill" aria-hidden="true"></i>
-              <h3 class="landing-detail-4 fw-bold mb-3">Teléfono</h3>
-              <p class="landing-detail-15 mb-3">Llama directamente</p>
-              <a href="{{ negocio.telefono_href }}" class="landing-detail-16 btn fw-bold contact-direct-card__button contact-direct-card__button--phone">
-                {{ negocio.telefono }}
-              </a>
-            </div>
-          </div>
-
-          <!-- WhatsApp -->
-          <div class="col-12 col-md-6 col-lg-4">
-            <div class="landing-detail-3 card border-0 rounded-3 h-100 text-center contact-direct-card" data-rise>
-              <i class="landing-detail-17 bi bi-whatsapp" aria-hidden="true"></i>
-              <h3 class="landing-detail-4 fw-bold mb-3">WhatsApp</h3>
-              <p class="landing-detail-15 mb-3">Mensajes directos</p>
-              <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer" class="landing-detail-18 btn fw-bold contact-direct-card__button contact-direct-card__button--whatsapp">
-                Chatear
-              </a>
-            </div>
-          </div>
-
-          <!-- Email -->
-          <div class="col-12 col-md-6 col-lg-4">
-            <div class="landing-detail-3 card border-0 rounded-3 h-100 text-center contact-direct-card" data-rise>
-              <i class="landing-detail-19 bi bi-envelope-fill" aria-hidden="true"></i>
-              <h3 class="landing-detail-4 fw-bold mb-3">Email</h3>
-              <p class="landing-detail-15 mb-3">Escríbenos</p>
-              <a href="mailto:contacto@carniceriamisericordia.com" class="landing-detail-20 btn fw-bold contact-direct-card__button contact-direct-card__button--email">
-                Enviar Email
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    {% include "ventas/parciales/_contacto.html" %}
   </main>
 
-  <!-- FOOTER -->
-  <footer class="landing-detail-21 main-footer">
-    <div class="container-fluid px-2 px-md-3 px-lg-5">
-      <div class="row g-4 mb-4">
-        <!-- Column 1: Empresa -->
-        <div class="col-12 col-md-6 col-lg-4">
-          <h5 class="landing-detail-22 fw-bold mb-3">Carnicería El Señor de La Misericordia</h5>
-          <p class="landing-detail-23">Productos cárnicos frescos de la más alta
-            calidad. Compromiso con la excelencia.</p>
-          <p lang="en" class="landing-detail-23">Premium cuts, delivered to your door —
-            San Luis Potosí, México.</p>
-          <div class="mt-3 d-flex gap-2">
-            <a href="{{ negocio.facebook }}" target="_blank" rel="noopener noreferrer" class="landing-detail-24 btn btn-sm btn-outline-light rounded-circle" aria-label="Facebook"><i
-                class="bi bi-facebook" aria-hidden="true"></i></a>
-            <a href="{{ negocio.instagram }}" target="_blank" rel="noopener noreferrer" class="landing-detail-24 btn btn-sm btn-outline-light rounded-circle" aria-label="Instagram"><i
-                class="bi bi-instagram" aria-hidden="true"></i></a>
-            <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer" class="landing-detail-24 btn btn-sm btn-outline-light rounded-circle" aria-label="WhatsApp"><i
-                class="bi bi-whatsapp" aria-hidden="true"></i></a>
-          </div>
-        </div>
-
-        <!-- Column 2: Información -->
-        <div class="col-12 col-md-6 col-lg-4">
-          <h5 class="landing-detail-22 fw-bold mb-3">Información</h5>
-          <ul class="landing-detail-25 list-unstyled">
-            <li class="mb-2"><a href="#sobre-nosotros" class="landing-detail-26">Sobre Nosotros</a></li>
-            <li class="mb-2"><a href="/productos/" class="landing-detail-26">Productos</a></li>
-            <li class="mb-2"><a href="#preguntas" class="landing-detail-26">Preguntas frecuentes</a></li>
-            <li class="mb-2"><a href="#contacto" class="landing-detail-26">Contacto</a></li>
-            <li class="mb-2"><a href="/privacidad/" class="landing-detail-26">Aviso de privacidad</a></li>
-          </ul>
-        </div>
-
-        <!-- Column 3: Contacto Rápido -->
-        <div class="col-12 col-md-6 col-lg-4">
-          <h5 class="landing-detail-22 fw-bold mb-3">Contacto Rápido</h5>
-          <p class="landing-detail-27">
-            <i class="bi bi-telephone me-2" aria-hidden="true"></i><a href="{{ negocio.telefono_href }}" class="landing-detail-28">{{ negocio.telefono }}</a>
-          </p>
-          <p class="landing-detail-29">
-            <i class="bi bi-envelope me-2" aria-hidden="true"></i><a href="mailto:contacto@carniceriasenmisericordia.com" class="landing-detail-28">contacto@carniceriasenmisericordia.com</a>
-          </p>
-        </div>
-      </div>
-
-      <!-- Bottom -->
-      <div class="landing-detail-30">
-        <p class="landing-detail-31">© 2025 Carnicería El Señor de La Misericordia. Todos los
-          derechos reservados.</p>
-      </div>
-    </div>
-  </footer>
-
-  <!-- La lupa: un formulario que abre el catálogo ya filtrado (`?q=`). -->
-  <dialog class="landing-search" data-store-search aria-labelledby="store-search-title">
-    <h2 id="store-search-title">Buscar cortes y productos</h2>
-    <form action="/productos/" method="get">
-      <label for="store-search-input">Buscar productos</label>
-      <input id="store-search-input" name="q" type="search" autocomplete="off" autofocus>
-      <button type="submit">Buscar</button>
-    </form>
-    <button type="button" data-search-close>Cerrar búsqueda</button>
-  </dialog>
-
-  <!-- Asistente virtual (chatbot flotante, práctica M44) -->
-  <div class="chat-widget" data-carni-chat>
-    <button class="chat-floating-btn" id="chatToggle" type="button"
-      aria-label="Abrir asistente virtual" aria-expanded="false" aria-controls="chatPanel">
-      <i class="bi bi-chat-dots-fill chat-floating-btn__icon" aria-hidden="true"></i>
-      <i class="bi bi-x-lg chat-floating-btn__close" aria-hidden="true"></i>
-    </button>
-
-    <section class="chat-drawer" id="chatPanel" aria-hidden="true" aria-label="Ventana del asistente virtual">
-      <header class="chat-header">
-        <div class="chat-header__info">
-          <img width="428" height="124" class="chat-header__avatar" src="/img/recursos_web/logo-user.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <div class="chat-header__text">
-            <p class="chat-header__title">Asistente virtual</p>
-            <p class="chat-header__status"><span class="chat-header__dot" aria-hidden="true"></span> En línea</p>
-          </div>
-        </div>
-        <button class="chat-header__close" id="chatClose" type="button" aria-label="Cerrar asistente virtual">
-          <i class="bi bi-x-lg" aria-hidden="true"></i>
-        </button>
-      </header>
-
-      <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Mensajes del chat"></div>
-
-      <form class="chat-input" id="chatForm" novalidate>
-        <label class="visually-hidden" for="chatInput">Escribe tu mensaje</label>
-        <input class="chat-input__field" id="chatInput" type="text" placeholder="Escribe tu mensaje..."
-          autocomplete="off" maxlength="500" required>
-        <button class="chat-input__send" id="chatSend" type="submit" aria-label="Enviar mensaje">
-          <i class="bi bi-send-fill" aria-hidden="true"></i>
-        </button>
-      </form>
-    </section>
-  </div>
+  {% include "ventas/parciales/_pie.html" %}
+  {% include "ventas/parciales/_buscar.html" %}
+  <!-- Asistente virtual (chatbot flotante, práctica M44): el mismo parcial que /productos/. -->
+  {% include "ventas/parciales/_chat.html" %}
 </body>
 
 </html>

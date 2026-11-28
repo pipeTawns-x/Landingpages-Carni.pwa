@@ -625,3 +625,159 @@
     animation-duration: 180ms !important;
   }
 }
+
+/* --- #3439 §6: black stage with embers, fluid switch, floating labels, live checks ---------- */
+
+/* The stage is the page's ember background (src/ui/embers.ts); only the card keeps its colours. */
+.acceso,
+body.acceso-page {
+  background: transparent;
+}
+
+@media (min-width: 64rem) {
+  .acceso {
+    background: radial-gradient(60% 50% at 50% 100%, rgb(160 42 10 / 0.35), transparent 70%);
+  }
+}
+
+/* The switch: one pill slides under the word of the current mode (transform only). The space
+   above it is padding of #acceso, so it does not collapse through the card's edge. */
+#acceso {
+  padding-block-start: 1.25rem;
+}
+
+.acceso__switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 1.25rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--acceso-campo);
+  isolation: isolate;
+}
+
+.acceso__switch::before {
+  content: "";
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 0.25rem;
+  z-index: -1;
+  inline-size: calc(50% - 0.25rem);
+  border-radius: 999px;
+  background: var(--acceso-rojo);
+}
+
+#acceso[data-modo="registro"] > .acceso__switch::before {
+  transform: translateX(100%);
+}
+
+.acceso__switch-opcion {
+  min-block-size: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--acceso-tinta);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+#acceso:not([data-modo="registro"]) .acceso__switch-opcion[data-switch="ingresar"],
+#acceso[data-modo="registro"] .acceso__switch-opcion[data-switch="registro"] {
+  color: #fff;
+}
+
+.acceso__switch-opcion:focus-visible {
+  outline: 3px solid var(--acceso-naranja);
+  outline-offset: 2px;
+}
+
+/* On a wide screen the sliding panel already switches the mode. */
+@media (min-width: 64rem) {
+  .acceso__switch {
+    display: none;
+  }
+}
+
+/* Floating labels: the label rests inside the box and rises when the field has focus or text. */
+.acceso-campo {
+  position: relative;
+}
+
+.acceso-campo__etiqueta {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 2.5rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  block-size: calc(2.75rem + 4px);
+  padding-inline: 0.25rem;
+  color: var(--acceso-tinta-suave);
+  font-size: 1rem;
+  font-weight: 500;
+  pointer-events: none;
+  transform-origin: left center;
+}
+
+.acceso-campo:has(input:focus, input:not(:placeholder-shown)) .acceso-campo__etiqueta {
+  color: var(--acceso-rojo-oscuro);
+  font-weight: 600;
+  transform: translateY(-1.45rem) scale(0.8);
+}
+
+.acceso-campo:has(input:focus, input:not(:placeholder-shown)) .acceso-campo__etiqueta::before {
+  content: "";
+  position: absolute;
+  inset: 40% -0.25rem 30%;
+  z-index: -1;
+  background: var(--acceso-campo);
+}
+
+.acceso-campo__caja input::placeholder {
+  color: transparent;
+}
+
+/* Live checks: a short line under the field, and the box turns green or red. */
+.acceso-campo__ayuda {
+  min-block-size: 1.125rem;
+  padding-inline: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.acceso-campo[data-estado="mal"] .acceso-campo__caja {
+  border-color: var(--acceso-rojo);
+}
+
+.acceso-campo[data-estado="mal"] .acceso-campo__ayuda {
+  color: var(--acceso-rojo-oscuro);
+}
+
+.acceso-campo[data-estado="bien"] .acceso-campo__caja {
+  border-color: #2f7d4f;
+}
+
+.acceso-campo[data-estado="bien"] .acceso-campo__ayuda {
+  color: #24603d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .acceso__switch::before {
+    transition: transform 280ms var(--acceso-curva);
+  }
+
+  .acceso-campo__etiqueta {
+    transition: transform 180ms ease, color 180ms ease;
+  }
+}
+
+/* The line icons of the fields come from the sprite (parciales/_iconos.html). */
+.acceso-campo__caja > svg,
+.acceso-campo__ojo > svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+  color: var(--acceso-tinta-suave);
+}

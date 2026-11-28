@@ -1,6 +1,6 @@
 {% comment %}
-  The card of a cut, the one of products.html (src/components/ProductCard): photo with the stock
-  badge, category, name, description and the price, with ONE action, "Agregar", whose stretched
+  The card of a cut, the one of products.html (src/components/ProductCard): photo with the live stock
+  badge (how much is left, or the second batch at zero), category, name, description and the price, with ONE action, "Agregar", whose stretched
   link covers the whole card (two links to the same place would be read twice by a screen reader).
   The action does not add anything: nothing reaches the cart without passing through the sheet,
   where weight, budget and pieces are chosen. Prices drop the cents only when they are zero, so
@@ -10,7 +10,8 @@
 {% endcomment %}<li class="tw-card-shell tw-card-shell--medium producto-card" data-categoria="{{ producto.category.slug }}">
   <div class="tw-card-shell__image-wrap">
     {% if producto.image_src %}<img class="tw-card-shell__image" src="{{ producto.image_src }}" alt="{{ producto.name }}" width="800" height="600" decoding="async"{% if destacada %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endif %}
-    <span class="tw-card-shell__stock-badge{% if producto.stock <= 0 %} tw-card-shell__stock-badge--out{% endif %}">{% if producto.stock > 0 %}Disponible{% else %}Sin existencias{% endif %}</span>
+    {# The owner's availability first (out until notice, or orderable from a time: those are refused at payment with product_unavailable), then the live stock (rule 2: shown, never a block). Pieces are whole; kilos keep one decimal. #}
+    <span class="tw-card-shell__stock-badge{% if producto.availability != "available" or producto.stock <= 0 %} tw-card-shell__stock-badge--out{% endif %}">{% if producto.availability == "out_until_notice" %}Sin stock hasta nuevo aviso{% elif producto.availability == "available_from" %}Disponible a partir de {{ producto.available_from|time:"H:i" }}{% elif producto.stock <= 0 %}Sin stock: sale en segundo lote{% elif producto.stock_unit == "piece" %}Quedan {{ producto.stock|floatformat:0 }} pieza{{ producto.stock|floatformat:0|pluralize }}{% else %}Quedan {{ producto.stock|floatformat:"-1" }} kg{% endif %}</span>
   </div>
   <div class="tw-card-shell__body">
     <div class="tw-card-shell__meta">

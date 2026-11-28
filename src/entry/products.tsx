@@ -13,6 +13,8 @@ import '@src/styles/redesign.css?products';
 import '@src/styles/tokens-globales.css?products';
 import '../../css/styles.css?products';
 import '../../css/components/products-page.css';
+import '../../css/components/site-shell.css?products';
+import '../../css/components/embers.css?products';
 
 // bootstrap-js.js sets the global `bootstrap` the legacy modules read. js/modules/ui/
 // bootstrap-global.js is not imported here: it also brings Bootstrap's CSS, from a shared chunk

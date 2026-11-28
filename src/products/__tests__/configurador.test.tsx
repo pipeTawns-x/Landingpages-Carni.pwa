@@ -7,8 +7,14 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { wireConfigurador } from '../configurador';
 
-const FORM = (thickness = false): string => `
+const SLIDER = `<div data-grupo="pieces"><input type="range" min="1" max="24" step="1" value="1" data-piezas aria-label="Piezas"></div>`;
+
+const FORM = (thickness = false, currency = false, slider = false): string => `
   <form data-configurador data-cotizar="/productos/7/cotizar/" method="post">
+    ${currency ? `<fieldset data-moneda>
+      <input type="radio" name="currency" value="MXN" checked>
+      <input type="radio" name="currency" value="USD">
+    </fieldset>` : ''}
     <input type="radio" name="mode" value="weight" data-modo checked>
     <input type="radio" name="mode" value="money" data-modo>
     <input type="radio" name="mode" value="pieces" data-modo>
@@ -21,7 +27,12 @@ const FORM = (thickness = false): string => `
     </fieldset>
     ${thickness ? `<div data-grupo="pieces"><label>Grosor <output data-grosor-valor>1.25"</output></label>
       <input type="range" name="thickness_in" min="0.5" max="3" step="0.25" value="1.25" data-grosor></div>` : ''}
+    ${slider ? SLIDER : ''}
     <p data-ayuda>ayuda</p>
+    <div data-aviso-stock hidden>
+      <p data-aviso-texto></p>
+      <a data-aviso-whatsapp href="https://wa.me/5200?text=Hola">WhatsApp</a>
+    </div>
     <div data-resumen aria-live="polite">
       <strong data-resumen-precio></strong>
       <p data-resumen-texto>Escribe la cantidad para ver tu subtotal.</p>
@@ -118,7 +129,7 @@ describe('wireConfigurador', () => {
     await settle();
 
     const [url, options] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/productos/7/cotizar/?mode=weight&amount=1.5&unit=kg');
+    expect(url).toBe('/productos/7/cotizar/?mode=weight&amount=1.5&currency=MXN&unit=kg');
     expect((options.headers as Record<string, string>).Accept).toBe('application/json');
     expect(q('[data-resumen-precio]').textContent).toBe('$300.00');
     expect(q('[data-resumen-texto]').textContent).toBe('1.5 kg');
@@ -134,7 +145,7 @@ describe('wireConfigurador', () => {
     await settle();
 
     const [url] = fetchMock.mock.calls[0] as unknown as [string];
-    expect(url).toBe('/productos/7/cotizar/?mode=pieces&amount=3&thickness_in=1.25');
+    expect(url).toBe('/productos/7/cotizar/?mode=pieces&amount=3&currency=MXN&thickness_in=1.25');
     expect(q('[data-resumen-texto]').textContent).toBe('3 piezas de 1.25" · aprox. 0.45 kg');
     expect(q('[data-resumen-precio]').textContent).toBe('$90.00');
   });
@@ -235,6 +246,184 @@ describe('wireConfigurador', () => {
 
     expect(q('[data-resumen-precio]').textContent).toBe('…');
     expect(q('[data-resumen-texto]').textContent).not.toContain('No pudimos calcularlo');
+  });
+
+  test('the sheet asks in pesos by default and says so', async () => {
+    document.body.innerHTML = FORM(false, true);
+    answer({ total: '100.00', kg: '0.500', moneda: 'MXN', total_usd: '5.48' });
+    wireConfigurador();
+    type('0.5');
+    await settle();
+
+    const asked = new URL(String(fetchMock.mock.calls[0][0]), 'http://store.test');
+    expect(asked.searchParams.get('currency')).toBe('MXN');
+    expect(q('[data-resumen-precio]').textContent).toBe('$100.00');
+  });
+
+  test('in dollars it asks in USD and shows the dollars of the house rate', async () => {
+    document.body.innerHTML = FORM(false, true);
+    wireConfigurador();
+    const usd = q<HTMLInputElement>('[name="currency"][value="USD"]');
+    usd.checked = true;
+    usd.dispatchEvent(new Event('change', { bubbles: true }));
+    pick('money');
+    expect(q('[data-ayuda]').textContent).toBe('En dólares: cortamos lo que alcance.');
+
+    answer({ total: '182.38', kg: '0.912', moneda: 'USD', total_usd: '10.00' });
+    type('10');
+    await settle();
+
+    const calls = fetchMock.mock.calls;
+    const asked = new URL(String(calls[calls.length - 1]?.[0]), 'http://store.test');
+    expect(asked.searchParams.get('currency')).toBe('USD');
+    expect(q('[data-resumen-texto]').textContent).toContain('US$10.00 de corte');
+    expect(q('[data-resumen-precio]').textContent).toBe('US$10.00 · $182.38 MXN');
+  });
+
+  test('without a valid rate the dollars are not invented: pesos and a note', async () => {
+    document.body.innerHTML = FORM(false, true);
+    wireConfigurador();
+    const usd = q<HTMLInputElement>('[name="currency"][value="USD"]');
+    usd.checked = true;
+    usd.dispatchEvent(new Event('change', { bubbles: true }));
+
+    answer({ total: '100.00', kg: '0.500', moneda: 'USD', total_usd: null });
+    type('0.5');
+    await settle();
+
+    expect(q('[data-resumen-precio]').textContent).toBe('$100.00 MXN');
+    expect(q('[data-resumen-texto]').textContent).toContain('sin tipo de cambio');
+  });
+
+  describe('pieces are whole: the slider and the box', () => {
+    const slide = (value: string): void => {
+      const slider = q<HTMLInputElement>('[data-piezas]');
+      slider.value = value;
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    test('moving the slider writes the whole number in the box and asks the store for it', async () => {
+      document.body.innerHTML = FORM(false, false, true);
+      answer({ total: '120.00', kg: '0.600' });
+      wireConfigurador();
+      pick('pieces');
+
+      slide('4');
+      await settle();
+
+      expect(q<HTMLInputElement>('[data-cantidad]').value).toBe('4');
+      expect(q('[data-piezas]').getAttribute('aria-valuetext')).toBe('4 piezas');
+      const [url] = fetchMock.mock.calls[0] as unknown as [string];
+      expect(url).toBe('/productos/7/cotizar/?mode=pieces&amount=4&currency=MXN');
+      expect(q('[data-resumen-precio]').textContent).toBe('$120.00');
+    });
+
+    test('typing in the box moves the slider, and past its end the slider stays at the end', () => {
+      document.body.innerHTML = FORM(false, false, true);
+      wireConfigurador();
+      pick('pieces');
+
+      type('3');
+      expect(q<HTMLInputElement>('[data-piezas]').value).toBe('3');
+
+      type('40');
+      expect(q<HTMLInputElement>('[data-piezas]').value).toBe('24');
+      expect(q<HTMLInputElement>('[data-cantidad]').value).toBe('40');
+    });
+
+    test('2.5 pieces is never asked: the customer reads that pieces are whole', async () => {
+      document.body.innerHTML = FORM(false, false, true);
+      wireConfigurador();
+      pick('pieces');
+
+      type('2.5');
+      await settle();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(q('[data-resumen-texto]').textContent).toBe('Solo piezas enteras: escribe 2 o 3.');
+      expect(q('[data-resumen-precio]').textContent).toBe('');
+      expect(q('[data-cantidad]').getAttribute('aria-invalid')).toBe('true');
+
+      answer({ total: '90.00', kg: '0.450' });
+      type('3');
+      await settle();
+
+      expect(q('[data-cantidad]').hasAttribute('aria-invalid')).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    test('a package without a weight never reads «aprox. 0 kg»', async () => {
+      document.body.innerHTML = FORM(false, false, true);
+      answer({ total: '4797.00', kg: '0.000' });
+      wireConfigurador();
+      pick('pieces');
+
+      type('3');
+      await settle();
+
+      expect(q('[data-resumen-texto]').textContent).toBe('3 piezas');
+      expect(q('[data-resumen-precio]').textContent).toBe('$4,797.00');
+    });
+
+    test('by weight a decimal is still a valid amount', async () => {
+      document.body.innerHTML = FORM(false, false, true);
+      answer({ total: '300.00', kg: '1.500' });
+      wireConfigurador();
+
+      type('1.5');
+      await settle();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(q('[data-cantidad]').hasAttribute('aria-invalid')).toBe(false);
+    });
+  });
+
+  describe('low stock never blocks: the «segundo lote» notice', () => {
+    const notice = (): HTMLElement => q<HTMLElement>('[data-aviso-stock]');
+
+    test('a quote with a stock warning shows it with the WhatsApp button, and still the price', async () => {
+      document.body.innerHTML = FORM();
+      answer({ total: '300.00', kg: '1.000', avisos: ['Poco stock: puede que no alcance.'] });
+      wireConfigurador();
+
+      type('1');
+      await settle();
+
+      expect(notice().hidden).toBe(false);
+      expect(q('[data-aviso-texto]').textContent).toBe('Poco stock: puede que no alcance.');
+      expect(q('[data-aviso-whatsapp]').getAttribute('href')).toBe('https://wa.me/5200?text=Hola');
+      expect(q('[data-resumen-precio]').textContent).toBe('$300.00');
+    });
+
+    test('the next quote without a warning hides it again', async () => {
+      document.body.innerHTML = FORM();
+      answer({ total: '300.00', kg: '1.000', avisos: ['Poco stock: puede que no alcance.'] });
+      answer({ total: '150.00', kg: '0.500', avisos: [] });
+      wireConfigurador();
+
+      type('1');
+      await settle();
+      type('0.5');
+      await settle();
+
+      expect(notice().hidden).toBe(true);
+    });
+
+    test('clearing the amount or a refused line hides the warning', async () => {
+      document.body.innerHTML = FORM();
+      answer({ total: '300.00', kg: '1.000', avisos: ['Poco stock: puede que no alcance.'] });
+      answer({ error: 'Cantidad no válida.' }, false);
+      wireConfigurador();
+
+      type('1');
+      await settle();
+      type('9999');
+      await settle();
+      expect(notice().hidden).toBe(true);
+
+      type('');
+      expect(notice().hidden).toBe(true);
+    });
   });
 
   test('a page without the form is left alone', () => {

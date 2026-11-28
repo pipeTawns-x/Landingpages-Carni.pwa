@@ -12,6 +12,8 @@ import '@src/styles/redesign.css?acceso';
 import '@src/styles/tokens-globales.css?acceso';
 import '../../css/styles.css?acceso';
 import '../../css/pages/acceso-page.css';
+import '../../css/components/site-shell.css?acceso';
+import '../../css/components/embers.css?acceso';
 
 // Two pages share this entry. The Django page (backend/ventas/templates/ventas/acceso.html) paints
 // its own forms and only needs behaviour (the sign-in logic is static/tienda/acceso.js, loaded by

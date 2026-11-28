@@ -30,10 +30,10 @@
   {% vite_asset "src/entry/products.tsx" %}
 </head>
 
-<body class="dark-premium django-store" data-server-store>
+<body class="dark-premium django-store" data-server-store data-embers>
   <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
   <div class="offline-alert alert alert-warning d-none" role="alert">
-    <i class="bi bi-wifi-off me-2" aria-hidden="true"></i> Estás en modo offline. Algunas funciones pueden estar limitadas.
+    <svg class="site-icon me-2" aria-hidden="true"><use href="#i-wifi-off"></use></svg> Estás en modo offline. Algunas funciones pueden estar limitadas.
   </div>
 
   {% include "ventas/parciales/_cabecera.html" with activo="productos" %}

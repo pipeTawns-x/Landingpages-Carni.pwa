@@ -1,0 +1,33 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  Asistente (/panel/asistente/, panel:asistente). Suggestions drawn from the business (stock, orders, sales); no chatbot in this delivery.
+  The view belongs to `backend`; until the context carries real data the page draws example
+  cards marked data-example="true" and "Ejemplo", never the in-development page.
+{% endcomment %}
+{% block title %}<title>Asistente · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Asistente{% endblock %}
+{% block contenido %}
+<div class="flex min-w-0 flex-col gap-4 lg:gap-6"{% if suggestions is None %} data-example="true"{% endif %}>
+  <section aria-labelledby="sugerencias-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <div class="flex items-start justify-between gap-3"><h2 id="sugerencias-titulo" class="font-display text-titulo">Sugerencias de hoy</h2>{% if suggestions is None %}<span class="inline-flex h-6 shrink-0 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Ejemplo</span>{% endif %}</div>
+{% if suggestions is not None %}
+    {% if suggestions %}
+    <ul role="list" class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {% for s in suggestions %}
+      <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-4"><span class="text-meta font-semibold {% if s.kind == "late" %}text-red-text{% elif s.kind == "low_stock" %}text-sand{% else %}text-text-muted{% endif %}">{% if s.kind == "low_stock" %}Stock bajo{% elif s.kind == "late" %}Pedidos atrasados{% elif s.kind == "slow_mover" %}Sin venta reciente{% else %}{{ s.kind }}{% endif %}</span><p class="font-semibold">{{ s.title }}</p><p class="text-ui text-text-muted">{{ s.text }}</p><a class="mt-auto w-fit font-semibold underline decoration-sand underline-offset-4" href="{{ s.url }}">{% if s.kind == "low_stock" %}Ir a Inventario{% elif s.kind == "late" %}Ir a Pedidos{% elif s.kind == "slow_mover" %}Ir a Descuentos{% else %}Ver detalle{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Nada que sugerir por ahora. El stock, los pedidos y las ventas están en orden.</p>
+    {% endif %}
+    {% else %}
+    <ul role="list" class="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-4"><span class="text-meta font-semibold text-sand">Stock bajo</span><p class="text-ui">Quedan 2 kg de Arrachera y el sábado se vendieron 9 kg. Registra lo que llegue en Inventario.</p></li>
+      <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-4"><span class="text-meta font-semibold text-red-text">Pedidos atrasados</span><p class="text-ui">2 pedidos llevan más de 30 min en preparación. Revísalos en Hoy en la tienda.</p></li>
+      <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-4"><span class="text-meta font-semibold text-text-muted">Promoción</span><p class="text-ui">Chorizo verde lleva 10 días sin venderse: un 10 % de descuento el fin de semana puede moverlo.</p></li>
+    </ul>
+    <p class="text-meta text-text-muted">Datos de ejemplo: las sugerencias reales saldrán del stock, los pedidos y las ventas del negocio.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

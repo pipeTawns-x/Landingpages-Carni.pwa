@@ -27,7 +27,9 @@
  * fuente de tokens del diseño; este archivo no los declara, solo los lee. Y cada
  * respaldo viene de `src/theme/carniTheme.ts`, la paleta clara de las páginas
  * viejas. Si un valor de carniTheme cambia, hay que cambiar aquí el respaldo que
- * lo copia: es el mismo precio que paga `src/components/Lupa/styles.ts`.
+ * lo copia. El contenido de la Lupa (src/components/Lupa/styles.scss) ya no
+ * lleva respaldos: lee solo los tokens, que tokens-globales.css declara en
+ * todas las páginas.
  *
  * LO QUE NO HAY AQUÍ
  * ------------------

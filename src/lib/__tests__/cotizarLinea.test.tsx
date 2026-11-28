@@ -143,4 +143,12 @@ describe('tasaDeLaCasa', () => {
   test('descuenta el colchón de la tasa y redondea a 4 decimales, como el servidor', () => {
     expect(tasaDeLaCasa(casosJson.fx.rate, casosJson.fx.buffer_pct)).toBe(casosJson.fx.house_rate);
   });
+
+  test('a buffer outside 0-100 % is refused as an unavailable rate, never turned into a price', () => {
+    for (const buffer of ['-1', '100.01', '150']) {
+      expect(() => tasaDeLaCasa('18.0000', buffer)).toThrow(expect.objectContaining({ codigo: 'fx_unavailable' }));
+    }
+    expect(tasaDeLaCasa('18.0000', '0')).toBe('18.0000');
+    expect(tasaDeLaCasa('18.0000', '100')).toBe('0.0000');
+  });
 });

@@ -2,7 +2,8 @@
  * Browser-side ESTIMATE of one cart line.
  *
  * The browser only estimates so the customer sees a number while they type. The
- * truth about the money is the server's (`quote_cart`, `create_order_v2`), and
+ * truth about the money is the server's (`quote_cart` for the price, and
+ * `open_checkout_attempt` for the charge: the order is born paid), and
  * every figure that comes out of here is labelled `estimado: true` so the UI can
  * never present it as final.
  *
@@ -149,6 +150,11 @@ export function tasaDeLaCasa(rate: string, bufferPct: string): string {
   const colchon = leer(bufferPct);
   if (!tasa || !colchon) {
     throw new ErrorCotizacion('fx_unavailable', 'the exchange rate is not a number');
+  }
+  // The buffer is a percentage: below 0 it would raise the rate, above 100 it would make it
+  // negative. Either is a bad setting, never a price.
+  if (colchon.n < 0n || colchon.n > 100n * colchon.d) {
+    throw new ErrorCotizacion('fx_unavailable', 'the exchange rate buffer must be between 0 and 100');
   }
   const factor = menos(UNO, entre(colchon, CIEN));
   return texto(redondear(por(tasa, factor), 4), 4);

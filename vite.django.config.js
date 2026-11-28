@@ -31,7 +31,8 @@ export default defineConfig({
         home: resolve(root, 'src/entry/home.tsx'),
         products: resolve(root, 'src/entry/products.tsx'),
         auth: resolve(root, 'src/entry/auth.tsx'),
-        dashboard: resolve(root, 'src/entry/dashboard.tsx')
+        dashboard: resolve(root, 'src/entry/dashboard.tsx'),
+        shell: resolve(root, 'src/entry/shell.ts')
       }
     }
   }

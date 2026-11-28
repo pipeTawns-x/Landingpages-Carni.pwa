@@ -16,7 +16,7 @@
         <p class="bolsa__cuenta">{% with cantidad=bolsa|length %}{% if cantidad == 1 %}1 producto{% elif cantidad %}{{ cantidad }} productos{% else %}Sin productos{% endif %}{% endwith %}</p>
       </div>
       <form method="dialog">
-        <button class="bolsa__cerrar" type="submit" autofocus aria-label="Cerrar el pedido"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        <button class="bolsa__cerrar" type="submit" autofocus aria-label="Cerrar el pedido"><svg class="site-icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
       </form>
     </header>
 

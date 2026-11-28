@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RESENAS, CALIFICACION, TOTAL_OPINIONES, PERFIL_GOOGLE } from '@src/data/resenas';
 import { TestimonioCard } from './TestimonioCard';
+import './styles.css';
 
 /** Long enough to read a short review without rushing it. */
 const INTERVALO_MS = 6000;
@@ -74,6 +75,22 @@ export function Testimonios(): JSX.Element {
 
   const alternarPausa = useCallback(() => setDetenidoPorUsuario((v) => !v), []);
 
+  // Without motion the reviews are a row the visitor scrolls (css/pages/landing-sections.css):
+  // the arrows and the dots move the row to the chosen review instead of fading it in. Only a
+  // change of review scrolls: loading the page, or the preference arriving after the first
+  // render, never makes the page jump to the reviews.
+  const pista = useRef<HTMLDivElement>(null);
+  const anterior = useRef(indice);
+  useEffect(() => {
+    if (anterior.current === indice) {
+      return;
+    }
+    anterior.current = indice;
+    if (quietud) {
+      pista.current?.children[indice]?.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'start' });
+    }
+  }, [indice, quietud]);
+
   const detenida = quietud || detenidoPorUsuario;
 
   return (
@@ -101,12 +118,19 @@ export function Testimonios(): JSX.Element {
 
       {/* `aria-live="off"` while it rotates: a screen reader must not be
           interrupted every six seconds by a change nobody asked for. */}
-      <div className="resenas__escenario" aria-live="off" aria-atomic="false">
+      <div
+        className="resenas__escenario"
+        ref={pista}
+        aria-live="off"
+        aria-atomic="false"
+        tabIndex={quietud ? 0 : undefined}
+        aria-label={quietud ? 'Reseñas: desliza o usa las flechas para ver más' : undefined}
+      >
         {RESENAS.map((r, i) => (
           <TestimonioCard
             key={r.autor}
             {...r}
-            activo={i === indice}
+            activo={quietud || i === indice}
             posicion={i + 1}
             total={total}
           />
@@ -123,14 +147,13 @@ export function Testimonios(): JSX.Element {
           ‹
         </button>
 
-        <div className="resenas__puntos" role="tablist" aria-label="Elegir testimonio">
+        <div className="resenas__puntos" role="group" aria-label="Elegir testimonio">
           {RESENAS.map((r, i) => (
             <button
               key={r.autor}
               className={`resenas__punto ${i === indice ? 'resenas__punto--activo' : ''}`}
               type="button"
-              role="tab"
-              aria-selected={i === indice}
+              aria-current={i === indice ? 'true' : undefined}
               aria-label={`Testimonio ${i + 1} de ${total}, ${r.autor}`}
               onClick={() => { setDetenidoPorUsuario(true); ir(i); }}
             />

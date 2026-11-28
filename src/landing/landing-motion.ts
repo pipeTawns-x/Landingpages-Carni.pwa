@@ -126,6 +126,25 @@ function riseCards(scope: HTMLElement): void {
   });
 }
 
+/**
+ * The fire under a section with its own embers (the Contact) grows as the section scrolls in:
+ * GSAP scrubs `--heat` from 0 to 1 and css/components/embers.css turns it into the glow's
+ * opacity and height (transform only). Without this, `--heat` is unset and the glow is full.
+ */
+function stokeFire(scope: HTMLElement): void {
+  all<HTMLElement>(scope, '[data-embers-local]').forEach((section) => {
+    gsap.fromTo(
+      section,
+      { '--heat': 0 },
+      {
+        '--heat': 1,
+        ease: 'none',
+        scrollTrigger: { trigger: section, start: 'top bottom', end: 'center center', scrub: 0.8 }
+      }
+    );
+  });
+}
+
 /** Fonts and lazy photos change the layout after load: measure again once they are in. */
 function refreshWhenSettled(): () => void {
   const refresh = (): void => ScrollTrigger.refresh();
@@ -148,6 +167,7 @@ export function initLandingMotion(scope: HTMLElement = document.body): () => voi
     slideStrip(scope);
     openBento(scope);
     riseCards(scope);
+    stokeFire(scope);
     const stopRefreshing = refreshWhenSettled();
 
     // matchMedia reverts the tweens, the triggers and the split titles by itself; this undoes

@@ -56,6 +56,14 @@
             <p class="ficha__nota ficha__nota--tenue" data-ayuda>Por peso: elige kilos, gramos o libras. Por dinero: cuánto quieres gastar. Por piezas: cuántas.</p>
           </div>
 
+          {% for value, label in modes %}{% if value == "pieces" %}
+          {# Whole pieces: the slider and the box above move together (src/products/configurador.ts). #}
+          <div class="ficha__campo" data-grupo="pieces" hidden>
+            <input type="range" min="1" max="24" step="1" value="1" data-piezas class="ficha__piezas" aria-label="Piezas" aria-valuetext="1 pieza">
+            <span class="ficha__escala"><span>1</span><span>24</span></span>
+          </div>
+          {% endif %}{% endfor %}
+
           {% if asks_thickness %}
           <div class="ficha__campo" data-grupo="pieces">
             <label for="grosor" class="ficha__etiqueta">Grosor del corte · <output for="grosor" data-grosor-valor>{{ thickness.default }}"</output></label>
@@ -75,6 +83,15 @@
             </label>
           </details>
         </div>
+
+        {# Low stock never refuses the sale (rule 2): the order is born anyway, in a second batch if needed. Shown by src/products/configurador.ts when the quote carries `avisos`. #}
+        {% with mensaje="Hola, quiero pedir "|add:product.name|add:" y vi que hay poco stock. ¿Para cuándo lo tendrían?" %}
+        <div class="ficha__aviso" data-aviso-stock role="status" hidden>
+          <p class="ficha__aviso-texto" data-aviso-texto></p>
+          <p class="ficha__aviso-nota">Tu pedido se hace igual: si el corte se acaba, sale en un segundo lote y puede tardar un poco más.</p>
+          <a class="ficha__aviso-whatsapp" data-aviso-whatsapp href="{{ negocio.whatsapp_href }}?text={{ mensaje|urlencode }}" target="_blank" rel="noopener noreferrer"><svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg>Preguntar por WhatsApp</a>
+        </div>
+        {% endwith %}
 
         <div class="ficha__resumen" data-resumen aria-live="polite">
           <div class="ficha__resumen-linea">

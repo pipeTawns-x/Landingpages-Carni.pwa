@@ -31,8 +31,17 @@ test('Django landing keeps the mounts of the real index and loads only the Vite 
   const template = read('backend/ventas/templates/ventas/index.html');
 
   assert.match(template, /{% vite_asset "src\/entry\/home\.tsx" %}/);
-  for (const id of ['mainHeader', 'menuToggle', 'searchBtn', 'cartBtn', 'categoriesReactRoot', 'showcaseReactRoot', 'resenasReactRoot', 'chatPanel']) {
+  for (const id of ['categoriesReactRoot', 'showcaseReactRoot', 'resenasReactRoot']) {
     assert.ok(template.includes(`id="${id}"`), id);
+  }
+  // The assistant is the partial /productos/ paints too.
+  assert.match(template, /{% include "ventas\/parciales\/_chat\.html" %}/);
+  assert.ok(read('backend/ventas/templates/ventas/parciales/_chat.html').includes('id="chatPanel"'));
+  // The header is the shared partial of every public page (S19.3); its ids live there.
+  assert.match(template, /{% include "ventas\/parciales\/_cabecera\.html" with activo="inicio" sobre_video=True %}/);
+  const header = read('backend/ventas/templates/ventas/parciales/_cabecera.html');
+  for (const id of ['mainHeader', 'menuToggle', 'searchBtn', 'contactBtn', 'cartBtn']) {
+    assert.ok(header.includes(`id="${id}"`), id);
   }
   assert.ok(template.includes('data-server-store'), 'the entry needs the marker to pick the Django branch');
   assert.doesNotMatch(template, /\sstyle=|\sonclick=/, 'the CSP refuses inline styles and handlers');
@@ -64,10 +73,14 @@ test('the Django branch lets the visitor pause the rotating showcase and respect
   assert.match(store, /ride: paused\(\) \? false : 'carousel'/, 'a paused carousel must not restart on mouse leave');
 });
 
-test('both landings drive the header with the same module', () => {
-  for (const file of ['src/landing/server-store.tsx', 'src/landing/legacy-home.tsx']) {
-    assert.match(read(file), /import \{ governHeader \} from '\.\/header-state'/, file);
+test('the Django pages drive the one header with the same module, the static landing keeps its own', () => {
+  // The Django landing, products and sign-in pages share parciales/_cabecera.html, so they share
+  // its script (src/ui/site-shell.ts). The static index.html of the Vite dev server keeps the
+  // older header and its module.
+  for (const file of ['src/landing/server-store.tsx', 'src/products/server-products.ts', 'src/acceso/server-acceso.ts', 'src/entry/shell.ts']) {
+    assert.match(read(file), /import \{ initSiteShell \} from '(?:@src\/ui|\.\.\/ui)\/site-shell'/, file);
   }
+  assert.match(read('src/landing/legacy-home.tsx'), /import \{ governHeader \} from '\.\/header-state'/);
 });
 
 // The scroll choreography of the landing (src/landing/landing-motion.ts, GSAP and ScrollTrigger).

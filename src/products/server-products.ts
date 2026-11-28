@@ -1,5 +1,5 @@
-import { governHeader } from '../landing/header-state';
-import { containDrawerFocus, wireSearchDialog } from '../ui/menu-drawer';
+import { initEmbers } from '../ui/embers';
+import { initSiteShell } from '../ui/site-shell';
 import { wireBolsa } from './bolsa';
 import { wireCarril } from './carril';
 import { wireConfigurador } from './configurador';
@@ -13,13 +13,11 @@ import { wireConfigurador } from './configurador';
  * Nothing here talks to Supabase and nothing keeps a second copy of the cart in localStorage.
  */
 export function initServerProducts(): void {
-  // The header and the assistant are older modules that find their elements by id: they load after
-  // the page so they never delay the first paint.
-  void import('../../js/modules/ui/header.js');
+  // The assistant is an older module that finds its elements by id: it loads after the page so it
+  // never delays the first paint.
   void import('../../js/modules/chatbot.js');
-  wireSearchDialog();
-  containDrawerFocus();
-  governHeader();
+  initSiteShell();
+  initEmbers();
   wireBolsa();
   wireCarril();
   wireConfigurador();

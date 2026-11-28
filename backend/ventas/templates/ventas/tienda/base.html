@@ -1,8 +1,10 @@
-{% load static %}<!DOCTYPE html>
+{% load static vite %}<!DOCTYPE html>
 {% comment %}
-  Frame of every public page of the store once it moved into Django: the header with its panels
-  (_cabecera.html, _paneles.html), <main>, and the footer. static/tienda/tienda.js runs the
-  parts of the header that need a script; every page works without it. Styled only by the store's Tailwind build (tienda/tienda.css,
+  Frame of the cart, the privacy notice and the order confirmation: the ONE header of the store
+  (parciales/_cabecera.html with its menu, contact panel and search, the same partials the landing,
+  the products page and the sign-in page paint), <main>, and the shared footer (parciales/_pie.html).
+  The panels are native popovers, so every page works without script; the shell entry of the Vite
+  build (src/entry/shell.ts) adds the header's scroll state, the live search and the embers. Styled only by the store's Tailwind build (tienda/tienda.css,
   compiled from backend/assets/tienda.css on the shared tokens). Pages fill the blocks `title`
   (the whole <title> element), `descripcion` and `contenido`.
 {% endcomment %}
@@ -15,14 +17,14 @@
   {% block title %}<title>{{ negocio.nombre }}</title>{% endblock %}
   <meta name="description" content="{% block descripcion %}{{ negocio.nombre }}: {{ negocio.lema|lower }}. Cortes de res, cerdo y pollo en San Luis Potosí.{% endblock %}" />
   <link rel="stylesheet" href="{% static 'tienda/tienda.css' %}" />
-  <script defer src="{% static 'tienda/tienda.js' %}"></script>
+  {% vite_asset "src/entry/shell.ts" %}
   {% block head_extra %}{% endblock %}
 </head>
-<body class="min-h-dvh bg-bg text-text">
+<body class="min-h-dvh bg-bg text-text" data-embers>
   <a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface-1 focus:px-4 focus:py-2">Saltar al contenido</a>
 
-  {% include "ventas/tienda/_cabecera.html" %}
-  {% include "ventas/tienda/_paneles.html" %}
+  {% include "ventas/parciales/_cabecera.html" with sin_bolsa=True %}
+  {% include "ventas/parciales/_buscar.html" %}
 
   {% if messages %}
   <ul role="status" aria-live="polite" class="mensajes mx-auto w-full max-w-7xl px-5 pt-4 lg:px-6">
@@ -34,6 +36,6 @@
     {% block contenido %}{% endblock %}
   </main>
 
-  {% include "ventas/tienda/_pie.html" %}
+  {% include "ventas/parciales/_pie.html" %}
 </body>
 </html>

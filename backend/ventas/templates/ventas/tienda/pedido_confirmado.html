@@ -1,19 +1,42 @@
 {% extends "ventas/tienda/base.html" %}
 {% comment %}
-  The thank-you page after an order (ventas:pedido_confirmado). It shows the short id and the
-  total the database stored; the view reads only the order of this session.
+  The page after the card payment (ventas:pedido_confirmado). The order is born paid, with the
+  signed Stripe webhook (rule 1), so there are two states:
+  - `processing`: the customer is back from Stripe but the webhook has not arrived yet. There is no
+    order to read, so the page says the payment is being confirmed and offers to look again;
+  - paid: the short id, the total the database stored and the delivery.
+  The view reads only the attempt or the order of this session.
 {% endcomment %}
-{% block title %}<title>Pedido recibido · {{ negocio.nombre }}</title>{% endblock %}
+{% block title %}<title>{% if processing %}Procesando tu pago{% else %}Pedido pagado{% endif %} · {{ negocio.nombre }}</title>{% endblock %}
 {% block contenido %}
 <section class="mx-auto w-full max-w-3xl px-5 py-16 lg:px-6 lg:py-24">
-  <p class="text-meta tracking-[0.16em] text-sand">PEDIDO RECIBIDO</p>
+  {% if processing %}
+  <p class="text-meta tracking-[0.16em] text-sand">UN MOMENTO</p>
+  <h1 class="mt-3 font-display text-seccion font-normal">Procesando tu pago</h1>
+  <p class="mt-4 text-lead text-text-muted" role="status">Stripe ya recibió tu tarjeta. En cuanto el banco lo confirme, tu pedido aparece aquí con su número; suele tardar unos segundos.</p>
+  <a href="{% url 'ventas:pedido_confirmado' %}" class="mt-8 inline-flex min-h-11 items-center rounded-pill bg-red px-6 text-ui font-medium text-white hover:bg-red-hover">Volver a revisar</a>
+  {% with mensaje="Hola, pagué con tarjeta y mi pedido sigue procesándose." %}
+  <p class="mt-6 text-ui text-text-muted">¿Tarda más de un minuto? <a href="{{ negocio.whatsapp_href }}?text={{ mensaje|urlencode }}" target="_blank" rel="noopener noreferrer" class="text-sand underline underline-offset-4">Escríbenos por WhatsApp</a>.</p>
+  {% endwith %}
+  {% else %}
+  <p class="text-meta tracking-[0.16em] text-sand">PEDIDO PAGADO</p>
   <h1 class="mt-3 font-display text-seccion font-normal">Gracias, {{ order.customer_name }}</h1>
-  <p class="mt-4 text-lead text-text-muted">Tu pedido quedó pendiente de confirmación. La tienda te avisará al teléfono que dejaste.</p>
+  <p class="mt-4 text-lead text-text-muted">Tu pago quedó confirmado y tu pedido ya está en la carnicería. Te avisamos al teléfono que dejaste cuando esté listo.</p>
   <dl class="mt-8 grid max-w-md gap-3 text-ui">
     <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Número de pedido</dt><dd class="font-medium text-sand">{{ short_id }}</dd></div>
     <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Total</dt><dd class="font-medium">${{ order.total_mxn }} MXN{% if order.total_usd is not None and order.currency == "USD" %} · US${{ order.total_usd }} USD{% endif %}</dd></div>
     <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Entrega</dt><dd>{{ delivery_label }}</dd></div>
   </dl>
+  {% if delivery_code %}
+  {# The one-use delivery code (§6.1), derived for this session's own order only, never stored in clear. #}
+  <div class="mt-8 grid max-w-md gap-3 rounded-card border border-sand px-4 py-3">
+    <p class="text-meta tracking-[0.16em] text-text-muted">CÓDIGO DE ENTREGA</p>
+    <p class="font-display text-seccion tabular-nums text-sand" data-codigo-entrega>{{ delivery_code }}</p>
+    <p role="note" class="text-ui text-sand">{{ delivery_code_warning|capfirst }}.</p>
+    <p class="text-meta text-text-muted">Díctalo o muéstralo al recibir tu pedido; sirve una sola vez.</p>
+  </div>
+  {% endif %}
+  {% endif %}
   <a href="{% url 'ventas:catalogo' %}" class="mt-10 inline-flex min-h-11 items-center text-ui text-sand underline underline-offset-4">Seguir viendo productos</a>
 </section>
 {% endblock %}

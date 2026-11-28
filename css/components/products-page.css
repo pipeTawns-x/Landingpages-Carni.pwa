@@ -238,3 +238,40 @@ ul.product-list {
     .bolsa[open]::backdrop { opacity: 0; }
   }
 }
+
+/* The «segundo lote» notice of the sheet: a warning, never a block (src/products/configurador.ts). */
+.ficha__aviso {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid rgb(232 217 181 / 0.35);
+  border-radius: 14px;
+  background: rgb(232 217 181 / 0.06);
+}
+
+.ficha__aviso[hidden] {
+  display: none;
+}
+
+.ficha__aviso-texto {
+  margin: 0;
+  color: #e8d9b5;
+  font-weight: 600;
+}
+
+.ficha__aviso-nota {
+  margin: 0;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.9rem;
+}
+
+.ficha__aviso-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: #e8d9b5;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

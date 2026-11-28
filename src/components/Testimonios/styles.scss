@@ -1,0 +1,49 @@
+// Testimonios: the reviews carousel. With motion it rotates one review at a time (the stacked
+// grid cell lives in src/styles/redesign.css with the rest of the section). Without motion it
+// stops rotating and stays a carousel, as Eduardo asked ("en carrusel, no apiladas"): one row
+// that snaps card by card at every width, about one card in view on a phone, two on a tablet and
+// three on a desktop. The row takes keyboard focus and the arrows move it (Testimonios.tsx).
+// Colors only from the shared @theme tokens. Compiled to the sibling styles.css.
+
+@media (prefers-reduced-motion: reduce) {
+  .resenas__escenario {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(16rem, 82%);
+    gap: 1rem;
+    padding-bottom: 0.5rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-sand);
+      outline-offset: 4px;
+    }
+
+    > * {
+      grid-area: auto;
+    }
+  }
+
+  .resena {
+    padding: 1.75rem 1.5rem;
+    scroll-snap-align: start;
+    text-align: left;
+  }
+
+  .resena__texto {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 768px) {
+  .resenas__escenario {
+    grid-auto-columns: calc((100% - 1rem) / 2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 992px) {
+  .resenas__escenario {
+    grid-auto-columns: calc((100% - 2rem) / 3);
+  }
+}

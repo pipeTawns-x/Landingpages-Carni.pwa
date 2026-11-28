@@ -1,0 +1,152 @@
+/*
+ * The goodbye page (backend/ventas/templates/ventas/tienda/despedida.html): Don Carlos in the
+ * doorway of the shop and the metal shutter coming down over him, in CSS only. The shutter moves
+ * with transform alone (composited, no layout); the page then leaves by a meta refresh. With
+ * reduced motion the shutter stands down from the first frame and nothing moves.
+ */
+.despedida {
+  min-height: 100dvh;
+  margin: 0;
+  background:
+    radial-gradient(120% 60% at 50% 115%, rgb(170 46 12 / 0.38), transparent 62%),
+    var(--shell-black, #0b0b0c);
+  color: var(--shell-ink, #f5f3ef);
+  font-family: system-ui, sans-serif;
+}
+
+.despedida__escena {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  align-content: center;
+  gap: clamp(1.5rem, 4vw, 2.5rem);
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.despedida__local {
+  position: relative;
+  width: min(78vw, 360px);
+  aspect-ratio: 4 / 5;
+  border: 6px solid #2a2a2e;
+  border-top-width: 3rem;
+  border-radius: 6px 6px 0 0;
+  background: radial-gradient(80% 70% at 50% 70%, rgb(220 38 38 / 0.25), #151517 75%);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+}
+
+/* The sign over the door, painted on the top border. */
+.despedida__letrero {
+  position: absolute;
+  inset: -2.75rem 0.5rem auto;
+  z-index: 3;
+  display: grid;
+  height: 2.5rem;
+  place-items: center;
+  margin: 0;
+  color: #e8d9b5;
+  font-family: var(--shell-display, Georgia, serif);
+  font-size: 0.8rem;
+  line-height: 1.25;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Don Carlos stands in front of the door: the shutter closes the shop behind him. */
+.despedida__carlos {
+  position: absolute;
+  right: -12%;
+  bottom: -6px;
+  z-index: 3;
+  width: 68%;
+  height: auto;
+  filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.55));
+}
+
+/* The doorway clips the shutter while it is still rolled up above the door. */
+.despedida__puerta {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+}
+
+/* The metal shutter: horizontal slats, a darker bottom rail, starting rolled up above the door. */
+.despedida__cortina {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(to bottom, transparent calc(100% - 14px), #1d1d20 calc(100% - 14px)),
+    repeating-linear-gradient(to bottom, #8d8d93 0 10px, #6e6e74 10px 12px, #a2a2a8 12px 14px);
+  box-shadow: inset 0 -2px 0 #000;
+  transform: translateY(-100%);
+  animation: despedida-cortina 2.6s cubic-bezier(0.65, 0, 0.35, 1) 0.8s forwards;
+}
+
+@keyframes despedida-cortina {
+  0% {
+    transform: translateY(-100%);
+  }
+
+  70% {
+    transform: translateY(-4%);
+  }
+
+  82% {
+    transform: translateY(-9%);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.despedida__texto {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
+
+.despedida__titulo {
+  margin: 0;
+  font-family: var(--shell-display, Georgia, serif);
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.despedida__nota {
+  margin: 0;
+  color: var(--shell-muted, #a8a29b);
+}
+
+.despedida__enlace {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-self: center;
+  padding: 0 1.5rem;
+  border: 1px solid #e8d9b5;
+  border-radius: 999px;
+  color: #e8d9b5;
+  text-decoration: none;
+}
+
+.despedida__enlace:hover {
+  background: #e8d9b5;
+  color: var(--shell-black, #0b0b0c);
+}
+
+.despedida__enlace:focus-visible {
+  outline: 2px solid var(--shell-accent, #dc2626);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .despedida__cortina {
+    animation: none;
+    transform: none;
+  }
+}

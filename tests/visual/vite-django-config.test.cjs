@@ -15,7 +15,7 @@ test('vite.django.config.js builds each page entry into backend/static/vite with
   const inputs = Object.values(config.build.rollupOptions.input).map((file) => path.relative(root, file));
   assert.deepEqual(
     inputs.sort(),
-    ['src/entry/auth.tsx', 'src/entry/dashboard.tsx', 'src/entry/home.tsx', 'src/entry/products.tsx']
+    ['src/entry/auth.tsx', 'src/entry/dashboard.tsx', 'src/entry/home.tsx', 'src/entry/products.tsx', 'src/entry/shell.ts']
   );
 });
 
