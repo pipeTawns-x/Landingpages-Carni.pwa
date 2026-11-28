@@ -740,6 +740,58 @@ class DatosContractTests(PaymentCase):
         )
 
 
+class CheckoutUrlTests(PaymentCase):
+    """F3: the browser is only ever sent to Stripe Checkout, never to a URL the provider names."""
+
+    def evil_provider(self):
+        def create(**request):
+            self.provider.sessions.append(request)
+            return CheckoutSession("cs_test_1", "https://evil.example/")
+
+        self.provider.create_checkout = create
+
+    def test_checkout_refuses_non_stripe_url(self):
+        self.evil_provider()
+
+        with self.assertLogs("ventas.payments", "ERROR"):
+            response = self.checkout()
+
+        self.assertEqual(response.status_code, 502)
+        self.assertNotIn("Location", response)
+        self.assertNotIn("url", response.json())
+        self.assertNotIn("evil.example", response.content.decode())
+        self.assertEqual(self.gateway.attempt().status, "abandoned")
+
+    def test_the_order_form_refuses_non_stripe_url(self):
+        self.evil_provider()
+        session = self.client.session
+        session["tienda_cart"] = [
+            {
+                "product_id": self.pierna.pk,
+                "mode": "weight",
+                "amount": "1",
+                "unit": "kg",
+                "thickness_in": None,
+                "note": None,
+            }
+        ]
+        session.save()
+        order = {
+            "customer_name": "Ana López",
+            "customer_phone": "444 123 4567",
+            "delivery_type": "pickup",
+            "delivery_address": "",
+            "notes": "",
+            "currency": "MXN",
+        }
+
+        with self.assertLogs("ventas.payments", "ERROR"):
+            response = self.client.post(reverse("ventas:tienda_pedido"), order)
+
+        self.assertNotEqual(response.status_code, 303)
+        self.assertNotIn("Location", response)
+        self.assertNotIn("evil.example", response.content.decode())
+        self.assertFalse(PanelOrder.objects.exists())
 
 
 class WebhookStockSplitTests(WebhookCase):

@@ -36,6 +36,9 @@ DELIVERY_ITEM = "Envío a domicilio"
 # Stripe: `expires_at` "can be anywhere from 30 minutes to 24 hours after Checkout Session
 # creation". The session is created a moment after the deadline is computed, so the deadline
 # carries a margin (network time and clock skew) and is rounded up to the second.
+# F3: the browser is only ever sent here. A session URL anywhere else is refused, whatever the
+# provider (or a compromised response) says.
+STRIPE_CHECKOUT_ORIGIN = "https://checkout.stripe.com/"
 MIN_CHECKOUT_MINUTES = 30
 MAX_SESSION = timedelta(hours=24)
 DEADLINE_MARGIN = timedelta(minutes=2)
@@ -164,5 +167,10 @@ def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web
         outcome = gateway.abandon_checkout_attempt(attempt_id)
         logger.error("Checkout attempt %s failed at the provider: %s", attempt_id, outcome)
         raise CheckoutFailed(attempt_id) from None
+    if not isinstance(session.url, str) or not session.url.startswith(STRIPE_CHECKOUT_ORIGIN):
+        # Never log the URL itself: it is what was refused.
+        outcome = gateway.abandon_checkout_attempt(attempt_id)
+        logger.error("Attempt %s got a session URL outside Stripe: %s", attempt_id, outcome)
+        raise CheckoutFailed(attempt_id)
     gateway.attach_checkout_attempt_session(attempt_id, session.session_id, expires_at)
     return StartedCheckout(attempt_id=attempt_id, url=session.url)
