@@ -93,8 +93,13 @@ MIDDLEWARE.insert(
 )
 
 # The store is the preview itself, so the CSP names no other origin.
-STORE_ORIGIN = "http://127.0.0.1:8000"
-PANEL_ALLOWED_ORIGINS = [STORE_ORIGIN, "http://localhost:8000"]
+# scripts/preview.sh passes its port in CARNI_PREVIEW_PORT; the origin must match it or the CSP
+# blocks the panel's own images.
+_preview_port = os.environ.get("CARNI_PREVIEW_PORT", "8000")
+if not _preview_port.isdigit():
+    raise ImproperlyConfigured("CARNI_PREVIEW_PORT must be a port number.")
+STORE_ORIGIN = f"http://127.0.0.1:{_preview_port}"
+PANEL_ALLOWED_ORIGINS = [STORE_ORIGIN, f"http://localhost:{_preview_port}"]
 
 # The preview is opened with a review invite (scripts/preview.sh prints it).
 REVIEW_INVITES_ENABLED = True

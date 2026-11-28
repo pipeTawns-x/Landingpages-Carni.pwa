@@ -215,6 +215,18 @@ class PreviewSettingsTests(SimpleTestCase):
         self.assertEqual(code, 0, output)
         self.assertEqual(json.loads(output)["store_origin"], "http://127.0.0.1:8000")
 
+    def test_the_store_origin_follows_the_preview_port(self):
+        code, output = load_preview_settings(CARNI_PREVIEW_PORT="8010")
+
+        self.assertEqual(code, 0, output)
+        self.assertEqual(json.loads(output)["store_origin"], "http://127.0.0.1:8010")
+
+    def test_a_preview_port_that_is_not_a_number_is_refused(self):
+        code, output = load_preview_settings(CARNI_PREVIEW_PORT="8010/evil")
+
+        self.assertNotEqual(code, 0)
+        self.assertIn("CARNI_PREVIEW_PORT", output)
+
     def test_the_loopback_guard_is_the_first_middleware(self):
         code, output = load_preview_settings()
 
