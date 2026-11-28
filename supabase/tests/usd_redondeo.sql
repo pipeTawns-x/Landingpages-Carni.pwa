@@ -29,15 +29,17 @@ SELECT is(public.quote_cart('[{"product_id": 9951, "mode": "weight", "amount": "
                               {"product_id": 9952, "mode": "weight", "amount": "3"}]'::jsonb, 'USD') ->> 'total_usd',
           '38.38', 'the cart rounds its sum once');
 
--- The stored order: create_order_web goes through _create_order -> quote_cart.
+-- The stored order: create_order_staff goes through _create_order -> quote_cart (create_order_web,
+-- the caller this test used before, was removed by 20261128000006; the core it tested is the same).
 CREATE TEMP TABLE w (id uuid);
 GRANT ALL ON w TO django;
 SELECT t.as_django();
-INSERT INTO w SELECT public.create_order_web('[{"product_id": 9951, "mode": "weight", "amount": "1"}]'::jsonb,
-                                             'Cliente U', '444 777 0000', 'pickup', NULL, NULL, 'USD');
+INSERT INTO w SELECT public.create_order_staff('[{"product_id": 9951, "mode": "weight", "amount": "1"}]'::jsonb,
+                                               'Cliente U', '444 777 0000', 'pickup', '{}'::jsonb, NULL,
+                                               'mostrador', 'USD', 'efectivo', 'staff-u');
 SELECT t.reset();
 SELECT is((SELECT o.total_usd FROM public.orders o JOIN w ON w.id = o.id), 21.93::numeric,
-          'create_order_web stores total_usd 21.93');
+          '_create_order stores total_usd 21.93');
 SELECT is((SELECT o.total_usd = round(o.total / o.fx_rate_used, 2) FROM public.orders o JOIN w ON w.id = o.id), true,
           'the stored USD total is round(total_mxn / rate, 2), like create_order_checkout');
 

@@ -1,5 +1,7 @@
 -- minimo_por_entrega (migration 20261126000006_minimo_por_entrega.sql).
 --
+-- 20261128000001 replaced create_order_checkout with open_checkout_attempt (same signature and
+-- checks, no pending order); these tests run against it.
 -- create_order_checkout applies the store minimum of its delivery type, the rule of _create_order
 -- (20261113000002:366-374): store_settings.min_order_pickup or min_order_delivery, compared with
 -- the products (the lines, without shipping). shop_settings.order_min_mxn is no longer read; the
@@ -18,7 +20,7 @@ DECLARE
 BEGIN
     PERFORM t.as_django();
     v := t.code(format(
-        'SELECT public.create_order_checkout(%L::jsonb, %L::numeric, %L, NULL, %L, %L, NULL, %L, %L::jsonb, NULL, %L, %L)',
+        'SELECT public.open_checkout_attempt(%L::jsonb, %L::numeric, %L, NULL, %L, %L, NULL, %L, %L::jsonb, NULL, %L, %L)',
         jsonb_build_array(jsonb_build_object('product_id', 9971, 'sale_mode', 'weight', 'quantity_kg', p_kg,
                                              'unit_price', '100.00',
                                              'line_total_mxn', (p_kg::numeric * 100)::numeric(12,2)::text)),

@@ -237,7 +237,8 @@ SELECT is(:'kpi_empty'::jsonb -> 'top5', '[]'::jsonb, 'no orders: top5 is an emp
 SELECT is(jsonb_array_length(:'kpi_empty'::jsonb -> 'serie_7d'), 7, 'no orders: the series still has seven days');
 SELECT is((SELECT bool_and(e ->> 'total' = '0.00') FROM jsonb_array_elements(:'kpi_empty'::jsonb -> 'serie_7d') e), true, 'all of them at 0.00');
 SELECT is((SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(:'kpi_empty'::jsonb) k),
-          ARRAY['margen_30d', 'pendientes', 'serie_7d', 'ticket_promedio_30d', 'top5', 'ventas_hoy'], 'exactly the six keys of D4');
+          ARRAY['bottom5', 'margen_30d', 'pendientes', 'serie_7d', 'ticket_promedio_30d', 'top5', 'ventas_hoy'],
+          'the six keys of D4 plus bottom5 (20261128000002)');
 
 -- ================================================================ panel_kpis: a month of orders
 SELECT t.mk_product(9311 + n, 'KPI ' || chr(65 + n), 100) FROM generate_series(0, 6) AS n;
@@ -256,7 +257,7 @@ SELECT t.as_django();
 SELECT public.panel_kpis() AS kpi \gset
 SELECT t.reset();
 SELECT is(:'kpi'::jsonb -> 'ventas_hoy', '{"total": "450.00", "pedidos": 3}'::jsonb, 'ventas_hoy: today, not cancelled (100 + 300 + 50)');
-SELECT is(:'kpi'::jsonb -> 'pendientes', '2'::jsonb, 'pendientes: pending plus confirmed');
+SELECT is(:'kpi'::jsonb -> 'pendientes', '2'::jsonb, 'pendientes: paid orders to prepare, confirmed plus preparing (20261128000002)');
 SELECT is(:'kpi'::jsonb ->> 'ticket_promedio_30d', '240.00', 'ticket: 1680 over 7 orders of the last 30 days, cancelled and 40-day-old left out');
 SELECT is(:'kpi'::jsonb -> 'margen_30d', '{"monto": "220.00", "pct": "44.0"}'::jsonb,
           'margin: only items with a frozen cost in confirmed-or-later orders: (300 + 200) - (180 + 100)');
@@ -281,9 +282,13 @@ SELECT is(jsonb_typeof(:'kpi'::jsonb -> 'ticket_promedio_30d'), 'string', 'money
 -- ================================================================ panel_orders
 SELECT t.set_fx(0);
 UPDATE public.profiles SET phone = '4441112222' WHERE id = '00000000-0000-0000-0000-0000000000c1';
-SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT public.create_order_v2('[{"product_id": 9301, "mode": "weight", "amount": "1", "unit": "kg"}]', 'pickup') AS web_order \gset
-SELECT t.reset();
+-- A web order of a signed-in customer, as a fixture (create_order_v2 was removed by 20261128000007;
+-- what is tested here is how panel_orders shows it): no name or phone of its own, a 1 kg line of 200.
+INSERT INTO public.orders (user_id, total, delivery_type, channel)
+VALUES ('00000000-0000-0000-0000-0000000000c1', 200.00, 'pickup', 'web')
+RETURNING id AS web_order \gset
+INSERT INTO public.order_items (order_id, product_id, quantity_kg, unit_price, subtotal, sale_mode)
+VALUES (:'web_order', 9301, 1.000, 200.00, 200.00, 'weight');
 SELECT t.as_django();
 SELECT public.create_order_staff('[{"product_id": 9301, "mode": "weight", "amount": "2", "unit": "kg", "note": "sin hueso"}]',
                                  'Doña Mary', '4443334444', 'pickup', '{}'::jsonb, 'nota', 'mostrador', 'MXN', 'efectivo', 'staff-9') AS staff_order \gset
@@ -291,7 +296,8 @@ SELECT t.reset();
 SELECT is((SELECT array_agg(column_name::text ORDER BY ordinal_position) FROM information_schema.columns
            WHERE table_schema = 'public' AND table_name = 'panel_orders'),
           ARRAY['order_id', 'status', 'channel', 'customer_name', 'customer_phone', 'delivery_type', 'delivery_address', 'notes',
-                'payment_method', 'currency', 'total_mxn', 'total_usd', 'fx_rate_used', 'staff_ref', 'created_at', 'updated_at', 'lines'],
+                'payment_method', 'currency', 'total_mxn', 'total_usd', 'fx_rate_used', 'staff_ref', 'created_at', 'updated_at', 'lines',
+                'second_batch', 'shortfalls'],  -- appended by 20261128000001_pedido_nace_pagado.sql
           'panel_orders has the columns agreed with backend, in order');
 SELECT is((SELECT ARRAY[p.customer_name, p.customer_phone, p.channel, p.status, p.total_mxn::text]
            FROM public.panel_orders p WHERE p.order_id = :'web_order'),

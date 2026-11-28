@@ -1,4 +1,4 @@
--- A2: create_order_v2, create_order_staff, set_order_status and update_order_status
+-- A2: create_order_staff (and the core create_order_v2 used to share), set_order_status and update_order_status
 -- (migration 20261113000002_comercio_v1_cotizacion_y_pedidos.sql).
 --
 -- Covers: who may call what, what an order stores, every limit of create_order_v2, the staff
@@ -113,10 +113,26 @@ BEGIN
     RETURN v_obs;
 END $$;
 
+-- create_order_v2 was removed by 20261128000007 (rule 1: no order before payment). The shared core
+-- it exercised, _create_order (server prices, promotions, USD, every limit), is still used by the
+-- counter, so those checks now go through create_order_staff with this helper, same arguments as
+-- the old create_order_v2: items, delivery type, address, notes, currency.
+CREATE FUNCTION t.v2(p_items jsonb, p_delivery text, p_address jsonb DEFAULT '{}'::jsonb,
+                     p_notes text DEFAULT NULL, p_currency text DEFAULT 'MXN') RETURNS uuid
+LANGUAGE plpgsql AS $$
+DECLARE
+    v uuid;
+BEGIN
+    PERFORM t.as_django();
+    v := public.create_order_staff(p_items, 'Cliente Uno', '4441234567', p_delivery, p_address, p_notes,
+                                   'mostrador', p_currency, 'efectivo', 'tester');
+    PERFORM t.reset();
+    RETURN v;
+END $$;
+
 -- ================================================================ who may call what
-SELECT is(t.can_exec('anon', 'create_order_v2(jsonb,text,jsonb,text,text)'), false, 'anon cannot create_order_v2');
-SELECT is(t.can_exec('authenticated', 'create_order_v2(jsonb,text,jsonb,text,text)'), true, 'authenticated can create_order_v2');
-SELECT is(t.can_exec('django', 'create_order_v2(jsonb,text,jsonb,text,text)'), false, 'django cannot create_order_v2');
+SELECT is(to_regprocedure('public.create_order_v2(jsonb,text,jsonb,text,text)')::text, NULL,
+          'create_order_v2 is gone: a customer cannot create an unpaid order');
 SELECT is(t.can_exec(r, 'create_order_staff(jsonb,text,text,text,jsonb,text,text,text,text,text)'), r = 'django',
           r || ': create_order_staff is for django only')
 FROM unnest(ARRAY['anon', 'authenticated', 'django']) AS r;
@@ -130,14 +146,12 @@ SELECT is(t.can_exec('authenticated', 'update_order_status(uuid,text)'), true, '
 SELECT is(t.can_exec('django', 'update_order_status(uuid,text)'), true, 'django keeps update_order_status');
 SELECT is((SELECT p.prosecdef AND p.proconfig = ARRAY['search_path=""'] FROM pg_proc p WHERE p.oid = f::regprocedure), true,
           f || ' is SECURITY DEFINER with an empty search_path')
-FROM unnest(ARRAY['public.create_order_v2(jsonb,text,jsonb,text,text)',
-                  'public.create_order_staff(jsonb,text,text,text,jsonb,text,text,text,text,text)',
+FROM unnest(ARRAY['public.create_order_staff(jsonb,text,text,text,jsonb,text,text,text,text,text)',
                   'public.set_order_status(uuid,text,text)',
                   'public._create_order(uuid,text,text,text,text,text,text,jsonb,text,jsonb,text,text)',
                   'public.update_order_status(uuid,text)']) AS f;
 
 SELECT t.as_anon();
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), '42501', 'anon is refused on create_order_v2');
 SELECT is(t.code(format('SELECT public.set_order_status(%L, ''confirmed'')', gen_random_uuid())), '42501', 'anon is refused on set_order_status');
 SELECT t.reset();
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
@@ -148,23 +162,18 @@ SELECT t.as_user('00000000-0000-0000-0000-0000000000a1');
 SELECT is(t.code(format('SELECT public.set_order_status(%L, ''confirmed'')', gen_random_uuid())), '42501',
           'even an admin session cannot call set_order_status: only django and the wrapper do');
 SELECT t.reset();
-SELECT t.as_django();
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), '42501', 'django is refused on create_order_v2');
-SELECT t.reset();
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), 'not_authenticated',
-          'a call with no session at all is not_authenticated');
 
--- ================================================================ create_order_v2: what it stores
+-- ================================================================ the shared core _create_order (through the counter): what it stores
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT public.create_order_v2(:'cart_mix', 'pickup', '{}'::jsonb, 'Pasa por ella mi hermano', 'MXN') AS oid \gset
+SELECT t.v2(:'cart_mix', 'pickup', '{}'::jsonb, 'Pasa por ella mi hermano', 'MXN') AS oid \gset
 SELECT t.reset();
 
 SELECT is((SELECT ARRAY[o.channel, o.currency, o.status, o.delivery_type, o.notes]
            FROM public.orders o WHERE o.id = :'oid'),
-          ARRAY['web', 'MXN', 'pending', 'pickup', 'Pasa por ella mi hermano'],
-          'the order is a pending web order in MXN with its notes');
-SELECT is((SELECT o.user_id FROM public.orders o WHERE o.id = :'oid'), '00000000-0000-0000-0000-0000000000c1'::uuid,
-          'the order belongs to auth.uid()');
+          ARRAY['mostrador', 'MXN', 'pending', 'pickup', 'Pasa por ella mi hermano'],
+          'the order is a pending counter order in MXN with its notes');
+SELECT is((SELECT o.user_id FROM public.orders o WHERE o.id = :'oid'), NULL::uuid,
+          'a counter order belongs to no account');
 SELECT is((SELECT o.total FROM public.orders o WHERE o.id = :'oid'), 820.00::numeric,
           'the total is the sum of the server prices: 200 + 120 + 500');
 SELECT is((SELECT ARRAY[o.fx_rate_used::text, o.total_usd::text] FROM public.orders o WHERE o.id = :'oid'),
@@ -183,16 +192,16 @@ SELECT is((SELECT ARRAY[i.quantity_kg::text, i.unit_price::text, i.subtotal::tex
           ARRAY['0.000', '250.00', '500.00', 'pieces', '2', '0.00', NULL],
           'line 3: piece-priced merchandise has quantity_kg 0.000');
 SELECT is((SELECT ARRAY[l.from_status, l.to_status, l.actor] FROM public.order_status_log l WHERE l.order_id = :'oid'),
-          ARRAY[NULL, 'pending', '00000000-0000-0000-0000-0000000000c1'],
-          'the status log starts with NULL -> pending by the customer');
+          ARRAY[NULL, 'pending', 'tester'],
+          'the status log starts with NULL -> pending by the staff');
 SELECT is((SELECT count(*) FROM public.order_status_log l WHERE l.order_id = :'oid'), 1::bigint, 'and holds only that row');
-SELECT is((SELECT count(*) FROM public.stock_movements), 0::bigint, 'creating an order moves no stock');
+SELECT is((SELECT count(*) FROM public.stock_movements WHERE created_at >= now()), 0::bigint, 'creating an order moves no stock (opening balances are older than this test)');
 
 -- a promotion is part of the order
 INSERT INTO public.product_promotions (product_id, kind, value, starts_at, ends_at)
 VALUES (9001, 'percent', 10, now() - interval '1 day', now() + interval '1 day');
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT public.create_order_v2('[{"product_id": 9001, "mode": "weight", "amount": "2", "unit": "kg"}]', 'pickup') AS oid_promo \gset
+SELECT t.v2('[{"product_id": 9001, "mode": "weight", "amount": "2", "unit": "kg"}]', 'pickup') AS oid_promo \gset
 SELECT t.reset();
 SELECT is((SELECT ARRAY[i.unit_price::text, i.subtotal::text, i.discount::text] FROM public.order_items i WHERE i.order_id = :'oid_promo'),
           ARRAY['180.00', '360.00', '40.00'], 'the order keeps the promotion price and its discount');
@@ -201,63 +210,63 @@ DELETE FROM public.product_promotions WHERE product_id = 9001;
 
 -- USD: the house rate and the dollars are stored
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT public.create_order_v2('[{"product_id": 9001, "mode": "money", "amount": "10"}, {"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}]',
+SELECT t.v2('[{"product_id": 9001, "mode": "money", "amount": "10"}, {"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}]',
                               'pickup', '{}'::jsonb, NULL, 'USD') AS oid_usd \gset
 SELECT t.reset();
 SELECT is((SELECT ARRAY[o.currency, o.fx_rate_used::text, o.total::text, o.total_usd::text] FROM public.orders o WHERE o.id = :'oid_usd'),
           ARRAY['USD', '18.2378', '382.38', (10.00 + ceil(200 / 18.2378 * 100) / 100)::numeric(12,2)::text],
           'a USD order stores the house rate, the pesos and the dollars charged');
 
--- ================================================================ create_order_v2: limits and errors
+-- ================================================================ the shared core _create_order: limits and errors
 -- Customer 1 holds three pending orders now; the checks below create more, so close them first.
 UPDATE public.orders SET status = 'delivered' WHERE user_id = '00000000-0000-0000-0000-0000000000c1';
 SELECT t.fp() AS fp0 \gset
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT is(t.code($$SELECT public.create_order_v2('[]', 'pickup')$$), 'invalid_items', 'an empty cart');
-SELECT is(t.code($$SELECT public.create_order_v2(NULL, 'pickup')$$), 'invalid_items', 'a NULL cart');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''drone'')', :'one')), 'invalid_delivery_type', 'an unknown delivery type');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, NULL)', :'one')), 'invalid_delivery_type', 'a NULL delivery type');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', ''{}'', NULL, ''EUR'')', :'one')), 'invalid_currency', 'an unknown currency');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', ''[]'')', :'one')), 'invalid_address', 'an address that is not an object');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', %L)', :'one', jsonb_build_object('address', repeat('x', 2000)))),
+SELECT is(t.code($$SELECT t.v2('[]', 'pickup')$$), 'invalid_items', 'an empty cart');
+SELECT is(t.code($$SELECT t.v2(NULL, 'pickup')$$), 'invalid_items', 'a NULL cart');
+SELECT is(t.code(format('SELECT t.v2(%L, ''drone'')', :'one')), 'invalid_delivery_type', 'an unknown delivery type');
+SELECT is(t.code(format('SELECT t.v2(%L, NULL)', :'one')), 'invalid_delivery_type', 'a NULL delivery type');
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', ''{}'', NULL, ''EUR'')', :'one')), 'invalid_currency', 'an unknown currency');
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', ''[]'')', :'one')), 'invalid_address', 'an address that is not an object');
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', %L)', :'one', jsonb_build_object('address', repeat('x', 2000)))),
           'address_too_long', 'an address over 2000 characters');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', ''{}'', %L)', :'one', repeat('n', 501))),
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', ''{}'', %L)', :'one', repeat('n', 501))),
           'notes_too_long', 'notes over 500 characters');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')',
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'')',
               (SELECT jsonb_agg('{"product_id": 9001, "mode": "money", "amount": "100"}'::jsonb) FROM generate_series(1, 51)))),
           'too_many_lines', 'fifty-one lines');
-SELECT is(t.code($$SELECT public.create_order_v2('[{"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}, {"product_id": 9003, "mode": "weight", "amount": "1"}]', 'pickup')$$),
+SELECT is(t.code($$SELECT t.v2('[{"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}, {"product_id": 9003, "mode": "weight", "amount": "1"}]', 'pickup')$$),
           'sale_mode_not_allowed', 'a line the product does not allow rejects the whole order');
-SELECT is(t.msg($$SELECT public.create_order_v2('[{"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}, {"product_id": 9003, "mode": "weight", "amount": "1"}]', 'pickup')$$)
+SELECT is(t.msg($$SELECT t.v2('[{"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}, {"product_id": 9003, "mode": "weight", "amount": "1"}]', 'pickup')$$)
           LIKE 'sale_mode_not_allowed: line 2 %', true, 'and names the line');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''delivery'')', :'one')), 'below_minimum_order',
+SELECT is(t.code(format('SELECT t.v2(%L, ''delivery'')', :'one')), 'below_minimum_order',
           'delivery below the 150 minimum of store_settings');
-SELECT is(t.code($$SELECT public.create_order_v2('[{"product_id": 9002, "mode": "weight", "amount": "200", "unit": "g"}]', 'pickup')$$),
+SELECT is(t.code($$SELECT t.v2('[{"product_id": 9002, "mode": "weight", "amount": "200", "unit": "g"}]', 'pickup')$$),
           'below_minimum_quantity', 'a line under the minimum quantity of the product');
-SELECT is(t.code($$SELECT public.create_order_v2('[{"product_id": 9002, "mode": "money", "amount": "28"}]', 'pickup')$$),
+SELECT is(t.code($$SELECT t.v2('[{"product_id": 9002, "mode": "money", "amount": "28"}]', 'pickup')$$),
           'below_minimum_quantity', 'the minimum counts money lines too');
 SELECT t.reset();
 SELECT t.set_fx(5);
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', ''{}'', NULL, ''USD'')', :'one')), 'fx_unavailable',
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', ''{}'', NULL, ''USD'')', :'one')), 'fx_unavailable',
           'USD with a stale rate');
 SELECT t.reset();
 SELECT t.set_fx(0);
 SELECT is(t.fp(), :'fp0', 'every rejected call above changed no data');
 
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''delivery'', %L)', '[{"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}]',
+SELECT is(t.code(format('SELECT t.v2(%L, ''delivery'', %L)', '[{"product_id": 9001, "mode": "weight", "amount": "1", "unit": "kg"}]',
                         '{"address": "Av. Carranza 100, San Luis Potosi"}')), '', 'delivery at or above the minimum with an address');
-SELECT public.create_order_v2(:'one', 'pickup', NULL) AS oid_null \gset
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', ''{}'', %L)', :'one', repeat('n', 500))), '', 'notes of exactly 500 characters');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'', %L)', :'one', jsonb_build_object('address', repeat('x', 1980)))), '',
+SELECT t.v2(:'one', 'pickup', NULL) AS oid_null \gset
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', ''{}'', %L)', :'one', repeat('n', 500))), '', 'notes of exactly 500 characters');
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'', %L)', :'one', jsonb_build_object('address', repeat('x', 1980)))), '',
           'an address that is 2000 characters of JSON');
 SELECT t.reset();
 UPDATE public.orders SET status = 'delivered' WHERE user_id = '00000000-0000-0000-0000-0000000000c1';
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c1');
-SELECT is(t.code($$SELECT public.create_order_v2('[{"product_id": 9002, "mode": "weight", "amount": "250", "unit": "g"}]', 'pickup')$$), '',
+SELECT is(t.code($$SELECT t.v2('[{"product_id": 9002, "mode": "weight", "amount": "250", "unit": "g"}]', 'pickup')$$), '',
           'exactly the minimum quantity');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')',
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'')',
               (SELECT jsonb_agg('{"product_id": 9001, "mode": "money", "amount": "100"}'::jsonb) FROM generate_series(1, 50)))), '',
           'fifty lines');
 SELECT t.reset();
@@ -266,29 +275,11 @@ SELECT is((SELECT o.delivery_address::text FROM public.orders o WHERE o.id = :'o
 -- store minimum for pickup comes from store_settings too
 UPDATE public.store_settings SET min_order_pickup = 200 WHERE id = 1;
 SELECT t.as_user('00000000-0000-0000-0000-0000000000c2');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), 'below_minimum_order', 'a pickup minimum of 200 rejects 100');
-SELECT is(t.code($$SELECT public.create_order_v2('[{"product_id": 9001, "mode": "money", "amount": "200"}]', 'pickup')$$), '', 'and accepts exactly 200');
+SELECT is(t.code(format('SELECT t.v2(%L, ''pickup'')', :'one')), 'below_minimum_order', 'a pickup minimum of 200 rejects 100');
+SELECT is(t.code($$SELECT t.v2('[{"product_id": 9001, "mode": "money", "amount": "200"}]', 'pickup')$$), '', 'and accepts exactly 200');
 SELECT t.reset();
 UPDATE public.store_settings SET min_order_pickup = 0 WHERE id = 1;
 
--- no more than 5 pending orders per customer
-SELECT t.as_user('00000000-0000-0000-0000-0000000000c2');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), '', 'pending order ' || n || ' of customer 2')
-FROM generate_series(2, 5) AS n;
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), 'too_many_pending', 'the sixth pending order is refused');
-SELECT t.reset();
-SELECT is((SELECT count(*) FROM public.orders WHERE user_id = '00000000-0000-0000-0000-0000000000c2' AND status = 'pending'), 5::bigint,
-          'customer 2 holds exactly five pending orders');
-SELECT (SELECT id FROM public.orders WHERE user_id = '00000000-0000-0000-0000-0000000000c2' ORDER BY id LIMIT 1) AS c2_first \gset
-SELECT t.as_django();
-SELECT is(public.set_order_status(:'c2_first', 'cancelled', 'tester'), 'cancelled', 'django cancels one of them');
-SELECT t.reset();
-SELECT t.as_user('00000000-0000-0000-0000-0000000000c2');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), '', 'a cancelled order frees one place');
-SELECT t.reset();
-SELECT t.as_user('00000000-0000-0000-0000-0000000000a1');
-SELECT is(t.code(format('SELECT public.create_order_v2(%L, ''pickup'')', :'one')), '', 'the limit is per customer: another user is not affected');
-SELECT t.reset();
 
 -- ================================================================ create_order_staff
 SELECT t.as_django();

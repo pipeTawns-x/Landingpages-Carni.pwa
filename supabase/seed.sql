@@ -328,3 +328,28 @@ BEGIN
     RAISE NOTICE 'Seed OK: % productos en % categorías',
         (SELECT COUNT(*) FROM products), v_categorias;
 END $$;
+
+-- ============================================================
+-- Saldo de apertura del libro de inventario
+-- ============================================================
+--
+-- Regla 4: products.stock = suma de stock_movements por producto. El stock
+-- sembrado arriba entra al libro como un movimiento de apertura, el mismo que
+-- escribe la migración 20261128000001 para las filas que ya existían. Si la
+-- tabla todavía no existe (la base de supabase/tests/correr.sh siembra antes
+-- de las migraciones de comercio), no hace nada: la migración lo cubre.
+
+DO $$
+BEGIN
+    IF to_regclass('public.stock_movements') IS NULL THEN
+        RETURN;
+    END IF;
+    INSERT INTO public.stock_movements (product_id, delta, reason, note, staff_ref)
+    SELECT p.id, p.stock - coalesce(m.ledger, 0), 'adjustment',
+           'saldo inicial: stock que existía antes del libro', 'seed'
+    FROM public.products p
+    LEFT JOIN (SELECT sm.product_id, sum(sm.delta) AS ledger
+                 FROM public.stock_movements sm GROUP BY sm.product_id) m ON m.product_id = p.id
+    WHERE p.stock <> coalesce(m.ledger, 0)
+    ORDER BY p.id;
+END $$;

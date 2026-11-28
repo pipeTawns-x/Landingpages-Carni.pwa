@@ -29,10 +29,10 @@ SELECT ok(NOT has_function_privilege(r, f, 'EXECUTE'), r || ' cannot run ' || f)
        unnest(ARRAY['public.create_order_with_items(text, jsonb, text, jsonb)',
                     'public.cancel_order(uuid)']) AS f;
 
-SELECT ok(has_function_privilege('authenticated', 'public.create_order_v2(jsonb, text, jsonb, text, text)', 'EXECUTE'),
-          'a signed-in customer still orders through create_order_v2');
-SELECT ok(has_function_privilege('django', 'public.create_order_web(jsonb, text, text, text, jsonb, text, text, text)', 'EXECUTE'),
-          'django still places the guest orders of the store');
+SELECT is(to_regprocedure('public.create_order_v2(jsonb, text, jsonb, text, text)')::text, NULL,
+          'a signed-in customer no longer orders without paying: create_order_v2 removed by 20261128000007 (rule 1)');
+SELECT is(to_regprocedure('public.create_order_web(jsonb, text, text, text, jsonb, text, text, text)')::text, NULL,
+          'guest orders no longer go through create_order_web (removed by 20261128000006, rule 1)');
 
 -- A signed-in customer trying the old way is refused by the database itself.
 SET LOCAL ROLE authenticated;

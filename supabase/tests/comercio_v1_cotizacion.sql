@@ -404,7 +404,7 @@ SELECT t.reset();
 
 -- A quote never writes: the order tables are untouched by everything above.
 SELECT is((SELECT count(*) FROM public.orders), 0::bigint, 'quoting created no order');
-SELECT is((SELECT count(*) FROM public.stock_movements), 0::bigint, 'and no stock movement');
+SELECT is((SELECT count(*) FROM public.stock_movements WHERE created_at >= now()), 0::bigint, 'and no stock movement (opening balances are older than this test)');
 
 SELECT * FROM finish();
 ROLLBACK;

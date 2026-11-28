@@ -1,0 +1,74 @@
+-- =============================================================================================
+-- 20261128000006_cerrar_pedido_invitado.sql  (round 2, payment verifier F2: rule 1 at the database)
+--
+-- WRITTEN FOR REVIEW. NOT APPLIED. Eduardo applies it; no agent runs it against a shared database.
+-- Proven only on the throwaway database of supabase/tests/correr.sh.
+--
+-- What it fixes. Rule 1 (Engram carni-mvp/prompt-tui-ronda-2): "no se levanta ningún pedido, no se
+-- levanta absolutamente nada, ni se aparta nada si no se paga". create_order_web
+-- (20261117000002_create_order_web.sql:40, EXECUTE to django at :92) still lets Django create a
+-- PENDING guest order with no payment. Since 20261128000001 a web guest buys only through
+-- open_checkout_attempt -> complete_checkout_attempt, so this door is removed.
+--
+-- What stays: _create_order (the shared core of create_order_v2 and create_order_staff), the CHECK
+-- orders_web_requires_user, and create_order_staff (counter orders, paid at the counter).
+--
+-- What breaks when applied: any caller of create_order_web. backend removes its Python caller in
+-- the same round. Lock: DROP FUNCTION, no table lock.
+-- Order: after 20261128000005_reembolsos.sql. Test: supabase/tests/cerrar_pedido_invitado.sql.
+-- =============================================================================================
+
+DROP FUNCTION public.create_order_web(jsonb, text, text, text, jsonb, text, text, text);
+
+-- DOWN
+-- -- Restore create_order_web from 20261117000002, unchanged:
+-- CREATE FUNCTION public.create_order_web(
+--     p_items            jsonb,
+--     p_customer_name    text,
+--     p_customer_phone   text,
+--     p_delivery_type    text  DEFAULT 'pickup',
+--     p_delivery_address jsonb DEFAULT '{}'::jsonb,
+--     p_notes            text  DEFAULT NULL,
+--     p_currency         text  DEFAULT 'MXN',
+--     p_payment_method   text  DEFAULT NULL
+-- ) RETURNS uuid
+-- LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+-- AS $$
+-- DECLARE
+--     v_name    text := nullif(btrim(p_customer_name), '');
+--     v_phone   text := nullif(btrim(p_customer_phone), '');
+--     v_pay     text := nullif(btrim(p_payment_method), '');
+--     v_digits  text;
+--     v_pending integer;
+-- BEGIN
+--     IF v_name IS NULL OR char_length(v_name) > 120 THEN
+--         RAISE EXCEPTION 'invalid_customer_name: the name is required and has at most 120 characters';
+--     END IF;
+--     IF v_phone IS NULL OR char_length(v_phone) > 20 THEN
+--         RAISE EXCEPTION 'invalid_customer_phone: the phone is required and has at most 20 characters';
+--     END IF;
+--     v_digits := regexp_replace(v_phone, '\D', '', 'g');
+--     IF char_length(v_digits) < 7 THEN
+--         RAISE EXCEPTION 'invalid_customer_phone: the phone needs at least 7 digits';
+--     END IF;
+--     IF v_pay IS NOT NULL AND v_pay NOT IN ('efectivo', 'transferencia', 'tarjeta') THEN
+--         RAISE EXCEPTION 'invalid_payment_method: %', v_pay;
+--     END IF;
+--
+--     PERFORM pg_advisory_xact_lock(hashtextextended('create_order_web:' || v_digits, 0));
+--     SELECT count(*) INTO v_pending
+--     FROM public.orders o
+--     WHERE o.status = 'pending'
+--       AND regexp_replace(coalesce(o.customer_phone, ''), '\D', '', 'g') = v_digits;
+--     IF v_pending >= 3 THEN
+--         RAISE EXCEPTION 'too_many_pending: at most 3 pending orders for the same phone, it has %', v_pending;
+--     END IF;
+--
+--     RETURN public._create_order(NULL, 'web', v_name, v_phone, NULL, v_pay, 'web:invitado',
+--                                 p_items, p_delivery_type, p_delivery_address, p_notes, p_currency);
+-- END;
+-- $$;
+-- REVOKE EXECUTE ON FUNCTION public.create_order_web(jsonb, text, text, text, jsonb, text, text, text)
+--     FROM PUBLIC, anon, authenticated;
+-- GRANT EXECUTE ON FUNCTION public.create_order_web(jsonb, text, text, text, jsonb, text, text, text)
+--     TO django;
