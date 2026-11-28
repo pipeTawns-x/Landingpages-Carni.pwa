@@ -116,13 +116,18 @@ class BoardUiTests(SalesTestCase):
         self.assertIn("Código de entrega", dialog.group(0))
         self.assertRegex(dialog.group(0), r'<input[^>]*name="code"[^>]*inputmode="numeric"')
 
-    def test_the_refund_button_is_there_and_disabled_until_stripe_refunds_exist(self):
+    def test_the_refund_posts_to_stripe_refunds_with_a_required_reason(self):
         order = make_order("confirmed", name="Lucía")
 
         dialog = re.search(rf'<dialog id="pedido-{order.pk}".*?</dialog>', self.html(), flags=re.S)
+        form = re.search(r"<form[^>]*data-refund.*?</form>", dialog.group(0), flags=re.S).group(0)
 
-        self.assertRegex(dialog.group(0), r"<button[^>]*disabled[^>]*>\s*Reembolsar")
-        self.assertIn("misma tarjeta", dialog.group(0))
+        self.assertIn(f'action="{reverse("orders:reembolsar")}"', form)
+        self.assertIn(f'name="order" value="{order.pk}"', form)
+        self.assertRegex(form, r'<(input|textarea)[^>]*name="reason"[^>]*required')
+        self.assertRegex(form, r"<button[^>]*>\s*Reembolsar con Stripe")
+        self.assertNotRegex(form, r"<(button|fieldset)[^>]*\sdisabled[\s>]")
+        self.assertIn("misma tarjeta", form)
 
     def test_a_card_offers_no_cancel_button_refunds_replace_it(self):
         make_order("confirmed")
@@ -186,6 +191,7 @@ class StableSelectorTests(SalesTestCase):
 
     def test_columns_cards_forms_and_modal_carry_stable_data_attributes(self):
         order = make_order("confirmed", name="Lucía")
+        make_order("ready", name="Beto")  # The code form is drawn for a ready order only.
 
         html = self.html()
 
@@ -208,3 +214,79 @@ class StableSelectorTests(SalesTestCase):
             )
 
         self.assertIn("data-second-lot", self.html())
+
+
+class DeliveryCodeFormTests(SalesTestCase):
+    """The modal's code form posts to orders:validar_codigo; only a "ready" order can take it."""
+
+    html = BoardUiTests.html
+
+    def dialog(self, order):
+        return re.search(
+            rf'<dialog id="pedido-{order.pk}".*?</dialog>', self.html(), flags=re.S
+        ).group(0)
+
+    def test_a_ready_order_posts_its_code_to_the_validation_endpoint(self):
+        order = make_order("ready", name="Lucía")
+
+        form = re.search(r"<form[^>]*data-code-form.*?</form>", self.dialog(order), flags=re.S)
+
+        self.assertIn(f'action="{reverse("orders:validar_codigo")}"', form.group(0))
+        self.assertIn(f'name="order" value="{order.pk}"', form.group(0))
+        self.assertRegex(form.group(0), r'<input[^>]*name="code"[^>]*required')
+        self.assertNotRegex(form.group(0), r"<(button|fieldset)[^>]*\sdisabled[\s>]")
+
+    def test_the_code_field_takes_the_qr_text_a_scanner_types(self):
+        order = make_order("ready", name="Lucía")
+
+        field = re.search(r'<input[^>]*name="code"[^>]*>', self.dialog(order)).group(0)
+
+        self.assertNotIn("pattern=", field)
+        self.assertNotIn('maxlength="8"', field)
+
+    def test_an_order_not_ready_says_when_the_code_is_checked(self):
+        order = make_order("preparing", name="Lucía")
+
+        dialog = self.dialog(order)
+
+        self.assertNotIn("data-code-form", dialog)
+        self.assertIn("El código se valida cuando el pedido está Listo.", dialog)
+
+
+class CodeResultMessageTests(SalesTestCase):
+    """A message tagged "code-result" by `backend` carries data-code-result for the e2e."""
+
+    def render(self, tags):
+        from django.template.loader import render_to_string
+
+        return render_to_string("panel/messages.html", {"messages": [Msg(tags)]})
+
+    def test_a_code_result_message_is_marked(self):
+        self.assertRegex(self.render("code-result success"), r"<li[^>]*data-code-result")
+
+    def test_other_messages_are_not(self):
+        self.assertNotIn("data-code-result", self.render("success"))
+
+
+class Msg:
+    level_tag = "success"
+
+    def __init__(self, tags):
+        self.tags = tags
+
+    def __str__(self):
+        return "Código correcto: pedido entregado."
+
+
+class CodeResultThroughTheViewTests(SalesTestCase):
+    """End to end inside Django: a code check's message reaches the board marked for the e2e."""
+
+    def test_the_message_of_a_code_check_carries_data_code_result(self):
+        response = self.client.post(
+            reverse("orders:validar_codigo"),
+            {"order": str(uuid.uuid4()), "code": "123456"},
+            follow=True,
+        )
+
+        html = response.content.decode()
+        self.assertRegex(html, r"<li data-code-result[^>]*>")

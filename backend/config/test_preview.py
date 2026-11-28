@@ -47,6 +47,27 @@ loaded = dotenv.load_dotenv(probe)
 probe.unlink()
 probe.parent.rmdir()
 db_dir = Path(settings.DATABASES["default"]["NAME"]).parent
+secret_file = db_dir / "webhook-secret"
+import contextlib
+try:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        stripe_key = settings.STRIPE_SECRET_KEY
+except Exception as error:
+    stripe_key = f"error: {type(error).__name__}"
+secret_mode = oct(secret_file.stat().st_mode & 0o777) if secret_file.exists() else None
+try:
+    secret_matches = secret_file.exists() and (
+        secret_file.read_text().strip() == settings.STRIPE_WEBHOOK_SECRET.strip()
+    )
+except Exception:
+    secret_matches = False
+try:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        import config.urls_preview  # noqa: F401
+    from ventas.payments import gateway as payment_gateway
+    provider = type(payment_gateway.get_provider()).__name__
+except Exception as error:
+    provider = f"error: {type(error).__name__}"
 print(json.dumps({
     "debug": settings.DEBUG,
     "allowed_hosts": settings.ALLOWED_HOSTS,
@@ -65,6 +86,10 @@ print(json.dumps({
     "csrf_cookie": settings.CSRF_COOKIE_NAME,
     "store_origin": settings.STORE_ORIGIN,
     "first_middleware": settings.MIDDLEWARE[0],
+    "stripe_secret_key": stripe_key,
+    "webhook_secret_mode": secret_mode,
+    "webhook_secret_matches_file": secret_matches,
+    "provider": provider,
 }))
 """
 
@@ -91,6 +116,9 @@ def load_preview_settings(**env):
             timeout=60,
             check=False,
         )
+    if result.returncode == 0:
+        # The report is the last line; the preview may log warnings before it.
+        return 0, result.stdout.strip().splitlines()[-1]
     return result.returncode, result.stdout + result.stderr
 
 
@@ -220,6 +248,16 @@ class PreviewSettingsTests(SimpleTestCase):
 
         self.assertEqual(code, 0, output)
         self.assertEqual(json.loads(output)["store_origin"], "http://127.0.0.1:8010")
+
+    def test_the_card_payment_uses_the_no_network_provider_and_a_private_secret(self):
+        code, output = load_preview_settings()
+
+        self.assertEqual(code, 0, output)
+        loaded = json.loads(output)
+        self.assertEqual(loaded["stripe_secret_key"], "preview-provider-no-network")
+        self.assertEqual(loaded["provider"], "PreviewProvider")
+        self.assertEqual(loaded["webhook_secret_mode"], "0o600")
+        self.assertTrue(loaded["webhook_secret_matches_file"])
 
     def test_a_preview_port_that_is_not_a_number_is_refused(self):
         code, output = load_preview_settings(CARNI_PREVIEW_PORT="8010/evil")

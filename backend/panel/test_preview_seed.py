@@ -142,6 +142,17 @@ class PreviewSeedDataTests(TestCase):
             with self.subTest(product=product.name):
                 self.assertEqual(sums.get(product.pk, 0), product.stock)
 
+    def test_there_is_one_example_order_flagged_second_batch(self):
+        # Rule 2 seen in the panel: a paid order short of stock, marked as an example.
+        flagged = PanelOrder.objects.filter(second_batch=True)
+
+        self.assertEqual(flagged.count(), 1)
+        order = flagged.get()
+        self.assertTrue(order.customer_name.startswith("Ejemplo"))
+        self.assertEqual(order.status, "confirmed")
+        self.assertEqual(len(order.shortfalls), 1)
+        self.assertEqual(order.shortfalls[0]["product_name"], order.lines[0]["product_name"])
+
     def test_the_opening_balance_is_written_like_seed_sql(self):
         # datos, 2026-11-28: the same row seed.sql and the migration write.
         from ventas.models import StockMovement
@@ -299,3 +310,23 @@ class PreviewScriptTests(SimpleTestCase):
         self.assertIn(f'admin_id="{PREVIEW_ADMIN_ID}"', script)
         self.assertIn("issue_review_invite", script)
         self.assertNotIn("/preview/enter/", script)
+
+
+class EnsureTablesGuardTests(TestCase):
+    """GGA: the DDL for the unmanaged public mirrors only runs in the throwaway SQLite preview."""
+
+    def test_it_refuses_outside_the_preview(self):
+        from panel.management.commands import preview_seed
+
+        with override_settings(CARNI_PREVIEW=False), self.assertRaises(CommandError):
+            preview_seed.ensure_tables()
+
+    def test_it_refuses_a_database_that_is_not_sqlite(self):
+        from panel.management.commands import preview_seed
+
+        with (
+            override_settings(CARNI_PREVIEW=True),
+            mock.patch.object(preview_seed.connection, "vendor", "postgresql"),
+            self.assertRaises(CommandError),
+        ):
+            preview_seed.ensure_tables()

@@ -28,6 +28,12 @@ if [[ ! "$port" =~ ^[0-9]{4,5}$ ]]; then
 fi
 
 cd "$backend_dir"
+# A new webhook secret for each preview start: config.settings_preview writes one only when the
+# file is missing, so the commands below and the server all read this same one. Never printed.
+# The same directory config.settings_preview uses: the folder of CARNI_PREVIEW_DB, or the default
+# tempfile.gettempdir()/carni-preview (which follows TMPDIR).
+preview_db="${CARNI_PREVIEW_DB:-${TMPDIR:-/tmp}/carni-preview/preview.sqlite3}"
+rm -f "$(dirname "$preview_db")/webhook-secret"
 "$python" manage.py preview_seed --settings=config.settings_preview
 "$python" manage.py issue_review_invite --settings=config.settings_preview \
   --supabase-user "$admin_id" --label "Local preview" --days 1 \

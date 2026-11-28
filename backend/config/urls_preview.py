@@ -142,6 +142,9 @@ def install_preview_gateway():
     """Put the double in place of the Postgres gateway, only under config.settings_preview."""
     if settings.SETTINGS_MODULE == "config.settings_preview":
         services._gateway = PreviewGateway()  # noqa: SLF001
+        from ventas.payments import preview as preview_payment
+
+        preview_payment.install()
 
 
 install_preview_gateway()

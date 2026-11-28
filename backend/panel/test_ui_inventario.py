@@ -86,8 +86,8 @@ FIXTURE_CUTS = [
 ]
 FORMS = ("inv_recibir", "inv_conteo", "inv_traspasar", "inv_despiece", "inv_disponibilidad")
 # Wired by `backend` (panel/test_inventario_forms.py); the other two wait on SQL from `datos`.
-WIRED = ("inv_recibir", "inv_conteo", "inv_traspasar", "inv_disponibilidad")
-NOT_WIRED = ("inv_despiece",)
+WIRED = ("inv_recibir", "inv_conteo", "inv_traspasar", "inv_disponibilidad", "inv_despiece")
+NOT_WIRED = ()
 
 
 def render(**overrides):
@@ -270,16 +270,22 @@ class NoProximamenteTests(SimpleTestCase):
                 reverse(f"panel:{name}")
 
 
-class CutEmptyStateTests(SimpleTestCase):
-    def test_without_cut_sources_the_cut_card_points_to_compras(self):
-        html = render(cut_sources=[])
+class GenericCutFormTests(SimpleTestCase):
+    """Any product can be cut into any others (datos' cut_product_stock): without a mapping the
+    form offers every product as source and as each output."""
 
-        card = re.search(
-            r'<section[^>]*aria-labelledby="despiece-vacio".*?</section>', html, flags=re.S
-        )
-        self.assertIsNotNone(card)
-        self.assertIn("Despiece", card.group(0))
-        self.assertIn(reverse("panel:compras"), card.group(0))
+    def test_without_cut_sources_the_cut_form_lets_you_pick_source_and_outputs(self):
+        form = form_for(render(cut_sources=[]), "inv_despiece")
+
+        self.assertRegex(form, r'<select[^>]*name="source_id"')
+        self.assertIn('name="source_qty"', form)
+        self.assertEqual(len(re.findall(r'<select[^>]*name="output_id"', form)), 3)
+        self.assertEqual(form.count('name="output_qty"'), 3)
+        for product in ("Arrachera", "Pollo entero", "Chorizo"):
+            with self.subTest(product=product):
+                self.assertIn(product, form)
+        self.assertRegex(form, r'<(input|textarea)[^>]*name="note"[^>]*required')
+        self.assertIn("Deja vacías las filas que no uses.", form)
 
 
 class LedgerAlertSizeTests(SimpleTestCase):

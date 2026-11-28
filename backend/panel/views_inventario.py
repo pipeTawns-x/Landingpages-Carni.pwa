@@ -13,7 +13,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from inventory import availability, stock
+from inventory import availability, cut, stock
 from inventory.models import Product
 from inventory.sources import InventoryError
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
@@ -217,5 +217,33 @@ def disponibilidad(request):
             request.POST.get("availability", ""),
             request.POST.get("available_from", ""),
             done=f"Se actualizó la disponibilidad de {product.name}.",
+        ),
+    )
+
+
+@panel_admin_required
+@require_POST
+def despiece(request):
+    """Cut one product into others: the source goes down, each output up, with the note."""
+    source = _product_or_none(request.POST.get("source_id"))
+    if source is None:
+        return _back(request, ("error", domain.ERROR_MESSAGES["product_not_found"]))
+    rows = list(
+        zip(request.POST.getlist("output_id"), request.POST.getlist("output_qty"), strict=False)
+    )
+    # The form draws three rows with no script: an unused row posts "" and "" and is skipped.
+    rows = [(i, q) for i, q in rows if i.strip() or q.strip()]
+    ids, quantities = [i for i, _ in rows], [q for _, q in rows]
+    if not ids or not all(_id(i) for i in ids):
+        return _back(request, ("error", domain.ERROR_MESSAGES["invalid_amount"]))
+    return _back(
+        request,
+        _apply(
+            request,
+            lambda qty, outputs, note, staff: cut.cut_product(source.pk, qty, outputs, note, staff),
+            request.POST.get("source_qty", ""),
+            list(zip((_id(i) for i in ids), quantities, strict=True)),
+            request.POST.get("note", ""),
+            done=f"Se registró el despiece de {source.name}.",
         ),
     )

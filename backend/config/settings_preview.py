@@ -116,3 +116,11 @@ DATABASES = {
 
 # The test settings silence the log; the preview shows it in the terminal again.
 LOGGING = base.LOGGING
+
+# The preview's card payment, with no network: config.urls_preview installs the fake provider.
+# The webhook secret is new on every start, 0600, next to the preview database, never printed;
+# the e2e reads that file to sign checkout.session.completed.
+from ventas.payments.preview_secret import preview_webhook_secret  # noqa: E402
+
+STRIPE_SECRET_KEY = "preview-provider-no-network"
+STRIPE_WEBHOOK_SECRET = preview_webhook_secret(PREVIEW_DB.parent / "webhook-secret")

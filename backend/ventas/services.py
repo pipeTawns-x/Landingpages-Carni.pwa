@@ -68,6 +68,14 @@ ERROR_CODES = (
     "invalid_availability",
     "invalid_time",
     "product_unavailable",
+    "no_card_payment",
+    "refund_exceeds_payment",
+    "order_not_payable",
+    "invalid_name",
+    "duplicate_tier",
+    "tier_not_found",
+    "customer_not_found",
+    "insufficient_points",
 )
 _CODE_PATTERN = re.compile(r"\b(" + "|".join(ERROR_CODES) + r")\b")
 RULE_SQLSTATE = "P0001"
@@ -318,6 +326,76 @@ class PostgresGateway:
         result = self._call("SELECT public.checkout_attempt_result(%s::uuid)", [str(attempt_id)])
         return json.loads(result) if isinstance(result, str | bytes) else result
 
+    def request_order_refund(self, order_id, amount_minor, reason, staff_ref):
+        """Reserve a refund of the card charge (20261128000005); Stripe is called after this
+        commits. Returns `{refund_id, payment_intent_id, amount_minor, currency,
+        idempotency_key}`."""
+        result = self._call(
+            "SELECT public.request_order_refund(%s::uuid, %s, %s, %s)",
+            [str(order_id), amount_minor, reason, staff_ref],
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
+
+    def record_refund_result(self, refund_id, provider_refund_id, status, failure_code):
+        """What Stripe answered: recorded, already_recorded or unknown_refund."""
+        return self._call(
+            "SELECT public.record_refund_result(%s, %s, %s, %s)",
+            [refund_id, provider_refund_id, status, failure_code],
+        )
+
+    def issue_delivery_code(self, order_id, code_hmac, nonce, expires_at):
+        """Store the HMAC and nonce of the code of a paid order (re-issue resets it)."""
+        return self._call(
+            "SELECT public.issue_delivery_code(%s::uuid, %s, %s, %s)",
+            [str(order_id), code_hmac, nonce, expires_at],
+        )
+
+    def redeem_delivery_code(self, order_id, code_hmac, actor, channel):
+        """Check a code under the order's lock: `{result, attempts_left?}`."""
+        result = self._call(
+            "SELECT public.redeem_delivery_code(%s::uuid, %s, %s, %s)",
+            [str(order_id), code_hmac, actor, channel],
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
+
+    def record_payment_event(self, event_id, kind, order_id=None):
+        """Remember a webhook event once: True the first time, False for a replay."""
+        return bool(
+            self._call(
+                "SELECT public.record_payment_event(%s, %s, %s::uuid)",
+                [event_id, kind, None if order_id is None else str(order_id)],
+            )
+        )
+
+    def award_order_points(self, order_id, staff_ref):
+        """Points of a delivered order (20261128000010): `{outcome, points, tier}`; safe twice."""
+        result = self._call(
+            "SELECT public.award_order_points(%s::uuid, %s)", [str(order_id), staff_ref]
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
+
+    def set_loyalty_settings(self, point_value_mxn, min_order_mxn, is_active, staff_ref):
+        result = self._call(
+            "SELECT public.set_loyalty_settings(%s, %s, %s, %s)",
+            [point_value_mxn, min_order_mxn, is_active, staff_ref],
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
+
+    def save_loyalty_tier(self, tier_id, name, min_spend_mxn, earn_pct, staff_ref):
+        return self._call(
+            "SELECT public.save_loyalty_tier(%s, %s, %s, %s, %s)",
+            [tier_id, name, min_spend_mxn, earn_pct, staff_ref],
+        )
+
+    def delete_loyalty_tier(self, tier_id, staff_ref):
+        return self._call("SELECT public.delete_loyalty_tier(%s, %s)", [tier_id, staff_ref])
+
+    def adjust_loyalty_points(self, user_id, points, note, staff_ref):
+        return self._call(
+            "SELECT public.adjust_loyalty_points(%s::uuid, %s, %s, %s)",
+            [str(user_id), points, note, staff_ref],
+        )
+
     def settle_refund(self, order_id):
         """refund_pending -> refunded once the provider accepted the refund."""
         return self._call("SELECT public.settle_refund(%s::uuid)", [str(order_id)])
@@ -328,6 +406,14 @@ class PostgresGateway:
         result = self._call(
             "SELECT public.set_product_availability(%s, %s, %s, %s)",
             [product_id, state, hhmm, staff_ref],
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
+
+    def cut_product_stock(self, source_id, source_qty, outputs, note, staff_ref):
+        """Cut one product into others (20261128000008): `{source_stock, outputs}`."""
+        result = self._call(
+            "SELECT public.cut_product_stock(%s, %s, %s::jsonb, %s, %s)",
+            [source_id, source_qty, json.dumps(list(outputs)), note, staff_ref],
         )
         return json.loads(result) if isinstance(result, str | bytes) else result
 

@@ -188,6 +188,22 @@ class CatalogueTests(ProductsPageCase):
         self.assertNotIn("Sin existencias", html)
         self.assertNotIn("Disponible", html)
 
+    def test_the_card_says_when_a_product_cannot_be_ordered(self):
+        # 20261128000003: "sin stock hasta nuevo aviso" / "disponible a partir de HH:MM".
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        at = datetime(2026, 11, 28, 15, 30, tzinfo=ZoneInfo("America/Mexico_City"))
+        Product.objects.filter(pk=self.molida.pk).update(availability="out_until_notice")
+        Product.objects.filter(pk=self.bistec.pk).update(
+            availability="available_from", available_from=at
+        )
+
+        html = self.catalogue_page()
+
+        self.assertIn("Sin stock hasta nuevo aviso", html)
+        self.assertIn("Disponible a partir de 15:30", html)
+
     def test_pictures_declare_their_box_and_only_the_first_row_is_loaded_eagerly(self):
         html = self.catalogue_page()
 

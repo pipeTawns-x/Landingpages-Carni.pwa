@@ -40,3 +40,41 @@ class NoVClassesTests(SalesTestCase):
         self.assertTrue(all(isinstance(day["bar_step"], int) for day in metrics["semana"]))
         self.assertTrue(all(isinstance(row["width_step"], int) for row in metrics["top5"]))
         self.assertNotIn("bar_class", metrics["semana"][0])
+
+
+class LateOrdersTests(SalesTestCase):
+    """The kanban alert: a paid order still open past the delivery window is late. The threshold
+    is the panel's own `shop_settings.delivery_window_hours` (default 4 h), in minutes."""
+
+    def board(self):
+        return self.client.get(reverse("orders:board")).context
+
+    def cards(self, context):
+        return {o.customer_name: o for c in context["columns"] for o in c["orders"]}
+
+    def test_an_open_order_older_than_the_window_is_late(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from ventas.tests.test_dashboard import make_order
+
+        old = timezone.now() - timedelta(hours=5)
+        make_order("preparing", "Atrasado", created_at=old)
+        make_order("confirmed", "A tiempo")
+        make_order("delivered", "Entregado viejo", created_at=old)
+
+        context = self.board()
+
+        self.assertEqual(context["late_after_minutes"], 240)
+        cards = self.cards(context)
+        self.assertTrue(cards["Atrasado"].is_late)
+        self.assertFalse(cards["A tiempo"].is_late)
+        self.assertFalse(cards["Entregado viejo"].is_late)
+
+    def test_the_threshold_follows_the_settings_of_the_panel(self):
+        from ventas.models import ShopSettings
+
+        ShopSettings.objects.create(delivery_window_hours=2)
+
+        self.assertEqual(self.board()["late_after_minutes"], 120)

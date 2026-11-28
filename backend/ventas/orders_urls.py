@@ -13,4 +13,6 @@ app_name = "orders"
 urlpatterns = [
     path("", tablero.tablero, name="board"),
     path("<uuid:pk>/mover/", tablero.pedido_mover, name="mover"),
+    path("reembolsar/", tablero.reembolsar, name="reembolsar"),
+    path("validar-codigo/", tablero.validar_codigo, name="validar_codigo"),
 ]

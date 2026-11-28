@@ -84,9 +84,10 @@ class FakeProvider:
         session_id = f"cs_test_{len(self.sessions)}"
         return CheckoutSession(session_id, f"https://checkout.stripe.com/c/pay/{session_id}")
 
-    def refund(self, payment_intent_id, idempotency_key):
+    def refund(self, payment_intent_id, idempotency_key, amount_minor=None, refund_id=None):
         self.calls.append(("refund", payment_intent_id))
-        self.refunds.append((payment_intent_id, idempotency_key))
+        self.refunds.append((payment_intent_id, idempotency_key, amount_minor))
+        return {"id": f"re_{len(self.refunds)}", "status": "succeeded"}
 
     def expire_checkout(self, session_id):
         self.calls.append(("expire", session_id))
@@ -435,6 +436,17 @@ class WebhookCreatesThePaidOrderTests(WebhookCase):
         movement = StockMovement.objects.get()
         self.assertEqual((movement.delta, movement.reason), (Decimal("-1.000"), "sale"))
         self.assertEqual(movement.order_id, order.pk)
+
+    def test_every_line_of_the_paid_order_carries_its_product_name(self):
+        # Junta 2026-11-28: the e2e order showed "1 producto ·" with an empty name on the board.
+        attempt = self.started()
+
+        self.deliver(self.event(attempt))
+
+        line = PanelOrder.objects.get().lines[0]
+        self.assertEqual(line["product_name"], "Pierna")
+        self.assertEqual(line["subtotal"], "300.00")
+        self.assertEqual(line["quantity_kg"], "1.000")
 
     def test_the_same_event_replayed_creates_one_order(self):
         attempt = self.started()
@@ -836,18 +848,24 @@ class MismatchVisibleTests(WebhookCase):
     """F1: a paid session that does not match (customer charged, no order) leaves a row in
     `checkout_mismatches` (20261128000001) and the panel home lists the open ones."""
 
-    def test_a_mismatch_is_recorded_with_its_reason_and_the_payment_intent(self):
-        from ventas.models import CheckoutMismatch
+    def test_a_mismatch_is_an_open_alert_with_what_was_charged(self):
+        # datos' view panel_payment_alerts (20261128000001): open alerts only, no expected
+        # amount; the panel shows what was really charged, in pesos.
+        from decimal import Decimal as D
+
+        from ventas.models import PaymentAlert
 
         attempt = self.started()
 
         self.deliver(self.event(attempt, amount_total=1))
 
-        row = CheckoutMismatch.objects.get()
-        self.assertEqual(row.reason, "amount")
-        self.assertEqual((row.expected_amount_minor, row.paid_amount_minor), (30000, 1))
+        row = PaymentAlert.objects.get()
+        self.assertEqual((row.reason, row.kind), ("amount", "mismatch"))
+        self.assertEqual((row.amount_minor, row.currency), (1, "mxn"))
+        self.assertEqual(row.amount, D("0.01"))
         self.assertEqual(row.payment_intent_id, "pi_test_1")
-        self.assertIsNone(row.resolved_at)
+        self.assertEqual(row.customer_name, "Ana López")
+        self.assertEqual(row.reason_label, "El monto cobrado no coincide")
         self.assertFalse(PanelOrder.objects.exists())
 
     def test_the_panel_home_lists_the_open_mismatches(self):
@@ -873,3 +891,257 @@ class MismatchVisibleTests(WebhookCase):
         logged = "\n".join(logs.output)
         for private in ("Ana", "444 123 4567", "pi_test_1", "amount_total"):
             self.assertNotIn(private, logged)
+
+
+class RefundTests(WebhookCase):
+    """Rule 3: refunds only through Stripe, to the same card, from the order's modal
+    (`orders:reembolsar`, 20261128000005: request_order_refund → Stripe → record_refund_result)."""
+
+    def setUp(self):
+        super().setUp()
+        from panel.tests import sign_in_as_panel_admin
+
+        attempt = self.started()
+        self.deliver(self.event(attempt))
+        self.order = PanelOrder.objects.get()
+        sign_in_as_panel_admin(self.client)
+
+    def refund(self, client=None, **data):
+        client = client or self.client
+        return client.post(
+            reverse("orders:reembolsar"),
+            {"order": str(self.order.pk), "reason": "El cliente canceló", **data},
+        )
+
+    def test_a_full_refund_goes_to_the_same_card_once_and_cancels_the_order(self):
+        response = self.refund()
+
+        self.assertRedirects(response, reverse("orders:board"), fetch_redirect_response=False)
+        self.assertEqual(self.provider.refunds, [("pi_test_1", "refund-1", 30000)])
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")
+        self.assertEqual(OrderPayment.objects.get().status, "refunded")
+        self.assertEqual(self.gateway.refund_results, [(1, "re_1", "succeeded", None)])
+
+    def test_a_double_click_or_replay_refunds_once(self):
+        self.refund()
+
+        response = self.refund()
+
+        self.assertRedirects(response, reverse("orders:board"), fetch_redirect_response=False)
+        self.assertEqual(len(self.provider.refunds), 1)
+
+    def test_a_customer_or_a_forged_order_id_refunds_nothing(self):
+        anonymous = self.client_class()
+
+        response = self.refund(client=anonymous)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("/panel/pedidos/", response["Location"])
+        self.assertEqual(self.provider.refunds, [])
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+        forged = self.refund(order="00000000-0000-0000-0000-000000000000")
+        self.assertEqual(forged.status_code, 302)
+        self.assertEqual(self.provider.refunds, [])
+
+    def test_a_refund_needs_a_reason(self):
+        self.refund(reason="  ")
+
+        self.assertEqual(self.provider.refunds, [])
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+
+    def test_a_refund_stripe_refuses_is_recorded_failed_and_the_order_stays(self):
+        self.provider.refund = mock.Mock(side_effect=PaymentProviderError("http 400", status=400))
+
+        with self.assertLogs("ventas.payments", "ERROR"):
+            self.refund()
+
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+        self.assertEqual(self.gateway.refund_results[0][2], "failed")
+
+    def test_only_a_post(self):
+        self.assertEqual(self.client.get(reverse("orders:reembolsar")).status_code, 405)
+
+
+class StripeRefundAmountTests(StripeGatewayTests):
+    def test_a_partial_refund_sends_its_amount_and_returns_the_refund(self):
+        adapter = stripe_gateway.StripeGateway(SECRET_KEY)
+        answer = self.response({"id": "re_1", "status": "succeeded"})
+        with mock.patch("urllib.request.urlopen", return_value=answer) as urlopen:
+            refund = adapter.refund("pi_1", "refund-7", 1500)
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.data, b"payment_intent=pi_1&amount=1500")
+        self.assertEqual(request.get_header("Idempotency-key"), "refund-7")
+        self.assertEqual(refund["id"], "re_1")
+
+    def test_the_refund_names_the_store_refund_in_its_metadata(self):
+        adapter = stripe_gateway.StripeGateway(SECRET_KEY)
+        answer = self.response({"id": "re_2", "status": "pending"})
+        with mock.patch("urllib.request.urlopen", return_value=answer) as urlopen:
+            adapter.refund("pi_1", "refund-8", 1500, refund_id=8)
+
+        self.assertIn(b"metadata%5Brefund_id%5D=8", urlopen.call_args.args[0].data)
+
+
+class CardOrderCancelOnlyByRefundTests(RefundTests):
+    """GGA blocker, rule 3: only the refund path cancels a card-paid order; the board's move
+    cannot, even with a forged POST from a panel admin."""
+
+    def test_a_forged_cancel_of_a_card_paid_order_is_refused(self):
+        response = self.client.post(
+            reverse("orders:mover", args=[self.order.pk]), {"status": "cancelled"}
+        )
+
+        self.assertRedirects(response, reverse("orders:board"), fetch_redirect_response=False)
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+        self.assertEqual(OrderPayment.objects.get().status, "paid")
+        self.assertEqual(self.provider.refunds, [])
+
+    def test_moving_forward_still_works(self):
+        self.client.post(reverse("orders:mover", args=[self.order.pk]), {"status": "preparing"})
+
+        self.assertEqual(PanelOrder.objects.get().status, "preparing")
+
+
+class PartialAndPendingRefundTests(RefundTests):
+    """GGA: `full` counts every succeeded refund; a Stripe `pending` refund is not succeeded."""
+
+    def test_two_partials_that_cover_the_charge_cancel_the_order(self):
+        from ventas.payments import refund as refunds
+
+        first = refunds.refund_order(self.order.pk, "Mitad", "admin", amount_minor=15000)
+        self.assertFalse(first.full)
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+
+        second = refunds.refund_order(self.order.pk, "La otra mitad", "admin", amount_minor=15000)
+
+        self.assertTrue(second.full)
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")
+
+    def test_a_pending_refund_is_not_counted_as_succeeded_and_cancels_nothing(self):
+        from ventas.models import OrderRefund
+
+        original = self.provider.refund
+
+        def pending(*args, **kwargs):
+            original(*args, **kwargs)
+            return {"id": "re_pending", "status": "pending"}
+
+        self.provider.refund = pending
+
+        self.refund()
+
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+        self.assertEqual(OrderRefund.objects.get().status, "requested")
+        self.assertEqual(self.gateway.refund_results, [])
+
+
+class RefundUpdatedWebhookTests(WebhookCase):
+    """A refund Stripe left `pending` reaches its final state through the same signed webhook:
+    `refund.updated` / `charge.refund.updated`, idempotent on the event id."""
+
+    def setUp(self):
+        super().setUp()
+        from panel.tests import sign_in_as_panel_admin
+
+        attempt = self.started()
+        self.deliver(self.event(attempt))
+        sign_in_as_panel_admin(self.client)
+        self.stripe_calls = []
+
+        def pending(*args, **kwargs):
+            self.stripe_calls.append((args, kwargs))
+            return {"id": "re_pending_1", "status": "pending"}
+
+        self.provider.refund = pending
+        self.client.post(
+            reverse("orders:reembolsar"),
+            {"order": str(PanelOrder.objects.get().pk), "reason": "El cliente canceló"},
+        )
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+
+    def refund_event(self, status, event_id="evt_refund_1", kind="refund.updated", **extra):
+        refund = {
+            "id": "re_pending_1",
+            "object": "refund",
+            "status": status,
+            "amount": 30000,
+            "payment_intent": "pi_test_1",
+            "metadata": {"refund_id": "1"},
+            **extra,
+        }
+        return {"id": event_id, "type": kind, "data": {"object": refund}}
+
+    def test_a_succeeded_refund_is_recorded_and_cancels_the_covered_order(self):
+        from ventas.models import OrderRefund
+
+        response = self.deliver(self.refund_event("succeeded"))
+
+        self.assertEqual(response.status_code, 200)
+        row = OrderRefund.objects.get()
+        self.assertEqual((row.status, row.provider_refund_id), ("succeeded", "re_pending_1"))
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")
+        self.assertEqual(OrderPayment.objects.get().status, "refunded")
+
+    def test_the_legacy_event_name_works_too(self):
+        self.deliver(self.refund_event("succeeded", kind="charge.refund.updated"))
+
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")
+
+    def test_a_replayed_event_is_applied_once(self):
+        self.deliver(self.refund_event("succeeded"))
+        calls = len(self.gateway.refund_results)
+
+        response = self.deliver(self.refund_event("succeeded"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(self.gateway.refund_results), calls)
+
+    def test_a_failed_refund_frees_the_amount_and_the_order_stays(self):
+        from ventas.models import OrderRefund
+
+        self.deliver(self.refund_event("failed", failure_reason="expired_or_canceled_card"))
+
+        self.assertEqual(OrderRefund.objects.get().status, "failed")
+        self.assertEqual(PanelOrder.objects.get().status, "confirmed")
+
+    def test_a_still_pending_refund_changes_nothing(self):
+        from ventas.models import OrderRefund
+
+        self.deliver(self.refund_event("pending"))
+
+        self.assertEqual(OrderRefund.objects.get().status, "requested")
+
+    def test_the_log_carries_no_card_or_customer_data(self):
+        with self.assertLogs("ventas.payments", "INFO") as logs:
+            self.deliver(self.refund_event("succeeded"))
+
+        logged = "\n".join(logs.output)
+        for private in ("Ana", "444 123 4567", "pi_test_1"):
+            self.assertNotIn(private, logged)
+
+    def test_the_refund_carries_its_id_to_stripe(self):
+        # So refund.updated can name the refund the store asked for.
+        ((args, kwargs),) = self.stripe_calls
+        self.assertEqual(args[:2], ("pi_test_1", "refund-1"))
+        self.assertEqual(kwargs.get("refund_id", args[3] if len(args) > 3 else None), 1)
+
+
+class RefundAfterDeliveryTests(RefundTests):
+    """The e2e path (junta 2026-11-28): pay → ready → code validated (delivered) → refund. A
+    delivered order cannot be cancelled (set_order_status refuses), so the money goes back and the
+    order stays delivered; the refund must not fail after Stripe already refunded."""
+
+    def test_a_full_refund_of_a_delivered_order_refunds_and_keeps_it_delivered(self):
+        from django.contrib.messages import get_messages
+
+        for status in ("preparing", "ready", "delivered"):
+            self.gateway.set_order_status(self.order.pk, status)
+
+        response = self.refund()
+
+        said = [m.message for m in get_messages(response.wsgi_request)]
+        self.assertIn("Reembolso completo. Va a la misma tarjeta.", said)
+        self.assertEqual(PanelOrder.objects.get().status, "delivered")
+        self.assertEqual(OrderPayment.objects.get().status, "refunded")
+        self.assertEqual(len(self.provider.refunds), 1)

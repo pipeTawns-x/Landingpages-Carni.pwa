@@ -133,6 +133,17 @@ class ErrorCodesTests(SimpleTestCase):
                     "invalid_availability",
                     "invalid_time",
                     "product_unavailable",
+                    # 20261128000005 (refunds).
+                    "no_card_payment",
+                    "refund_exceeds_payment",
+                    # 20261126000002 §6 (the delivery code).
+                    "order_not_payable",
+                    # 20261128000010 (loyalty).
+                    "invalid_name",
+                    "duplicate_tier",
+                    "tier_not_found",
+                    "customer_not_found",
+                    "insufficient_points",
                 ]
             ),
         )

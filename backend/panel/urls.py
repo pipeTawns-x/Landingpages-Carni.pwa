@@ -24,6 +24,7 @@ urlpatterns = [
     path("inventario/recibir/", views_inventario.recibir, name="inv_recibir"),
     path("inventario/conteo/", views_inventario.conteo, name="inv_conteo"),
     path("inventario/traspasar/", views_inventario.traspasar, name="inv_traspasar"),
+    path("inventario/despiece/", views_inventario.despiece, name="inv_despiece"),
     path(
         "inventario/disponibilidad/",
         views_inventario.disponibilidad,
@@ -38,6 +39,12 @@ urlpatterns = [
     path("descuentos/", views_descuentos.descuentos, name="descuentos"),
     path("ajustes/", views.ajustes, name="ajustes"),
     path("lealtad/", views_secciones.lealtad, name="lealtad"),
+    path("lealtad/ajustes/", views_secciones.lealtad_ajustes, name="lealtad_ajustes"),
+    path("lealtad/nivel/", views_secciones.lealtad_nivel, name="lealtad_nivel"),
+    path(
+        "lealtad/nivel/borrar/", views_secciones.lealtad_nivel_borrar, name="lealtad_nivel_borrar"
+    ),
+    path("lealtad/puntos/", views_secciones.lealtad_puntos, name="lealtad_puntos"),
     path("asistente/", views_secciones.asistente, name="asistente"),
     path("agenda/", views_secciones.agenda, name="agenda"),
     path("productividad/", views_secciones.productividad, name="productividad"),

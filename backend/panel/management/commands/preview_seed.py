@@ -72,6 +72,12 @@ ORDERS = [
 
 def ensure_tables():
     """Create the tables that are missing: managed ones by `migrate`, mirrors from their models."""
+    # GGA: DDL for the unmanaged public mirrors only in the throwaway SQLite preview, never on a
+    # database Supabase owns.
+    if not getattr(settings, "CARNI_PREVIEW", False) or connection.vendor != "sqlite":
+        raise CommandError(
+            "ensure_tables only runs in the SQLite preview (config.settings_preview)."
+        )
     all_models = apps.get_models()
     existing = set(connection.introspection.table_names())
     if any(m._meta.managed and m._meta.db_table not in existing for m in all_models):
@@ -191,6 +197,50 @@ def seed_orders(products, now):
         models.Model.save(row, force_insert=True)
 
 
+SECOND_BATCH_KEY = "ejemplo-segundo-lote"
+
+
+def seed_second_batch_example(products, now):
+    """Rule 2 in the preview: one paid order short of stock, its customer marked as an example."""
+    order_id = uuid.uuid5(ORDER_NAMESPACE, SECOND_BATCH_KEY)
+    if PanelOrder.objects.filter(pk=order_id).exists():
+        return
+    product = products["Arrachera"]
+    kilos = Decimal("1.500")
+    subtotal = (kilos * product.price_per_kg).quantize(Decimal("0.01"))
+    row = PanelOrder(
+        order_id=order_id,
+        status="confirmed",
+        channel="web",
+        customer_name="Ejemplo · Segundo lote",
+        customer_phone="+52 444 000 0199",
+        delivery_type="pickup",
+        delivery_address={},
+        notes="Pedido de ejemplo: se pagó con stock corto y sale en el segundo lote.",
+        payment_method="tarjeta",
+        currency="MXN",
+        total_mxn=subtotal,
+        created_at=now - timedelta(hours=1),
+        updated_at=now - timedelta(hours=1),
+        lines=[
+            {
+                "product_id": product.pk,
+                "product_name": product.name,
+                "sale_mode": "weight",
+                "quantity_kg": format(kilos, "f"),
+                "pieces": None,
+                "unit_price": str(product.price_per_kg),
+                "discount": "0.00",
+                "subtotal": str(subtotal),
+                "note": None,
+            }
+        ],
+        second_batch=True,
+        shortfalls=[{"product_id": product.pk, "product_name": product.name, "short_qty": "0.750"}],
+    )
+    models.Model.save(row, force_insert=True)
+
+
 def seed_admin():
     if not Profile.objects.filter(pk=PREVIEW_ADMIN_ID).exists():
         with connection.cursor() as cursor:
@@ -247,6 +297,7 @@ class Command(BaseCommand):
             products = seed_catalog(catalog)
             seed_zones()
             seed_orders(products, now)
+            seed_second_batch_example(products, now)
             seed_ledger()
             seed_admin()
         if options["verbosity"]:

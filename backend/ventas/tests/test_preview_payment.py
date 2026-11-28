@@ -7,7 +7,7 @@ the preview starts and written to a 0600 file that nobody prints. The e2e signs 
 """
 
 import json
-import os
+import shutil
 import stat
 import tempfile
 from pathlib import Path
@@ -25,7 +25,7 @@ from ventas.tests.test_payments import PaymentCase, sign
 class PreviewSecretTests(PaymentCase):
     def secret_path(self):
         directory = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: [p.unlink() for p in directory.glob("*")] and directory.rmdir())
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
         return directory / "carni-preview" / "webhook-secret"
 
     def test_the_secret_is_written_for_this_user_only_and_never_logged(self):
@@ -39,19 +39,31 @@ class PreviewSecretTests(PaymentCase):
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(path.parent.stat().st_mode), 0o700)
 
-    def test_each_start_makes_a_new_secret(self):
+    def test_two_settings_loads_in_a_row_keep_the_same_secret(self):
+        # A management command under the preview settings must not rotate the running server's
+        # secret (team-lead, 2026-11-28).
         path = self.secret_path()
 
-        self.assertNotEqual(preview.preview_webhook_secret(path), preview.preview_webhook_secret(path))
+        first = preview.preview_webhook_secret(path)
+
+        self.assertEqual(preview.preview_webhook_secret(path), first)
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_deleting_the_file_gives_a_new_secret(self):
+        path = self.secret_path()
+        first = preview.preview_webhook_secret(path)
+
+        path.unlink()
+
+        self.assertNotEqual(preview.preview_webhook_secret(path), first)
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
 
 
+@override_settings(SETTINGS_MODULE="config.settings_preview")
 class PreviewProviderTests(PaymentCase):
     def setUp(self):
         super().setUp()
         # The real provider factory, with the preview provider installed (as urls_preview does).
-        for patcher in self._patchers if hasattr(self, "_patchers") else ():
-            patcher.stop()
         mock.patch.stopall()
         mock.patch("ventas.services.get_gateway", return_value=self.gateway).start()
         self.addCleanup(mock.patch.stopall)
@@ -116,3 +128,60 @@ class NeverOutsideThePreviewTests(PaymentCase):
         with self.assertRaises(RuntimeError):
             preview.install()
         self.assertIsNone(preview.installed())
+
+
+@override_settings(SETTINGS_MODULE="config.settings_preview")
+class PreviewRefundTests(PaymentCase):
+    """The e2e refund in the preview, with the preview's own gateway double (config.urls_preview
+    PreviewGateway) and provider: a full refund cancels the order and says so."""
+
+    def setUp(self):
+        super().setUp()
+        from config.urls_preview import PreviewGateway
+
+        mock.patch.stopall()
+        self.gateway = PreviewGateway()
+        mock.patch("ventas.services.get_gateway", return_value=self.gateway).start()
+        self.addCleanup(mock.patch.stopall)
+        preview.install()
+        self.addCleanup(preview.uninstall)
+
+    def test_a_full_refund_in_the_preview_cancels_and_says_so(self):
+        from django.contrib.messages import get_messages
+
+        from panel.tests import sign_in_as_panel_admin
+
+        self.checkout()
+        attempt = self.gateway.attempt()
+        event = {
+            "id": "evt_preview_refund",
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": attempt.session_id,
+                    "payment_status": "paid",
+                    "amount_total": attempt.amount_minor,
+                    "currency": attempt.currency,
+                    "client_reference_id": str(attempt.pk),
+                    "metadata": {"attempt_id": str(attempt.pk)},
+                    "payment_intent": "pi_preview_9",
+                }
+            },
+        }
+        payload = json.dumps(event).encode()
+        self.client.post(
+            reverse("checkout:stripe_webhook"),
+            payload,
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE=sign(payload),
+        )
+        sign_in_as_panel_admin(self.client)
+
+        response = self.client.post(
+            reverse("orders:reembolsar"),
+            {"order": str(PanelOrder.objects.get().pk), "reason": "Prueba"},
+        )
+
+        said = [m.message for m in get_messages(response.wsgi_request)]
+        self.assertIn("Reembolso completo; el pedido quedó cancelado. Va a la misma tarjeta.", said)
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")

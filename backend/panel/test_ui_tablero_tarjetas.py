@@ -94,7 +94,7 @@ class RichCardTests(SalesTestCase):
 class LateMarkTests(SalesTestCase):
     """`is_late` comes from `backend`; the template is rendered with it to pin the mark."""
 
-    def render(self, is_late):
+    def render(self, is_late, late_after_minutes=30):
         order = with_labels(make_order("preparing", name="Lucía", lines=LINES))
         order.is_late = is_late
         request = RequestFactory().get(reverse("orders:board"))
@@ -103,7 +103,7 @@ class LateMarkTests(SalesTestCase):
         columns = [{"status": "preparing", "label": "En preparación", "orders": [order]}]
         return render_to_string(
             "ventas/tablero.html",
-            {"columns": columns, "late_after_minutes": 30},
+            {"columns": columns, "late_after_minutes": late_after_minutes},
             request=request,
         )
 
@@ -113,6 +113,9 @@ class LateMarkTests(SalesTestCase):
         self.assertIn("data-late", html)
         self.assertIn(">Atrasado</span>", html)
         self.assertIn("más de 30 min", html)
+
+    def test_a_window_of_whole_hours_reads_in_hours(self):
+        self.assertIn("más de 4 h", self.render(is_late=True, late_after_minutes=240))
 
     def test_an_order_on_time_has_no_late_mark(self):
         self.assertNotIn("Atrasado", self.render(is_late=False))
@@ -135,3 +138,38 @@ class ElapsedTimeTests(SalesTestCase):
         self.assertRegex(
             card_of(self.html(), order), r"Pagado hace\s+2\xa0horas|Pagado hace 2 horas"
         )
+
+
+class LargestUnitTests(SalesTestCase):
+    """Eduardo, junta: the elapsed time reads in its largest unit ("hace 5 horas"), on the card
+    and in the ticket modal."""
+
+    html = board.BoardUiTests.html
+
+    def paid_ago(self, delta):
+        order = make_order("confirmed", name="Lucía", lines=LINES)
+        from django.db import connection
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE panel_orders SET created_at = %s WHERE order_id = %s",
+                [timezone.now() - delta, order.pk.hex],
+            )
+        return order
+
+    def test_five_hours_and_some_minutes_read_as_five_hours_on_the_card(self):
+        order = self.paid_ago(datetime.timedelta(hours=5, minutes=46))
+
+        card = re.sub(r"\s+", " ", card_of(self.html(), order).replace("\xa0", " "))
+
+        self.assertIn("Pagado hace 5 horas", card)
+        self.assertNotIn("minutos", card)
+
+    def test_a_day_and_some_hours_read_as_one_day_in_the_modal(self):
+        order = self.paid_ago(datetime.timedelta(days=1, hours=5))
+
+        html = self.html().replace("\xa0", " ")
+        dialog = re.search(rf'<dialog id="pedido-{order.pk}".*?</dialog>', html, flags=re.S)
+
+        self.assertIn("Pagado hace 1 día", dialog.group(0))
+        self.assertNotIn("horas", dialog.group(0))

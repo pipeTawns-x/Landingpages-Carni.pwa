@@ -28,10 +28,10 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
-from ventas import cart, catalog, checkout_total, domain, services, shipping, throttle
+from ventas import cart, catalog, checkout_total, delivery, domain, services, shipping, throttle
 from ventas.context_processors import bag_payload
 from ventas.forms import CartLineForm, store_phone_validator
-from ventas.models import DeliveryZone, PanelOrder
+from ventas.models import DeliveryCode, DeliveryZone, PanelOrder
 from ventas.throttle import client_ip
 from ventas.views.comun import (
     BodyRefused,
@@ -468,9 +468,15 @@ def confirmado(request):
         # exists, so its cart is spent. Clearing an empty cart again changes nothing; nothing is
         # charged or filed here.
         cart.clear(_slot(request))
+    code_row = DeliveryCode.objects.filter(pk=order.pk, used_at__isnull=True).first()
     context = {
         "order": order,
         "processing": False,
+        # §6.1: only this session's own order; derived from the nonce, never stored in clear.
+        "delivery_code": None
+        if code_row is None
+        else delivery.code_for(order.pk, bytes(code_row.nonce)),
+        "delivery_code_warning": delivery.WARNING,
         "short_id": str(order.pk)[:8],
         "delivery_label": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),
     }

@@ -18,6 +18,9 @@ logger = logging.getLogger("ventas.payments")
 
 COMPLETED = "checkout.session.completed"
 EXPIRED = "checkout.session.expired"
+# A refund Stripe answered `pending` reaches its final state here (both names Stripe sends).
+REFUND_UPDATED = ("refund.updated", "charge.refund.updated")
+FINAL_REFUND = {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}
 
 
 class EventIgnored(Exception):
@@ -52,6 +55,8 @@ def handle(event: dict) -> str:
     """Apply one verified event; return its outcome. A database failure propagates, so the view
     answers 500 and Stripe retries (the transaction forgot the event too)."""
     event_id, kind = _text(event.get("id")), event.get("type")
+    if kind in REFUND_UPDATED and event_id is not None:
+        return refund_updated(services.get_gateway(), event_id, event)
     if kind not in (COMPLETED, EXPIRED) or event_id is None:
         logger.info("Stripe event of type %s ignored", kind)
         return "ignored"
@@ -80,4 +85,43 @@ def complete_paid_session(gateway, event_id: str, session: dict) -> str:
         logger.error("Stripe session %s does not match its stored charge", session["id"])
     elif outcome == "paid" and result.get("second_batch"):
         logger.warning("Order %s was paid short of stock: second batch", result.get("order_id"))
+    if outcome == "paid" and result.get("order_id"):
+        _issue_code(gateway, result["order_id"])
     return outcome or "unknown"
+
+
+def _issue_code(gateway, order_id):
+    """§6.1: the paid order gets its delivery code. A failure never undoes the payment: the
+    order exists and the panel can re-issue the code. The code itself is never logged."""
+    from ventas import delivery
+
+    try:
+        delivery.issue(order_id, gateway)
+    except (services.GatewayError, services.GatewayUnavailable):
+        logger.exception("The delivery code of order %s was not issued; re-issue it", order_id)
+
+
+def refund_updated(gateway, event_id: str, event: dict) -> str:
+    """Move a `requested` refund to succeeded or failed (`record_refund_result`), once per event,
+    and cancel the order when the succeeded refunds cover its charge. Logs only ids and states."""
+    from ventas.models import OrderRefund
+    from ventas.payments import refund as refunds
+
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    refund = data.get("object") if isinstance(data.get("object"), dict) else {}
+    metadata = refund.get("metadata") if isinstance(refund.get("metadata"), dict) else {}
+    status = FINAL_REFUND.get(refund.get("status"))
+    raw_id = metadata.get("refund_id")
+    if status is None or not (isinstance(raw_id, str) and raw_id.isdecimal()):
+        return "ignored"  # still pending, or a refund the store did not ask for
+    row = OrderRefund.objects.filter(pk=int(raw_id)).first()
+    if row is None:
+        return "unknown_refund"
+    if not gateway.record_payment_event(event_id, event.get("type"), row.order_id):
+        return "duplicate_event"
+    failure = refund.get("failure_reason") if status == "failed" else None
+    outcome = gateway.record_refund_result(row.id, _text(refund.get("id")), status, failure)
+    if status == "succeeded":
+        refunds.cancel_if_covered(gateway, row.order_id, "stripe")
+    logger.info("Refund %s of order %s: %s (%s)", row.id, row.order_id, status, outcome)
+    return outcome

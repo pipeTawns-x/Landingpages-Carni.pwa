@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import HttpResponsePermanentRedirect
 from django.urls import reverse
+from django.utils.timesince import timesince
 from django.views.decorators.http import require_safe
 
 from inventory.models import Category
@@ -127,6 +128,8 @@ def wants_json(request):
 
 def with_labels(order):
     order.status_label = domain.STATUS_LABELS.get(order.status, order.status)
+    # Orders are born paid: the time since created_at, in its largest unit ("5 horas", "1 día").
+    order.paid_ago = timesince(order.created_at, depth=1)
     order.channel_label = domain.CHANNEL_LABELS.get(order.channel, order.channel)
     order.moves = [(to, domain.MOVE_LABELS[to]) for to in domain.TRANSITIONS.get(order.status, ())]
     return order

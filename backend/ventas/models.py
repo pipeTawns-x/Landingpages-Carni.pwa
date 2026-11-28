@@ -11,8 +11,9 @@ a product is sold in, and the delivery fee by distance. The owner will edit both
 (the screen is the second half of T7a and does not exist yet), and the migration
 supabase/migrations/20261124000001 gives the `django` role the right to write them once it is
 applied, which it is not yet. Like every table of `public` they are unmanaged: Django never emits
-DDL for them, and the CHECKs below only exist so that the tests, which build the tables on
-SQLite, refuse what Postgres refuses.
+DDL for them, except the throwaway SQLite preview (see `preview_seed.ensure_tables`, which refuses
+any other database) and the test runner's in-memory SQLite. The CHECKs below only exist so that
+those SQLite tables refuse what Postgres refuses.
 """
 
 from decimal import Decimal
@@ -60,6 +61,8 @@ class PanelOrder(ReadOnlyModel):
     second_batch = models.BooleanField(default=False)
     # What the stock still owes, one row per product: [{product_id, product_name, short_qty}].
     shortfalls = models.JSONField(default=list)
+    # 20261128000009: the first moment the order reached "ready" (a trigger fills it).
+    ready_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False
@@ -295,11 +298,13 @@ class PaymentEvent(ReadOnlyModel):
         return self.event_id
 
 
-class CheckoutMismatch(ReadOnlyModel):
-    """A paid Stripe session that did not match its checkout attempt (`checkout_mismatches`,
-    20261128000001): the customer was charged and no order was born. The panel lists the open ones
-    so the money is refunded by `payment_intent_id`; `resolve_checkout_mismatch` closes one. It
-    holds no customer data.
+class PaymentAlert(ReadOnlyModel):
+    """An open "cobro sin pedido" (`panel_payment_alerts`, datos' view of 20261128000001).
+
+    A paid Stripe session that did not match its checkout attempt: the customer was charged and
+    no order was born. The panel lists them (F1) so the money is refunded by
+    `payment_intent_id`; `resolve_checkout_mismatch(mismatch_id, ...)` closes one, and the view
+    stops listing it. `amount_minor` and `currency` are what was really charged.
     """
 
     REASONS = {
@@ -309,32 +314,168 @@ class CheckoutMismatch(ReadOnlyModel):
         "product_missing": "Un producto del pedido ya no existe",
     }
 
-    id = models.BigAutoField(primary_key=True)
-    attempt_id = models.UUIDField(unique=True)
+    mismatch_id = models.BigIntegerField(primary_key=True)
+    attempt_id = models.UUIDField()
     session_id = models.TextField()
-    event_id = models.TextField()
     payment_intent_id = models.TextField(null=True, blank=True)  # noqa: DJ001
+    amount_minor = models.BigIntegerField(null=True, blank=True)
+    currency = models.TextField(null=True, blank=True)  # noqa: DJ001
+    customer_name = models.TextField(null=True, blank=True)  # noqa: DJ001
+    customer_phone = models.TextField(null=True, blank=True)  # noqa: DJ001
+    kind = models.TextField(default="mismatch")
     reason = models.TextField()
-    expected_amount_minor = models.BigIntegerField()
-    paid_amount_minor = models.BigIntegerField(null=True, blank=True)
-    expected_currency = models.TextField()
-    paid_currency = models.TextField(null=True, blank=True)  # noqa: DJ001
     created_at = models.DateTimeField(default=timezone.now)
-    resolved_at = models.DateTimeField(null=True, blank=True)
-    resolved_by = models.TextField(null=True, blank=True)  # noqa: DJ001
-    resolution_note = models.TextField(null=True, blank=True)  # noqa: DJ001
 
     class Meta:
         managed = False
-        db_table = "checkout_mismatches"
+        db_table = "panel_payment_alerts"
         ordering = ["created_at"]
 
     def __str__(self) -> str:
-        return f"mismatch {self.reason} of {self.session_id}"
+        return f"payment alert {self.reason} of {self.session_id}"
 
     @property
     def reason_label(self) -> str:
         return self.REASONS.get(self.reason, self.reason)
+
+    @property
+    def amount(self) -> Decimal | None:
+        """What was charged, in pesos or dollars (minor units / 100), for the panel to show."""
+        if self.amount_minor is None:
+            return None
+        return (Decimal(self.amount_minor) / 100).quantize(Decimal("0.01"))
+
+
+class OrderRefund(ReadOnlyModel):
+    """One refund of a card charge (`order_refunds`, 20261128000005); Django only reads it.
+
+    `requested` until Stripe answers for good (`record_refund_result`: succeeded or failed); a
+    Stripe `pending` refund stays `requested` and still counts against the charge.
+    """
+
+    id = models.BigIntegerField(primary_key=True)
+    order_id = models.UUIDField()
+    payment_id = models.BigIntegerField()
+    amount_minor = models.BigIntegerField()
+    currency = models.TextField()
+    reason = models.TextField()
+    requested_by = models.TextField()
+    status = models.TextField(default="requested")
+    provider_refund_id = models.TextField(null=True, blank=True)  # noqa: DJ001
+    failure_code = models.TextField(null=True, blank=True)  # noqa: DJ001
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "order_refunds"
+
+    def __str__(self) -> str:
+        return f"refund {self.id} of {self.order_id} ({self.status})"
+
+
+class LoyaltySettings(ReadOnlyModel):
+    """The loyalty program (`loyalty_settings`, one row, 20261128000010). Written only through
+    `set_loyalty_settings`; Django reads it."""
+
+    id = models.BooleanField(primary_key=True, default=True)
+    point_value_mxn = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("1.00"))
+    min_order_mxn = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    is_active = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(default=timezone.now)
+    updated_by_staff = models.TextField(null=True, blank=True)  # noqa: DJ001
+
+    class Meta:
+        managed = False
+        db_table = "loyalty_settings"
+
+    def __str__(self) -> str:
+        return "loyalty settings"
+
+
+class LoyaltyTier(ReadOnlyModel):
+    """A level of the program (`loyalty_tiers`): from `min_spend_mxn` delivered, `earn_pct`."""
+
+    id = models.IntegerField(primary_key=True)
+    name = models.TextField()
+    min_spend_mxn = models.DecimalField(max_digits=12, decimal_places=2)
+    earn_pct = models.DecimalField(max_digits=5, decimal_places=2)
+    updated_at = models.DateTimeField(default=timezone.now)
+    updated_by_staff = models.TextField(null=True, blank=True)  # noqa: DJ001
+
+    class Meta:
+        managed = False
+        db_table = "loyalty_tiers"
+        ordering = ["min_spend_mxn"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class LoyaltyCustomer(ReadOnlyModel):
+    """A customer of the program (`panel_loyalty_customers`, a view for django only): balance,
+    lifetime delivered spend and current tier."""
+
+    user_id = models.UUIDField(primary_key=True)
+    full_name = models.TextField(null=True, blank=True)  # noqa: DJ001
+    points = models.IntegerField(default=0)
+    lifetime_spend_mxn = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    tier_name = models.TextField(null=True, blank=True)  # noqa: DJ001
+    earn_pct = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        managed = False
+        db_table = "panel_loyalty_customers"
+
+    def __str__(self) -> str:
+        return f"{self.full_name or self.user_id}: {self.points} points"
+
+
+class LoyaltyMovement(ReadOnlyModel):
+    """One row of the points ledger (`loyalty_movements`): earn, adjust (a redemption is a
+    negative adjust) or opening. profiles.points is always their sum."""
+
+    id = models.BigIntegerField(primary_key=True)
+    user_id = models.UUIDField()
+    points = models.IntegerField()
+    reason = models.TextField()
+    order_id = models.UUIDField(null=True, blank=True)
+    note = models.TextField(null=True, blank=True)  # noqa: DJ001
+    staff_ref = models.TextField(null=True, blank=True)  # noqa: DJ001
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "loyalty_movements"
+
+    def __str__(self) -> str:
+        return f"{self.points} points ({self.reason})"
+
+
+class DeliveryCode(ReadOnlyModel):
+    """The delivery code of a paid order (`order_delivery_codes`, 20261126000002 §6).
+
+    Never the code itself: its HMAC and the nonce it is derived from (`ventas.delivery`). Written
+    only by `issue_delivery_code` and `redeem_delivery_code`; Django reads it.
+    """
+
+    order_id = models.UUIDField(primary_key=True)
+    code_hmac = models.BinaryField()
+    nonce = models.BinaryField()
+    issued_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    attempts = models.SmallIntegerField(default=0)
+    locked_at = models.DateTimeField(null=True, blank=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+    used_by = models.TextField(null=True, blank=True)  # noqa: DJ001
+    used_channel = models.TextField(null=True, blank=True)  # noqa: DJ001
+
+    class Meta:
+        managed = False
+        db_table = "order_delivery_codes"
+
+    def __str__(self) -> str:
+        return f"delivery code of {self.order_id}"
 
 
 class StockMovement(models.Model):

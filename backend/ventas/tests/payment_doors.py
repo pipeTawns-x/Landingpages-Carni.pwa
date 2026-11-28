@@ -20,9 +20,11 @@ from django.utils import timezone
 
 from inventory.models import Product
 from ventas.models import (
-    CheckoutMismatch,
+    DeliveryCode,
     OrderPayment,
+    OrderRefund,
     PanelOrder,
+    PaymentAlert,
     PaymentEvent,
     ShopSettings,
     StockMovement,
@@ -154,6 +156,9 @@ class PaymentDoors:
         self._close(attempt, "abandoned")
         return "abandoned"
 
+    def record_payment_event(self, event_id, kind, order_id=None):
+        return self._record(event_id, kind, order_id)
+
     def _record(self, event_id, kind, order_id=None):
         if PaymentEvent.objects.filter(pk=event_id).exists():
             return False
@@ -193,17 +198,18 @@ class PaymentDoors:
             )
             if reason is not None:
                 self._close(attempt, "mismatch")
+                # The open row of panel_payment_alerts that checkout_mismatches gives.
                 models.Model.save(
-                    CheckoutMismatch(
+                    PaymentAlert(
+                        mismatch_id=PaymentAlert.objects.count() + 1,
                         attempt_id=attempt.pk,
                         session_id=session_id,
-                        event_id=event_id,
                         payment_intent_id=intent,
+                        amount_minor=amount,
+                        currency=currency,
+                        customer_name=attempt.customer_name,
+                        customer_phone=attempt.customer_phone,
                         reason=reason,
-                        expected_amount_minor=attempt.amount_minor,
-                        paid_amount_minor=amount,
-                        expected_currency=attempt.currency,
-                        paid_currency=currency,
                     ),
                     force_insert=True,
                 )
@@ -228,7 +234,7 @@ class PaymentDoors:
                 fx_rate_used=attempt.fx_rate_used,
                 created_at=now,
                 updated_at=now,
-                lines=attempt.lines,
+                lines=self._panel_lines(attempt.lines),
                 second_batch=second_batch,
                 shortfalls=shortfalls,
             )
@@ -246,6 +252,30 @@ class PaymentDoors:
             models.Model.save(payment, force_insert=True)
             self._close(attempt, "completed", order_id=order_id)
         return {"outcome": "paid", "order_id": order_id, "second_batch": second_batch}
+
+    @staticmethod
+    def _panel_lines(lines):
+        """The lines as the view `panel_orders` gives them (order_items joined to products):
+        the product's name included, money and kilos as text."""
+        names = dict(
+            Product.objects.filter(pk__in=[line["product_id"] for line in lines]).values_list(
+                "pk", "name"
+            )
+        )
+        return [
+            {
+                "product_id": line["product_id"],
+                "product_name": names.get(line["product_id"], ""),
+                "sale_mode": line["sale_mode"],
+                "quantity_kg": format(Decimal(line["quantity_kg"]).quantize(Decimal("0.001")), "f"),
+                "pieces": line.get("pieces"),
+                "unit_price": line["unit_price"],
+                "discount": line.get("discount_mxn", "0.00"),
+                "subtotal": line["line_total_mxn"],
+                "note": line.get("note"),
+            }
+            for line in lines
+        ]
 
     def _deduct(self, order_id, lines):
         """Take the stock like `_order_stock_split` and `_take_order_stock` (20261128000001).
@@ -362,6 +392,147 @@ class PaymentDoors:
             "second_batch": order.second_batch,
         }
 
+    @property
+    def refund_results(self):
+        return self.__dict__.setdefault("_refund_results", [])
+
+    def request_order_refund(self, order_id, amount_minor, reason, staff_ref):
+        """20261128000005: a card charge with its payment_intent, never above what was charged
+        (requested and succeeded refunds count; a failed one frees its amount)."""
+        if not isinstance(amount_minor, int) or amount_minor <= 0:
+            raise GatewayError("invalid_amount")
+        if not (reason or "").strip():
+            raise GatewayError("reason_required")
+        payment = OrderPayment.objects.filter(order_id=order_id, status="paid").first()
+        if payment is None or not payment.payment_intent_id:
+            raise GatewayError("no_card_payment")
+        taken = sum(
+            OrderRefund.objects.filter(
+                payment_id=payment.pk, status__in=("requested", "succeeded")
+            ).values_list("amount_minor", flat=True)
+        )
+        if taken + amount_minor > payment.amount_minor:
+            raise GatewayError("refund_exceeds_payment")
+        row = OrderRefund(
+            id=OrderRefund.objects.count() + 1,
+            order_id=order_id,
+            payment_id=payment.pk,
+            amount_minor=amount_minor,
+            currency=payment.currency,
+            reason=reason,
+            requested_by=staff_ref or "",
+        )
+        models.Model.save(row, force_insert=True)
+        return {
+            "refund_id": row.id,
+            "payment_intent_id": payment.payment_intent_id,
+            "amount_minor": amount_minor,
+            "currency": payment.currency,
+            "idempotency_key": f"refund-{row.id}",
+        }
+
+    def record_refund_result(self, refund_id, provider_refund_id, status, failure_code):
+        if status not in ("succeeded", "failed"):
+            raise GatewayError("invalid_status")
+        self.refund_results.append((refund_id, provider_refund_id, status, failure_code))
+        row = OrderRefund.objects.filter(pk=refund_id).first()
+        if row is None:
+            return "unknown_refund"
+        if row.status != "requested":
+            return "already_recorded"
+        row.status, row.provider_refund_id, row.failure_code = (
+            status,
+            provider_refund_id,
+            failure_code,
+        )
+        models.Model.save(row, update_fields=["status", "provider_refund_id", "failure_code"])
+        payment = OrderPayment.objects.get(pk=row.payment_id)
+        done = sum(
+            OrderRefund.objects.filter(payment_id=payment.pk, status="succeeded").values_list(
+                "amount_minor", flat=True
+            )
+        )
+        if done >= payment.amount_minor:
+            payment.status = "refunded"
+            models.Model.save(payment, update_fields=["status"])
+        return "recorded"
+
+    # The loyalty doors of 20261128000010: the double records what the panel asked.
+    def set_loyalty_settings(self, point_value_mxn, min_order_mxn, is_active, staff_ref):
+        return {
+            "point_value_mxn": str(point_value_mxn),
+            "min_order_mxn": str(min_order_mxn),
+            "is_active": is_active,
+        }
+
+    def save_loyalty_tier(self, tier_id, name, min_spend_mxn, earn_pct, staff_ref):
+        return tier_id or 1
+
+    def delete_loyalty_tier(self, tier_id, staff_ref):
+        return "deleted"
+
+    def adjust_loyalty_points(self, user_id, points, note, staff_ref):
+        return points
+
+    @property
+    def awarded(self):
+        return self.__dict__.setdefault("_awarded", [])
+
+    def award_order_points(self, order_id, staff_ref):
+        """20261128000010 for a guest order: no account, so no points (and safe twice)."""
+        self.awarded.append(order_id)
+        return {"outcome": "no_account", "points": 0, "tier": None}
+
+    @property
+    def redeemed(self):
+        return self.__dict__.setdefault("_redeemed", [])
+
+    def issue_delivery_code(self, order_id, code_hmac, nonce, expires_at):
+        """§6.1: only a paid order not yet delivered; a re-issue resets attempts, lock and use."""
+        order = PanelOrder.objects.filter(pk=order_id).first()
+        if order is None:
+            raise GatewayError("order_not_found")
+        if order.status not in ("confirmed", "preparing", "ready"):
+            raise GatewayError("order_not_payable")
+        if expires_at <= timezone.now():
+            raise GatewayError("invalid_expiry")
+        existing = DeliveryCode.objects.filter(pk=order_id).exists()
+        row = DeliveryCode(
+            order_id=order_id, code_hmac=code_hmac, nonce=nonce, expires_at=expires_at
+        )
+        models.Model.save(row, force_insert=not existing, force_update=existing)
+
+    def redeem_delivery_code(self, order_id, code_hmac, actor, channel):
+        """§6.2 in its order: not_found, used, locked, expired, not_ready, wrong, ok."""
+        from django.utils.crypto import constant_time_compare
+
+        row = DeliveryCode.objects.filter(pk=order_id).first()
+        order = PanelOrder.objects.filter(pk=order_id).first()
+
+        def answer(result, **extra):
+            self.redeemed.append(result)
+            return {"result": result, **extra}
+
+        if row is None:
+            return answer("not_found")
+        if row.used_at is not None:
+            return answer("used")
+        if row.locked_at is not None:
+            return answer("locked")
+        if row.expires_at <= timezone.now():
+            return answer("expired")
+        if order is None or order.status != "ready":
+            return answer("not_ready")
+        if not constant_time_compare(bytes(row.code_hmac), code_hmac):
+            row.attempts += 1
+            row.locked_at = timezone.now() if row.attempts >= 5 else None
+            models.Model.save(row, update_fields=["attempts", "locked_at"])
+            return answer("wrong", attempts_left=max(5 - row.attempts, 0))
+        row.used_at, row.used_by, row.used_channel = timezone.now(), actor, channel
+        models.Model.save(row, update_fields=["used_at", "used_by", "used_channel"])
+        self.set_order_status(order_id, "delivered", actor)
+        return answer("ok")
+
     def settle_refund(self, order_id):
         payment = OrderPayment.objects.filter(order_id=order_id, status="refund_pending").first()
         if payment is None:
@@ -373,6 +544,24 @@ class PaymentDoors:
 
 class StockDoors:
     """Mixin: the stock functions of 20261126000001, applied by the ORM door of the same rules."""
+
+    def cut_product_stock(self, source_id, source_qty, outputs, note, staff_ref):
+        from inventory import cut
+
+        stocks = cut._cut_on_the_orm(  # noqa: SLF001
+            source_id,
+            source_qty,
+            [(o["product_id"], Decimal(o["qty"])) for o in outputs],
+            note,
+            staff_ref,
+        )
+        return {
+            "source_stock": str(stocks[source_id]),
+            "outputs": [
+                {"product_id": o["product_id"], "stock": str(stocks[o["product_id"]])}
+                for o in outputs
+            ],
+        }
 
     def set_product_availability(self, product_id, state, hhmm, staff_ref):
         from inventory import availability

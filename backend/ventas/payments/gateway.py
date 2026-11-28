@@ -139,8 +139,21 @@ class StripeGateway:
             raise PaymentProviderError("a session without id or url")
         return CheckoutSession(data["id"], data["url"])
 
-    def refund(self, payment_intent_id: str, idempotency_key: str) -> None:
-        self._post("/refunds", {"payment_intent": payment_intent_id}, idempotency_key)
+    def refund(
+        self,
+        payment_intent_id: str,
+        idempotency_key: str,
+        amount_minor: int | None = None,
+        refund_id: int | None = None,
+    ) -> dict:
+        """Refund to the same card. `amount_minor` None refunds the whole charge; `refund_id` (the
+        store's) goes in the metadata so `refund.updated` can name it. Returns Stripe's refund."""
+        params = {"payment_intent": payment_intent_id}
+        if amount_minor is not None:
+            params["amount"] = amount_minor
+        if refund_id is not None:
+            params["metadata"] = {"refund_id": str(refund_id)}
+        return self._post("/refunds", params, idempotency_key)
 
     def expire_checkout(self, session_id: str) -> dict:
         """Close an open session; Stripe refuses (400) one already expired or completed."""
@@ -152,6 +165,13 @@ class StripeGateway:
         return self._get(f"/checkout/sessions/{urllib.parse.quote(session_id, safe='')}")
 
 
+# The local preview installs its own provider here (`ventas.payments.preview`, only under
+# config.settings_preview); everywhere else it stays None and Stripe is called.
+_provider = None
+
+
 def get_provider() -> StripeGateway:
     """The provider of this request. Raises `PaymentsNotConfigured` without the secret key."""
+    if _provider is not None:
+        return _provider
     return StripeGateway(config.secret("STRIPE_SECRET_KEY"))

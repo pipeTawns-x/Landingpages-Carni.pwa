@@ -197,3 +197,72 @@ class DisponibilidadTests(InventarioFormCase):
         }
 
         self.assertEqual(products["Arrachera"]["availability"], "out_until_notice")
+
+
+class DespieceTests(InventarioFormCase):
+    """3 pollos → pechugas, piernas y alitas (20261128000008 `cut_product_stock`): the source
+    goes down, each output goes up, one 'cut' movement each, and the note is required."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        meat = cls.arrachera.category
+        cls.pechuga = Product.objects.create(
+            category=meat, name="Pechuga", price_per_kg=Decimal("160.00"), stock=Decimal("0")
+        )
+        cls.pierna = Product.objects.create(
+            category=meat, name="Pierna de pollo", price_per_kg=Decimal("90.00"), stock=Decimal("1")
+        )
+
+    def cut(self, **data):
+        base = {
+            "source_id": self.pollo.pk,
+            "source_qty": "2",
+            "output_id": [self.pechuga.pk, self.pierna.pk],
+            "output_qty": ["1.200", "0.900"],
+            "note": "2 pollos de la mañana",
+        }
+        return self.post("panel:inv_despiece", {**base, **data})
+
+    def test_the_cut_moves_the_stock_and_writes_one_movement_per_product(self):
+        response = self.cut()
+
+        self.assertRedirects(response, reverse("panel:inventario"), fetch_redirect_response=False)
+        self.assertEqual(self.stock(self.pollo), Decimal("0"))
+        self.assertEqual(self.stock(self.pechuga), Decimal("1.200"))
+        self.assertEqual(self.stock(self.pierna), Decimal("1.900"))
+        rows = StockMovement.objects.filter(reason="cut").order_by("product_id")
+        self.assertEqual(rows.count(), 3)
+        source_row = rows.get(product=self.pollo)
+        self.assertEqual((source_row.delta, source_row.via_product_id), (Decimal("-2"), None))
+        self.assertEqual(rows.get(product=self.pechuga).via_product_id, self.pollo.pk)
+        self.assertTrue(Product.objects.get(pk=self.pechuga.pk).track_stock)
+
+    def test_the_cut_needs_a_note(self):
+        response = self.cut(note="   ")
+
+        self.assertEqual(self.said(response)[0][0], "error")
+        self.assertEqual(self.stock(self.pollo), Decimal("2"))
+        self.assertFalse(StockMovement.objects.exists())
+
+    def test_more_chickens_than_there_are_or_half_a_chicken_is_refused(self):
+        for qty in ("3", "1.5"):
+            with self.subTest(qty=qty):
+                self.cut(source_qty=qty)
+        self.assertEqual(self.stock(self.pollo), Decimal("2"))
+        self.assertFalse(StockMovement.objects.exists())
+
+    def test_the_same_output_twice_or_the_source_as_output_is_refused(self):
+        self.cut(output_id=[self.pechuga.pk, self.pechuga.pk])
+        self.cut(output_id=[self.pollo.pk], output_qty=["1"])
+
+        self.assertFalse(StockMovement.objects.exists())
+
+    def test_blank_output_rows_of_the_form_are_ignored(self):
+        # The page draws three output rows with no script; an unused one posts "" and "".
+        response = self.cut(
+            output_id=[self.pechuga.pk, "", ""], output_qty=["1.000", "", ""], source_qty="1"
+        )
+
+        self.assertEqual(self.said(response)[0][0], "success")
+        self.assertEqual(self.stock(self.pechuga), Decimal("1.000"))
