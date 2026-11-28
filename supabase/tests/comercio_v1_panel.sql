@@ -297,7 +297,8 @@ SELECT is((SELECT array_agg(column_name::text ORDER BY ordinal_position) FROM in
            WHERE table_schema = 'public' AND table_name = 'panel_orders'),
           ARRAY['order_id', 'status', 'channel', 'customer_name', 'customer_phone', 'delivery_type', 'delivery_address', 'notes',
                 'payment_method', 'currency', 'total_mxn', 'total_usd', 'fx_rate_used', 'staff_ref', 'created_at', 'updated_at', 'lines',
-                'second_batch', 'shortfalls'],  -- appended by 20261128000001_pedido_nace_pagado.sql
+                'second_batch', 'shortfalls',  -- appended by 20261128000001_pedido_nace_pagado.sql
+                'ready_at'],                   -- appended by 20261128000009_pedido_listo.sql
           'panel_orders has the columns agreed with backend, in order');
 SELECT is((SELECT ARRAY[p.customer_name, p.customer_phone, p.channel, p.status, p.total_mxn::text]
            FROM public.panel_orders p WHERE p.order_id = :'web_order'),
