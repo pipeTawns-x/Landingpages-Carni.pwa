@@ -79,7 +79,7 @@ class HeadersTests(TestCase):
                 self.assertEqual(csp["object-src"], ["'none'"])
                 self.assertEqual(csp["frame-ancestors"], ["'none'"])
                 self.assertEqual(csp["base-uri"], ["'self'"])
-                self.assertEqual(csp["form-action"], ["'self'"])
+                self.assertEqual(csp["form-action"], ["'self'", "https://checkout.stripe.com"])
 
     def test_images_and_connections_also_reach_supabase_and_nothing_else(self):
         csp = self.csp_of(reverse("ventas:landing"))

@@ -47,7 +47,8 @@ def _content_security_policy(path):
         "object-src 'none'",
         "frame-ancestors 'none'",
         "base-uri 'self'",
-        "form-action 'self'",
+        # Stripe Checkout is hosted: the cart form answers 303 to checkout.stripe.com.
+        "form-action 'self' https://checkout.stripe.com",
     ]
     if settings.SECURE_SSL_REDIRECT:
         policy.append("upgrade-insecure-requests")
