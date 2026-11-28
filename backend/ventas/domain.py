@@ -78,6 +78,13 @@ ERROR_MESSAGES = {
     "invalid_expiry": "El plazo para pagar no es válido.",
     "payment_not_found": "No encontramos el cobro de ese pedido.",
     "session_already_set": "Ese cobro ya tiene una sesión de pago.",
+    "invalid_session": "La sesión de pago no es válida.",
+    "attempt_not_found": "No encontramos ese intento de pago.",
+    "invalid_availability": (
+        "Elige disponible, sin stock hasta nuevo aviso o disponible a partir de una hora."
+    ),
+    "invalid_time": "Escribe la hora como HH:MM, entre 00:00 y 23:59.",
+    "product_unavailable": "Ese producto no se puede pedir por ahora.",
     "invalid_provider": "El proveedor de pago no es válido.",
     "unit_mismatch": "Los productos se cuentan en unidades distintas: escribe cuánto llega.",
     "same_product": "Un traspaso necesita dos productos distintos.",

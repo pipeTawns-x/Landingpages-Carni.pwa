@@ -1,17 +1,20 @@
-"""Start a card payment: the order is born pending, its stock is reserved, the session created.
+"""Start a card payment: only a checkout attempt is stored, then the session is created.
 
-`start_checkout` is a domain function with no view in it, so the WhatsApp channel (T11) can call
-it with `channel="whatsapp"` and send the URL as a payment link (contract §2.10).
+Eduardo's rule 1: "no se levanta ningún pedido, no se levanta absolutamente nada, ni se aparta
+nada si no se paga". `start_checkout` stores the attempt through one SQL door,
+`open_checkout_attempt`: it checks the closed lines Django sends (it never reprices) and the
+store minimum, and stores the charge in minor units. No order, no reservation, no stock is
+touched; the panel never sees an attempt. The paid order is born in the webhook
+(`ventas.payments.webhook`). Stock is never a reason to refuse (rule 2).
 
-Transaction 1 is one SQL door, `create_order_checkout` (20261126000003): it checks the closed
-lines Django sends (it never reprices), stores the pending order, reserves the stock until
-`now() + shop_settings.checkout_minutes` (`insufficient_stock`: no stock, no payment) and opens
-the payment in minor units. Right before the provider is called, Django fixes the deadline of the
-session (`session_deadline`: at least `checkout_minutes`, never less than 30, after the moment the
-session is created, and at most 24 hours); `attach_checkout_session` then remembers the session
-and moves the payment and the reservation to that same deadline (contract §2.4). If the provider
-fails before a session exists, `abandon_order_payment` cancels the order (which releases the
-reservation) and expires the payment; the caller answers 502. Nothing is retried in a loop.
+Right before the provider is called, Django fixes the deadline of the session
+(`session_deadline`: at least `checkout_minutes`, never less than 30, after the moment the session
+is created, and at most 24 hours); `attach_checkout_attempt_session` remembers it. If the provider
+fails before a session exists, `abandon_checkout_attempt` closes the attempt; the caller answers
+502. Nothing is retried in a loop.
+
+`start_checkout` is a domain function with no view in it, so another channel can call it with
+`channel="whatsapp"` and send the URL as a payment link.
 """
 
 import logging
@@ -39,7 +42,7 @@ DEADLINE_MARGIN = timedelta(minutes=2)
 
 
 class CheckoutFailed(Exception):
-    """The provider failed after the order was created; the order is already cancelled."""
+    """The provider failed after the attempt was stored; the attempt is already abandoned."""
 
 
 @dataclass(frozen=True)
@@ -52,8 +55,7 @@ class Customer:
 
 @dataclass(frozen=True)
 class StartedCheckout:
-    order_id: object
-    public_ref: str
+    attempt_id: object
     url: str
 
 
@@ -67,7 +69,7 @@ def _money(value: Decimal) -> str:
 
 
 def closed_lines(quote: OrderQuote) -> list[dict[str, object]]:
-    """The lines in the shape `create_order_checkout` checks (`order_items` columns).
+    """The lines in the shape `open_checkout_attempt` checks (`order_items` columns).
 
     `unit_price` is the price of one piece for a line of pieces and the price per kilo (with the
     promotion) otherwise; `pieces` only goes with a line of pieces.
@@ -118,9 +120,9 @@ def session_deadline(checkout_minutes: int, now: datetime | None = None) -> date
 
 
 def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web"):
-    """Store the pending order with its reservation and payment, then ask for a session.
+    """Store the attempt, then ask for a session. No order exists until the webhook.
 
-    Raises `QuoteRefused` (not payable, or the database refused it: stock, limits, phone),
+    Raises `QuoteRefused` (not payable, or the database refused it: minimum, limits, phone),
     `PaymentsNotConfigured` (no secret key: checked before anything is written) and
     `CheckoutFailed` (the provider).
     """
@@ -129,7 +131,7 @@ def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web
     provider = provider_port.get_provider()
     gateway = services.get_gateway()
     try:
-        stored = gateway.create_checkout_order(
+        stored = gateway.open_checkout_attempt(
             lines=closed_lines(quote),
             shipping_mxn=quote.delivery_fee_mxn or Decimal("0.00"),
             currency=quote.currency,
@@ -145,12 +147,12 @@ def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web
         )
     except services.GatewayError as error:
         raise QuoteRefused(error.code) from None
-    order_id = stored["order_id"]
-    # Counted from now, right before the call, not from the start of transaction 1 (J1).
+    attempt_id = stored["attempt_id"]
+    # Counted from now, right before the call, not from the moment the attempt was stored.
     expires_at = session_deadline(stored.get("checkout_minutes"))
     try:
         session = provider.create_checkout(
-            order_id=order_id,
+            attempt_id=attempt_id,
             currency=stored["currency"],
             line_items=_line_items(quote, int(stored["amount_minor"])),
             expires_at=expires_at,
@@ -159,10 +161,8 @@ def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web
             cancel_url=f"{settings.STORE_ORIGIN}/carrito/",
         )
     except provider_port.PaymentProviderError:
-        # `abandon_order_payment` cancels the pending order (which releases the reservation) and
-        # expires the payment that never got a session (contract §10.1).
-        outcome = gateway.abandon_order_payment(order_id)
-        logger.error("Checkout of order %s failed at the provider: %s", order_id, outcome)
-        raise CheckoutFailed(order_id) from None
-    gateway.attach_checkout_session(order_id, session.session_id, expires_at)
-    return StartedCheckout(order_id=order_id, public_ref=stored["public_ref"], url=session.url)
+        outcome = gateway.abandon_checkout_attempt(attempt_id)
+        logger.error("Checkout attempt %s failed at the provider: %s", attempt_id, outcome)
+        raise CheckoutFailed(attempt_id) from None
+    gateway.attach_checkout_attempt_session(attempt_id, session.session_id, expires_at)
+    return StartedCheckout(attempt_id=attempt_id, url=session.url)

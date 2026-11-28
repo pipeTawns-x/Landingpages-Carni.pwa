@@ -60,7 +60,7 @@ _DIGITS_TEXT = re.compile(r"[0-9]{1,12}")
 # `unit_price`, a `currency`) is refused: the server is the only one that prices.
 _ALLOWED_FIELDS = {
     "money": {"amount"},
-    "weight": {"grams"},
+    "weight": {"grams", "kg"},
     "pieces": {"quantity", "size_id", "piece_weight_kg"},
 }
 
@@ -370,6 +370,28 @@ def _close_money(product, line: Mapping, per_kg: Decimal) -> ClosedPrice:
 
 
 def _close_weight(product, line: Mapping, per_kg: Decimal) -> ClosedPrice:
+    """A line by weight. `kg` is the exact kilos of a weight typed in g, kg or lb (the store's
+    `quote_line` prices those, 1 lb = 0.45359237 kg, and rounds once to the cent); `grams` is a
+    whole number of grams. The weight shown and taken from stock is kept to the gram."""
+    if "kg" in line and "grams" in line:
+        raise PricingError("invalid_items", "kg or grams, not both")
+    if "kg" in line:
+        exact = line["kg"]
+        if not _finite_decimal(exact) or exact <= 0 or exact > MAX_GRAMS / 1000:
+            raise PricingError("invalid_amount", "a weight from above 0 to 1,000 kg")
+        weight = exact.quantize(MILLI, rounding=ROUND_HALF_UP)
+        return ClosedPrice(
+            product_id=product.id,
+            mode="weight",
+            source="weight",
+            size_id=None,
+            quantity=None,
+            unit_price=None,
+            price_per_kg=per_kg,
+            weight_kg=weight,
+            total=price_for_weight(per_kg, exact),
+            warnings=_stock_and_minimum_warnings(product, weight, by_weight=True),
+        )
     grams = _whole_number(_need(line, "grams"), 1, MAX_GRAMS, "grams, from 1 to 1,000,000")
     weight = (Decimal(grams) / 1000).quantize(MILLI)
     return ClosedPrice(

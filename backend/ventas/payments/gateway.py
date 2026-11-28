@@ -110,13 +110,13 @@ class StripeGateway:
             raise PaymentProviderError("unreachable") from None
 
     def create_checkout(
-        self, *, order_id, currency, line_items, expires_at, success_url, cancel_url
+        self, *, attempt_id, currency, line_items, expires_at, success_url, cancel_url
     ) -> CheckoutSession:
         params = {
             "mode": "payment",
             "payment_method_types": ["card"],
-            "client_reference_id": str(order_id),
-            "metadata": {"order_id": str(order_id)},
+            "client_reference_id": str(attempt_id),
+            "metadata": {"attempt_id": str(attempt_id)},
             # Rounded up: Stripe wants a whole second at least 30 minutes after creation.
             "expires_at": math.ceil(expires_at.timestamp()),
             "locale": "es-419",
@@ -134,7 +134,7 @@ class StripeGateway:
                 for name, amount in line_items
             ],
         }
-        data = self._post("/checkout/sessions", params, f"checkout-{order_id}")
+        data = self._post("/checkout/sessions", params, f"checkout-{attempt_id}")
         if not data.get("id") or not data.get("url"):
             raise PaymentProviderError("a session without id or url")
         return CheckoutSession(data["id"], data["url"])

@@ -13,8 +13,9 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from inventory.models import Product
-from ventas import domain, services
+from ventas import checkout_total, domain, services
 from ventas.tests.support import FakeGateway, make_store, messages_of
+from ventas.tests.test_payments import FakeProvider
 from ventas.views.carrito import CART_WRITES_PER_MINUTE, PUBLIC_CART_KEY, THROTTLED_MESSAGE
 
 AS_JSON = {"Accept": "application/json"}
@@ -131,9 +132,10 @@ class AddAsJsonTests(CartContractCase):
         self.assertEqual(self.cart(), [])
 
     def test_an_unavailable_database_is_a_503_and_keeps_the_cart_as_it_was(self):
-        self.gateway.errors["quote_cart"] = services.GatewayUnavailable()
-
-        response = self.add()
+        with mock.patch(
+            "ventas.checkout_total.quote_order", side_effect=services.GatewayUnavailable()
+        ):
+            response = self.add()
 
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json(), {"ok": False, "error": domain.UNAVAILABLE_MESSAGE})
@@ -214,11 +216,14 @@ class UpdateAndRemoveAsJsonTests(CartContractCase):
 
     def test_an_update_the_store_refuses_keeps_the_old_line(self):
         self.add()
-        self.gateway.errors["quote_cart"] = services.GatewayError("invalid_amount")
 
-        response = self.write(
-            "tienda_actualizar", data={"mode": "weight", "amount": "3", "unit": "kg"}
-        )
+        with mock.patch(
+            "ventas.checkout_total.quote_order",
+            side_effect=checkout_total.QuoteRefused("invalid_amount"),
+        ):
+            response = self.write(
+                "tienda_actualizar", data={"mode": "weight", "amount": "3", "unit": "kg"}
+            )
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["error"], domain.ERROR_MESSAGES["invalid_amount"])
@@ -359,14 +364,13 @@ class CartPageBudgetTests(CartContractCase):
 
     def test_an_order_form_with_errors_within_the_budget_still_quotes_and_says_what_is_wrong(self):
         self.add()
-        quotes = len(self.gateway.quotes)
 
         response = self.client.post(
             reverse("ventas:tienda_pedido"), {**self.ORDER, "customer_name": ""}
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(self.gateway.quotes), quotes + 1)
+        self.assertIsNotNone(response.context["quote"])
         self.assertIn("customer_name", response.context["order_form"].errors)
 
     @override_settings(CHECKOUT_THROTTLE_LIMIT=0)
@@ -442,10 +446,8 @@ class CheckoutPhoneTests(CartContractCase):
         "delivery_type": "pickup",
         "currency": "MXN",
     }
-    ORDER_ID = "00000000-0000-0000-0000-000000000001"
 
     def order(self, phone):
-        self.gateway.create_order_web = mock.Mock(return_value=self.ORDER_ID)
         return self.client.post(
             reverse("ventas:tienda_pedido"), {**self.ORDER, "customer_phone": phone}
         )
@@ -461,20 +463,29 @@ class CheckoutPhoneTests(CartContractCase):
                     response.context["order_form"].errors["customer_phone"],
                     ["Escribe tu teléfono con al menos 7 dígitos."],
                 )
-                self.gateway.create_order_web.assert_not_called()
+                # Rule 1: a refused form opens no checkout attempt.
+                self.assertEqual(self.gateway.opened, [])
         self.assertEqual(len(self.cart()), 1)
 
-    def test_a_phone_with_seven_digits_in_any_of_the_usual_shapes_places_the_order(self):
+    def test_a_phone_with_seven_digits_in_any_of_the_usual_shapes_opens_the_payment(self):
+        provider = FakeProvider()
         for phone in ("444 123 4567", "4441234", "+52 (444) 123-4567"):
             with self.subTest(phone=phone):
                 self.add()
-                self.gateway.create_order_web = mock.Mock(return_value=self.ORDER_ID)
+                opened = len(self.gateway.opened)
 
-                self.client.post(
-                    reverse("ventas:tienda_pedido"), {**self.ORDER, "customer_phone": phone}
-                )
+                with (
+                    mock.patch("ventas.payments.gateway.get_provider", return_value=provider),
+                    override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+                ):
+                    response = self.client.post(
+                        reverse("ventas:tienda_pedido"), {**self.ORDER, "customer_phone": phone}
+                    )
 
-                self.gateway.create_order_web.assert_called_once()
+                # Rule 1: the phone opens the card payment; no unpaid order is filed.
+                self.assertEqual(response.status_code, 303)
+                self.assertEqual(len(self.gateway.opened), opened + 1)
+                self.assertEqual(self.gateway.opened[-1]["customer_phone"], phone)
 
 
 class WriteLimitTests(CartContractCase):

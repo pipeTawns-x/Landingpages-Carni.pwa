@@ -69,3 +69,14 @@ def acceso(request):
         "admin": request.GET.get("admin") == "true",
     }
     return render(request, "ventas/acceso.html", context, status=200 if key else 503)
+
+
+@never_cache
+@require_safe
+def despedida(request):
+    """The goodbye page after closing a session: Don Carlos closes the shop, CSS only.
+
+    It forwards to `/acceso/?salir=1` itself (meta refresh and a link), so the Supabase session
+    is still signed out there.
+    """
+    return render(request, "ventas/tienda/despedida.html")

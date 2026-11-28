@@ -5,6 +5,7 @@ places the order, with plain forms and no JavaScript. The browser never names a 
 comes from the gateway (here the `FakeGateway` of the cases file) and so does the order total.
 """
 
+import json
 import re
 from decimal import Decimal
 from unittest import mock
@@ -14,11 +15,12 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from inventory.models import Product
-from ventas import domain, services
+from ventas import services
 from ventas.models import PanelOrder
 from ventas.tests.support import FakeGateway, make_store, messages_of
+from ventas.tests.test_payments import FakeProvider
 from ventas.views.carrito import (
-    LAST_ORDER_KEY,
+    LAST_ATTEMPT_KEY,
     PUBLIC_CART_KEY,
     STORE_CHANNEL,
     THROTTLED_MESSAGE,
@@ -49,6 +51,14 @@ class StoreTestCase(TestCase):
         patcher = mock.patch("ventas.services.get_gateway", return_value=self.gateway)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # The order form opens a card payment: Stripe is a double, the key a test value.
+        self.provider = FakeProvider()
+        for patch in (
+            mock.patch("ventas.payments.gateway.get_provider", return_value=self.provider),
+            override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+        ):
+            patch.enable() if hasattr(patch, "enable") else patch.start()
+            self.addCleanup(patch.disable if hasattr(patch, "disable") else patch.stop)
         # The throttle counts in the cache, which outlives a test: start each one with none.
         cache.clear()
         self.addCleanup(cache.clear)
@@ -110,8 +120,15 @@ class AddToCartTests(StoreTestCase):
         self.assertIsNone(self.cart()[0]["unit"])
 
     def test_the_line_is_checked_with_the_store_before_it_is_kept(self):
-        self.add("bistec")
-        self.assertEqual(self.gateway.quotes[-1][0][0]["product_id"], self.store["bistec"].pk)
+        from ventas import checkout_total
+
+        with mock.patch.object(
+            checkout_total, "quote_order", wraps=checkout_total.quote_order
+        ) as one_quote:
+            self.add("bistec")
+        self.assertEqual(
+            one_quote.call_args_list[0].args[0][0]["product_id"], self.store["bistec"].pk
+        )
 
     def test_a_tampered_price_is_ignored(self):
         self.add(price="1", unit_price="1", total="1", total_mxn="1", line_total="1")
@@ -132,8 +149,10 @@ class AddToCartTests(StoreTestCase):
         self.assertEqual(self.gateway.quotes, [])
 
     def test_an_unavailable_database_does_not_add_the_line(self):
-        self.gateway.errors["quote_cart"] = services.GatewayUnavailable()
-        response = self.add()
+        with mock.patch(
+            "ventas.checkout_total.quote_order", side_effect=services.GatewayUnavailable()
+        ):
+            response = self.add()
         self.assertEqual(self.cart(), [])
         self.assertTrue(messages_of(response))
 
@@ -163,13 +182,16 @@ class CartPageTests(StoreTestCase):
     def test_the_summary_stands_apart_with_the_total_and_the_order_button(self):
         self.add("bistec", mode="weight", amount="1", unit="kg")
 
+        # Round 2: the cart is step 1; its summary shows the total and leads to step 2, where the
+        # order form and the pay button live (ventas:carrito_resumen).
         html = self.page().content.decode()
         summary = html[html.index('aria-labelledby="resumen-titulo"') :]
         summary = summary[: summary.index("</aside>")]
 
         self.assertIn("$200.00", summary)
-        self.assertRegex(summary, r'<button [^>]*type="submit"[^>]*form="pedido"')
-        self.assertIn('id="pedido"', html)
+        self.assertIn(reverse("ventas:carrito_resumen"), summary)
+        step_two = self.page("ventas:carrito_resumen").content.decode()
+        self.assertIn('id="pedido"', step_two)
 
     def test_changing_a_line_is_folded_until_asked_for(self):
         self.add("bistec", mode="weight", amount="1", unit="kg")
@@ -202,27 +224,29 @@ class CartPageTests(StoreTestCase):
         self.add("bistec", mode="weight", amount="2", unit="kg")
         self.add("camiseta", mode="pieces", amount="2")
         response = self.page()
-        quote = self.gateway.quotes[-1][0]
+        quote = response.context["quote"]
         self.assertEqual(
-            [item["product_id"] for item in quote],
+            [line.product_id for line in quote.lines],
             [self.store["bistec"].pk, self.store["camiseta"].pk],
         )
-        self.assertEqual(response.context["quote"].total_mxn, Decimal("900.00"))
+        self.assertEqual(quote.total_mxn, Decimal("900.00"))
         self.assertContains(response, "$900.00")
         self.assertContains(response, "MXN")
         self.assertContains(response, "USD")
 
     def test_the_quote_is_asked_again_on_every_visit_never_taken_from_the_browser(self):
         self.add()
-        before = len(self.gateway.quotes)
-        self.page(total="1", price="1")
-        self.assertGreater(len(self.gateway.quotes), before)
+        response = self.page(total="1", price="1")
+        # The total is the server's (1 kg of bistec), never the numbers in the address.
+        self.assertNotEqual(response.context["quote"].total_mxn, Decimal("1"))
+        self.assertGreater(response.context["quote"].total_mxn, Decimal("1"))
 
     def test_usd_is_asked_when_chosen_and_falls_back_to_pesos_without_a_rate(self):
         self.add()
         response = self.page(currency="USD")
         self.assertEqual(response.context["currency"], "USD")
-        self.assertEqual(self.gateway.quotes[-1][1], "USD")
+        self.assertEqual(response.context["quote"].currency, "USD")
+        self.assertIsNotNone(response.context["quote"].total_usd)
         self.gateway.fx["age_days"] = 30
         response = self.page(currency="USD")
         self.assertEqual(response.context["currency"], "MXN")
@@ -327,7 +351,7 @@ class CheckoutTests(StoreTestCase):
             response.context["order_form"].errors["delivery_address"],
             ["Un envío necesita la dirección de entrega."],
         )
-        self.assertEqual(self.client.post(self.url, ORDER).status_code, 302)
+        self.assertEqual(self.client.post(self.url, ORDER).status_code, 303)
 
     def test_the_phone_and_the_payment_method_must_be_valid(self):
         self.add()
@@ -338,90 +362,101 @@ class CheckoutTests(StoreTestCase):
         self.assertIn("customer_phone", errors)
         self.assertEqual(errors["payment_method"], ["Elige una forma de pago de la lista."])
 
-    def test_the_order_is_created_by_the_store_pending_and_the_cart_is_cleared(self):
+    def pay(self, data=ORDER, **extra):
+        provider = FakeProvider()
+        with (
+            mock.patch("ventas.payments.gateway.get_provider", return_value=provider),
+            override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+        ):
+            return self.client.post(self.url, data, **extra), provider
+
+    def test_no_order_row_exists_before_the_payment(self):
+        # Rule 1: the order form opens the card payment; it never files an unpaid order.
         self.add("bistec", mode="weight", amount="2", unit="kg")
-        response = self.client.post(
-            self.url, {**ORDER, "delivery_type": "delivery", "delivery_address": "Calle 1, Centro"}
-        )
-        self.assertRedirects(response, reverse("ventas:pedido_confirmado"))
-        order = self.gateway.orders[0]
-        self.assertEqual(order["channel"], STORE_CHANNEL)
-        self.assertIn("[Tienda en línea]", order["notes"])
-        self.assertIn("Sin grasa", order["notes"])
-        self.assertEqual(order["delivery_address"], {"address": "Calle 1, Centro"})
-        self.assertEqual(order["customer_phone"], "444 123 4567")
-        self.assertEqual(order["items"][0]["product_id"], self.store["bistec"].pk)
-        self.assertFalse(PRICE_KEYS & set(order["items"][0]))
-        self.assertEqual(PanelOrder.objects.get().status, "pending")
-        self.assertEqual(self.cart(), [])
 
-    def test_the_order_is_a_guest_web_order_saved_by_create_order_web(self):
-        self.add()
-        self.client.post(self.url, ORDER)
-        self.assertEqual(STORE_CHANNEL, "web")
-        row = PanelOrder.objects.get()
-        self.assertEqual(row.channel, "web")
-        self.assertIsNone(row.staff_ref)
-        self.assertEqual(row.customer_phone, "444 123 4567")
+        response, provider = self.pay()
 
-    def test_a_phone_with_three_pending_orders_is_refused_in_spanish_and_keeps_the_cart(self):
-        for _ in range(3):
-            self.add()
-            self.assertEqual(self.client.post(self.url, ORDER).status_code, 302)
-        other = Client()
-        other.post(
-            reverse("ventas:tienda_agregar", args=[self.store["bistec"].pk]),
-            {"mode": "weight", "amount": "1", "unit": "kg"},
-        )
-        refused = other.post(self.url, ORDER)
-        self.assertEqual(refused.status_code, 200)
-        self.assertContains(refused, "Este teléfono ya tiene 3 pedidos pendientes")
-        self.assertEqual(PanelOrder.objects.count(), 3)
-        self.assertEqual(len(other.session.get(PUBLIC_CART_KEY, [])), 1)
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response["Location"], "https://checkout.stripe.com/c/pay/cs_test_1")
+        self.assertFalse(PanelOrder.objects.exists())
+        self.assertEqual(self.gateway.orders, [])
+        opened = self.gateway.opened[0]
+        self.assertEqual(opened["channel"], STORE_CHANNEL)
+        self.assertIn("[Tienda en línea]", opened["notes"])
+        self.assertIn("Sin grasa", opened["notes"])
+        self.assertEqual(opened["customer_phone"], "444 123 4567")
+        self.assertEqual(opened["lines"][0]["product_id"], self.store["bistec"].pk)
+        self.assertEqual(opened["lines"][0]["line_total_mxn"], "400.00")
+        self.assertIn(LAST_ATTEMPT_KEY, self.client.session)
+        self.assertEqual(len(self.cart()), 1, "the cart stays until the payment is made")
 
     def test_a_tampered_channel_status_or_price_is_ignored(self):
         self.add()
-        self.client.post(
-            self.url,
-            {**ORDER, "channel": "mostrador", "status": "delivered", "total": "1", "price": "1"},
+
+        self.pay(
+            {**ORDER, "channel": "mostrador", "status": "delivered", "total": "1", "price": "1"}
         )
-        self.assertEqual(self.gateway.orders[0]["channel"], STORE_CHANNEL)
-        self.assertEqual(PanelOrder.objects.get().channel, "web")
-        row = PanelOrder.objects.get()
-        self.assertEqual(row.status, "pending")
-        self.assertEqual(row.total_mxn, Decimal("200.00"))
 
-    def test_the_confirmation_shows_the_short_id_and_the_total_of_the_database(self):
-        self.add("bistec", mode="weight", amount="2", unit="kg")
-        response = self.client.post(self.url, ORDER, follow=True)
-        row = PanelOrder.objects.get()
-        self.assertContains(response, str(row.pk)[:8])
-        self.assertContains(response, "$400.00")
-        self.assertNotContains(response, str(row.pk))
-        self.assertEqual(self.client.session.get(LAST_ORDER_KEY), str(row.pk))
+        opened = self.gateway.opened[0]
+        self.assertEqual(opened["channel"], STORE_CHANNEL)
+        self.assertEqual(opened["lines"][0]["line_total_mxn"], "200.00")
+        self.assertFalse(PanelOrder.objects.exists())
 
-    def test_the_confirmation_is_only_for_the_session_that_ordered(self):
+    def test_a_delivery_without_a_zone_is_refused_and_keeps_the_cart(self):
         self.add()
-        self.client.post(self.url, ORDER)
-        response = Client().get(reverse("ventas:pedido_confirmado"))
-        self.assertRedirects(response, reverse("ventas:catalogo"))
+
+        response, _ = self.pay(
+            {**ORDER, "delivery_type": "delivery", "delivery_address": "Calle 1"}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.gateway.opened, [])
+        self.assertEqual(len(self.cart()), 1)
 
     def test_a_refusal_of_the_store_keeps_the_cart_and_says_why(self):
+        from ventas.models import StoreSettings
+
+        StoreSettings.objects.create(min_order_pickup=Decimal("1000.00"))
         self.add()
-        self.gateway.errors["create_order_web"] = services.GatewayError("below_minimum_order")
-        response = self.client.post(
-            self.url, {**ORDER, "delivery_type": "delivery", "delivery_address": "Calle 1"}
-        )
+
+        response, _ = self.pay()
+
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "no llega al mínimo")
+        self.assertEqual(self.gateway.opened, [])
         self.assertEqual(len(self.cart()), 1)
 
     def test_an_unavailable_database_keeps_the_cart(self):
         self.add()
-        self.gateway.errors["create_order_web"] = services.GatewayUnavailable()
-        response = self.client.post(self.url, ORDER)
+        with mock.patch(
+            "ventas.checkout_total.quote_order", side_effect=services.GatewayUnavailable()
+        ):
+            response, _ = self.pay()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(self.cart()), 1)
+        self.assertFalse(PanelOrder.objects.exists())
+
+    def test_a_failing_provider_keeps_the_cart_and_files_nothing(self):
+        from ventas.payments.gateway import PaymentProviderError
+
+        self.add()
+        provider = FakeProvider()
+        provider.fail = PaymentProviderError("timeout")
+        with (
+            mock.patch("ventas.payments.gateway.get_provider", return_value=provider),
+            override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+        ):
+            response = self.client.post(self.url, ORDER)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(PanelOrder.objects.exists())
+        self.assertEqual(len(self.cart()), 1)
+
+    def test_the_confirmation_is_only_for_the_session_that_ordered(self):
+        self.add()
+        self.pay()
+        response = Client().get(reverse("ventas:pedido_confirmado"))
+        self.assertRedirects(response, reverse("ventas:catalogo"))
 
     def test_only_a_post_places_an_order(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)
@@ -440,64 +475,10 @@ class CheckoutTests(StoreTestCase):
 
     def test_the_cart_page_forms_carry_the_csrf_token(self):
         self.add()
-        html = self.page().content.decode()
-        self.assertGreaterEqual(len(re.findall(r'name="csrfmiddlewaretoken"', html)), 3)
-
-
-class MissingFunctionTests(StoreTestCase):
-    """Without `create_order_web` in the database the store refuses the order: it fails closed.
-
-    `create_order_staff` is not a substitute for it: it has neither the cap of three pending
-    orders per phone nor the seven digits of the phone, and it would file a guest order as one
-    of the staff (channel `whatsapp`, no `staff_ref`). Audit F-01 (docs/auditoria/).
-    """
-
-    def missing(self, function="public.create_order_web"):
-        self.gateway.errors["create_order_web"] = services.GatewayFunctionMissing(function)
-
-    def test_without_the_function_the_order_is_refused_and_the_error_names_the_migration(self):
-        self.missing()
-        self.add()
-        with self.assertLogs("ventas.checkout", level="ERROR") as logged:
-            response = self.client.post(reverse("ventas:tienda_pedido"), ORDER)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, domain.UNAVAILABLE_MESSAGE)
-        self.assertIn("20261117000002_create_order_web.sql", logged.output[0])
-        self.assertEqual(len(self.cart()), 1)
-
-    def test_it_never_files_the_guest_order_through_the_staff_function(self):
-        self.missing()
-        self.add()
-        with self.assertLogs("ventas.checkout", level="ERROR"):
-            self.client.post(reverse("ventas:tienda_pedido"), ORDER)
-        self.assertEqual(self.gateway.orders, [])
-        self.assertEqual(PanelOrder.objects.count(), 0)
-
-    def test_the_quote_function_missing_when_the_order_is_placed_is_the_same_refusal(self):
-        # The line is kept while `quote_cart` exists; it disappears before the order is placed
-        # (the double's `create_order_web` quotes the cart itself, as the SQL one does).
-        self.add()
-        self.gateway.errors["quote_cart"] = services.GatewayFunctionMissing("public.quote_cart")
-        with self.assertLogs("ventas.checkout", level="ERROR") as logged:
-            response = self.client.post(reverse("ventas:tienda_pedido"), ORDER)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, domain.UNAVAILABLE_MESSAGE)
-        self.assertIn("public.quote_cart", logged.output[0])
-        self.assertEqual(self.gateway.orders, [])
-        self.assertEqual(PanelOrder.objects.count(), 0)
-        self.assertEqual(len(self.cart()), 1)
-
-    def test_another_function_named_by_create_order_web_is_the_same_refusal(self):
-        # What the database says when a function that `create_order_web` calls is the one missing.
-        self.missing("public.some_inner_function")
-        self.add()
-        with self.assertLogs("ventas.checkout", level="ERROR") as logged:
-            response = self.client.post(reverse("ventas:tienda_pedido"), ORDER)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, domain.UNAVAILABLE_MESSAGE)
-        self.assertIn("public.some_inner_function", logged.output[0])
-        self.assertEqual(PanelOrder.objects.count(), 0)
-        self.assertEqual(len(self.cart()), 1)
+        for name in ("ventas:carrito", "ventas:carrito_resumen"):
+            with self.subTest(page=name):
+                html = self.page(name).content.decode()
+                self.assertGreaterEqual(len(re.findall(r'name="csrfmiddlewaretoken"', html)), 1)
 
 
 @override_settings(CHECKOUT_THROTTLE_LIMIT=2, CHECKOUT_THROTTLE_WINDOW_SECONDS=3600)
@@ -522,7 +503,7 @@ class CheckoutThrottleTests(StoreTestCase):
                 {"mode": "weight", "amount": "1", "unit": "kg"},
             )
             self.assertEqual(
-                client.post(self.url, {**ORDER, "customer_phone": number}).status_code, 302
+                client.post(self.url, {**ORDER, "customer_phone": number}).status_code, 303
             )
         client.post(
             reverse("ventas:tienda_agregar", args=[self.store["bistec"].pk]),
@@ -531,12 +512,13 @@ class CheckoutThrottleTests(StoreTestCase):
         response = client.post(self.url, {**ORDER, "customer_phone": "5550000003"})
         self.assertEqual(response.status_code, 429)
         self.assertContains(response, THROTTLED_MESSAGE, status_code=429)
-        self.assertEqual(PanelOrder.objects.count(), 2)
+        self.assertEqual(len(self.gateway.opened), 2)
+        self.assertFalse(PanelOrder.objects.exists())
         self.assertEqual(len(client.session.get(PUBLIC_CART_KEY, [])), 1)
 
     def test_the_limit_is_per_client_ip_even_with_a_new_session(self):
         for _ in range(2):
-            self.assertEqual(self.order_from(Client(), REMOTE_ADDR="10.0.0.9").status_code, 302)
+            self.assertEqual(self.order_from(Client(), REMOTE_ADDR="10.0.0.9").status_code, 303)
         # The third attempt from the address, in a brand-new session, is refused.
         response = self.order_from(Client(), REMOTE_ADDR="10.0.0.9")
         self.assertEqual(response.status_code, 429)
@@ -562,7 +544,7 @@ class CheckoutThrottleTests(StoreTestCase):
         )
         for _ in range(5):
             self.assertEqual(client.post(self.url, {**ORDER, "customer_name": ""}).status_code, 200)
-        self.assertEqual(client.post(self.url, ORDER).status_code, 302)
+        self.assertEqual(client.post(self.url, ORDER).status_code, 303)
 
     @override_settings(CHECKOUT_TRUST_FORWARDED_FOR=True)
     def test_behind_a_proxy_the_client_is_the_last_forwarded_address(self):
@@ -650,7 +632,8 @@ class SheetCurrencyCarriesToTheCartTests(StoreTestCase):
         response = self.page()
 
         self.assertEqual(response.context["currency"], "USD")
-        self.assertEqual(self.gateway.quotes[-1][1], "USD")
+        self.assertEqual(response.context["quote"].currency, "USD")
+        self.assertIsNotNone(response.context["quote"].total_usd)
 
     def test_the_cart_choice_wins_and_is_remembered(self):
         self.add(mode="money", amount="10", currency="USD")
@@ -674,3 +657,103 @@ class SheetCurrencyCarriesToTheCartTests(StoreTestCase):
         html = self.client.get(reverse("ventas:producto", args=[self.store["bistec"].pk]))
 
         self.assertRegex(html.content.decode(), r'value="USD"[^>]*checked')
+
+
+class CartPageLineCurrencyTests(StoreTestCase):
+    """Rule 6 on the cart page: a dollar line in a peso cart shows its pesos at the house rate."""
+
+    def test_a_dollar_line_in_a_peso_cart_shows_its_pesos(self):
+        self.add(mode="money", amount="10", currency="USD")
+        rate = self.gateway.house_rate()
+
+        response = self.page(currency="MXN")
+
+        pesos = (Decimal("10") * rate).quantize(Decimal("0.01"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["quote"].total_mxn, pesos)
+        self.assertContains(response, f"{pesos:,.2f}".replace(",", ""))
+
+
+@override_settings(ROOT_URLCONF="ventas.tests.urls_payments")
+class OneQuotePathTests(StoreTestCase):
+    """Rule 6: the sheet, the cart and the charge give the same number for the same line."""
+
+    def sheet(self, **line):
+        url = reverse("ventas:producto_cotizar", args=[self.store["bistec"].pk])
+        return self.client.get(url, line).json()
+
+    def charge(self, item, currency="MXN"):
+        body = {"currency": currency, "items": [{"product_id": self.store["bistec"].pk, **item}]}
+        return self.client.post(
+            reverse("checkout:carrito_total"), json.dumps(body), content_type="application/json"
+        ).json()
+
+    def test_one_pound_costs_the_same_on_the_sheet_and_in_the_charge(self):
+        sheet = self.sheet(mode="weight", amount="1", unit="lb")
+        charge = self.charge({"mode": "weight", "weight": "1", "unit": "lb"})
+
+        self.assertEqual(sheet["total"], charge["total_mxn"])
+
+    def test_ten_dollars_cost_the_same_on_the_sheet_and_in_a_peso_cart(self):
+        sheet = self.sheet(mode="money", amount="10", currency="USD")
+        charge = self.charge({"mode": "money", "amount": "10", "amount_currency": "USD"})
+
+        self.assertEqual(sheet["total"], charge["total_mxn"])
+
+
+class CartZonesTests(StoreTestCase):
+    """The card flow asks a delivery for its zone: the cart page lists the ones offered."""
+
+    def test_the_cart_page_lists_only_the_active_zones_nearest_first(self):
+        from ventas.models import DeliveryZone
+
+        far = DeliveryZone.objects.create(
+            name="Lejos", from_km=Decimal("5"), to_km=Decimal("10"), fee=Decimal("80.00")
+        )
+        near = DeliveryZone.objects.create(
+            name="Centro", from_km=Decimal("0"), to_km=Decimal("5"), fee=Decimal("40.00")
+        )
+        DeliveryZone.objects.create(
+            name="Cerrada",
+            from_km=Decimal("10"),
+            to_km=Decimal("20"),
+            fee=Decimal("99.00"),
+            is_active=False,
+        )
+        self.add()
+
+        response = self.page()
+
+        self.assertEqual([zone.pk for zone in response.context["zones"]], [near.pk, far.pk])
+        self.assertNotIn("payment_labels", response.context)
+
+
+class SummaryPageTests(StoreTestCase):
+    """Step 2 of 2 (ventas:carrito_resumen): the lines read-only, the customer's data and the one
+    pay button. It files nothing (rule 1); a refused payment comes back to it with the reason."""
+
+    def test_the_summary_shows_the_cart_quoted_by_the_server_and_the_zones(self):
+        self.add("bistec", mode="weight", amount="2", unit="kg")
+
+        response = self.page("ventas:carrito_resumen")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "ventas/tienda/resumen.html")
+        self.assertEqual(response.context["quote"].total_mxn, Decimal("400.00"))
+        self.assertIn("zones", response.context)
+        self.assertIn("order_form", response.context)
+        self.assertFalse(PanelOrder.objects.exists())
+
+    def test_an_empty_cart_goes_back_to_the_cart(self):
+        response = self.page("ventas:carrito_resumen")
+
+        self.assertRedirects(response, reverse("ventas:carrito"), fetch_redirect_response=False)
+
+    def test_a_refused_payment_comes_back_to_the_summary_with_its_errors(self):
+        self.add()
+
+        response = self.client.post(reverse("ventas:tienda_pedido"), {**ORDER, "customer_name": ""})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "ventas/tienda/resumen.html")
+        self.assertIn("customer_name", response.context["order_form"].errors)

@@ -1,7 +1,8 @@
 """The only door from `ventas` to the Postgres functions of the store.
 
 Prices, discounts, stock and the exchange rate are decided by `public.quote_cart` and
-`public.create_order_staff` and `public.create_order_web` (migrations A2 and 20261117000002),
+`public.create_order_staff` (migration A2; the unpaid guest order `create_order_web` is retired by
+rule 1: a web order is born only in the paid webhook),
 never in Python. This module sends them what the staff asked for, as parameters and never as
 SQL text, and reads back what they answer. The views reach
 it through `get_gateway()`, which the tests replace with a double that applies the same cases file
@@ -62,6 +63,11 @@ ERROR_CODES = (
     "unit_mismatch",
     "same_product",
     "invalid_customer",
+    "invalid_session",
+    "attempt_not_found",
+    "invalid_availability",
+    "invalid_time",
+    "product_unavailable",
 )
 _CODE_PATTERN = re.compile(r"\b(" + "|".join(ERROR_CODES) + r")\b")
 RULE_SQLSTATE = "P0001"
@@ -89,7 +95,7 @@ class GatewayFunctionMissing(GatewayUnavailable):
 
     It is an unavailable database for every caller that does not care, so the views that only
     catch `GatewayUnavailable` keep working; `function` names the missing one for the caller that
-    has a fallback (the public checkout and `create_order_web`).
+    has a fallback.
     """
 
     def __init__(self, function=""):
@@ -153,12 +159,12 @@ def parse_quote(data):
 def _error_from(exc):
     """Translate a database error into a GatewayError or a GatewayUnavailable."""
     text = str(exc)
-    known = _CODE_PATTERN.search(text)
-    if known:
-        return GatewayError(known.group(1))
     cause = exc.__cause__
+    # Only a `RAISE EXCEPTION` of the store (SQLSTATE P0001) is a rule; any other failure that
+    # happens to mention a code word (a column name, say) stays an unavailable database.
     if getattr(cause, "sqlstate", None) == RULE_SQLSTATE:
-        code = text.split(":", 1)[0].strip()
+        known = _CODE_PATTERN.search(text)
+        code = known.group(1) if known else text.split(":", 1)[0].strip()
         if code:
             return GatewayError(code)
     if getattr(cause, "sqlstate", None) == UNDEFINED_FUNCTION_SQLSTATE:
@@ -224,42 +230,7 @@ class PostgresGateway:
         )
         return result if isinstance(result, uuid.UUID) else uuid.UUID(str(result))
 
-    def create_order_web(
-        self,
-        *,
-        items,
-        customer_name,
-        customer_phone,
-        delivery_type,
-        delivery_address,
-        notes,
-        currency,
-        payment_method,
-    ):
-        """A guest order of the public store (channel web, no user): `public.create_order_web`.
-
-        Refuses with `too_many_pending` when the same phone already has three pending orders.
-        Raises `GatewayFunctionMissing` while the migration that creates it is not applied.
-        """
-        result = self._call(
-            "SELECT public.create_order_web("
-            "p_items => %s::jsonb, p_customer_name => %s, p_customer_phone => %s, "
-            "p_delivery_type => %s, p_delivery_address => %s::jsonb, p_notes => %s, "
-            "p_currency => %s, p_payment_method => %s)",
-            [
-                json.dumps(list(items)),
-                customer_name,
-                customer_phone,
-                delivery_type,
-                json.dumps(delivery_address or {}),
-                _blank_to_none(notes),
-                currency,
-                _blank_to_none(payment_method),
-            ],
-        )
-        return result if isinstance(result, uuid.UUID) else uuid.UUID(str(result))
-
-    def create_checkout_order(
+    def open_checkout_attempt(
         self,
         *,
         lines,
@@ -275,14 +246,13 @@ class PostgresGateway:
         channel,
         provider,
     ):
-        """Transaction 1 of the card payment, in one door (20261126000003).
+        """Store the checkout attempt (rule 1: no order, no reservation, no stock until paid).
 
-        Checks the lines Django closed (it never reprices), stores the pending order, reserves its
-        stock until `now() + checkout_minutes` and opens the payment. Returns `order_id`,
-        `public_ref`, `total_mxn`, `total_usd`, `amount_minor`, `currency` and `expires_at`.
+        Checks the lines Django closed (it never reprices) and the store minimum. Returns
+        `attempt_id`, `total_mxn`, `total_usd`, `amount_minor`, `currency` and `checkout_minutes`.
         """
         result = self._call(
-            "SELECT public.create_order_checkout(%s::jsonb, %s, %s, %s, %s, %s, %s::uuid, %s, "
+            "SELECT public.open_checkout_attempt(%s::jsonb, %s, %s, %s, %s, %s, %s::uuid, %s, "
             "%s::jsonb, %s, %s, %s)",
             [
                 json.dumps(list(lines)),
@@ -300,50 +270,66 @@ class PostgresGateway:
             ],
         )
         data = json.loads(result) if isinstance(result, str | bytes) else result
-        return {**data, "order_id": uuid.UUID(str(data["order_id"]))}
+        return {**data, "attempt_id": uuid.UUID(str(data["attempt_id"]))}
 
-    def attach_checkout_session(self, order_id, session_id, expires_at):
-        """Remember the provider's session of the charge (the same session again is a no-op)."""
+    def attach_checkout_attempt_session(self, attempt_id, session_id, expires_at):
+        """Remember the provider's session of the attempt (the same session again is a no-op)."""
         return self._call(
-            "SELECT public.attach_checkout_session(%s::uuid, %s, %s)",
-            [str(order_id), session_id, expires_at],
+            "SELECT public.attach_checkout_attempt_session(%s::uuid, %s, %s)",
+            [str(attempt_id), session_id, expires_at],
         )
 
-    def confirm_order_payment(
-        self, event_id, session_id, order_id, amount_minor, currency, payment_intent
+    def abandon_checkout_attempt(self, attempt_id):
+        """The provider failed before a session existed. Returns abandoned, has_session,
+        already_processed or unknown_attempt."""
+        return self._call("SELECT public.abandon_checkout_attempt(%s::uuid)", [str(attempt_id)])
+
+    def complete_checkout_attempt(
+        self, event_id, session_id, attempt_id, amount_minor, currency, payment_intent
     ):
-        """The paid webhook in one transaction. Returns duplicate_event, unknown_session,
-        already_processed, mismatch, paid or refund_pending."""
-        return self._call(
-            "SELECT public.confirm_order_payment(%s, %s, %s::uuid, %s, %s, %s)",
+        """The paid webhook in one transaction: the order is born paid and the stock is deducted
+        under row locks; a short line flags the order second batch (never refused).
+
+        Returns `{outcome, order_id, second_batch}`; outcome is paid, duplicate_event,
+        unknown_session, already_processed or mismatch."""
+        result = self._call(
+            "SELECT public.complete_checkout_attempt(%s, %s, %s::uuid, %s, %s, %s)",
             [
                 event_id,
                 session_id,
-                None if order_id is None else str(order_id),
+                None if attempt_id is None else str(attempt_id),
                 amount_minor,
                 currency,
                 payment_intent,
             ],
         )
+        return json.loads(result) if isinstance(result, str | bytes) else result
 
-    def expire_order_payment(self, event_id, session_id):
-        """Cancel the pending order of an expired session. Returns duplicate_event,
-        unknown_session, already_processed or expired."""
-        return self._call("SELECT public.expire_order_payment(%s, %s)", [event_id, session_id])
+    def expire_checkout_attempt(self, event_id, session_id):
+        """Close the attempt of an expired session: nothing to release. Returns expired,
+        duplicate_event, unknown_session or already_processed."""
+        return self._call("SELECT public.expire_checkout_attempt(%s, %s)", [event_id, session_id])
 
-    def abandon_order_payment(self, order_id):
-        """The provider failed before a session existed: cancel the order and expire the payment.
-        Returns expired, has_session, already_processed or unknown_order (contract §10.1)."""
-        return self._call("SELECT public.abandon_order_payment(%s::uuid)", [str(order_id)])
-
-    def note_payment_attempt(self, order_id):
-        """Touch `updated_at` of an open or refund_pending payment so the sweep tries it after
-        the others next run (20261126000005). Returns noted or not_found."""
-        return self._call("SELECT public.note_payment_attempt(%s::uuid)", [str(order_id)])
+    def checkout_attempt_result(self, attempt_id):
+        """How a checkout attempt ended, read through its door: the django role has no privilege
+        on `checkout_attempts`. Returns `{"status": "open" | "expired" | "mismatch" |
+        "abandoned" | "not_found"}`, or `{"status": "completed", "order_id", "public_ref",
+        "second_batch"}`."""
+        result = self._call("SELECT public.checkout_attempt_result(%s::uuid)", [str(attempt_id)])
+        return json.loads(result) if isinstance(result, str | bytes) else result
 
     def settle_refund(self, order_id):
         """refund_pending -> refunded once the provider accepted the refund."""
         return self._call("SELECT public.settle_refund(%s::uuid)", [str(order_id)])
+
+    def set_product_availability(self, product_id, state, hhmm, staff_ref):
+        """Mark when a product can be ordered (20261128000003). Returns `{product_id,
+        availability, available_from}`."""
+        result = self._call(
+            "SELECT public.set_product_availability(%s, %s, %s, %s)",
+            [product_id, state, hhmm, staff_ref],
+        )
+        return json.loads(result) if isinstance(result, str | bytes) else result
 
     def change_product_stock(self, product_id, mode, qty, reason, staff_ref):
         """Set, add or remove the stock of one product (20261126000001); the new stock."""

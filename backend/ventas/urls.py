@@ -19,8 +19,10 @@ urlpatterns = [
     path("index.html", landing.index_html, name="index_html"),
     path("acceso/", acceso.acceso, name="acceso"),
     path("accessweb.html", acceso.accessweb_html, name="accessweb_html"),
+    path("hasta-pronto/", acceso.despedida, name="despedida"),
     # The cart and the order of the customer: plain forms, POST/redirect/GET.
     path("carrito/", carrito.carrito, name="carrito"),
+    path("carrito/resumen/", carrito.resumen, name="carrito_resumen"),
     path("carrito/agregar/<int:pk>/", carrito.agregar, name="tienda_agregar"),
     path("carrito/actualizar/<int:pk>/", carrito.actualizar, name="tienda_actualizar"),
     path("carrito/quitar/<int:pk>/", carrito.quitar, name="tienda_quitar"),

@@ -1,7 +1,8 @@
 """What the pages of `ventas` share: the product listing, the quote of a cart and the 301s.
 
 The store (productos, carrito) and the counter sale of the panel (mostrador) list the same
-catalogue and quote with the same Postgres function (`quote_cart`), so the steps live here once.
+catalogue and quote with the one quote of the server (`checkout_total.quote_order`), so the steps
+live here once.
 """
 
 from django.contrib import messages
@@ -11,7 +12,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 
 from inventory.models import Category
-from ventas import catalog, domain, services
+from ventas import catalog, checkout_total, domain, services
 
 
 def page_of(request, products, per_page):
@@ -45,35 +46,45 @@ def moved_to(name):
     return view
 
 
-def _quote_lines(gateway, lines, currency):
-    """Quote each line alone, after the whole cart was refused, to mark the ones at fault."""
+def _quote(lines, currency):
+    """The one quote of the server (`checkout_total.quote_order`), drawn as `services.Quote`."""
+    items = [checkout_total.from_session_line(line) for line in lines]
+    return checkout_total.as_store_quote(checkout_total.quote_order(items, currency=currency))
+
+
+def _store_quote_lines(lines, currency):
     rows, blocked = [], False
     for line in lines:
         try:
-            rows.append({"line": line, "quote": gateway.quote_cart([line], currency).lines[0]})
-        except services.GatewayError as error:
-            rows.append({"line": line, "error": domain.message_for(error.code)})
+            rows.append({"line": line, "quote": _quote([line], currency).lines[0]})
+        except checkout_total.QuoteRefused as refusal:
+            rows.append({"line": line, "error": refusal.message})
             blocked = True
     return rows, blocked
 
 
-def quote_rows(request, lines, currency):
-    """Quote the cart. Return (rows, quote or None, currency used, blocked)."""
+def store_quote_rows(request, lines, currency):
+    """The public cart and the counter sale: the one quote of the server, the same that totals
+    the payment (and that prices a pound like `create_order_staff`, 0.45359237 kg).
+
+    Each money line is read in the currency it was typed in and converted with the panel's house
+    rate (rule 6); the cart's currency only says how the total is shown and charged.
+    Return (rows, quote or None, currency used, blocked).
+    """
     if not lines:
         return [], None, currency, True
-    gateway = services.get_gateway()
     try:
         try:
-            quote = gateway.quote_cart(lines, currency)
-        except services.GatewayError as error:
-            if error.code == "fx_unavailable" and currency == "USD":
+            quote = _quote(lines, currency)
+        except checkout_total.QuoteRefused as refusal:
+            if refusal.code == "fx_unavailable" and currency == "USD":
                 messages.warning(request, domain.ERROR_MESSAGES["fx_unavailable"])
                 currency = domain.DEFAULT_CURRENCY
-                quote = gateway.quote_cart(lines, currency)
+                quote = _quote(lines, currency)
             else:
                 raise
-    except services.GatewayError:
-        rows, _ = _quote_lines(gateway, lines, currency)
+    except checkout_total.QuoteRefused:
+        rows, _ = _store_quote_lines(lines, currency)
         return rows, None, currency, True
     except services.GatewayUnavailable:
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
@@ -92,8 +103,8 @@ def currency_of(value):
     return value if value in domain.CURRENCY_LABELS else domain.DEFAULT_CURRENCY
 
 
-# The currency the customer last picked, on the sheet or in the cart. A money line is read in the
-# cart's currency, so the cart must open in the currency the line was typed in.
+# The currency the customer last picked, on the sheet or in the cart. A money line keeps its own
+# currency (`amount_currency`); this only says how the cart shows its total.
 CURRENCY_SESSION_KEY = "tienda_currency"
 
 

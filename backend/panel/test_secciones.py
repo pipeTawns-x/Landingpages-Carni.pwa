@@ -118,11 +118,10 @@ class InDevelopmentTests(TestCase):
                 self.assertIn('viewBox="0 0 24 24"', html.split('id="proximamente-titulo"')[0])
                 self.assertContains(response, product, count=html.count(product))
 
-    def test_entregas_and_inventario_are_guarded_pages_in_development_until_slice_2(self):
-        for name, title, path in (
-            ("panel:entregas", "Entregas", "/panel/entregas/"),
-            ("panel:inventario", "Inventario", "/panel/inventario/"),
-        ):
+    def test_entregas_is_a_guarded_page_in_development_until_slice_2(self):
+        # Inventario left this list in round 2: it renders panel/inventario.html
+        # (panel/test_inventario_view.py), still guarded and read-only on GET.
+        for name, title, path in (("panel:entregas", "Entregas", "/panel/entregas/"),):
             with self.subTest(name=name):
                 self.assertEqual(reverse(name), path)
                 response = self.client.get(path)
@@ -139,20 +138,30 @@ class InDevelopmentTests(TestCase):
                     anonymous, reverse("panel:acceso"), fetch_redirect_response=False
                 )
 
+    def test_inventario_is_still_guarded_and_read_only(self):
+        path = reverse("panel:inventario")
+        self.assertEqual(path, "/panel/inventario/")
+        self.assertEqual(self.client.post(path).status_code, 405)
+        anonymous = self.client_class().get(path)
+        self.assertRedirects(anonymous, reverse("panel:acceso"), fetch_redirect_response=False)
+
     def test_the_sidebar_and_the_phone_menu_list_them_and_not_publicidad(self):
         html = self.client.get(reverse("panel:mas")).content.decode()
 
         self.assertNotIn("Publicidad", html)
         self.assertNotIn("/panel/publicidad/", html)
-        self.assertIn('href="/panel/buildads/"', html)
-        self.assertIn('href="/panel/productads/"', html)
+        # BuildAds and ProductAds are out of this delivery: no menu links them any more.
+        self.assertNotIn('href="/panel/buildads/"', html)
+        self.assertNotIn('href="/panel/productads/"', html)
+        for path in ("/panel/lealtad/", "/panel/asistente/", "/panel/agenda/"):
+            self.assertIn(f'href="{path}"', html)
 
     def test_the_current_one_is_marked(self):
-        html = self.client.get(reverse("panel:buildads")).content.decode()
+        html = self.client.get(reverse("panel:lealtad")).content.decode()
         sidebar = re.search(r"<aside.*?</aside>", html, flags=re.DOTALL).group(0)
 
-        self.assertRegex(sidebar, r'href="/panel/buildads/" aria-current="page"')
-        self.assertNotRegex(sidebar, r'href="/panel/productads/" aria-current')
+        self.assertRegex(sidebar, r'href="/panel/lealtad/" aria-current="page"')
+        self.assertNotRegex(sidebar, r'href="/panel/agenda/" aria-current')
 
 
 class ClientesTests(TestCase):

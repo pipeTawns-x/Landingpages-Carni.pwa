@@ -40,7 +40,8 @@ class CartLineForm(forms.Form):
             self.add_error("amount", "Las piezas van en números enteros.")
         return data
 
-    def line_for(self, product_id):
+    def line_for(self, product_id, amount_currency=None):
+        """The cart line; `amount_currency` is the currency a money amount was typed in."""
         data = self.cleaned_data
         return cart.make_line(
             product_id,
@@ -49,6 +50,7 @@ class CartLineForm(forms.Form):
             data["unit"],
             data["thickness_in"],
             data["note"],
+            amount_currency,
         )
 
     def first_error(self):
@@ -60,7 +62,7 @@ class CartLineForm(forms.Form):
 phone_validator = RegexValidator(
     r"^\+?[0-9 ()\-]{7,20}$", "Escribe el teléfono solo con números (puede llevar espacios)."
 )
-# `create_order_web` refuses a phone with fewer digits than this; the form of the store says so
+# The store refuses a phone with fewer digits than this (`open_checkout_attempt`); the form says so
 # first, so a phone made of hyphens never reaches the database.
 STORE_PHONE_MIN_DIGITS = 7
 

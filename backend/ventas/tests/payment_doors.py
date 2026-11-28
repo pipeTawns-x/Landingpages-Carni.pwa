@@ -1,119 +1,160 @@
-"""A double of the payment doors of 20261126000002 and of the checkout order function.
+"""A double of the checkout doors of datos: the order is born paid (Eduardo's rules 1 and 2).
 
-The steps follow the SQL as written (record the event, lock the payment by session, check the
-order, the amount and the currency, then `set_order_status`), applied to the mirrors the tests
-read. `ventas.tests.support.FakeGateway` and the payment tests share it, so the double of the
-gateway offers every method the real one does.
+The steps follow the SQL contract (docs/contratos/pagos-y-entrega.md): `open_checkout_attempt`
+stores only the attempt (no order, no reservation, no stock); `complete_checkout_attempt` records
+the event, locks the attempt by session, checks the attempt, the amount and the currency, then
+creates the paid order and its payment and deducts the stock with the products locked by
+ascending id. A short line takes what is there (the stock never goes below zero) and flags the
+order second batch: the sale is never refused for stock. `ventas.tests.support.FakeGateway` and
+the payment tests share it, so the double offers every method the real gateway does.
 """
 
 import uuid
-from datetime import timedelta
+from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from unittest import mock
 
 from django.db import models, transaction
 from django.utils import timezone
 
-from ventas.models import OrderPayment, PanelOrder, PaymentEvent, ShopSettings
+from inventory.models import Product
+from ventas.models import (
+    CheckoutMismatch,
+    OrderPayment,
+    PanelOrder,
+    PaymentEvent,
+    ShopSettings,
+    StockMovement,
+)
 from ventas.services import GatewayError
+
+ZERO = Decimal("0.000")
+
+
+@dataclass
+class Attempt:
+    """One row of `checkout_attempts`, kept by the double: Django has no model for the table
+    (the django role has no privilege on it), so the double holds it in memory."""
+
+    id: uuid.UUID
+    provider: str
+    currency: str
+    amount_minor: int
+    total_mxn: Decimal
+    total_usd: Decimal | None
+    fx_rate_used: Decimal | None
+    shipping_mxn: Decimal
+    lines: list
+    customer_name: str
+    customer_phone: str
+    user_id: object
+    delivery_type: str
+    delivery_address: dict
+    notes: str | None
+    channel: str
+    status: str = "open"
+    session_id: str | None = None
+    order_id: uuid.UUID | None = None
+    expires_at: datetime | None = None
+    created_at: datetime = field(default_factory=timezone.now)
+
+    @property
+    def pk(self):
+        return self.id
 
 
 class PaymentDoors:
-    """Mixin: needs `set_order_status`; keeps its own record of calls."""
+    """Mixin: keeps its own record of calls (`opened`, `completed`)."""
 
-    def _payment_state(self):
-        if not hasattr(self, "created"):
-            self.created, self.reserved, self.confirm_calls = [], [], []
-        if not hasattr(self, "abandoned"):
-            self.abandoned = []
-        if not hasattr(self, "noted"):
-            self.noted = []
-        if not hasattr(self, "fail"):
-            self.fail = {}
+    @property
+    def opened(self):
+        """Every `open_checkout_attempt` call, in order (empty until the first)."""
+        return self.__dict__.setdefault("_opened", [])
 
-    def create_checkout_order(self, **order):
-        """`create_order_checkout`: store the pending order, reserve, open the payment."""
-        self._payment_state()
-        self.created.append(order)
-        if "create_checkout_order" in self.fail:
-            raise self.fail["create_checkout_order"]
-        now = timezone.now()
-        total = sum(Decimal(line["line_total_mxn"]) for line in order["lines"])
-        total += Decimal(order["shipping_mxn"])
+    @property
+    def attempts(self):
+        """The attempts stored, by id, in the order they were opened."""
+        return self.__dict__.setdefault("_attempts", {})
+
+    def attempt(self, session_id=None):
+        """The one attempt (or the one of `session_id`): what the tests read."""
+        if session_id is None:
+            (only,) = self.attempts.values()
+            return only
+        return next((a for a in self.attempts.values() if a.session_id == session_id), None)
+
+    @property
+    def results(self):
+        """Every `checkout_attempt_result` call, in order."""
+        return self.__dict__.setdefault("_results", [])
+
+    @property
+    def completed(self):
+        """Every `complete_checkout_attempt` call, in order (empty until the first)."""
+        return self.__dict__.setdefault("_completed", [])
+
+    def open_checkout_attempt(self, **attempt):
+        """Store the attempt: the closed lines, the customer and the charge. Nothing else."""
+        self.opened.append(attempt)
+        total = sum(Decimal(line["line_total_mxn"]) for line in attempt["lines"])
+        total += Decimal(attempt["shipping_mxn"])
         usd = None
-        if order["currency"] == "USD":
-            usd = (total / order["fx_rate"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        row = PanelOrder(
-            order_id=uuid.uuid4(),
-            status="pending",
-            channel=order["channel"],
-            customer_name=order["customer_name"],
-            customer_phone=order["customer_phone"],
-            delivery_type=order["delivery_type"],
-            delivery_address=order["delivery_address"],
-            notes=order["notes"] or None,
-            payment_method="tarjeta",
-            currency=order["currency"],
+        if attempt["currency"] == "USD":
+            usd = (total / attempt["fx_rate"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        amount_minor = int((usd if usd is not None else total) * 100)
+        row = Attempt(
+            id=uuid.uuid4(),
+            provider=attempt["provider"],
+            currency=attempt["currency"].lower(),
+            amount_minor=amount_minor,
             total_mxn=total,
             total_usd=usd,
-            fx_rate_used=order["fx_rate"],
-            created_at=now,
-            updated_at=now,
-            lines=order["lines"],
+            fx_rate_used=attempt["fx_rate"],
+            shipping_mxn=attempt["shipping_mxn"],
+            lines=attempt["lines"],
+            customer_name=attempt["customer_name"],
+            customer_phone=attempt["customer_phone"],
+            user_id=attempt["user_id"],
+            delivery_type=attempt["delivery_type"],
+            delivery_address=attempt["delivery_address"],
+            notes=attempt["notes"] or None,
+            channel=attempt["channel"],
         )
-        with transaction.atomic():
-            models.Model.save(row, force_insert=True)
-            expires_at = now + timedelta(minutes=ShopSettings.current().checkout_minutes)
-            self.reserve_order_stock(row.pk, expires_at)
-            amount_minor = int((usd if usd is not None else total) * 100)
-            self.open_order_payment(
-                row.pk, order["provider"], amount_minor, order["currency"].lower()
-            )
+        self.attempts[row.id] = row
         return {
-            "order_id": row.pk,
-            "public_ref": "7K3MQ9XA",
+            "attempt_id": row.pk,
             "total_mxn": str(total),
             "total_usd": None if usd is None else str(usd),
             "amount_minor": amount_minor,
-            "currency": order["currency"].lower(),
-            "expires_at": expires_at,
+            "currency": row.currency,
             "checkout_minutes": ShopSettings.current().checkout_minutes,
         }
 
-    def reserve_order_stock(self, order_id, expires_at):
-        self._payment_state()
-        if "reserve_order_stock" in self.fail:
-            raise self.fail["reserve_order_stock"]
-        self.reserved.append((order_id, expires_at))
-
-    # The doors of 20261126000002, step by step as the SQL writes them.
-    def open_order_payment(self, order_id, provider, amount_minor, currency):
-        order = PanelOrder.objects.get(pk=order_id)
-        if order.status != "pending":
-            raise GatewayError("order_not_pending")
-        total = order.total_usd if order.currency == "USD" else order.total_mxn
-        if currency != order.currency.lower() or amount_minor != int(total * 100):
-            raise GatewayError("amount_mismatch")
-        payment = OrderPayment(
-            order_id=order_id, provider=provider, amount_minor=amount_minor, currency=currency
-        )
-        models.Model.save(payment, force_insert=True)
-        return payment.pk
-
-    def attach_checkout_session(self, order_id, session_id, expires_at):
-        """Remember the session and move the reservation to its deadline (20261126000003)."""
-        self._payment_state()
-        payment = OrderPayment.objects.get(order_id=order_id)
-        if payment.session_id == session_id:
+    def attach_checkout_attempt_session(self, attempt_id, session_id, expires_at):
+        attempt = self.attempts.get(attempt_id)
+        if attempt is None:
+            raise GatewayError("attempt_not_found")
+        if attempt.session_id == session_id:
             return
-        if payment.status != "open" or payment.session_id is not None:
+        if attempt.status != "open" or attempt.session_id is not None:
             raise GatewayError("session_already_set")
-        payment.session_id, payment.expires_at = session_id, expires_at
-        models.Model.save(payment, update_fields=["session_id", "expires_at"])
-        if PanelOrder.objects.get(pk=order_id).status == "pending":
-            self.reserved.append((order_id, expires_at))
+        if self.attempt(session_id) is not None:
+            raise GatewayError("invalid_session")
+        attempt.session_id, attempt.expires_at = session_id, expires_at
 
-    def _record(self, event_id, kind, order_id):
+    def abandon_checkout_attempt(self, attempt_id):
+        attempt = self.attempts.get(attempt_id)
+        if attempt is None:
+            return "unknown_attempt"
+        if attempt.session_id is not None:
+            return "has_session"
+        if attempt.status != "open":
+            return "already_processed"
+        self._close(attempt, "abandoned")
+        return "abandoned"
+
+    def _record(self, event_id, kind, order_id=None):
         if PaymentEvent.objects.filter(pk=event_id).exists():
             return False
         models.Model.save(
@@ -121,104 +162,224 @@ class PaymentDoors:
         )
         return True
 
-    def _settle(self, payment, status, **fields):
+    def _close(self, attempt, status, **fields):
         for name, value in {"status": status, **fields}.items():
-            setattr(payment, name, value)
-        models.Model.save(payment, update_fields=["status", *fields])
+            setattr(attempt, name, value)
 
-    def confirm_order_payment(self, event_id, session_id, order_id, amount, currency, intent):
-        self._payment_state()
-        self.confirm_calls.append((event_id, session_id, order_id, amount, currency, intent))
-        if not self._record(event_id, "checkout.session.completed", order_id):
-            return "duplicate_event"
-        payment = OrderPayment.objects.filter(session_id=session_id).first()
-        if payment is None:
-            return "unknown_session"
-        order = PanelOrder.objects.get(pk=payment.order_id)
-        # An open payment of a pending order, or a payment that arrives after its order was
-        # cancelled (expired, or open with a cancelled order), still has something to decide.
-        open_case = payment.status == "open" and order.status in ("pending", "cancelled")
-        late_case = payment.status == "expired" and order.status == "cancelled"
-        if not (open_case or late_case):
-            return "already_processed"
-        if (order_id, amount, currency) != (
-            payment.order_id,
-            payment.amount_minor,
-            payment.currency,
-        ):
-            self._settle(payment, "mismatch")
-            return "mismatch"
-        if order.status == "cancelled":
-            self._settle(payment, "refund_pending", payment_intent_id=intent)
-            return "refund_pending"
-        try:
-            self.set_order_status(payment.order_id, "confirmed", "stripe")
-        except GatewayError as error:
-            if error.code != "insufficient_stock":
-                raise
-            self.set_order_status(payment.order_id, "cancelled", "stripe")
-            self._settle(payment, "refund_pending", payment_intent_id=intent)
-            return "refund_pending"
-        self._settle(payment, "paid", payment_intent_id=intent, paid_at=timezone.now())
-        return "paid"
+    def complete_checkout_attempt(self, event_id, session_id, attempt_id, amount, currency, intent):
+        self.completed.append((event_id, session_id, attempt_id, amount, currency, intent))
+        with transaction.atomic():
+            if not self._record(event_id, "checkout.session.completed"):
+                return {"outcome": "duplicate_event", "order_id": None, "second_batch": False}
+            attempt = self.attempt(session_id)
+            if attempt is None:
+                return {"outcome": "unknown_session", "order_id": None, "second_batch": False}
+            # A late payment of an expired attempt still creates the order: the money is in.
+            if attempt.status in ("completed", "mismatch"):
+                return {
+                    "outcome": "already_processed",
+                    "order_id": attempt.order_id,
+                    "second_batch": False,
+                }
+            # The order of 20261128000001: attempt, then amount, then currency.
+            reason = (
+                "attempt"
+                if attempt_id != attempt.pk
+                else "amount"
+                if amount != attempt.amount_minor
+                else "currency"
+                if currency != attempt.currency
+                else None
+            )
+            if reason is not None:
+                self._close(attempt, "mismatch")
+                models.Model.save(
+                    CheckoutMismatch(
+                        attempt_id=attempt.pk,
+                        session_id=session_id,
+                        event_id=event_id,
+                        payment_intent_id=intent,
+                        reason=reason,
+                        expected_amount_minor=attempt.amount_minor,
+                        paid_amount_minor=amount,
+                        expected_currency=attempt.currency,
+                        paid_currency=currency,
+                    ),
+                    force_insert=True,
+                )
+                return {"outcome": "mismatch", "reason": reason}
+            order_id = uuid.uuid4()
+            shortfalls = self._deduct(order_id, attempt.lines)
+            second_batch = bool(shortfalls)
+            now = timezone.now()
+            order = PanelOrder(
+                order_id=order_id,
+                status="confirmed",
+                channel=attempt.channel,
+                customer_name=attempt.customer_name,
+                customer_phone=attempt.customer_phone,
+                delivery_type=attempt.delivery_type,
+                delivery_address=attempt.delivery_address,
+                notes=attempt.notes,
+                payment_method="tarjeta",
+                currency=attempt.currency.upper(),
+                total_mxn=attempt.total_mxn,
+                total_usd=attempt.total_usd,
+                fx_rate_used=attempt.fx_rate_used,
+                created_at=now,
+                updated_at=now,
+                lines=attempt.lines,
+                second_batch=second_batch,
+                shortfalls=shortfalls,
+            )
+            models.Model.save(order, force_insert=True)
+            payment = OrderPayment(
+                order_id=order_id,
+                provider=attempt.provider,
+                session_id=session_id,
+                payment_intent_id=intent,
+                amount_minor=attempt.amount_minor,
+                currency=attempt.currency,
+                status="paid",
+                paid_at=now,
+            )
+            models.Model.save(payment, force_insert=True)
+            self._close(attempt, "completed", order_id=order_id)
+        return {"outcome": "paid", "order_id": order_id, "second_batch": second_batch}
 
-    def expire_order_payment(self, event_id, session_id):
-        payment = OrderPayment.objects.filter(session_id=session_id).first()
-        order_id = None if payment is None else payment.order_id
-        if event_id is not None and not self._record(
-            event_id, "checkout.session.expired", order_id
-        ):
+    def _deduct(self, order_id, lines):
+        """Take the stock like `_order_stock_split` and `_take_order_stock` (20261128000001).
+
+        Per product sold, in ascending id, with the rows locked: only products that track stock or
+        have a source count. The need is in the product's `stock_unit` (pieces or kilos). Its own
+        stock goes first (when it tracks stock); the rest comes from the source in exact kilos
+        (pieces times the standard piece weight; whole pieces only); what nobody covers is owed.
+        Returns what is owed, one row per product, as `panel_orders.shortfalls` lists it.
+        """
+        from inventory.models import StoreCutSpec
+
+        needs = {}
+        for line in lines:
+            needs.setdefault(line["product_id"], []).append(line)
+        ids = sorted(needs)
+        products = {p.pk: p for p in Product.objects.select_for_update().filter(pk__in=ids)}
+        sources = {
+            p.pk: p
+            for p in Product.objects.select_for_update().filter(
+                pk__in=[p.source_product_id for p in products.values() if p.source_product_id]
+            )
+        }
+        used = {}
+        shortfalls = []
+
+        def take(holder, qty, sold):
+            used[holder.pk] = used.get(holder.pk, ZERO) + qty
+            Product.objects.filter(pk=holder.pk).update(stock=holder.stock - used[holder.pk])
+            models.Model.save(
+                StockMovement(
+                    product_id=holder.pk,
+                    delta=-qty,
+                    reason="sale",
+                    order_id=order_id,
+                    via_product_id=None if holder.pk == sold.pk else sold.pk,
+                ),
+                force_insert=True,
+            )
+
+        for product_id in ids:
+            product = products[product_id]
+            if not product.track_stock and product.source_product_id is None:
+                continue
+            piece = product.stock_unit == "piece"
+            need = sum(
+                (
+                    Decimal(line.get("pieces") or 0) if piece else Decimal(line["quantity_kg"])
+                    for line in needs[product_id]
+                ),
+                ZERO,
+            )
+            if need <= 0:
+                continue
+            own = ZERO
+            if product.track_stock:
+                available = max(product.stock - used.get(product_id, ZERO), ZERO)
+                own = min(available, need)
+                if own > 0:
+                    take(product, own, product)
+            rest = need - own
+            if rest > 0 and product.source_product_id is not None:
+                source = sources[product.source_product_id]
+                spec = StoreCutSpec.objects.filter(product_id=product_id).first()
+                piece_kg = spec.avg_piece_weight_kg if spec else None
+                if not (piece and piece_kg is None):
+                    rest_kg = (rest * piece_kg if piece else rest).quantize(Decimal("0.001"))
+                    available = max(source.stock - used.get(source.pk, ZERO), ZERO)
+                    if available >= rest_kg:
+                        given, given_kg = rest, rest_kg
+                    elif piece:
+                        given = min(
+                            (available / piece_kg).to_integral_value(rounding="ROUND_FLOOR"), rest
+                        )
+                        given_kg = (given * piece_kg).quantize(Decimal("0.001"))
+                    else:
+                        given, given_kg = available, available
+                    if given_kg > 0:
+                        take(source, given_kg, product)
+                    rest -= given
+            if rest > 0:
+                shortfalls.append(
+                    {
+                        "product_id": product_id,
+                        "product_name": product.name,
+                        "short_qty": format(rest.quantize(Decimal("0.001")), "f"),
+                    }
+                )
+        return shortfalls
+
+    def expire_checkout_attempt(self, event_id, session_id):
+        if not self._record(event_id, "checkout.session.expired"):
             return "duplicate_event"
-        if payment is None:
+        attempt = self.attempt(session_id)
+        if attempt is None:
             return "unknown_session"
-        order = PanelOrder.objects.get(pk=payment.order_id)
-        if payment.status != "open" or order.status not in ("pending", "cancelled"):
+        if attempt.status != "open":
             return "already_processed"
-        # 20261126000005: an order already cancelled moves no stock; only the payment ends.
-        if order.status == "pending":
-            self.set_order_status(payment.order_id, "cancelled", "stripe")
-        self._settle(payment, "expired")
+        self._close(attempt, "expired")
         return "expired"
 
-    def abandon_order_payment(self, order_id):
-        """The provider failed before a session existed: cancel the order, expire the payment."""
-        self._payment_state()
-        self.abandoned.append(order_id)
-        payment = OrderPayment.objects.filter(order_id=order_id).first()
-        if payment is None:
-            return "unknown_order"
-        if payment.session_id is not None:
-            return "has_session"
-        order = PanelOrder.objects.get(pk=order_id)
-        if payment.status != "open" or order.status != "pending":
-            return "already_processed"
-        self.set_order_status(order_id, "cancelled", "checkout")
-        self._settle(payment, "expired")
-        return "expired"
-
-    def note_payment_attempt(self, order_id):
-        """20261126000005: bump updated_at of an open or refund_pending payment."""
-        self._payment_state()
-        self.noted.append(order_id)
-        payment = OrderPayment.objects.filter(
-            order_id=order_id, status__in=("open", "refund_pending")
-        ).first()
-        if payment is None:
-            return "not_found"
-        payment.updated_at = timezone.now()
-        models.Model.save(payment, update_fields=["updated_at"])
-        return "noted"
+    def checkout_attempt_result(self, attempt_id):
+        self.results.append(attempt_id)
+        attempt = self.attempts.get(uuid.UUID(str(attempt_id)))
+        if attempt is None:
+            return {"status": "not_found"}
+        if attempt.status != "completed":
+            return {"status": attempt.status}
+        order = PanelOrder.objects.get(pk=attempt.order_id)
+        return {
+            "status": "completed",
+            "order_id": str(order.pk),
+            "public_ref": "7K3MQ9XA",
+            "second_batch": order.second_batch,
+        }
 
     def settle_refund(self, order_id):
         payment = OrderPayment.objects.filter(order_id=order_id, status="refund_pending").first()
         if payment is None:
             return "not_pending"
-        self._settle(payment, "refunded")
+        payment.status = "refunded"
+        models.Model.save(payment, update_fields=["status"])
         return "refunded"
 
 
 class StockDoors:
     """Mixin: the stock functions of 20261126000001, applied by the ORM door of the same rules."""
+
+    def set_product_availability(self, product_id, state, hhmm, staff_ref):
+        from inventory import availability
+
+        with mock.patch.object(availability.connection, "vendor", "sqlite"):
+            state, at = availability.set_availability(product_id, state, hhmm, staff_ref)
+        return {"product_id": product_id, "availability": state, "available_from": at}
 
     def change_product_stock(self, product_id, mode, qty, reason, staff_ref):
         from inventory import stock

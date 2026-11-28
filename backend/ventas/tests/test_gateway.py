@@ -126,6 +126,13 @@ class ErrorCodesTests(SimpleTestCase):
                     "same_product",
                     # 20261126000003 (the Checkout order).
                     "invalid_customer",
+                    # 20261128000001 (the order is born paid: the checkout attempt).
+                    "invalid_session",
+                    "attempt_not_found",
+                    # 20261128000003 (availability per product).
+                    "invalid_availability",
+                    "invalid_time",
+                    "product_unavailable",
                 ]
             ),
         )
@@ -260,7 +267,11 @@ class PostgresGatewayTests(SimpleTestCase):
         for code in ERROR_CODES:
             for message in (f"{code}: detail for the staff", f"ERROR: P0001 {code} (CONTEXT)"):
                 with self.subTest(message=message):
-                    gateway, _ = self.open_gateway(error=InternalError(message))
+                    # psycopg raises a RAISE EXCEPTION with SQLSTATE P0001 (GGA: only that is a
+                    # rule; see OnlyRulesBecomeGatewayErrorsTests).
+                    error = InternalError(message)
+                    error.__cause__ = RaisedByTheStore(message)
+                    gateway, _ = self.open_gateway(error=error)
 
                     with self.assertRaises(GatewayError) as caught:
                         gateway.quote_cart([LINE], "MXN")
@@ -356,72 +367,15 @@ class PostgresGatewayTests(SimpleTestCase):
 
         self.assertEqual(result, new_id)
 
-    def test_create_order_web_sends_every_value_as_a_parameter_and_names_no_channel(self):
-        new_id = uuid.uuid4()
-        gateway, cursor = self.open_gateway(result=new_id)
-        hostile = "Robert'); DROP TABLE orders;--"
-
-        result = gateway.create_order_web(
-            items=[LINE],
-            customer_name=hostile,
-            customer_phone="4441234567",
-            delivery_type="delivery",
-            delivery_address={"address": "Calle 1"},
-            notes="",
-            currency="USD",
-            payment_method="efectivo",
-        )
-
-        self.assertEqual(result, new_id)
-        ((sql, params),) = cursor.calls
-        self.assertIn("public.create_order_web", sql)
-        self.assertNotIn("DROP TABLE", sql)
-        self.assertNotIn("channel", sql)
-        self.assertNotIn("staff", sql)
-        self.assertEqual(sql.count("%s"), 8)
-        self.assertEqual(json.loads(params[0]), [LINE])
-        self.assertEqual(json.loads(params[4]), {"address": "Calle 1"})
-        self.assertEqual(
-            [params[1], params[2], params[3], params[5], params[6], params[7]],
-            [hostile, "4441234567", "delivery", None, "USD", "efectivo"],
-        )
-
-    def test_create_order_web_reads_the_id_when_the_driver_gives_text(self):
-        new_id = uuid.uuid4()
-        gateway, _ = self.open_gateway(result=str(new_id))
-        result = gateway.create_order_web(
-            items=[LINE],
-            customer_name="Ana",
-            customer_phone="4441234567",
-            delivery_type="pickup",
-            delivery_address={},
-            notes=None,
-            currency="MXN",
-            payment_method=None,
-        )
-        self.assertEqual(result, new_id)
-
-    def test_too_many_pending_of_create_order_web_is_a_rule_of_the_store(self):
-        error = InternalError("too_many_pending: at most 3 pending orders for the same phone")
-        error.__cause__ = RaisedByTheStore(str(error))
-        gateway, _ = self.open_gateway(error=error)
-        with self.assertRaises(GatewayError) as caught:
-            gateway.create_order_web(
-                items=[LINE],
-                customer_name="Ana",
-                customer_phone="4441234567",
-                delivery_type="pickup",
-                delivery_address={},
-                notes=None,
-                currency="MXN",
-                payment_method=None,
-            )
-        self.assertEqual(caught.exception.code, "too_many_pending")
+    def test_no_gateway_files_an_unpaid_guest_order(self):
+        # Rule 1 at the Python layer (F2): create_order_web is gone from the real gateway and the
+        # double; the only way a web order is born is the paid webhook.
+        self.assertFalse(hasattr(PostgresGateway, "create_order_web"))
+        self.assertFalse(hasattr(FakeGateway, "create_order_web"))
 
     def test_a_function_missing_in_the_database_is_told_apart_and_is_still_unavailable(self):
         error = ProgrammingError(
-            "function public.create_order_web(p_items => jsonb, p_customer_name => text) "
-            "does not exist"
+            "function public.checkout_attempt_result(p_attempt_id => uuid) does not exist"
         )
         error.__cause__ = MissingFunction(str(error))
         gateway, _ = self.open_gateway(error=error)
@@ -429,17 +383,8 @@ class PostgresGatewayTests(SimpleTestCase):
             self.assertLogs("ventas.services", level="ERROR"),
             self.assertRaises(GatewayFunctionMissing) as caught,
         ):
-            gateway.create_order_web(
-                items=[LINE],
-                customer_name="Ana",
-                customer_phone="4441234567",
-                delivery_type="pickup",
-                delivery_address={},
-                notes=None,
-                currency="MXN",
-                payment_method=None,
-            )
-        self.assertEqual(caught.exception.function, "public.create_order_web")
+            gateway.checkout_attempt_result(uuid.uuid4())
+        self.assertEqual(caught.exception.function, "public.checkout_attempt_result")
         self.assertIsInstance(caught.exception, GatewayUnavailable)
 
     def test_the_double_offers_what_the_real_gateway_offers(self):
@@ -484,3 +429,133 @@ class OrderLotsGatewayTests(SimpleTestCase):
             (result[0]["line_no"], result[0]["lot_id"], result[0]["pieces"]), (1, 41, 2)
         )
         self.assertIs(result[0]["returned"], False)
+
+
+class CheckoutDoorsCallShapeTests(SimpleTestCase):
+    """Each door of 20261128000001_pedido_nace_pagado.sql, called with its exact signature."""
+
+    ATTEMPT = uuid.UUID("11111111-1111-1111-1111-111111111111")
+    ORDER = uuid.UUID("22222222-2222-2222-2222-222222222222")
+
+    def call(self, result, method, *args, **kwargs):
+        cursor = RecordingCursor(result=result)
+        gateway, patcher = gateway_over(cursor)
+        self.addCleanup(patcher.stop)
+        answer = getattr(gateway, method)(*args, **kwargs)
+        ((sql, params),) = cursor.calls
+        return answer, sql, params
+
+    def test_open_checkout_attempt_sends_the_twelve_arguments_in_order(self):
+        stored = {
+            "attempt_id": str(self.ATTEMPT),
+            "total_mxn": "300.00",
+            "total_usd": None,
+            "amount_minor": 30000,
+            "currency": "mxn",
+            "expires_at": "2026-11-28T12:00:00+00:00",
+            "checkout_minutes": 30,
+        }
+        answer, sql, params = self.call(
+            json.dumps(stored),
+            "open_checkout_attempt",
+            lines=[{"product_id": 1}],
+            shipping_mxn=Decimal("0.00"),
+            currency="MXN",
+            fx_rate=None,
+            customer_name="Ana",
+            customer_phone="4441234567",
+            user_id=None,
+            delivery_type="pickup",
+            delivery_address={},
+            notes="",
+            channel="web",
+            provider="stripe",
+        )
+
+        self.assertIn("public.open_checkout_attempt(", sql)
+        self.assertEqual(sql.count("%s"), 12)
+        self.assertEqual(json.loads(params[0]), [{"product_id": 1}])
+        self.assertEqual(
+            params[1:],
+            [
+                Decimal("0.00"),
+                "MXN",
+                None,
+                "Ana",
+                "4441234567",
+                None,
+                "pickup",
+                "{}",
+                None,
+                "web",
+                "stripe",
+            ],
+        )
+        self.assertEqual(answer["attempt_id"], self.ATTEMPT)
+        self.assertEqual(answer["amount_minor"], 30000)
+
+    def test_attach_checkout_attempt_session(self):
+        _, sql, params = self.call(
+            None, "attach_checkout_attempt_session", self.ATTEMPT, "cs_1", "x"
+        )
+
+        self.assertIn("public.attach_checkout_attempt_session(%s::uuid, %s, %s)", sql)
+        self.assertEqual(params, [str(self.ATTEMPT), "cs_1", "x"])
+
+    def test_abandon_checkout_attempt(self):
+        answer, sql, params = self.call("abandoned", "abandon_checkout_attempt", self.ATTEMPT)
+
+        self.assertIn("public.abandon_checkout_attempt(%s::uuid)", sql)
+        self.assertEqual((params, answer), ([str(self.ATTEMPT)], "abandoned"))
+
+    def test_complete_checkout_attempt_reads_outcome_order_and_second_batch(self):
+        result = {
+            "outcome": "paid",
+            "order_id": str(self.ORDER),
+            "public_ref": "7K3MQ9XA",
+            "second_batch": True,
+        }
+        answer, sql, params = self.call(
+            json.dumps(result),
+            "complete_checkout_attempt",
+            "evt_1",
+            "cs_1",
+            self.ATTEMPT,
+            30000,
+            "mxn",
+            "pi_1",
+        )
+
+        self.assertIn("public.complete_checkout_attempt(%s, %s, %s::uuid, %s, %s, %s)", sql)
+        self.assertEqual(params, ["evt_1", "cs_1", str(self.ATTEMPT), 30000, "mxn", "pi_1"])
+        self.assertEqual(answer["outcome"], "paid")
+        self.assertEqual(answer["order_id"], str(self.ORDER))
+        self.assertIs(answer["second_batch"], True)
+
+    def test_expire_checkout_attempt(self):
+        answer, sql, params = self.call("expired", "expire_checkout_attempt", "evt_2", "cs_1")
+
+        self.assertIn("public.expire_checkout_attempt(%s, %s)", sql)
+        self.assertEqual((params, answer), (["evt_2", "cs_1"], "expired"))
+
+    def test_checkout_attempt_result_is_read_through_its_door(self):
+        result = {"status": "completed", "public_ref": "7K3MQ9XA", "second_batch": False}
+        answer, sql, params = self.call(json.dumps(result), "checkout_attempt_result", self.ATTEMPT)
+
+        self.assertIn("public.checkout_attempt_result(%s::uuid)", sql)
+        self.assertEqual(params, [str(self.ATTEMPT)])
+        self.assertEqual(answer, result)
+
+
+class OnlyRulesBecomeGatewayErrorsTests(SimpleTestCase):
+    """GGA: a database failure whose text merely contains a code word is not a rule of the store;
+    only SQLSTATE P0001 (`RAISE EXCEPTION`) is."""
+
+    def test_a_non_rule_error_that_mentions_a_code_is_unavailable(self):
+        error = ProgrammingError('column "invalid_amount" does not exist')
+        cursor = RecordingCursor(error=error)
+        gateway, patcher = gateway_over(cursor)
+        self.addCleanup(patcher.stop)
+
+        with self.assertLogs("ventas.services", "ERROR"), self.assertRaises(GatewayUnavailable):
+            gateway.quote_cart([LINE], "MXN")

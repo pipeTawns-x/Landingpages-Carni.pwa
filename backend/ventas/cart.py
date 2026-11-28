@@ -1,7 +1,10 @@
 """The cart of the sale at the counter, kept in the session of the panel admin.
 
 A line has the shape that the cart of the store and the `p_items` of the Postgres functions share
-(contract D7): `{product_id, mode, amount, unit, thickness_in, note}`. It holds what the staff
+(contract D7): `{product_id, mode, amount, unit, thickness_in, note}`. A money line of the public
+store adds `amount_currency`, the currency it was typed in (MXN or USD), so 10 USD stay 10 USD
+whatever currency the cart is shown in (Eduardo's rule 6). A line without it is read in the
+currency of the cart, as before. It holds what the staff
 asked for and never a price or a total, so there is nothing in it that could be edited to pay
 less: every number on the page and in the order comes from the quote of the store.
 
@@ -16,6 +19,8 @@ PUBLIC_SESSION_KEY = "tienda_cart"
 # The functions of the store refuse an order of more than 50 lines (`too_many_lines`).
 MAX_LINES = 50
 LINE_KEYS = frozenset({"product_id", "mode", "amount", "unit", "thickness_in", "note"})
+MONEY_LINE_KEYS = LINE_KEYS | {"amount_currency"}
+CURRENCIES = ("MXN", "USD")
 
 
 class CartFull(Exception):
@@ -27,9 +32,11 @@ def _number(value):
     return format(Decimal(str(value)).normalize(), "f")
 
 
-def make_line(product_id, mode, amount, unit=None, thickness_in=None, note=None):
+def make_line(
+    product_id, mode, amount, unit=None, thickness_in=None, note=None, amount_currency=None
+):
     """Build a line of the cart from what the form of the page gave."""
-    return {
+    line = {
         "product_id": int(product_id),
         "mode": mode,
         "amount": _number(amount),
@@ -37,11 +44,20 @@ def make_line(product_id, mode, amount, unit=None, thickness_in=None, note=None)
         "thickness_in": None if thickness_in in (None, "") else _number(thickness_in),
         "note": note or None,
     }
+    if mode == "money" and amount_currency in CURRENCIES:
+        line["amount_currency"] = amount_currency
+    return line
 
 
 def _is_line(value):
+    if not isinstance(value, dict) or not isinstance(value.get("product_id"), int):
+        return False
+    if set(value) == LINE_KEYS:
+        return True
     return (
-        isinstance(value, dict) and set(value) == LINE_KEYS and isinstance(value["product_id"], int)
+        set(value) == MONEY_LINE_KEYS
+        and value["mode"] == "money"
+        and value["amount_currency"] in CURRENCIES
     )
 
 

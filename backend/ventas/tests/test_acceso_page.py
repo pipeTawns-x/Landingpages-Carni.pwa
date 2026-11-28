@@ -69,7 +69,7 @@ class AccesoPageTests(TestCase):
         for partial in ("_cabecera", "_pie", "_buscar"):
             self.assertTemplateUsed(response, f"ventas/parciales/{partial}.html")
         html = response.content.decode()
-        self.assertRegex(html, r'<header class="main-header" id="mainHeader">')
+        self.assertRegex(html, r'<header class="main-header site-header" id="mainHeader"')
         self.assertIn("<title>Acceso", html)
         self.assertEqual(len(re.findall(r"<h1[ >]", html)), 1)
         self.assertRegex(html, r'<body class="[^"]*\bacceso-page\b[^"]*"[^>]*data-server-store')
@@ -95,10 +95,11 @@ class AccesoPageTests(TestCase):
         ids = {a.get("id") for _, a in tags.tags if a.get("id")}
         self.assertTrue({"acceso-aviso", "form-ingresar", "form-registro"} <= ids)
 
-        # Both ways of switching live INSIDE #acceso: the script only looks for them there.
+        # The three ways of switching (the switch on top, the link under each form and the
+        # sliding panel) live INSIDE #acceso: the script only looks for them there.
         inside = html[html.index('id="acceso"') :]
-        self.assertEqual(len(re.findall(r'data-accion="ver-registro"', inside)), 2)
-        self.assertEqual(len(re.findall(r'data-accion="ver-ingresar"', inside)), 2)
+        self.assertEqual(len(re.findall(r'data-accion="ver-registro"', inside)), 3)
+        self.assertEqual(len(re.findall(r'data-accion="ver-ingresar"', inside)), 3)
         self.assertEqual(len(re.findall(r"data-error", inside)), 2)
 
         fields = {
@@ -238,9 +239,41 @@ class AccesoPageTests(TestCase):
             fields = parse(block).named("input")
             self.assertTrue(fields)
             for attrs in fields:
-                self.assertEqual(
-                    attrs.get("aria-describedby"), error_id, f"{form_id}: {attrs.get('name')}"
-                )
+                described = attrs.get("aria-describedby", "").split()
+                self.assertEqual(described[0], error_id, f"{form_id}: {attrs.get('name')}")
+                if attrs.get("type") != "checkbox":
+                    # The live check of the field speaks in its own line too.
+                    self.assertEqual(described[1:], [f"{attrs['id']}-ayuda"])
+
+    def test_a_fluid_switch_on_top_changes_between_ingresar_and_registrarse(self):
+        html = self.html()
+        inside = html[html.index('id="acceso"') :]
+        switch = inside[inside.index('class="acceso__switch"') : inside.index("</div>")]
+
+        self.assertRegex(switch, r'role="group" aria-label="[^"]+"')
+        self.assertRegex(switch, r'data-accion="ver-ingresar" data-switch="ingresar">Ingresar<')
+        self.assertRegex(switch, r'data-accion="ver-registro" data-switch="registro">Registrarse<')
+        self.assertLess(inside.index("acceso__switch"), inside.index('id="form-ingresar"'))
+
+    def test_every_text_field_has_a_floating_label_and_a_live_check_line(self):
+        html = self.html()
+        for attrs in parse(html).named("input"):
+            if (
+                attrs.get("id", "").startswith(("ingresar-", "registro-"))
+                and attrs.get("type") != "checkbox"
+            ):
+                with self.subTest(field=attrs["id"]):
+                    self.assertEqual(attrs.get("placeholder"), " ")
+                    label = rf'<label class="acceso-campo__etiqueta" for="{attrs["id"]}">'
+                    self.assertRegex(html, label)
+                    self.assertRegex(
+                        html,
+                        rf'<span class="acceso-campo__ayuda" id="{attrs["id"]}-ayuda" '
+                        r'data-ayuda aria-live="polite">',
+                    )
+        source = (ROOT / "src/acceso/server-acceso.ts").read_text()
+        self.assertIn("wireLiveChecks", source)
+        self.assertIn("aria-invalid", source)
 
     def test_a_revealed_password_is_not_spellchecked_nor_capitalized(self):
         fields = [
@@ -387,19 +420,25 @@ def header_of(html):
     return html[start : html.index("</header>", start)]
 
 
-def drawer_of(html):
-    start = html.index('id="mobileDrawer"')
-    return html[start : html.index("</aside>", start)]
+def menu_of(html):
+    start = html.index('id="site-menu"')
+    return html[start : html.index('id="site-contact"', start)]
 
 
-class AccesoHeaderTests(TestCase):
-    """The header, menu, search and footer of /acceso/ are the shared ones.
+def contact_of(html):
+    start = html.index('id="site-contact"')
+    return html[start : html.index("</ul>", start)]
 
-    test_header.py (the tienda's popover header) no longer covers this page, so each of its checks
-    has its equivalent here, on the Bootstrap header of `parciales/_cabecera.html` that the landing
-    and the products page already use. The tienda's `contactar` and `favoritos` panels and its
-    `bolsa` drawer are not part of that shared header: the contact data lives in the footer and the
-    cart is a link to /carrito/ on this page (the drawer is only on the products page).
+
+PUBLIC_PAGES = ("/", "/productos/", "/acceso/")
+
+
+class SharedHeaderTests(TestCase):
+    """One header on every public page (S19.3, S19.4, #3439 §2-3): `parciales/_cabecera.html`.
+
+    Left: menu and search. Centre: the wordmark. Right: contact, account and the cart with its
+    count. The menu, the contact panel and the search are native popovers opened by
+    `popovertarget`, so they work without script and under the CSP 'self'. No weather.
     """
 
     @classmethod
@@ -409,96 +448,160 @@ class AccesoHeaderTests(TestCase):
     def page(self, url="/acceso/"):
         return self.client.get(url).content.decode()
 
-    def test_the_header_has_the_same_controls_in_the_same_order_as_the_products_page(self):
-        html = self.page()
-        header = header_of(html)
+    def test_every_public_page_paints_the_same_partials(self):
+        for url in PUBLIC_PAGES:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                for partial in ("_cabecera", "_iconos", "_pie", "_buscar"):
+                    self.assertTemplateUsed(response, f"ventas/parciales/{partial}.html")
 
-        order = [
-            header.index(marker)
-            for marker in ('id="menuToggle"', 'id="searchBtn"', 'id="cartBtn"', 'href="/acceso/"')
-        ]
-        self.assertEqual(order, sorted(order))
-        self.assertIn('href="/carrito/"', header)
+    def test_the_header_has_menu_and_search_left_wordmark_centre_contact_account_cart_right(self):
+        for url in PUBLIC_PAGES:
+            with self.subTest(url=url):
+                header = header_of(self.page(url))
+                order = [
+                    header.index(marker)
+                    for marker in (
+                        "site-header__zone--left",
+                        'id="menuToggle"',
+                        'id="searchBtn"',
+                        "site-header__zone--center",
+                        'class="site-header__wordmark" href="/"',
+                        "site-header__zone--right",
+                        'id="contactBtn"',
+                        'href="/acceso/"',
+                        'id="cartBtn"',
+                    )
+                ]
+                self.assertEqual(order, sorted(order))
+                self.assertRegex(header, r'id="menuToggle" popovertarget="site-menu"')
+                self.assertRegex(header, r'id="searchBtn" popovertarget="site-search"')
+                self.assertRegex(header, r'id="contactBtn" popovertarget="site-contact"')
 
+    def test_the_header_is_the_same_markup_on_every_page(self):
         def normal(text):
-            return squeeze(text).replace(' aria-controls="bolsa"', "")
+            text = text.replace(' aria-controls="bolsa"', "")
+            return squeeze(text).replace(" main-header--over-media", "")
 
-        self.assertEqual(normal(header), normal(header_of(self.page("/productos/"))))
+        reference = normal(header_of(self.page("/acceso/")))
+        for url in ("/", "/productos/"):
+            with self.subTest(url=url):
+                self.assertEqual(normal(header_of(self.page(url))), reference)
 
-    def test_the_menu_and_the_search_exist_once_with_a_label_and_a_close_button(self):
+    def test_there_is_no_weather_and_the_icons_are_line_icons_of_one_sprite(self):
+        for url in PUBLIC_PAGES:
+            with self.subTest(url=url):
+                html = self.page(url)
+                header = header_of(html)
+                self.assertNotIn("weather", html)
+                self.assertNotIn("clima", html.lower())
+                self.assertEqual(html.count('id="site-icons"'), 1)
+                self.assertNotIn("bi bi-", header)
+                for icon in ("i-search", "i-contact", "i-user", "i-cart"):
+                    self.assertIn(f'<use href="#{icon}">', header)
+
+    def test_every_icon_of_the_page_comes_from_the_one_sprite(self):
+        # One icon library per page (hallmark gate 30): no Bootstrap Icons font left, and every
+        # <use> points at a symbol the sprite defines.
+        for url in PUBLIC_PAGES:
+            with self.subTest(url=url):
+                html = self.page(url)
+                self.assertNotIn("bi bi-", html)
+                symbols = set(re.findall(r'<symbol id="([\w-]+)"', html))
+                used = set(re.findall(r'<use href="#([\w-]+)">', html))
+                self.assertTrue(used)
+                self.assertLessEqual(used, symbols)
+
+    def test_header_and_panels_carry_no_inline_style_or_handler(self):
+        html = self.page("/")
+        shell = html[html.index('id="site-icons"') : html.index('id="contenido"')]
+        search = html[html.index('id="site-search"') :]
+        for part in (shell, search[: search.index("</form>")]):
+            self.assertNotIn("style=", part)
+            self.assertNotRegex(part, r"\son[a-z]+=")
+
+    def test_the_menu_is_one_full_screen_popover_with_its_close_and_the_categories(self):
+        html = self.page("/productos/")
+        menu = menu_of(html)
+
+        self.assertEqual(html.count('id="site-menu"'), 1)
+        self.assertRegex(html, r'<div class="site-menu" id="site-menu" popover aria-label="[^"]+"')
+        self.assertRegex(
+            menu,
+            r'popovertarget="site-menu" popovertargetaction="hide" '
+            r'aria-label="Cerrar el menú"',
+        )
+        self.assertIn("site-header__burger--x", menu)
+        links = ("/", "/productos/", "/acceso/", "/#sobre-nosotros", "/#preguntas", "/#contacto")
+        for href in links:
+            with self.subTest(href=href):
+                self.assertIn(f'href="{href}"', menu)
+        self.assertIn(f'href="/productos/?category={self.store["meat"].pk}"', menu)
+        self.assertIn(">Res<", menu)
+        self.assertRegex(menu, r'href="/productos/" class="site-menu__link" aria-current="page"')
+
+    def test_the_contact_panel_has_phone_email_whatsapp_contact_section_and_faq(self):
+        for url in PUBLIC_PAGES:
+            with self.subTest(url=url):
+                contact = contact_of(self.page(url))
+                self.assertIn(f'href="{NEGOCIO["telefono_href"]}"', contact)
+                self.assertIn('href="mailto:contacto@carniceriasenmisericordia.com"', contact)
+                self.assertIn(f'href="{NEGOCIO["whatsapp_href"]}"', contact)
+                self.assertRegex(contact, r'href="/#contacto"[^>]*>.*Contáctanos')
+                self.assertRegex(contact, r'href="/#preguntas"[^>]*>.*Preguntas frecuentes')
+
+    def test_the_search_drops_under_the_bar_as_a_get_form_with_live_suggestions(self):
         html = self.page()
+        search = html[html.index('id="site-search"') :]
 
-        self.assertEqual(html.count('id="mobileDrawer"'), 1)
-        self.assertRegex(
-            html, r'<aside class="mobile-drawer" id="mobileDrawer" aria-hidden="true" inert>'
-        )
-        self.assertRegex(
-            html, r'id="menuToggle"[^>]*aria-controls="mobileDrawer"[^>]*aria-label="[^"]+"'
-        )
-        self.assertRegex(html, r'id="drawerClose" aria-label="[^"]+"')
-        self.assertEqual(html.count("data-store-search"), 1)
-        self.assertRegex(
-            html, r'<dialog [^>]*data-store-search aria-labelledby="store-search-title"'
-        )
-        self.assertIn("data-search-close", html)
+        self.assertEqual(html.count('id="site-search"'), 1)
+        self.assertRegex(html, r'<div class="site-search" id="site-search" popover ')
+        self.assertIn(f'data-search-endpoint="{reverse("ventas:buscar")}"', search)
+        self.assertRegex(search, r'<form [^>]*action="/productos/" method="get" role="search"')
+        self.assertRegex(search, r'<input [^>]*type="search" name="q"')
+        self.assertIn("data-search-results", search)
+        self.assertRegex(search, r'data-search-status aria-live="polite"')
 
-    def test_the_cart_is_a_link_that_does_not_point_at_a_drawer_that_is_not_there(self):
+    def test_the_cart_counts_and_only_points_at_the_drawer_where_there_is_one(self):
         html = self.page()
 
         self.assertRegex(html, r'id="cartBtn" aria-label="Carrito">')
         self.assertNotIn('aria-controls="bolsa"', html)
         self.assertNotIn('id="bolsa"', html)
-        # The products page keeps its drawer and its aria-controls.
         self.assertIn('aria-controls="bolsa"', self.page("/productos/"))
 
-    def test_the_logo_sits_in_the_centre_and_goes_home(self):
-        header = header_of(self.page())
-
+    def test_the_bar_floats_only_over_the_film_of_the_landing(self):
         self.assertRegex(
-            header,
-            r'header-zone--center">\s*<a class="navbar-brand '
-            r'main-header__logo-container" href="/">',
+            self.page("/"), r'<header class="main-header site-header main-header--over-media"'
         )
+        for url in ("/productos/", "/acceso/"):
+            with self.subTest(url=url):
+                html = self.page(url)
+                self.assertRegex(html, r'<header class="main-header site-header" id="mainHeader"')
+                self.assertNotIn("main-header--over-media", html)
 
-    def test_the_header_is_solid_because_there_is_no_video(self):
-        html = self.page()
-
-        self.assertRegex(html, r'<header class="main-header" id="mainHeader">')
-        self.assertNotIn("main-header--over-media", html)
-        self.assertNotIn("home-hero-video", html)
-
-    def test_the_menu_links_the_pages_and_the_active_categories(self):
-        menu = drawer_of(self.page())
-
-        for href in ("/", "/productos/", "/acceso/", "/#sobre-nosotros", "/#contacto"):
-            with self.subTest(href=href):
-                self.assertIn(f'href="{href}"', menu)
-        self.assertIn(f'href="/productos/?category={self.store["meat"].pk}"', menu)
-        self.assertIn(">Res<", menu)
-
-    def test_the_search_is_a_get_form_to_the_catalogue(self):
-        html = self.page()
-        search = html[html.index("data-store-search") :]
-
-        self.assertRegex(search, r'<form action="/productos/" method="get" role="search"')
-        self.assertRegex(search, r'<input [^>]*type="search" name="q"')
-
-    def test_the_footer_keeps_its_contact_section_and_the_links_the_old_menu_had(self):
+    def test_the_footer_keeps_its_contact_section_and_the_links(self):
         html = self.page()
         footer = html[html.index("<footer") :]
 
         self.assertIn(NEGOCIO["telefono_href"], footer)
         self.assertIn(NEGOCIO["whatsapp_href"], footer)
+        self.assertIn("mailto:contacto@carniceriasenmisericordia.com", footer)
         for href in ("/#preguntas", "/privacidad/"):
             with self.subTest(href=href):
                 self.assertIn(f'href="{href}"', footer)
 
-    def test_the_header_script_comes_from_the_build_and_the_entry_reaches_it(self):
+    def test_the_shell_script_and_the_embers_come_from_the_build_entries(self):
         html = self.page()
         manifest = json.loads((BUILT / ".vite" / "manifest.json").read_text())
         entry = manifest["src/entry/auth.tsx"]
 
         self.assertRegex(html, r'<script [^>]*src="/static/vite/assets/auth-[\w-]+\.js"')
         self.assertIn("src/acceso/server-acceso.ts", entry["dynamicImports"])
-        self.assertIn("header.js", (ROOT / "src/acceso/server-acceso.ts").read_text())
-        self.assertIn("js/modules/ui/header.js", manifest)
+        source = (ROOT / "src/acceso/server-acceso.ts").read_text()
+        self.assertIn("initSiteShell", source)
+        self.assertIn("initEmbers", source)
+        self.assertNotIn("header.js", source)
+        for url in PUBLIC_PAGES:
+            with self.subTest(url=url):
+                self.assertRegex(self.page(url), r"<body [^>]*data-embers")

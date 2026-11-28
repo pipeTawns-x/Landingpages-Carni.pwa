@@ -200,6 +200,37 @@ def seed_admin():
             )
 
 
+# The same opening-balance row as supabase/seed.sql and migration 20261128000001 (datos).
+OPENING_REASON = "adjustment"
+OPENING_NOTE = "saldo inicial: stock que existía antes del libro"
+OPENING_STAFF = "seed"
+
+
+def seed_ledger():
+    """One opening-balance row per product whose ledger does not add up to its stock (rule 4:
+    products.stock = sum(stock_movements)). A second run finds it adding up and writes nothing."""
+    from django.db.models import Sum
+
+    from ventas.models import StockMovement
+
+    sums = dict(
+        StockMovement.objects.values("product_id")
+        .annotate(total=Sum("delta"))
+        .values_list("product_id", "total")
+    )
+    StockMovement.objects.bulk_create(
+        StockMovement(
+            product_id=product.pk,
+            delta=product.stock - sums.get(product.pk, 0),
+            reason=OPENING_REASON,
+            note=OPENING_NOTE,
+            staff_ref=OPENING_STAFF,
+        )
+        for product in Product.objects.order_by("pk")
+        if product.stock != sums.get(product.pk, 0)
+    )
+
+
 class Command(BaseCommand):
     help = "Create the preview tables and fill them with the real catalogue (preview only)."
 
@@ -216,6 +247,7 @@ class Command(BaseCommand):
             products = seed_catalog(catalog)
             seed_zones()
             seed_orders(products, now)
+            seed_ledger()
             seed_admin()
         if options["verbosity"]:
             self.stdout.write(

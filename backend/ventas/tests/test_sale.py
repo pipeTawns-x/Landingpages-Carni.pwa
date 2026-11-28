@@ -8,6 +8,7 @@ from the quote of the store, which these tests get from the double of the Postgr
 import re
 import uuid
 from decimal import Decimal
+from unittest import mock
 
 from django.urls import reverse
 
@@ -216,11 +217,16 @@ class AddToCartTests(SaleTestCase):
         self.assertContains(page, "90.72")
 
     def test_the_store_is_asked_whether_the_line_can_be_sold_before_it_is_kept(self):
-        self.add("bistec")
+        from ventas import checkout_total
 
-        lines, currency = self.gateway.quotes[0]
-        self.assertEqual(currency, "MXN")
-        self.assertEqual([line["product_id"] for line in lines], [self.store["bistec"].pk])
+        with mock.patch.object(
+            checkout_total, "quote_order", wraps=checkout_total.quote_order
+        ) as one_quote:
+            self.add("bistec")
+
+        first = one_quote.call_args_list[0]
+        self.assertEqual(first.kwargs["currency"], "MXN")
+        self.assertEqual([line["product_id"] for line in first.args[0]], [self.store["bistec"].pk])
 
     def test_a_way_of_selling_the_store_refuses_is_not_kept_and_the_staff_is_told_why(self):
         response = self.add("camiseta", mode="weight", unit="kg")
@@ -319,9 +325,8 @@ class AddToCartTests(SaleTestCase):
         self.assertIn("error", self.levels(response))
 
     def test_when_the_database_is_down_nothing_is_kept_and_the_staff_is_told(self):
-        self.gateway.errors["quote_cart"] = GatewayUnavailable()
-
-        response = self.add("bistec")
+        with mock.patch("ventas.checkout_total.quote_order", side_effect=GatewayUnavailable()):
+            response = self.add("bistec")
 
         self.assertEqual(self.cart(), [])
         self.assertEqual(messages_of(response), [("error", domain.UNAVAILABLE_MESSAGE)])
@@ -338,14 +343,18 @@ class ChangeTheCartTests(SaleTestCase):
         return self.client.post(reverse("ventas:carrito_quitar", args=[self.store[key].pk]))
 
     def test_updating_changes_the_amount_of_the_line_and_asks_the_store_again(self):
-        self.add("bistec", amount="1")
-        asked_before = len(self.gateway.quotes)
+        from ventas import checkout_total
 
-        response = self.update("bistec", amount="2")
+        self.add("bistec", amount="1")
+
+        with mock.patch.object(
+            checkout_total, "quote_order", wraps=checkout_total.quote_order
+        ) as one_quote:
+            response = self.update("bistec", amount="2")
 
         self.assertRedirects(response, reverse("ventas:nueva"), fetch_redirect_response=False)
         self.assertEqual([line["amount"] for line in self.cart()], ["2"])
-        self.assertGreater(len(self.gateway.quotes), asked_before)
+        self.assertTrue(one_quote.called)
         self.assertEqual(self.levels(response), ["success"])
 
     def test_an_update_the_store_refuses_keeps_the_line_as_it_was(self):
@@ -393,13 +402,24 @@ class QuoteOnThePageTests(SaleTestCase):
         for number in ("90.72", "50.00", "140.72", "0.454", "0.357"):
             with self.subTest(number=number):
                 self.assertContains(response, number)
-        lines, currency = self.gateway.quotes[-1]
-        self.assertEqual((len(lines), currency), (2, "MXN"))
+        quote = response.context["quote"]
+        self.assertEqual((len(quote.lines), quote.currency), (2, "MXN"))
 
     def test_a_discount_and_a_warning_of_the_store_are_shown_on_the_line(self):
-        self.gateway.promos[self.store["bistec"].pk] = {"kind": "percent", "value": "10"}
-        self.gateway.warnings = ["low_stock"]
+        from django.utils import timezone
+
+        from inventory.models import Promotion
+
+        now = timezone.now()
+        Promotion.objects.create(
+            product=self.store["bistec"],
+            kind="percent",
+            value=Decimal("10"),
+            starts_at=now - timezone.timedelta(days=1),
+            ends_at=now + timezone.timedelta(days=1),
+        )
         self.add("bistec", amount="1", unit="kg")
+        Product.objects.filter(pk=self.store["bistec"].pk).update(stock=Decimal("0.500"))
 
         response = self.client.get(self.url)
 
@@ -459,7 +479,7 @@ class QuoteOnThePageTests(SaleTestCase):
 
         response = self.client.get(self.url, {"currency": "USD"})
 
-        self.assertEqual(self.gateway.quotes[-1][1], "USD")
+        self.assertEqual(response.context["quote"].currency, "USD")
         self.assertContains(response, "10.00")
         self.assertContains(response, 'name="currency" value="USD"')
 
@@ -469,22 +489,22 @@ class QuoteOnThePageTests(SaleTestCase):
 
         response = self.client.get(self.url, {"currency": "USD"})
 
-        self.assertEqual(self.gateway.quotes[-1][1], "MXN")
+        self.assertEqual(response.context["quote"].currency, "MXN")
         self.assertContains(response, 'name="currency" value="MXN"')
         self.assertIn(("warning", domain.ERROR_MESSAGES["fx_unavailable"]), messages_of(response))
 
     def test_a_currency_that_does_not_exist_is_pesos(self):
         self.add("bistec")
 
-        self.client.get(self.url, {"currency": "EUR"})
+        response = self.client.get(self.url, {"currency": "EUR"})
 
-        self.assertEqual(self.gateway.quotes[-1][1], "MXN")
+        self.assertEqual(response.context["quote"].currency, "MXN")
 
     def test_a_cart_the_database_cannot_quote_still_shows_the_page(self):
         self.add("bistec")
-        self.gateway.errors["quote_cart"] = GatewayUnavailable()
 
-        response = self.client.get(self.url)
+        with mock.patch("ventas.checkout_total.quote_order", side_effect=GatewayUnavailable()):
+            response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(("error", domain.UNAVAILABLE_MESSAGE), messages_of(response))
@@ -739,3 +759,22 @@ class OrderDetailTests(SaleTestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
         self.assertNotIn("<script>alert(1)", html)
         self.assertNotIn("<b>fuerte</b>", html)
+
+
+class CounterJoinsTheOneQuoteTests(SaleTestCase):
+    """Decision 2026-11-28: the counter page and the stored staff order agree to the cent."""
+
+    def test_the_counter_page_quotes_one_pound_like_the_order_the_store_files(self):
+        from ventas import checkout_total
+
+        with mock.patch.object(
+            checkout_total, "quote_order", wraps=checkout_total.quote_order
+        ) as one_quote:
+            response = self.client.post(
+                add_url(self.store["bistec"]),
+                {"mode": "weight", "amount": "1", "unit": "lb"},
+                follow=True,
+            )
+
+        self.assertTrue(one_quote.called, "the counter page goes through the one quote")
+        self.assertEqual(response.context["quote"].total_mxn, Decimal("90.72"))

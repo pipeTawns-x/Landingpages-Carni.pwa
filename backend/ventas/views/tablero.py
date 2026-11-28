@@ -23,11 +23,19 @@ from django.views.decorators.http import require_POST, require_safe
 from panel import metrics as panel_metrics
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import domain, services
-from ventas.models import PanelOrder
+from ventas.models import CheckoutMismatch, PanelOrder
 from ventas.views.comun import with_labels
 
 WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 RECENT_ORDERS = 6
+# Rule 1: the panel only ever sees paid orders. "confirmed" is the status the webhook gives them.
+BOARD_STATUSES = ("confirmed", "preparing", "ready", "delivered")
+BOARD_LABELS = {
+    "confirmed": "Pagado",
+    "preparing": "En preparación",
+    "ready": "Listo",
+    "delivered": "Entregado",
+}
 CLOSED_ON_BOARD = 20
 
 # Geometry of the weekly chart, in SVG units of its viewBox.
@@ -54,14 +62,16 @@ def _home_metrics(kpis):
                 "label": WEEKDAYS[datetime.date.fromisoformat(day["dia"]).weekday()],
                 "dia": day["dia"],
                 "total": day["total"],
-                "bar_class": f"v-bar--{_scale(total, best_day)}",
+                # The step (0-10) the panel's `_step_h.html` partial draws; never a `v-` class.
+                "bar_step": _scale(total, best_day),
             }
             for day, total in days
         ],
         "top5": [
-            {**row, "width_class": f"v-w-{_scale(Decimal(row['ingreso']), best_product)}"}
-            for row in top
+            {**row, "width_step": _scale(Decimal(row["ingreso"]), best_product)} for row in top
         ],
+        # The least sold products, same shape as top5; empty until `panel_kpis` gives them.
+        "bottom5": kpis.get("bottom5") or [],
     }
 
 
@@ -114,33 +124,48 @@ def home(request):
     except (services.GatewayError, services.GatewayUnavailable, KeyError, ValueError):
         metrics = None
     try:
-        recent = [with_labels(order) for order in PanelOrder.objects.all()[:RECENT_ORDERS]]
+        paid = PanelOrder.objects.filter(status__in=BOARD_STATUSES)
+        recent = [with_labels(order) for order in paid[:RECENT_ORDERS]]
     except DatabaseError:
         recent = None
     try:
         trends = _trends(timezone.localdate())
     except DatabaseError:
         trends = None
-    context = {"metrics": metrics, "recent": recent, "inicio": trends, "chart": CHART}
+    try:
+        # F1: a customer charged without an order; the panel shows it until it is refunded.
+        payment_alerts = list(CheckoutMismatch.objects.filter(resolved_at__isnull=True))
+    except DatabaseError:
+        payment_alerts = []
+    context = {
+        "metrics": metrics,
+        "recent": recent,
+        "inicio": trends,
+        "chart": CHART,
+        "payment_alerts": payment_alerts,
+    }
     return render(request, "ventas/inicio.html", context)
 
 
 @panel_admin_required
 @require_safe
 def tablero(request):
-    """The orders board: one column per status, the open ones complete, the closed ones recent."""
+    """The orders board, "Hoy en la tienda": Pagado -> En preparación -> Listo -> Entregado.
+
+    Rule 1: an order is born paid, so a pending row never shows. No card offers to cancel: a paid
+    order is refunded through Stripe from its modal (rule 3). Delivered orders are the recent ones.
+    """
     columns = []
-    for status in domain.STATUSES:
+    for status in BOARD_STATUSES:
         orders = PanelOrder.objects.filter(status=status)
         if not domain.TRANSITIONS[status]:
             orders = orders[:CLOSED_ON_BOARD]
-        columns.append(
-            {
-                "status": status,
-                "label": domain.STATUS_LABELS[status],
-                "orders": [with_labels(order) for order in orders],
-            }
-        )
+        cards = []
+        for order in orders:
+            order = with_labels(order)
+            order.moves = [(to, label) for to, label in order.moves if to != "cancelled"]
+            cards.append(order)
+        columns.append({"status": status, "label": BOARD_LABELS[status], "orders": cards})
     return render(request, "ventas/tablero.html", {"columns": columns})
 
 

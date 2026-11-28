@@ -126,6 +126,47 @@ class PreviewSeedDataTests(TestCase):
 
         self.assertEqual(seeded_counts(), first)
 
+    def test_the_ledger_adds_up_for_every_product(self):
+        # Rule 4: products.stock = sum(stock_movements); the preview opens each product with one
+        # opening-balance movement, so the Inventario page shows 0 mismatches.
+        from django.db.models import Sum
+
+        from ventas.models import StockMovement
+
+        sums = dict(
+            StockMovement.objects.values("product_id")
+            .annotate(total=Sum("delta"))
+            .values_list("product_id", "total")
+        )
+        for product in Product.objects.all():
+            with self.subTest(product=product.name):
+                self.assertEqual(sums.get(product.pk, 0), product.stock)
+
+    def test_the_opening_balance_is_written_like_seed_sql(self):
+        # datos, 2026-11-28: the same row seed.sql and the migration write.
+        from ventas.models import StockMovement
+
+        rows = StockMovement.objects.all()
+        self.assertTrue(rows.exists())
+        for row in rows:
+            with self.subTest(product=row.product_id):
+                self.assertEqual(row.reason, "adjustment")
+                self.assertEqual(row.note, "saldo inicial: stock que existía antes del libro")
+                self.assertEqual(row.staff_ref, "seed")
+                self.assertIsNone(row.order_id)
+                self.assertIsNone(row.lot_id)
+                self.assertIsNone(row.via_product_id)
+                self.assertNotEqual(row.delta, 0)
+
+    def test_a_second_run_writes_no_second_opening_balance(self):
+        from ventas.models import StockMovement
+
+        before = StockMovement.objects.count()
+
+        call_command("preview_seed", verbosity=0)
+
+        self.assertEqual(StockMovement.objects.count(), before)
+
     def test_products_are_sold_by_kilo_by_piece_and_by_package_as_seed_sql_says(self):
         units = set(Product.objects.values_list("price_unit", flat=True))
 

@@ -167,7 +167,6 @@ class QuoteTests(ProductTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(data["total"], "100.00")
         self.assertEqual(data["kg"], "0.500")
-        self.assertEqual(len(self.gateway.quotes), 1)
 
     def test_pieces_with_a_thickness_return_the_weight_the_store_estimates(self):
         data = json.loads(self.quote(mode="pieces", amount="4", thickness_in="1").content)
@@ -208,23 +207,22 @@ class QuoteTests(ProductTestCase):
         self.assertEqual(len(self.gateway.quotes), asked)
 
     def test_a_line_the_store_refuses_is_a_400_with_its_reason(self):
-        from ventas import domain, services
+        from ventas import domain
 
-        self.gateway.quote_cart = mock.Mock(side_effect=services.GatewayError("product_inactive"))
-
-        response = self.quote(mode="weight", amount="1", unit="kg")
+        # A shirt is sold by the piece only: the one quote refuses it by weight.
+        response = self.quote(key="camiseta", mode="weight", amount="1", unit="kg")
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
-            json.loads(response.content)["error"], domain.message_for("product_inactive")
+            json.loads(response.content)["error"], domain.message_for("sale_mode_not_allowed")
         )
 
     def test_without_the_store_it_is_a_503(self):
         from ventas import domain, services
 
-        self.gateway.quote_cart = mock.Mock(side_effect=services.GatewayUnavailable())
+        self.gateway.current_fx = mock.Mock(side_effect=services.GatewayUnavailable())
 
-        response = self.quote(mode="weight", amount="1", unit="kg")
+        response = self.quote(mode="money", amount="10", currency="USD")
 
         self.assertEqual(response.status_code, 503)
         self.assertEqual(json.loads(response.content)["error"], domain.UNAVAILABLE_MESSAGE)
@@ -250,7 +248,6 @@ class QuoteCurrencyTests(ProductTestCase):
     def test_the_currency_reaches_the_store(self):
         data = self.quote(mode="money", amount="10", currency="USD")
 
-        self.assertEqual(self.gateway.quotes[-1][1], "USD")
         self.assertEqual(data["moneda"], "USD")
         self.assertEqual(data["total_usd"], "10.00")
 

@@ -13,25 +13,27 @@ from django.views.decorators.http import require_safe
 
 from inventory.models import Category, store_image_url
 from ventas import catalog
+from ventas.models import StoreSettings
 from ventas.views.comun import moved_to
 
 index_html = moved_to("ventas:landing")
 
-# What the database does not carry, per category: the icon and the line of its tile. They are the
-# texts of src/components/CategoryCard/CategoryCard.tsx, kept word for word (keyed by slug, which
-# survives a rename of the category in the panel).
+# What the database does not carry, per category: the icon and the line of its tile. The lines
+# are the texts of src/components/CategoryCard/CategoryCard.tsx, kept word for word (keyed by
+# slug, which survives a rename of the category in the panel). The icon is the name of a symbol
+# of the site's sprite (parciales/_iconos.html, drawn as `#i-<name>`): one icon library per page.
 CATEGORY_PRESENTATION = {
-    "carnes-rojas": ("bi-fire", "Selección premium para parrilla y asados"),
-    "cortes-especiales": ("bi-star-fill", "Cortes exclusivos y gourmet"),
-    "cerdo": ("bi-egg-fried", "Chuletas, costillas y carnitas"),
-    "pollo": ("bi-egg", "Fresco del día, en todas sus piezas"),
-    "embutidos": ("bi-link", "Salchichas, longaniza y tocino"),
-    "preparadas": ("bi-basket", "Chorizos y carnes ya sazonadas"),
-    "ofertas": ("bi-tag-fill", "Paquetes y precios de temporada"),
-    "merch": ("bi-bag-fill", "Gorras, cuchillos y accesorios"),
-    "otros": ("bi-box-seam", "Carbón, hielo y lo que falte para el asador"),
+    "carnes-rojas": ("flame", "Selección premium para parrilla y asados"),
+    "cortes-especiales": ("star", "Cortes exclusivos y gourmet"),
+    "cerdo": ("pig", "Chuletas, costillas y carnitas"),
+    "pollo": ("drumstick", "Fresco del día, en todas sus piezas"),
+    "embutidos": ("sausage", "Salchichas, longaniza y tocino"),
+    "preparadas": ("basket", "Chorizos y carnes ya sazonadas"),
+    "ofertas": ("tag", "Paquetes y precios de temporada"),
+    "merch": ("bag", "Gorras, cuchillos y accesorios"),
+    "otros": ("box", "Carbón, hielo y lo que falte para el asador"),
 }
-FALLBACK_PRESENTATION = ("bi-shop", "Productos de la carnicería")
+FALLBACK_PRESENTATION = ("shop", "Productos de la carnicería")
 FALLBACK_PHOTO = "/img/products/otrosproductos.webp"
 
 # The showcase of src/components/Showcase/Showcase.tsx: a carousel of six cuts and four cards under
@@ -43,13 +45,10 @@ CARD_COUNT = 4
 
 # The three questions the business can answer today. Two more of the design (weight policy and
 # payment) are not published until the butcher shop validates them: an answer it cannot keep is
-# worse than no question. The minimum of the first answer is enforced by the store's RPC
-# (`below_minimum_order` in ventas/domain.py): this text must follow it.
+# worse than no question. The answer about the minimum is written from `store_settings` (see
+# `minimum_answer`), the row every order is checked against, so the page never promises another.
+MINIMUM_QUESTION = "¿Cuál es el pedido mínimo?"
 FAQ = (
-    (
-        "¿Cuál es el pedido mínimo?",
-        "Para entrega a domicilio, $150. Si pasas a recoger a la tienda no hay mínimo.",
-    ),
     (
         "¿A qué zonas entregan?",
         "A zonas participantes de San Luis Potosí. Escríbenos o llámanos con tu colonia y te "
@@ -98,6 +97,33 @@ def _showcase():
     return candidates[:SLIDE_COUNT], candidates[SLIDE_COUNT : SLIDE_COUNT + CARD_COUNT]
 
 
+def _pesos(amount):
+    """$150 for a whole amount, $199.50 otherwise."""
+    return f"${amount:.0f}" if amount == amount.to_integral_value() else f"${amount:.2f}"
+
+
+def minimum_answer(settings=None):
+    """The FAQ answer about the minimum order, from the minimums the store enforces."""
+    settings = settings or StoreSettings.current()
+    door = settings.min_order_delivery
+    counter = settings.min_order_pickup
+    delivery = (
+        "Para entrega a domicilio no hay mínimo."
+        if door <= 0
+        else f"Para entrega a domicilio, {_pesos(door)}."
+    )
+    pickup = (
+        "Si pasas a recoger a la tienda no hay mínimo."
+        if counter <= 0
+        else f"Si pasas a recoger a la tienda, {_pesos(counter)}."
+    )
+    return f"{delivery} {pickup}"
+
+
+def faq():
+    return ((MINIMUM_QUESTION, minimum_answer()), *FAQ)
+
+
 @require_safe
 def landing(request):
     """The landing page of the store."""
@@ -106,7 +132,8 @@ def landing(request):
         "bento": _bento(Category.objects.filter(is_active=True).order_by("order", "name")),
         "diapositivas": diapositivas,
         "fichas": fichas,
-        "preguntas": FAQ,
+        "preguntas": faq(),
+        "ofertas": catalog.running_offers(),
     }
     return render(request, "ventas/index.html", context)
 

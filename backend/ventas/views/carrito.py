@@ -11,30 +11,27 @@ page. A script that sends `Accept: application/json` gets the same writes as JSO
 redirect (docs/datos/contrato-productos.md, section 5), under the same CSRF rule and the same
 limit of writes per client. The catalogue that feeds it is `ventas.views.productos`.
 
-The order is placed with `create_order_web` (channel `web`, no user, the rule of three pending
-orders per phone and the seven digits of the phone), the one function of the store for a
-customer without a session. Until the migration that creates it is applied the store refuses the
-order and logs an error that names the migration: `create_order_staff` has none of those checks
-and would file the guest order as one of the staff, so it never takes its place. Anonymous
-checkout is throttled per client IP and per session (`CHECKOUT_THROTTLE_*` in settings).
+The order form opens the card payment (rule 1: "no se levanta ningún pedido ... si no se paga"):
+it stores only a checkout attempt through `ventas.payments.checkout.start_checkout` and sends the
+customer to Stripe with a 303; the signed webhook gives birth to the paid order. No unpaid order
+exists anywhere in Python (rule 1). Anonymous checkout is throttled per client IP and per session
+(`CHECKOUT_THROTTLE_*` in settings).
 """
 
 import logging
-from dataclasses import replace
-from decimal import Decimal
 
 from django import forms
 from django.conf import settings
 from django.contrib import messages
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
-from ventas import cart, catalog, checkout_total, domain, services, throttle
+from ventas import cart, catalog, checkout_total, domain, services, shipping, throttle
 from ventas.context_processors import bag_payload
 from ventas.forms import CartLineForm, store_phone_validator
-from ventas.models import PanelOrder
+from ventas.models import DeliveryZone, PanelOrder
 from ventas.throttle import client_ip
 from ventas.views.comun import (
     BodyRefused,
@@ -42,7 +39,7 @@ from ventas.views.comun import (
     currency_of,
     json_body,
     modes_of,
-    quote_rows,
+    store_quote_rows,
     wants_json,
 )
 
@@ -50,14 +47,18 @@ logger = logging.getLogger("ventas.checkout")
 
 PUBLIC_CART_KEY = cart.PUBLIC_SESSION_KEY
 LAST_ORDER_KEY = "tienda_ultimo_pedido"
+# The card checkout this session started; its order exists only once the webhook confirmed it.
+LAST_ATTEMPT_KEY = "tienda_ultimo_intento"
 STORE_CHANNEL = "web"
 # What a customer reads where `domain.ERROR_MESSAGES` is worded for the staff.
 STORE_MESSAGES = {
     "too_many_pending": (
-        "Este teléfono ya tiene 3 pedidos pendientes. Espera a que la carnicería los "
-        "atienda o escríbenos por WhatsApp."
+        "Este teléfono ya tiene 3 pagos abiertos sin terminar. Termina uno de ellos o "
+        "escríbenos por WhatsApp."
     ),
 }
+CARD_UNAVAILABLE = "El pago con tarjeta no está disponible por ahora. Inténtalo más tarde."
+CARD_FAILED = "No pudimos abrir el pago con tarjeta. No se te cobró nada; intenta de nuevo."
 THROTTLED_MESSAGE = (
     "Hiciste demasiados intentos de pedido en poco tiempo. "
     "Espera un rato e inténtalo de nuevo, o escríbenos por WhatsApp."
@@ -102,7 +103,9 @@ class StoreOrderForm(forms.Form):
             "invalid_choice": "Elige si recoges o quieres envío.",
         },
     )
-    delivery_address = forms.CharField(max_length=1000, required=False)
+    delivery_address = forms.CharField(max_length=300, required=False)
+    # The delivery zone of `delivery_zones`; the one quote refuses a delivery without it.
+    zone_id = forms.IntegerField(required=False, min_value=1)
     payment_method = forms.ChoiceField(
         choices=list(domain.PAYMENT_LABELS.items()),
         required=False,
@@ -120,20 +123,6 @@ class StoreOrderForm(forms.Form):
         if data.get("delivery_type") == "delivery" and not data.get("delivery_address"):
             self.add_error("delivery_address", "Un envío necesita la dirección de entrega.")
         return data
-
-    def order_values(self):
-        data = self.cleaned_data
-        delivery = data["delivery_type"] == "delivery"
-        notes = f"{STORE_NOTE} {data['notes']}".strip()
-        return {
-            "customer_name": data["customer_name"],
-            "customer_phone": data["customer_phone"],
-            "delivery_type": data["delivery_type"],
-            "delivery_address": {"address": data["delivery_address"]} if delivery else {},
-            "notes": notes,
-            "currency": data["currency"],
-            "payment_method": data["payment_method"] or None,
-        }
 
 
 def line_data(post):
@@ -167,11 +156,17 @@ def _safe_next(request, default):
 
 
 def _refusal(line):
-    """Ask the store whether the line can be sold: (status, sentence) if not, else None."""
+    """Ask the one quote of the server whether the line can be sold: (status, sentence) if not.
+
+    The same `checkout_total.quote_order` that draws the cart and totals the charge, with the
+    line in the currency it was typed in (rule 6).
+    """
     try:
-        services.get_gateway().quote_cart([line], domain.DEFAULT_CURRENCY)
-    except services.GatewayError as error:
-        return 400, domain.message_for(error.code)
+        checkout_total.quote_order(
+            [checkout_total.from_session_line(line)], currency=domain.DEFAULT_CURRENCY
+        )
+    except checkout_total.QuoteRefused as refusal:
+        return 400, refusal.message
     except services.GatewayUnavailable:
         return 503, domain.UNAVAILABLE_MESSAGE
     return None
@@ -182,7 +177,8 @@ def _save_line(request, product, success_text):
     form = CartLineForm(line_data(request.POST))
     if not form.is_valid():
         return 400, form.first_error()
-    line = form.line_for(product.pk)
+    # The sheet sends the currency it shows; a money amount is kept in it (rule 6).
+    line = form.line_for(product.pk, amount_currency=request.POST.get("currency"))
     slot = _slot(request)
     if cart.get(slot, product.pk) is None and len(cart.lines(slot)) >= cart.MAX_LINES:
         return 409, domain.ERROR_MESSAGES["too_many_lines"]
@@ -269,29 +265,6 @@ def quitar(request, pk):
     return _answer(request, 200, "Se quitó el producto de tu carrito.", target)
 
 
-def _dollars_of_the_charge(quote, rows):
-    """Show the dollars the card payment charges: total_mxn / house_rate, half up.
-
-    `quote_cart` rounds the dollars up; the card payment (`create_order_checkout`) and
-    `checkout_total.usd_total` round half up (contract §2.2). The page uses the rule of the
-    charge, so the cart and the payment never differ by a cent. Lines follow the same rule.
-    """
-    if quote is None or quote.total_usd is None or not quote.fx:
-        return quote
-    rate = Decimal(str(quote.fx["house_rate"]))
-    for row in rows:
-        quoted = row.get("quote")
-        if quoted is not None and quoted.line_total_usd is not None:
-            row["quote"] = replace(
-                quoted, line_total_usd=checkout_total.usd_total(quoted.line_total_mxn, rate)
-            )
-    return replace(
-        quote,
-        lines=[row["quote"] for row in rows],
-        total_usd=checkout_total.usd_total(quote.total_mxn, rate),
-    )
-
-
 def _cart_context(request, currency, order_form=None, ask_store=True):
     """What the cart page shows. Its quote is the one call to the database of the page, so it
     spends the budget of the client like a write does (`CART_WRITES_PER_MINUTE`).
@@ -305,8 +278,7 @@ def _cart_context(request, currency, order_form=None, ask_store=True):
     if over_the_limit:
         messages.error(request, domain.TOO_MANY_REQUESTS_MESSAGE)
     if lines and ask_store and not over_the_limit:
-        rows, quote, currency, blocked = quote_rows(request, lines, currency)
-        quote = _dollars_of_the_charge(quote, rows)
+        rows, quote, currency, blocked = store_quote_rows(request, lines, currency)
     else:
         rows, quote, blocked = [{"line": line} for line in lines], None, True
     products = {
@@ -336,16 +308,34 @@ def _cart_context(request, currency, order_form=None, ask_store=True):
         "order_form": order_form or StoreOrderForm(initial={"currency": currency}),
         "units": domain.UNITS,
         "delivery_labels": domain.DELIVERY_LABELS,
-        "payment_labels": domain.PAYMENT_LABELS,
+        # The delivery zones offered, nearest first: the card flow asks a delivery for one.
+        "zones": [
+            zone
+            for zone in DeliveryZone.objects.filter(is_active=True).order_by("from_km", "id")
+            if shipping.is_usable(zone)
+        ],
         "over_the_limit": over_the_limit,
     }
 
 
-def _cart_page(request, context, status=None):
+def _cart_page(request, context, status=None, template="ventas/tienda/carrito.html"):
     """Draw the cart page: a 429 when the client is over its budget, `status` if given."""
     if status is None:
         status = 429 if context["over_the_limit"] else 200
-    return render(request, "ventas/tienda/carrito.html", context, status=status)
+    return render(request, template, context, status=status)
+
+
+SUMMARY_TEMPLATE = "ventas/tienda/resumen.html"
+
+
+@require_safe
+def resumen(request):
+    """Step 2 of 2: the lines read-only with the server's quote, the customer's data and the one
+    pay button. It files nothing (rule 1); an empty cart goes back to the cart."""
+    if not public_lines(request):
+        return redirect("ventas:carrito")
+    currency = chosen_currency(request, request.GET.get("currency"))
+    return _cart_page(request, _cart_context(request, currency), template=SUMMARY_TEMPLATE)
 
 
 @require_safe
@@ -368,29 +358,53 @@ def _throttled(request):
     return any(n > settings.CHECKOUT_THROTTLE_LIMIT for n in counts)
 
 
-def _place_order(request, lines, form):
-    """Create the order in the database. Return its id, or None after queuing the reason."""
-    gateway = services.get_gateway()
-    values = form.order_values()
+def _open_payment(request, lines, form):
+    """Open the card payment of the cart: only a checkout attempt is stored (rule 1).
+
+    Returns the URL of the Stripe session, or None after queuing the reason. No order exists, no
+    stock is touched: the signed webhook gives birth to the paid order.
+    """
+    from ventas.payments import checkout as payments
+    from ventas.payments import config
+
+    data = form.cleaned_data
+    delivery = data["delivery_type"] == "delivery"
     try:
-        return gateway.create_order_web(items=lines, **values)
-    except services.GatewayError as error:
-        messages.error(request, STORE_MESSAGES.get(error.code) or domain.message_for(error.code))
-    except services.GatewayFunctionMissing as missing:
-        # Fail closed: no other function may take its place (see the module docstring).
-        logger.error(
-            "The database lacks %s, so the order is refused (create_order_web comes from the "
-            "migration 20261117000002_create_order_web.sql)",
-            missing.function,
+        config.secret("STRIPE_SECRET_KEY")
+        quote = checkout_total.quote_order(
+            [checkout_total.from_session_line(line) for line in lines],
+            currency=data["currency"],
+            delivery_type=data["delivery_type"],
+            zone_id=data.get("zone_id"),
         )
-        messages.error(request, domain.UNAVAILABLE_MESSAGE)
+        customer = payments.Customer(
+            name=data["customer_name"],
+            phone=data["customer_phone"],
+            address=data["delivery_address"] if delivery else "",
+            notes=f"{STORE_NOTE} {data['notes']}".strip(),
+        )
+        started = payments.start_checkout(quote, customer, channel=STORE_CHANNEL)
+    except checkout_total.QuoteRefused as refusal:
+        messages.error(request, STORE_MESSAGES.get(refusal.code) or refusal.message)
+    except config.PaymentsNotConfigured:
+        messages.error(request, CARD_UNAVAILABLE)
+    except payments.CheckoutFailed:
+        messages.error(request, CARD_FAILED)
     except services.GatewayUnavailable:
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
+    else:
+        request.session[LAST_ATTEMPT_KEY] = str(started.attempt_id)
+        return started.url
     return None
 
 
 @require_POST
 def pedido(request):
+    """The order form of the cart opens the card payment and sends the customer to Stripe.
+
+    Rule 1: no order is filed here; only the paid webhook gives birth to one. The cart
+    stays until the payment is made; the thank-you page clears it once the order exists.
+    """
     lines = public_lines(request)
     if not lines:
         messages.error(request, "Tu carrito está vacío: agrega productos antes de pedir.")
@@ -402,15 +416,26 @@ def pedido(request):
             messages.error(request, THROTTLED_MESSAGE)
             currency = currency_of(form.cleaned_data["currency"])
             context = _cart_context(request, currency, form, ask_store=False)
-            return _cart_page(request, context, status=429)
-        order_id = _place_order(request, lines, form)
-        if order_id is not None:
-            cart.clear(_slot(request))
-            request.session[LAST_ORDER_KEY] = str(order_id)
-            return redirect("ventas:pedido_confirmado")
+            return _cart_page(request, context, status=429, template=SUMMARY_TEMPLATE)
+        url = _open_payment(request, lines, form)
+        if url is not None:
+            return HttpResponseRedirect(url, status=303)
 
     currency = currency_of(form.data.get("currency"))
-    return _cart_page(request, _cart_context(request, currency, form))
+    context = _cart_context(request, currency, form)
+    return _cart_page(request, context, template=SUMMARY_TEMPLATE)
+
+
+def _attempt_result(attempt_id):
+    """How a card attempt ended, read through `checkout_attempt_result` (the django role cannot
+    read `checkout_attempts`): (status, order_id or None)."""
+    try:
+        result = services.get_gateway().checkout_attempt_result(attempt_id)
+    except (services.GatewayError, services.GatewayUnavailable):
+        return "unavailable", None
+    if not isinstance(result, dict):
+        return "unavailable", None
+    return result.get("status"), result.get("order_id")
 
 
 @require_safe
@@ -418,17 +443,34 @@ def confirmado(request):
     """The thank-you page: the short id and the total the database stored for the last order.
 
     It reads only the order this session just placed, never one named in the address, so nobody
-    can read another customer's order by guessing it.
+    can read another customer's order by guessing it. A card payment names its checkout attempt:
+    the order is read through it once the webhook gave birth to it (rule 1). While the payment is
+    still open the page says it is being processed (`processing`, no order yet).
     """
-    order = None
+    order, status, attempt_id = None, None, None
     try:
-        order = PanelOrder.objects.filter(pk=request.session.get(LAST_ORDER_KEY)).first()
+        order_id = request.session.get(LAST_ORDER_KEY)
+        attempt_id = request.session.get(LAST_ATTEMPT_KEY)
+        if attempt_id:
+            status, order_id = _attempt_result(attempt_id)
+        order = PanelOrder.objects.filter(pk=order_id).first() if order_id else None
     except (ValueError, TypeError, forms.ValidationError):
+        # A tampered session id: a UUIDField lookup raises ValidationError for text that is not
+        # a UUID, so this branch is reachable.
         order = None
+    if order is None and status == "open":
+        context = {"order": None, "processing": True}
+        return render(request, "ventas/tienda/pedido_confirmado.html", context)
     if order is None:
         return redirect("ventas:catalogo")
+    if attempt_id:
+        # A GET with an effect, on purpose and idempotent: the order this session paid for now
+        # exists, so its cart is spent. Clearing an empty cart again changes nothing; nothing is
+        # charged or filed here.
+        cart.clear(_slot(request))
     context = {
         "order": order,
+        "processing": False,
         "short_id": str(order.pk)[:8],
         "delivery_label": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),
     }

@@ -5,6 +5,7 @@ inputs of the catalogue, and the JSON of the live quote. Every number comes from
 store (`FakeGateway`, the cases file the SQL tests read); the browser never names a price.
 """
 
+from decimal import Decimal
 from unittest import mock
 
 from django.core.cache import cache
@@ -85,15 +86,14 @@ class QuoteContractTests(ContractCase):
     def test_a_quote_in_dollars_reads_a_money_amount_as_dollars(self):
         data = self.quote(mode="money", amount="10", currency="USD").json()
 
-        self.assertEqual(self.gateway.quotes[-1][1], "USD")
         self.assertEqual(data["moneda"], "USD")
         self.assertEqual(data["total_usd"], "10.00")
 
     def test_another_currency_is_asked_in_pesos(self):
         data = self.quote(mode="weight", amount="1", unit="kg", currency="EUR").json()
 
-        self.assertEqual(self.gateway.quotes[-1][1], "MXN")
         self.assertEqual(data["moneda"], "MXN")
+        self.assertEqual(data["total"], "200.00")
 
     def test_without_a_valid_rate_the_dollars_are_null_and_a_dollar_quote_is_refused(self):
         self.use(FakeGateway.from_cases(self.ids, fx_age_days=10))
@@ -107,15 +107,14 @@ class QuoteContractTests(ContractCase):
         self.assertEqual(dollars.json()["error"], domain.ERROR_MESSAGES["fx_unavailable"])
 
     def test_the_warnings_of_the_store_come_as_spanish_sentences(self):
+        bistec = Product.objects.filter(pk=self.store["bistec"].pk)
+        bistec.update(stock=Decimal("100.000"))
         self.assertEqual(self.quote(mode="weight", amount="1", unit="kg").json()["avisos"], [])
-        self.gateway.warnings = ["low_stock", "mixed_lots"]
+        Product.objects.filter(pk=self.store["bistec"].pk).update(stock=Decimal("0.200"))
 
         data = self.quote(mode="weight", amount="1", unit="kg").json()
 
-        self.assertEqual(
-            data["avisos"],
-            [domain.WARNING_MESSAGES["low_stock"], domain.WARNING_MESSAGES["mixed_lots"]],
-        )
+        self.assertEqual(data["avisos"], [domain.WARNING_MESSAGES["low_stock"]])
 
     def test_an_unknown_product_is_a_json_404(self):
         response = self.client.get(

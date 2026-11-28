@@ -115,7 +115,13 @@ class PageShellTests(ProductsPageCase):
         self.assertTrue(scripts)
         for tag in scripts:
             self.assertRegex(tag, r'type="module" src="/static/vite/', tag)
-        self.assertNotRegex(html, r'(?:src|href)="https?://(?!wa\.me|www\.(?:facebook|instagram))')
+        # Outbound links only: WhatsApp, the social profiles and the address on Maps (the contact
+        # panel of the header, S19.4). Nothing is loaded from another origin.
+        self.assertNotRegex(
+            html,
+            r'(?:src|href)="https?://(?!wa\.me|www\.(?:facebook|instagram|google\.com/maps/))',
+        )
+        self.assertNotRegex(html, r'src="https?://')
         self.assertNotRegex(html, r"\son[a-z]+=", "no inline event handlers either")
 
     def test_bootstrap_lands_before_the_site_css_in_the_stylesheet_of_the_entry(self):
@@ -169,13 +175,18 @@ class CatalogueTests(ProductsPageCase):
         for secret in ("Descontinuado", HIDDEN_NAME, COST, "cost_per_kg"):
             self.assertNotIn(secret, html)
 
-    def test_the_card_says_if_there_is_stock_without_printing_the_amount(self):
+    def test_the_card_shows_the_live_stock_and_never_closes_the_sale(self):
+        # Round 2: "Cada tarjeta muestra el stock en vivo"; rule 2: at 0 it sells as second batch.
         Product.objects.filter(pk=self.molida.pk).update(stock=Decimal("12.500"))
+        Product.objects.filter(pk=self.bistec.pk).update(stock=Decimal("0"))
+        Product.objects.filter(pk=self.camiseta.pk).update(stock=Decimal("3.000"))
         html = self.catalogue_page()
 
-        self.assertIn("Disponible", html)
-        self.assertIn("Sin existencias", html)
-        self.assertNotIn("12.500", html)
+        self.assertIn("Quedan 12.5 kg", html)
+        self.assertIn("Quedan 3 pieza", html)
+        self.assertIn("Sin stock: sale en segundo lote", html)
+        self.assertNotIn("Sin existencias", html)
+        self.assertNotIn("Disponible", html)
 
     def test_pictures_declare_their_box_and_only_the_first_row_is_loaded_eagerly(self):
         html = self.catalogue_page()
@@ -261,7 +272,7 @@ class HeaderAndMenuTests(ProductsPageCase):
     def test_the_header_is_solid_on_this_page_and_links_to_the_pages_of_django(self):
         html = self.catalogue_page()
 
-        self.assertRegex(html, r'<header class="main-header" id="mainHeader">')
+        self.assertRegex(html, r'<header class="main-header site-header" id="mainHeader"')
         self.assertNotIn("main-header--over-media", html, "there is no film behind this header")
         for href in ('href="/"', 'href="/acceso/"', 'href="/carrito/"'):
             self.assertIn(href, html)
@@ -276,39 +287,31 @@ class HeaderAndMenuTests(ProductsPageCase):
     def test_an_empty_cart_has_no_badge(self):
         self.assertNotIn("main-header__cart-count", self.catalogue_page())
 
-    def test_the_menu_is_a_hidden_drawer_with_the_active_categories_and_this_page_marked(self):
+    def test_the_menu_is_a_closed_popover_with_the_active_categories_and_this_page_marked(self):
         html = self.catalogue_page()
 
-        self.assertRegex(
-            html, r'<aside class="mobile-drawer" id="mobileDrawer" aria-hidden="true" inert>'
-        )
-        self.assertIn(
-            'class="mobile-drawer__link mobile-drawer__link--active" aria-current="page">Productos',
-            html,
-        )
-        chips = html.split('class="mobile-drawer__chips"')[1].split("</div>")[0]
+        self.assertRegex(html, r'<div class="site-menu" id="site-menu" popover aria-label="Menú">')
+        self.assertIn('class="site-menu__link" aria-current="page">Productos', html)
+        chips = html.split('class="site-menu__chips"')[1].split("</ul>")[0]
         self.assertIn(">Pollo</a>", chips)
         self.assertNotIn(">Oculta</a>", chips)
 
     def test_the_menu_button_names_what_it_opens(self):
         html = self.catalogue_page()
 
-        self.assertRegex(
-            html,
-            r'id="menuToggle" aria-expanded="false" aria-controls="mobileDrawer" '
-            r'aria-label="Abrir menú de navegación"',
-        )
+        # A popovertarget invoker exposes its expanded state natively: no aria-expanded to keep.
+        self.assertRegex(html, r'id="menuToggle" popovertarget="site-menu" aria-label="Menú"')
 
-    def test_the_magnifier_opens_a_search_dialog_that_sends_the_visitor_to_the_catalogue(self):
+    def test_the_magnifier_opens_a_search_panel_that_sends_the_visitor_to_the_catalogue(self):
         html = self.catalogue_page()
 
         self.assertRegex(
             html,
-            r'<dialog class="landing-search" data-store-search '
-            r'aria-labelledby="store-search-title">',
+            r'<div class="site-search" id="site-search" popover '
+            r'aria-labelledby="store-search-title" data-store-search',
         )
-        self.assertIn('<form action="/productos/" method="get" role="search">', html)
-        self.assertIn('id="searchBtn"', html)
+        self.assertRegex(html, r'<form [^>]*action="/productos/" method="get" role="search">')
+        self.assertIn('id="searchBtn" popovertarget="site-search"', html)
 
     def test_it_skips_to_the_content_and_has_one_main_landmark(self):
         html = self.catalogue_page()
@@ -331,7 +334,7 @@ class CartDrawerTests(ProductsPageCase):
 
         self.assertRegex(
             html,
-            r'<a class="header-icon-btn header-icon-btn--round position-relative" '
+            r'<a class="site-header__button site-header__cart" '
             r'href="/carrito/" id="cartBtn" aria-label="Carrito"',
         )
         self.assertIn('aria-controls="bolsa"', html)

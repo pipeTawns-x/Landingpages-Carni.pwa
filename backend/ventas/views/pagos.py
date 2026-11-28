@@ -1,22 +1,22 @@
 """The card payment of the store: start a Stripe Checkout session, and receive its webhook.
 
 `POST /pagos/checkout/` is JSON with CSRF (`X-CSRFToken`), limited per IP and session before the
-database is read, and answers `{"url"}`: the browser goes there with `window.location.assign`, so
-the CSP (`form-action 'self'`) does not change. `POST /pagos/stripe/webhook/` is the one view
+database is read, and answers `{"url"}`: the browser goes there with `window.location.assign`.
+The plain order form of the summary page (`carrito.pedido`) answers a 303 to the same session, so
+the CSP allows it: `form-action 'self' https://checkout.stripe.com` (config/middleware.py). Only a
+URL under `https://checkout.stripe.com/` is ever handed out (F3, `payments.checkout`).
+`POST /pagos/stripe/webhook/` is the one view
 without CSRF: the HMAC signature over the raw body authenticates it; it has no limit per IP
 (Stripe calls from many addresses). Contract: docs/contratos/pagos-y-entrega.md §2.
 
-Each checkout whose body and customer validate runs the bounded sweep of §2.7
-(`ventas.payments.sweep`, at most three calls to Stripe) before its own payment: expired unpaid
-orders are cancelled, lost webhooks reconciled and pending refunds retried. A failing sweep is
-logged and never blocks the payment of the person asking.
+The checkout stores only a checkout attempt (rule 1): no order exists, and nothing is set aside,
+until the signed webhook confirms the payment and gives birth to the paid order.
 """
 
 import json
 import logging
 
 from django.core.exceptions import ValidationError
-from django.db import DatabaseError
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -24,7 +24,7 @@ from django.views.decorators.http import require_POST
 from ventas import checkout_total, domain, services
 from ventas.forms import store_phone_validator
 from ventas.payments import checkout as payments
-from ventas.payments import config, signature, sweep, webhook
+from ventas.payments import config, signature, webhook
 from ventas.views import carrito
 from ventas.views.comun import BodyRefused, json_body
 
@@ -35,7 +35,7 @@ NAME_MAX = 120
 ADDRESS_MAX = 300
 NOTES_MAX = 450
 NOT_CONFIGURED = "El pago con tarjeta no está disponible por ahora. Inténtalo más tarde."
-PROVIDER_FAILED = "No pudimos abrir el pago con tarjeta. Tu pedido no se cobró; intenta de nuevo."
+PROVIDER_FAILED = "No pudimos abrir el pago con tarjeta. No se te cobró nada; intenta de nuevo."
 INVALID_CUSTOMER = "Escribe tu nombre y un teléfono de al menos 7 dígitos."
 INVALID_ADDRESS = "Escribe la dirección de entrega (máximo 300 caracteres)."
 
@@ -73,7 +73,6 @@ def checkout(request):
     customer, problem = _customer(data)
     if customer is None:
         return JsonResponse({"error": problem, "code": "invalid_customer"}, status=400)
-    _sweep()
     try:
         config.secret("STRIPE_SECRET_KEY")
         quote = carrito.quote_request(request, data)
@@ -87,21 +86,14 @@ def checkout(request):
         return JsonResponse({"error": PROVIDER_FAILED}, status=502)
     except services.GatewayUnavailable:
         return JsonResponse({"error": domain.UNAVAILABLE_MESSAGE}, status=503)
-    request.session[carrito.LAST_ORDER_KEY] = str(started.order_id)
+    request.session[carrito.LAST_ATTEMPT_KEY] = str(started.attempt_id)
     return JsonResponse({"url": started.url})
 
 
-def _sweep():
-    try:
-        sweep.sweep(limit=sweep.REQUEST_LIMIT, stripe_calls=sweep.REQUEST_STRIPE_CALLS)
-    except (services.GatewayError, services.GatewayUnavailable, DatabaseError):
-        logger.exception("The sweep of unpaid orders failed; the checkout goes on")
-
-
 # A quote that is well formed but cannot be paid now: 409, the cart can be changed and retried.
+# Stock is never one of them (rule 2: a short order is born paid and flagged second batch).
 _NOT_PAYABLE = frozenset(
     {
-        "insufficient_stock",
         "below_minimum_order",
         "above_maximum_order",
         "line_too_heavy",

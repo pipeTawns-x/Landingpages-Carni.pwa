@@ -4,7 +4,8 @@ The catalogue is the store's products.html in Django; its old address answers wi
 links, bookmarks and the service worker of the PWA land on the new page. Each card opens the page
 of its product, where the customer configures the order the way the CodePen dPGYMxJ asked for
 (Engram #541): by weight, by money or by pieces, the thickness of the cut and free notes. The
-live summary asks the store (`quote_cart`) for the number; the browser never computes a price.
+live summary asks the one quote of the server (`checkout_total.quote_order`, the same that totals
+the cart and the charge) for the number; the browser never computes a price.
 """
 
 from decimal import Decimal
@@ -15,7 +16,7 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_safe
 
-from ventas import catalog, domain, services, throttle
+from ventas import catalog, checkout_total, domain, services, throttle
 from ventas.forms import CartLineForm
 from ventas.views.carrito import line_data
 from ventas.views.comun import chosen_currency, currency_of, listing, modes_of, moved_to
@@ -97,8 +98,9 @@ def cotizar(request, pk):
     store refuses, is a 400 with the reason in words; a product that is not sold is a 404 in
     JSON too, so the script reads one shape; without the store, a 503.
 
-    `currency` (MXN, or USD to read a money amount as dollars) goes to the store as is; the answer
-    carries the dollars when the store has a valid rate, and the warnings as sentences.
+    `currency` (MXN, or USD to read a money amount as dollars) is the currency the amount was typed
+    in; dollars become pesos at the panel's house rate (rule 6). The answer carries the dollars when
+    the store has a valid rate, and the warnings as sentences.
     """
     if throttle.too_many(request, "cotizar", QUOTES_PER_MINUTE):
         return JsonResponse({"error": domain.TOO_MANY_REQUESTS_MESSAGE}, status=429)
@@ -109,12 +111,16 @@ def cotizar(request, pk):
     if not form.is_valid():
         error = next(iter(form.errors.values()))[0]
         return JsonResponse({"error": error}, status=400)
-    line = form.line_for(product.pk)
     currency = currency_of(request.GET.get("currency"))
+    line = form.line_for(product.pk, amount_currency=currency)
     try:
-        quoted = services.get_gateway().quote_cart([line], currency).lines[0]
-    except services.GatewayError as error:
-        return JsonResponse({"error": domain.message_for(error.code)}, status=400)
+        quote = checkout_total.quote_order(
+            [checkout_total.from_session_line(line)], currency=currency
+        )
+        quoted = checkout_total.as_store_quote(quote).lines[0]
+        rate = quote.house_rate or checkout_total.house_rate_or_none()
+    except checkout_total.QuoteRefused as refusal:
+        return JsonResponse({"error": refusal.message}, status=400)
     except services.GatewayUnavailable:
         return JsonResponse({"error": domain.UNAVAILABLE_MESSAGE}, status=503)
     return JsonResponse(
@@ -124,7 +130,9 @@ def cotizar(request, pk):
             "kg": f"{quoted.quantity_kg:.3f}",
             "piezas": quoted.pieces,
             "moneda": currency,
-            "total_usd": None if quoted.line_total_usd is None else f"{quoted.line_total_usd:.2f}",
+            "total_usd": None
+            if rate is None
+            else f"{checkout_total.usd_total(quoted.line_total_mxn, rate):.2f}",
             "avisos": [domain.WARNING_MESSAGES.get(code, code) for code in quoted.warnings],
         }
     )

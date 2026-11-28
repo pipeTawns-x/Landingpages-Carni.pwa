@@ -853,9 +853,7 @@ class InviteSessionLifetimeTests(TestCase):
 
         response = self.client.post(reverse("panel:salir"))
 
-        self.assertRedirects(
-            response, f"{settings.STORE_LOGIN_URL}?salir=1", fetch_redirect_response=False
-        )
+        self.assertRedirects(response, reverse("ventas:despedida"), fetch_redirect_response=False)
         self.assertFalse(has_session(self.client))
 
 

@@ -83,3 +83,16 @@ def vite_asset(entry):
         format_html('<script type="module" src="{}"></script>', _url(manifest[entry]["file"])),
     ]
     return mark_safe("".join(parts))
+
+
+@register.simple_tag
+def vite_styles(entry):
+    """Only the stylesheets of one entry: for a frame that runs no script (the panel)."""
+    manifest = _manifest()
+    if entry not in manifest:
+        raise ImproperlyConfigured(
+            f"{entry} is not an entry of the Vite manifest. Add it to build.rollupOptions.input "
+            "in vite.django.config.js and run `npm run build:django`."
+        )
+    styles, _ = _walk(manifest, entry, {entry})
+    return format_html_join("", '<link rel="stylesheet" href="{}">', ((_url(f),) for f in styles))

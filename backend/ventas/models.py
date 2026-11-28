@@ -56,6 +56,10 @@ class PanelOrder(ReadOnlyModel):
     created_at = models.DateTimeField()
     updated_at = models.DateTimeField(null=True, blank=True)
     lines = models.JSONField(default=list)
+    # Rule 2: a paid order whose stock fell short is never refused; it waits for the next batch.
+    second_batch = models.BooleanField(default=False)
+    # What the stock still owes, one row per product: [{product_id, product_name, short_qty}].
+    shortfalls = models.JSONField(default=list)
 
     class Meta:
         managed = False
@@ -238,7 +242,7 @@ class OrderPayment(ReadOnlyModel):
     It is the state of the charge, not of the order: the order keeps its own machine
     (`set_order_status`). Money in minor units (`amount_minor`, centavos or cents), never a float.
     Read-only here: the `django` role has SELECT only, and writes go through the SECURITY DEFINER
-    doors of 20261126000002 (`open_order_payment`, `confirm_order_payment`, ...).
+    doors of datos (`complete_checkout_attempt` creates it already paid, with its order).
     """
 
     class Status(models.TextChoices):
@@ -291,26 +295,46 @@ class PaymentEvent(ReadOnlyModel):
         return self.event_id
 
 
-class StockReservation(ReadOnlyModel):
-    """Stock set aside for a pending order while its payment is open (`stock_reservations`).
-
-    `reserve_order_stock` writes it and `set_order_status` consumes or releases it; Django only
-    reads it (the panel and the tests).
+class CheckoutMismatch(ReadOnlyModel):
+    """A paid Stripe session that did not match its checkout attempt (`checkout_mismatches`,
+    20261128000001): the customer was charged and no order was born. The panel lists the open ones
+    so the money is refunded by `payment_intent_id`; `resolve_checkout_mismatch` closes one. It
+    holds no customer data.
     """
 
-    order_id = models.UUIDField()
-    product_id = models.BigIntegerField()
-    qty = models.DecimalField(max_digits=10, decimal_places=3)
-    expires_at = models.DateTimeField()
-    consumed_at = models.DateTimeField(null=True, blank=True)
-    released_at = models.DateTimeField(null=True, blank=True)
+    REASONS = {
+        "attempt": "La sesión no corresponde a su intento de cobro",
+        "amount": "El monto cobrado no coincide",
+        "currency": "La moneda cobrada no coincide",
+        "product_missing": "Un producto del pedido ya no existe",
+    }
+
+    id = models.BigAutoField(primary_key=True)
+    attempt_id = models.UUIDField(unique=True)
+    session_id = models.TextField()
+    event_id = models.TextField()
+    payment_intent_id = models.TextField(null=True, blank=True)  # noqa: DJ001
+    reason = models.TextField()
+    expected_amount_minor = models.BigIntegerField()
+    paid_amount_minor = models.BigIntegerField(null=True, blank=True)
+    expected_currency = models.TextField()
+    paid_currency = models.TextField(null=True, blank=True)  # noqa: DJ001
+    created_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.TextField(null=True, blank=True)  # noqa: DJ001
+    resolution_note = models.TextField(null=True, blank=True)  # noqa: DJ001
 
     class Meta:
         managed = False
-        db_table = "stock_reservations"
+        db_table = "checkout_mismatches"
+        ordering = ["created_at"]
 
     def __str__(self) -> str:
-        return f"{self.qty} of {self.product_id} for {self.order_id}"
+        return f"mismatch {self.reason} of {self.session_id}"
+
+    @property
+    def reason_label(self) -> str:
+        return self.REASONS.get(self.reason, self.reason)
 
 
 class StockMovement(models.Model):

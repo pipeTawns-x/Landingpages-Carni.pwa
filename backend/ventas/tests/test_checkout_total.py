@@ -48,6 +48,7 @@ def make_catalogue():
         price_per_kg=Decimal("300.00"),
         sale_modes=["money", "weight", "pieces"],
         stock=Decimal("10.000"),
+        track_stock=True,
     )
     milanesa = Product.objects.create(
         category=meat,
@@ -55,6 +56,7 @@ def make_catalogue():
         price_per_kg=Decimal("20.00"),
         price_unit="piece",
         stock=Decimal("60"),
+        track_stock=True,
     )
     StoreCutSpec.objects.create(
         product=milanesa,
@@ -87,15 +89,17 @@ class TotalCase(TestCase):
 
 
 class ByWeightTests(TotalCase):
-    def test_one_pound_is_454_grams(self):
+    def test_one_pound_is_priced_like_the_store_with_the_exact_factor(self):
+        # Decision 2026-11-28: the SQL value is canonical (quote_line, 0.45359237 kg per lb, the
+        # price on the exact kilos, rounded once to the cent). 1 lb at 300/kg = 136.08, not 136.20.
         quote = self.quote(
             [{"product_id": self.pierna.pk, "mode": "weight", "weight": "1", "unit": "lb"}]
         )
 
         line = quote.lines[0]
         self.assertEqual(line.weight_kg, Decimal("0.454"))
-        self.assertEqual(line.total, Decimal("136.20"))
-        self.assertEqual(quote.total_mxn, Decimal("136.20"))
+        self.assertEqual(line.total, Decimal("136.08"))
+        self.assertEqual(quote.total_mxn, Decimal("136.08"))
 
     def test_half_a_kilo_and_grams(self):
         quote = self.quote(
@@ -309,11 +313,13 @@ class DeliveryTests(TotalCase):
 class PayableTests(TotalCase):
     """F-32: what may be quoted but not paid. The quote says why, the payment refuses it."""
 
-    def test_more_than_the_stock_blocks_the_payment(self):
+    def test_more_than_the_stock_never_blocks_the_payment(self):
+        # Eduardo's rule 2: a sale is never refused for stock; the warning stays on the line.
         quote = self.quote([{"product_id": self.pierna.pk, "mode": "weight", "grams": 10_001}])
 
-        self.assertIn("insufficient_stock", quote.blocking)
-        self.assertFalse(quote.payable)
+        self.assertNotIn("insufficient_stock", quote.blocking)
+        self.assertTrue(quote.payable)
+        self.assertIn("low_stock", quote.lines[0].warnings)
 
     def money(self, amount):
         return [{"product_id": self.pierna.pk, "mode": "money", "amount": amount}]
@@ -552,3 +558,120 @@ class SessionPieceCountTests(TotalCase):
             {"product_id": 7, "mode": "pieces", "amount": "2.5", "unit": None}
         )
         self.assertEqual(line, {"product_id": 7, "mode": "pieces", "quantity": "2.5"})
+
+
+@override_settings(ROOT_URLCONF="ventas.tests.urls_payments")
+class LineCurrencyTests(TotalCase):
+    """Rule 6: each money line keeps the currency it was typed in, converted with the panel's
+    house rate, through the one quote of the server (Engram #3462: "10 USD = 10 MXN")."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        patcher = mock.patch("ventas.services.get_gateway", return_value=self.gateway)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def total(self, currency, *items):
+        return self.client.post(
+            reverse("checkout:carrito_total"),
+            json.dumps({"currency": currency, "items": list(items)}),
+            content_type="application/json",
+        )
+
+    def money(self, amount, amount_currency):
+        return {
+            "product_id": self.pierna.pk,
+            "mode": "money",
+            "amount": amount,
+            "amount_currency": amount_currency,
+        }
+
+    def test_ten_dollars_are_ten_times_the_panel_rate_in_pesos(self):
+        response = self.total("MXN", self.money("10.00", "USD"))
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["lines"][0]["total"], "200.00")
+        self.assertEqual(response.json()["total_mxn"], "200.00")
+
+    def test_a_peso_line_stays_in_pesos_in_a_dollar_cart(self):
+        response = self.total("USD", self.money("300.00", "MXN"))
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["total_mxn"], "300.00")
+        self.assertEqual(response.json()["total_usd"], "15.00")
+
+    def test_both_currencies_live_in_one_cart(self):
+        response = self.total("MXN", self.money("10.00", "USD"), self.money("100.00", "MXN"))
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["total_mxn"], "300.00")
+
+    def test_a_dollar_line_without_a_fresh_rate_is_refused(self):
+        self.gateway = StubGateway(status="stale")
+        with mock.patch("ventas.services.get_gateway", return_value=self.gateway):
+            response = self.total("MXN", self.money("10.00", "USD"))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "fx_unavailable")
+
+    def test_a_line_without_its_currency_is_read_in_the_cart_currency(self):
+        # The existing JSON contract still holds for a client that names no line currency.
+        line = {"product_id": self.pierna.pk, "mode": "money", "amount": "10.00"}
+
+        response = self.total("USD", line)
+
+        self.assertEqual(response.json()["total_mxn"], "200.00")
+
+    def test_the_cart_of_the_session_keeps_the_currency_of_the_sheet(self):
+        self.gateway.quote_cart = mock.Mock()  # the store accepts the line
+        added = self.client.post(
+            reverse("ventas:tienda_agregar", args=[self.pierna.pk]),
+            {"mode": "money", "amount": "10", "currency": "USD"},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(added.status_code, 200, added.content)
+        self.assertEqual(self.client.session["tienda_cart"][0]["amount_currency"], "USD")
+
+        response = self.client.post(
+            reverse("checkout:carrito_total"),
+            json.dumps({"currency": "MXN"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.json()["total_mxn"], "200.00")
+
+
+@override_settings(ROOT_URLCONF="ventas.tests.urls_payments")
+class WholePiecesTests(TotalCase):
+    """Rule 5: pieces are whole; the server refuses 2.5 pieces on every way in."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        patcher = mock.patch("ventas.services.get_gateway", return_value=self.gateway)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_two_and_a_half_pieces_are_refused_by_the_total(self):
+        response = self.client.post(
+            reverse("checkout:carrito_total"),
+            json.dumps(
+                {"items": [{"product_id": self.milanesa.pk, "mode": "pieces", "quantity": 2.5}]}
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "invalid_amount")
+
+    def test_two_and_a_half_pieces_never_reach_the_cart(self):
+        self.gateway.quote_cart = mock.Mock()
+        response = self.client.post(
+            reverse("ventas:tienda_agregar", args=[self.milanesa.pk]),
+            {"mode": "pieces", "amount": "2.5"},
+            HTTP_ACCEPT="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn("tienda_cart", self.client.session)

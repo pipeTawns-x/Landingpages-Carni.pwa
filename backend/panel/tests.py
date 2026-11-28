@@ -940,9 +940,7 @@ class LogoutTests(TestCase):
     def test_it_ends_the_session_and_goes_to_the_store_login(self):
         response = self.client.post(self.url)
 
-        self.assertRedirects(
-            response, f"{settings.STORE_LOGIN_URL}?salir=1", fetch_redirect_response=False
-        )
+        self.assertRedirects(response, reverse("ventas:despedida"), fetch_redirect_response=False)
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertNotIn(PANEL_SESSION_KEY, self.client.session)
 
@@ -973,9 +971,7 @@ class LogoutTests(TestCase):
 
         response = client.post(self.url, HTTP_X_CSRFTOKEN=token)
 
-        self.assertRedirects(
-            response, f"{settings.STORE_LOGIN_URL}?salir=1", fetch_redirect_response=False
-        )
+        self.assertRedirects(response, reverse("ventas:despedida"), fetch_redirect_response=False)
         self.assertNotIn("_auth_user_id", client.session)
 
     def test_a_null_origin_fails_the_csrf_check(self):
@@ -996,17 +992,13 @@ class LogoutTests(TestCase):
 
         response = self.client.post(self.url)
 
-        self.assertRedirects(
-            response, f"{settings.STORE_LOGIN_URL}?salir=1", fetch_redirect_response=False
-        )
+        self.assertRedirects(response, reverse("ventas:despedida"), fetch_redirect_response=False)
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_a_visitor_without_a_session_is_just_sent_to_the_store(self):
         response = Client().post(self.url)
 
-        self.assertRedirects(
-            response, f"{settings.STORE_LOGIN_URL}?salir=1", fetch_redirect_response=False
-        )
+        self.assertRedirects(response, reverse("ventas:despedida"), fetch_redirect_response=False)
 
     def test_a_django_user_made_some_other_way_can_log_out_too(self):
         client = Client()

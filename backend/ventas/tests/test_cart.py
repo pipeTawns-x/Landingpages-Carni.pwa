@@ -123,3 +123,31 @@ class LotWarningTests(SimpleTestCase):
         from ventas import domain
 
         self.assertEqual(domain.WARNING_MESSAGES["low_stock"], "Poco stock: puede que no alcance.")
+
+
+class LineCurrencyTests(SimpleTestCase):
+    """Rule 6: a money line keeps the currency it was typed in; other lines keep their shape."""
+
+    def test_a_money_line_keeps_its_currency_and_stays_in_the_cart(self):
+        session = {}
+        money = cart.make_line(12, "money", "10", amount_currency="USD")
+        cart.put(session, money)
+
+        self.assertEqual(money["amount_currency"], "USD")
+        self.assertEqual(cart.lines(session), [money])
+
+    def test_a_weight_line_never_carries_a_currency(self):
+        self.assertNotIn(
+            "amount_currency", cart.make_line(12, "weight", "1", "kg", None, None, "USD")
+        )
+
+    def test_a_line_saved_before_the_currency_existed_is_still_read(self):
+        legacy = line(mode="money", amount="150", unit=None)
+        session = {cart.SESSION_KEY: [legacy]}
+
+        self.assertEqual(cart.lines(session), [legacy])
+
+    def test_an_unknown_currency_is_not_a_line(self):
+        forged = {**line(mode="money", amount="1", unit=None), "amount_currency": "EUR"}
+
+        self.assertEqual(cart.lines({cart.SESSION_KEY: [forged]}), [])

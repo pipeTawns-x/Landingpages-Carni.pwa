@@ -205,6 +205,14 @@ class Product(models.Model):
     # step. They are mirrored so that the one UPDATE that changes the unit also changes them.
     stock_unit = models.TextField(default="kg", editable=False)
     sale_modes = TextArrayField(default=default_sale_modes, editable=False)
+    # Whether a sale takes this product's own stock (`products.track_stock`, false by default in
+    # 20261113000001). A product that does not track stock never falls short; it may still take
+    # its kilos from `source_product`.
+    track_stock = models.BooleanField(default=False, verbose_name="controla stock")
+    # 20261128000003: "sin stock hasta nuevo aviso" or "disponible a partir de HH:MM". Written by
+    # `set_product_availability` (inventory.availability); `available_from` only with that state.
+    availability = models.TextField(default="available", editable=False)
+    available_from = models.DateTimeField(null=True, blank=True, editable=False)
     # The source this product's sales take their kilos from (S14.2, `inventario-por-fuente.md`).
     # One level deep: the table refuses a product that is its own source.
     source_product = models.ForeignKey(

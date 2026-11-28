@@ -1,14 +1,12 @@
-"""Tests of the header of the store, as the cart page paints it (Eduardo, 2026-11-18).
+"""Tests of the one header of the store on the pages of the old store frame (S19.3, S19.4).
 
-Eduardo asked for the same header on every public page; today the cart page is the only page
-that still paints this one, and the others have their own tests (see the comment of `PAGES`).
-
-Left: "Menú" and the search. Centre: the title. Right: "Contacto", favourites, the account and
-the cart. Each button opens its panel with the native `popover` attribute, so the panels open
-without JavaScript; `static/tienda/tienda.js` only adds the live search, the favourites, the
-header over the video and the pause button of the video. The cart panel lists what the session
-holds (names, amounts and notes, no prices: the prices are on the cart page) and never blocks the
-page behind it (`popover="manual"`, Engram #541).
+Eduardo asked for the same header on every public page (2026-11-18, again in L34). The landing,
+the products page and the sign-in page are covered in test_acceso_page.py (SharedHeaderTests);
+this file covers the pages that extend `ventas/tienda/base.html` (the cart and the privacy
+notice), which now paint the same partials: `parciales/_cabecera.html`, `_buscar.html` and
+`_pie.html`. Left: menu and search. Centre: the wordmark. Right: Contacto, the account and the
+cart. Each panel is a native popover opened by `popovertarget`, so it opens without JavaScript.
+The cart drawer lives on the products page; here the cart button is a link to the cart page.
 """
 
 import json
@@ -24,15 +22,10 @@ from inventory.models import Product
 from ventas.negocio import NEGOCIO
 from ventas.tests.support import FakeGateway, make_store
 
-# The landing paints the real index.html with its own header (T3) and the products page paints
-# `ventas/productos.html` with `parciales/_cabecera.html` (T4b, tested in test_products_page.py).
-# The sign-in page paints `ventas/acceso.html` with the same partial (T5, tested in
-# test_acceso_page.py, AccesoHeaderTests). T6 makes the header one partial for the four pages
-# again. Until then this header is the one of the page that still uses it, and the cart page
-# stands in for "a page of the store".
-PAGES = ("ventas:carrito",)
+# The pages that extend ventas/tienda/base.html and need no order in the session.
+PAGES = ("ventas:carrito", "ventas:privacidad")
 DEFAULT_PAGE = "ventas:carrito"
-PANELS = ("menu", "buscador", "contactar", "favoritos", "bolsa")
+PANELS = ("site-menu", "site-search", "site-contact")
 
 
 def header_of(html):
@@ -60,55 +53,62 @@ class HeaderTestCase(TestCase):
 
 
 class SameHeaderTests(HeaderTestCase):
-    def test_each_page_in_pages_has_the_same_buttons_in_the_same_order(self):
-        layouts = []
+    def test_each_page_in_pages_paints_the_shared_partials_and_not_the_old_ones(self):
+        for name in PAGES:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                for partial in ("_cabecera", "_iconos", "_buscar", "_pie"):
+                    self.assertTemplateUsed(response, f"ventas/parciales/{partial}.html")
+                for old in ("_cabecera", "_paneles", "_pie"):
+                    self.assertTemplateNotUsed(response, f"ventas/tienda/{old}.html")
+
+    def test_each_page_in_pages_has_the_same_header_as_the_sign_in_page(self):
+        reference = re.sub(r"\s+", " ", header_of(self.page("ventas:acceso")))
         for name in PAGES:
             header = header_of(self.page(name))
             with self.subTest(page=name):
-                targets = re.findall(r'popovertarget="([a-z]+)"', header)
-                self.assertEqual(
-                    list(dict.fromkeys(targets)),
-                    ["menu", "buscador", "contactar", "favoritos", "bolsa"],
-                )
+                targets = re.findall(r'popovertarget="([a-z-]+)"', header)
+                self.assertEqual(targets, ["site-menu", "site-search", "site-contact"])
                 self.assertIn('href="/acceso/"', header)
                 self.assertIn(">Menú<", header)
                 self.assertIn(">Contacto<", header)
-            layouts.append(re.sub(r"\s+", " ", header).replace(' aria-current="page"', ""))
-        # Only the mode over the video may differ.
-        normalized = {re.sub(r'data-cabecera="[a-z]+"', "", h) for h in layouts}
-        self.assertEqual(len(normalized), 1)
+                self.assertEqual(re.sub(r"\s+", " ", header), reference)
 
     def test_every_panel_exists_once_with_a_label_and_a_close_button(self):
         html = self.page()
         for panel in PANELS:
             with self.subTest(panel=panel):
                 self.assertEqual(html.count(f'id="{panel}"'), 1)
-                tag = re.search(rf'<[a-z]+ id="{panel}"[^>]*>', html).group(0)
-                self.assertRegex(tag, r'\bpopover(="(auto|manual)")?')
+                tag = re.search(rf'<[a-z]+ [^>]*id="{panel}"[^>]*>', html).group(0)
+                self.assertRegex(tag, r"\bpopover\b")
                 self.assertRegex(tag, r'aria-label(ledby)?="')
                 self.assertRegex(html, rf'popovertarget="{panel}" popovertargetaction="hide"')
 
-    def test_the_cart_panel_does_not_block_the_page_behind_it(self):
-        tag = re.search(r'<[a-z]+ id="bolsa"[^>]*>', self.page()).group(0)
+    def test_the_cart_button_is_a_link_to_the_cart_page_and_points_at_no_drawer(self):
+        header = header_of(self.page())
 
-        self.assertIn('popover="manual"', tag)
+        self.assertRegex(header, r'href="/carrito/" id="cartBtn" aria-label="Carrito">')
+        self.assertNotIn('id="bolsa"', self.page())
 
     def test_the_title_sits_in_the_centre_and_goes_home(self):
         header = header_of(self.page())
 
-        self.assertRegex(header, r'<a href="/" aria-label="[^"]*" class="justify-self-center')
+        self.assertRegex(
+            header, r'site-header__zone--center">\s*<a class="site-header__wordmark" href="/"'
+        )
 
     def test_the_header_is_solid_on_the_pages_that_have_no_video(self):
         for name in PAGES:
             with self.subTest(page=name):
-                self.assertIn('data-cabecera="solida"', header_of(self.page(name)))
+                html = self.page(name)
+                self.assertRegex(html, r'<header class="main-header site-header" id="mainHeader"')
+                self.assertNotIn("main-header--over-media", html)
 
 
 class PanelsTests(HeaderTestCase):
     def test_the_menu_links_the_pages_and_the_active_categories(self):
         html = self.page()
-        menu = html[html.index('id="menu"') :]
-        menu = menu[: menu.index("</aside>")]
+        menu = html[html.index('id="site-menu"') : html.index('id="site-contact"')]
 
         for href in ("/", "/productos/", "/acceso/", "/#preguntas", "/privacidad/"):
             with self.subTest(href=href):
@@ -118,15 +118,15 @@ class PanelsTests(HeaderTestCase):
 
     def test_the_search_is_a_get_form_to_the_catalogue(self):
         html = self.page()
-        search = html[html.index('id="buscador"') :]
+        search = html[html.index('id="site-search"') :]
 
-        self.assertRegex(search, r'<form [^>]*method="get" action="/productos/"')
+        self.assertRegex(search, r'<form [^>]*action="/productos/" method="get"')
         self.assertRegex(search, r'<input [^>]*type="search" name="q"')
 
     def test_the_contact_panel_carries_the_phone_whatsapp_address_and_hours(self):
         html = self.page()
-        panel = html[html.index('id="contactar"') :]
-        panel = panel[: panel.index("</aside>")]
+        panel = html[html.index('id="site-contact"') :]
+        panel = panel[: panel.index("</ul>")]
 
         self.assertIn(NEGOCIO["telefono_href"], panel)
         self.assertIn(NEGOCIO["whatsapp_href"], panel)
@@ -134,10 +134,12 @@ class PanelsTests(HeaderTestCase):
         self.assertIn("Lunes a sábado", panel)
 
     def test_the_footer_keeps_its_contact_section(self):
-        html = self.page()
-        footer = html[html.index("<footer") :]
-
-        self.assertIn(NEGOCIO["telefono_href"], footer)
+        for name in PAGES:
+            with self.subTest(page=name):
+                html = self.page(name)
+                footer = html[html.index("<footer") :]
+                self.assertIn(NEGOCIO["telefono_href"], footer)
+                self.assertIn('href="/privacidad/"', footer)
 
 
 class CartPanelTests(HeaderTestCase):
@@ -146,10 +148,11 @@ class CartPanelTests(HeaderTestCase):
         data.update(fields)
         self.client.post(reverse("ventas:tienda_agregar", args=[self.store[key].pk]), data)
 
-    def bolsa(self, name=DEFAULT_PAGE):
+    def bolsa(self, name="ventas:catalogo"):
+        # The drawer lives on the products page; the other pages link to the cart page.
         html = self.page(name)
         panel = html[html.index('id="bolsa"') :]
-        return panel[: panel.index("</aside>")]
+        return panel[: panel.index("</dialog>")]
 
     def test_an_empty_cart_says_so(self):
         self.assertIn("Tu carrito está vacío.", self.bolsa())
@@ -226,7 +229,11 @@ class SearchJsonTests(HeaderTestCase):
 
 
 class HeaderScriptTests(HeaderTestCase):
-    def test_each_page_in_pages_loads_the_header_script_from_the_site(self):
+    def test_each_page_in_pages_loads_the_shell_of_the_build_and_not_the_old_script(self):
         for name in PAGES:
             with self.subTest(page=name):
-                self.assertRegex(self.page(name), r'<script [^>]*src="/static/tienda/tienda\.js"')
+                html = self.page(name)
+                shell = r'<script type="module" src="/static/vite/assets/shell-[\w-]+\.js"'
+                self.assertRegex(html, shell)
+                self.assertNotIn("/static/tienda/tienda.js", html)
+                self.assertRegex(html, r"<body [^>]*data-embers")

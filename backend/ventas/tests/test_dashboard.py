@@ -95,7 +95,7 @@ class HomeTests(SalesTestCase):
         for text in ("450.00", "3 pedidos", "240.00", "220.00", "44.0", "Arrachera", "1000.00"):
             with self.subTest(text=text):
                 self.assertContains(response, text)
-        self.assertContains(response, "Pendientes")
+        self.assertContains(response, "Por preparar")
 
     def test_the_week_chart_has_one_bar_per_day_scaled_to_the_best_day(self):
         self.gateway.kpis = KPIS
@@ -114,7 +114,7 @@ class HomeTests(SalesTestCase):
         self.assertContains(response, "Aún no hay ventas en los últimos 30 días")
 
     def test_the_latest_orders_are_listed_and_link_to_their_detail(self):
-        order = make_order(name="Doña Mary")
+        order = make_order("confirmed", name="Doña Mary")
 
         response = self.client.get(self.url)
 
@@ -170,8 +170,8 @@ class BoardTests(SalesTestCase):
         self.assertEqual(self.url, "/panel/pedidos/")
         self.assertEqual(resolve(self.url).namespace, "orders")
 
-    def test_it_shows_the_six_statuses_with_their_orders(self):
-        pending = make_order("pending", "Ana")
+    def test_it_shows_the_four_paid_statuses_with_their_orders(self):
+        pending = make_order("confirmed", "Ana")
         ready = make_order("ready", "Beto")
 
         response = self.client.get(self.url)
@@ -179,7 +179,7 @@ class BoardTests(SalesTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "ventas/tablero.html")
         self.assertTemplateUsed(response, "panel/base.html")
-        for label in domain.STATUS_LABELS.values():
+        for label in ("Pagado", "En preparación", "Listo", "Entregado"):
             self.assertContains(response, label)
         html = response.content.decode()
         self.assertIn(reverse("ventas:pedido_detalle", args=[pending.pk]), html)
@@ -187,15 +187,16 @@ class BoardTests(SalesTestCase):
         self.assertLess(html.index("Ana"), html.index("Beto"))
 
     def test_a_card_offers_only_the_moves_its_status_allows(self):
-        pending = make_order("pending")
+        pending = make_order("confirmed")
         delivered = make_order("delivered")
 
         html = self.client.get(self.url).content.decode()
 
-        self.assertEqual(form_actions(html).count(self.move_url(pending)), 2)
+        self.assertEqual(form_actions(html).count(self.move_url(pending)), 1)
         self.assertNotIn(self.move_url(delivered), html)
-        self.assertIn('name="status" value="confirmed"', html)
-        self.assertIn('name="status" value="cancelled"', html)
+        self.assertIn('name="status" value="preparing"', html)
+        # No cancel on the board: a paid order is refunded through Stripe in its modal (rule 3).
+        self.assertNotIn('name="status" value="cancelled"', html)
 
     def test_moving_an_order_goes_through_the_store_and_comes_back_to_the_board(self):
         order = make_order("pending")
@@ -280,7 +281,7 @@ class BoardTests(SalesTestCase):
 
     def test_a_name_typed_by_a_web_customer_is_drawn_as_text(self):
         # A web order carries the name a stranger typed on the store, and the board shows it.
-        make_order("pending", "<script>alert(1)</script>", channel="web")
+        make_order("confirmed", "<script>alert(1)</script>", channel="web")
 
         html = self.client.get(self.url).content.decode()
 
@@ -295,3 +296,45 @@ class BoardTests(SalesTestCase):
         for forbidden in ("<script", "<style", " style=", " onclick=", "javascript:"):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, html)
+
+
+class PaidBoardContextTests(SalesTestCase):
+    """Rule 1: the board and the home show paid orders only; a pending row never appears."""
+
+    def test_the_board_has_exactly_the_four_paid_columns(self):
+        response = self.client.get(reverse("orders:board"))
+
+        self.assertEqual(
+            [(c["status"], c["label"]) for c in response.context["columns"]],
+            [
+                ("confirmed", "Pagado"),
+                ("preparing", "En preparación"),
+                ("ready", "Listo"),
+                ("delivered", "Entregado"),
+            ],
+        )
+
+    def test_a_pending_or_cancelled_order_is_not_on_the_board(self):
+        make_order("pending", "Sin pagar")
+        make_order("cancelled", "Cancelado")
+
+        response = self.client.get(reverse("orders:board"))
+
+        self.assertNotContains(response, "Sin pagar")
+        self.assertNotContains(response, "Cancelado")
+
+    def test_the_card_moves_never_include_cancel(self):
+        make_order("ready", "Beto")
+
+        response = self.client.get(reverse("orders:board"))
+
+        ready = next(c for c in response.context["columns"] if c["status"] == "ready")
+        self.assertEqual([to for to, _ in ready["orders"][0].moves], ["delivered"])
+
+    def test_the_home_lists_only_paid_orders(self):
+        make_order("pending", "Sin pagar")
+        paid = make_order("confirmed", "Pagada")
+
+        response = self.client.get(reverse("panel:inicio"))
+
+        self.assertEqual([o.pk for o in response.context["recent"]], [paid.pk])

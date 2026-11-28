@@ -9,6 +9,7 @@ What the parallel store invented (its frame, its family section, its FAQ) is not
 
 import json
 import re
+from datetime import timedelta
 from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
@@ -16,10 +17,11 @@ from pathlib import Path
 from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from inventory.models import Category, Product
+from inventory.models import Category, Product, Promotion
 from ventas import cart
-from ventas.negocio import NEGOCIO
+from ventas.negocio import HORARIO, NEGOCIO
 
 COST = "123.45"
 HIDDEN_NAME = "De categoria oculta"
@@ -80,8 +82,9 @@ class LandingTests(TestCase):
         webp = Path(settings.BASE_DIR).parent / "public/img/recursos_web/logo-user.webp"
 
         self.assertLess(webp.stat().st_size, 40 * 1024)
-        self.assertEqual(html.count('src="/img/recursos_web/logo-user.webp"'), 3)
-        self.assertEqual(html.count('width="428" height="124"'), 3)
+        # The header's wordmark and the assistant's avatar (the menu no longer repeats the logo).
+        self.assertEqual(html.count('src="/img/recursos_web/logo-user.webp"'), 2)
+        self.assertEqual(html.count('width="428" height="124"'), 2)
         self.assertNotIn('src="/img/recursos_web/logo-user.png"', html)
         self.assertNotIn('rel="icon" href="/img/recursos_web/logo-user.png"', html)
         # Social crawlers do not always read WebP, and og:image is not a page load.
@@ -109,9 +112,9 @@ class LandingTests(TestCase):
             "Sobre Nosotros",
             "Quiénes Somos",
             "Horario de Atención",
-            "Lunes a Sábado",
-            "8:00 - 17:00",
-            "Domingos y Festivos",
+            HORARIO["dias"],
+            f"{HORARIO['abre']} - {HORARIO['cierra']}",
+            HORARIO["cerrado"],
             "Contacto Directo",
             "+52 444 271 5470",
             "Agua Marina 110",
@@ -125,7 +128,10 @@ class LandingTests(TestCase):
             "menuToggle",
             "searchBtn",
             "cartBtn",
-            "mobileDrawer",
+            "site-menu",
+            "site-contact",
+            "site-search",
+            "preguntas",
             "categoriesReactRoot",
             "showcaseReactRoot",
             "resenasReactRoot",
@@ -153,18 +159,20 @@ class LandingTests(TestCase):
         # Only what the store really does: there is no coverage check in the order form.
         self.assertIn("Escríbenos o llámanos con tu colonia", html)
         self.assertNotIn("te decimos si tu colonia está cubierta", html)
-        self.assertIn('href="#preguntas"', html)
+        self.assertIn('href="/#preguntas"', html)
 
     def test_the_footer_links_the_privacy_notice(self):
         self.assertIn('href="/privacidad/"', self.html())
 
     def test_the_header_floats_over_the_film_until_the_script_turns_it_solid(self):
-        self.assertRegex(self.html(), r'<header class="main-header main-header--over-media"')
+        self.assertRegex(
+            self.html(), r'<header class="main-header site-header main-header--over-media"'
+        )
 
     def test_the_header_and_the_footer_link_to_the_pages_of_the_store(self):
         html = self.html()
 
-        self.assertRegex(html, r'<a class="navbar-brand[^"]*" href="/">')
+        self.assertRegex(html, r'<a class="site-header__wordmark" href="/"')
         self.assertIn('href="/acceso/"', html)
         self.assertIn('href="/productos/"', html)
         self.assertNotRegex(html, r'(?:href|src)="(?:index|products|accessweb)\.html')
@@ -179,7 +187,10 @@ class LandingTests(TestCase):
         self.assertEqual(html.count('class="category-card category-card-'), 5)
         self.assertIn(f'href="/productos/?category={red.pk}"', html)
         self.assertIn("Selección premium para parrilla y asados", html)
-        self.assertIn('<i class="bi bi-fire me-2', html)
+        # Line icons of the one sprite (parciales/_iconos.html), never Bootstrap Icons.
+        self.assertIn('<use href="#i-flame"></use>', html)
+        self.assertIn('<symbol id="i-flame"', html)
+        self.assertNotIn("bi bi-", html.split('id="categoriesReactRoot"')[1].split("</section>")[0])
         self.assertIn("Ver Productos", html)
         self.assertIn('src="/img/products/res.webp"', html)
         self.assertNotIn(f"category={self.categories['oculta'].pk}", html)
@@ -326,6 +337,184 @@ class LandingTests(TestCase):
 
     def test_a_post_is_refused(self):
         self.assertEqual(self.client.post(self.url).status_code, 405)
+
+
+class LandingLayoutTests(TestCase):
+    """The landing of S19.5 (#3439 §4): showcase, one image, offers, about, FAQ tiles, contact."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.categories = make_catalogue()
+        red = cls.categories["carnes-rojas"]
+        cls.bistec = make_product(red, "Bistec", "200.00")
+        for index in range(6):
+            make_product(red, f"Corte{index}", f"{300 + index}.00")
+
+    def html(self):
+        return self.client.get(reverse("ventas:landing")).content.decode()
+
+    def test_the_sections_follow_the_order_eduardo_asked_for(self):
+        html = self.html()
+        order = [
+            html.index(marker)
+            for marker in (
+                'id="showcase-title"',
+                "data-promo-image",
+                'id="sobre-nosotros"',
+                'id="preguntas"',
+                'id="contacto"',
+                "<footer",
+            )
+        ]
+        self.assertEqual(order, sorted(order))
+
+    def test_there_is_no_asador_section_and_no_embedded_map(self):
+        html = self.html()
+
+        self.assertNotRegex(html, r'id="[^"]*asador')
+        self.assertNotIn("<iframe", html)
+        self.assertNotIn("maps/embed", html)
+
+    def test_one_image_sits_between_the_showcase_and_the_offers(self):
+        html = self.html()
+        figure = html[html.index("data-promo-image") : html.index("</figure>")]
+
+        self.assertEqual(html.count("data-promo-image"), 1)
+        self.assertIn('src="/img/comercio-v1/portada-mostrador.webp"', figure)
+        self.assertRegex(figure, r'alt="[^"]+"')
+        self.assertIn('width="1344" height="768"', figure)
+
+    def test_the_one_image_is_described_as_what_it_shows_and_about_does_not_repeat_it(self):
+        # The photo is one cut on a board with a knife, not the counter (screenshot review,
+        # 2026-11-27); «Sobre nosotros» shows Don Carlos, not a second crop of the same photo.
+        html = self.html()
+        figure = html[html.index("data-promo-image") : html.index("</figure>")]
+        about = html[html.index('id="sobre-nosotros"') : html.index('id="preguntas"')]
+
+        alt = re.search(r'alt="([^"]*)"', figure).group(1)
+        caption = re.search(r"<figcaption>(.*?)</figcaption>", figure).group(1)
+        for text in (alt, caption):
+            self.assertNotIn("mostrador", text.lower())
+        self.assertIn("tabla", alt)
+        self.assertNotIn("portada-mostrador", about)
+        self.assertIn('src="/img/mascota/don-carlos-register.webp"', about)
+        self.assertRegex(about, r'alt="Don Carlos[^"]+"')
+
+    def test_no_offer_section_is_invented_when_nothing_is_on_offer(self):
+        self.assertNotIn('id="ofertas"', self.html())
+
+    def test_a_running_promotion_is_an_offer_with_the_price_it_leaves(self):
+        now = timezone.now()
+        Promotion.objects.create(
+            product=self.bistec,
+            kind=Promotion.Kind.PERCENT,
+            value=Decimal("10"),
+            starts_at=now - timedelta(days=1),
+            ends_at=now + timedelta(days=3),
+        )
+        html = self.html()
+        start = html.index('id="ofertas"')
+        offers = html[start : html.index("</section>", start)]
+
+        self.assertLess(html.index("data-promo-image"), html.index('id="ofertas"'))
+        self.assertIn("Bistec", offers)
+        self.assertIn("$180.00", offers)
+        self.assertIn("Antes $200.00", offers)
+        self.assertIn(f'href="{reverse("ventas:producto", args=[self.bistec.pk])}"', offers)
+
+    def test_an_expired_promotion_is_not_an_offer(self):
+        now = timezone.now()
+        Promotion.objects.create(
+            product=self.bistec,
+            kind=Promotion.Kind.PERCENT,
+            value=Decimal("10"),
+            starts_at=now - timedelta(days=5),
+            ends_at=now - timedelta(days=1),
+        )
+        self.assertNotIn('id="ofertas"', self.html())
+
+    def test_without_promotions_the_packages_of_the_offers_category_are_shown(self):
+        packages = Category.objects.create(name="Ofertas", slug="ofertas", order=9)
+        make_product(packages, "Paquete parrillero", "899.00", price_unit="piece")
+        html = self.html()
+        offers = html[html.index('id="ofertas"') :]
+
+        self.assertIn("Paquete parrillero", offers[: offers.index("</section>")])
+        self.assertNotIn("Antes $", offers[: offers.index("</section>")])
+
+    def test_the_faq_sits_on_black_tiles(self):
+        html = self.html()
+        faq = html[html.index('id="preguntas"') : html.index('id="contacto"')]
+
+        self.assertEqual(faq.count('<details class="faq-tile"'), 3)
+
+    def test_about_keeps_the_motto_and_who_we_are(self):
+        html = self.html()
+        about = html[html.index('id="sobre-nosotros"') : html.index('id="preguntas"')]
+
+        self.assertIn(NEGOCIO["lema"], about)
+        self.assertIn("Quiénes Somos", about)
+
+    def test_the_contact_section_has_every_channel_the_address_with_maps_and_the_hours(self):
+        html = self.html()
+        contact = html[html.index('id="contacto"') : html.index("<footer")]
+
+        self.assertIn("data-embers-local", contact)
+        for href in (
+            NEGOCIO["telefono_href"],
+            NEGOCIO["whatsapp_href"],
+            "mailto:contacto@carniceriasenmisericordia.com",
+            NEGOCIO["facebook"],
+            NEGOCIO["instagram"],
+            NEGOCIO["mapa_href"].replace("&", "&amp;"),
+        ):
+            with self.subTest(href=href):
+                self.assertIn(f'href="{href}"', contact)
+        self.assertIn(NEGOCIO["direccion"][0], contact)
+        # The hours come from ventas/negocio.py (HORARIO), never typed in the template.
+        for text in (
+            HORARIO["dias"],
+            f"{HORARIO['abre']} - {HORARIO['cierra']}",
+            HORARIO["cerrado"],
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, contact)
+
+    def test_the_landing_uses_the_shared_header_footer_and_search_once(self):
+        response = self.client.get(reverse("ventas:landing"))
+        html = response.content.decode()
+
+        for partial in ("_cabecera", "_pie", "_buscar", "_contacto"):
+            self.assertTemplateUsed(response, f"ventas/parciales/{partial}.html")
+        self.assertEqual(html.count("<footer"), 1)
+        self.assertEqual(html.count("<header"), 2)  # the site's and the assistant's
+        self.assertEqual(html.count('id="mainHeader"'), 1)
+
+
+class SharedWidgetsTests(TestCase):
+    """The assistant and the offline notice: one partial, sprite icons wherever they appear."""
+
+    def test_the_landing_and_the_products_page_paint_the_one_chat_partial(self):
+        for url in ("/", "/productos/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertTemplateUsed(response, "ventas/parciales/_chat.html")
+                self.assertEqual(response.content.decode().count('id="chatPanel"'), 1)
+
+    def test_the_chat_and_the_offline_notice_use_the_sprite_and_no_bootstrap_icons(self):
+        for url in ("/", "/productos/"):
+            html = self.client.get(url).content.decode()
+            chat = html[html.index('class="chat-widget"') :]
+            chat = chat[: chat.index("</form>")]
+            offline = html[html.index('class="offline-alert') :]
+            offline = offline[: offline.index("</div>")]
+            for name, part in (("chat", chat), ("offline", offline)):
+                with self.subTest(url=url, part=name):
+                    self.assertNotIn("bi bi-", part)
+                    self.assertIn('<use href="#i-', part)
+            for icon in ("i-chat", "i-close", "i-send"):
+                self.assertIn(f'<use href="#{icon}">', chat)
+            self.assertIn('<use href="#i-wifi-off">', offline)
 
 
 class Markup(HTMLParser):

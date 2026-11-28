@@ -14,17 +14,17 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST, require_safe
 
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
-from ventas import cart, catalog, domain, services
+from ventas import cart, catalog, checkout_total, domain, services
 from ventas.forms import CartLineForm, OrderForm
 from ventas.models import PanelOrder
-from ventas.views.comun import currency_of, listing, modes_of, quote_rows, with_labels
+from ventas.views.comun import currency_of, listing, modes_of, store_quote_rows, with_labels
 
 SALE_PER_PAGE = 30
 
 
 def _sale_context(request, currency, order_form=None):
     lines = cart.lines(request.session)
-    rows, quote, currency, blocked = quote_rows(request, lines, currency)
+    rows, quote, currency, blocked = store_quote_rows(request, lines, currency)
     products = {
         product.pk: product
         for product in catalog.active_products().filter(
@@ -78,9 +78,11 @@ def _save_line(request, product, success_text):
         messages.error(request, domain.ERROR_MESSAGES["too_many_lines"])
         return False
     try:
-        services.get_gateway().quote_cart([line], domain.DEFAULT_CURRENCY)
-    except services.GatewayError as error:
-        messages.error(request, domain.message_for(error.code))
+        checkout_total.quote_order(
+            [checkout_total.from_session_line(line)], currency=domain.DEFAULT_CURRENCY
+        )
+    except checkout_total.QuoteRefused as refusal:
+        messages.error(request, refusal.message)
         return False
     except services.GatewayUnavailable:
         messages.error(request, domain.UNAVAILABLE_MESSAGE)

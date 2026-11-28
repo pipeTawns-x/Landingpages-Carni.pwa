@@ -67,8 +67,9 @@ class MotionHooksTests(TestCase):
         self.assertEqual(self.html.count("data-bento-tile"), 3)
 
     def test_the_cards_and_the_questions_are_hooks_for_the_rise(self):
-        # Three about cards, three contact cards and the three questions.
-        self.assertEqual(self.html.count("data-rise"), 9)
+        # The one image between the showcase and the offers, the photo of «Sobre nosotros», the
+        # three FAQ tiles and the six cards of the Contact section (#3439 §4).
+        self.assertEqual(self.html.count("data-rise"), 11)
 
     def test_the_markup_hides_nothing_before_the_script_runs(self):
         self.assertNotRegex(self.html, r"<[^>]+\bhidden\b[^>]*data-(rise|bento-tile|kinetic)")

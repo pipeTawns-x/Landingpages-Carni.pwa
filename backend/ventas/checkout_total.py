@@ -1,22 +1,25 @@
 """The total of a cart, closed on the server, in the three ways to order (#3439 §5, T9 §2.1-2.3).
 
-The store and the payment share this one function: `quote_order` loads the active products and
+The cart total and the payment share one function: `quote_order` loads the active products and
 their rows, closes every line with `inventory.pricing.close_price` and adds them up with
 `order_total`, plus the zone fee or free shipping from an amount. Nothing the client sends enters
 a total: a line carries only `product_id`, `mode` and the fields of its mode.
 
 Lines (the JSON contract, docs/contratos/precios-y-envio.md §9):
 
-- by weight: `{"mode": "weight", "weight": "1.5", "unit": "kg"}` (g, kg or lb, rounded half up to
-  the gram) or `{"mode": "weight", "grams": 850}`;
-- by price: `{"mode": "money", "amount": "260.00"}`, in the currency of the order; dollars become
-  pesos at the panel's rate (`house_rate`) before the price is closed, like `quote_cart` does, and
-  the dollar total is the peso total over the rate, half up (contract §2.2);
+- by weight: `{"mode": "weight", "weight": "1.5", "unit": "kg"}` (g, kg or lb; priced on the
+  exact kilos with the factor of `quote_line`, 1 lb = 0.45359237 kg, and the weight shown to the
+  gram) or `{"mode": "weight", "grams": 850}`;
+- by price: `{"mode": "money", "amount": "260.00", "amount_currency": "USD"}`; the amount is read in
+  `amount_currency` (MXN or USD; without it, in the currency of the order). Dollars become pesos
+  at the panel's rate (`house_rate`) before the price is closed, so 10 USD is 10 x the rate in
+  any cart, and pesos stay pesos in a dollar cart (Eduardo's rule 6). The dollar total is the
+  peso total over the rate, half up (contract §2.2);
 - by piece: `{"mode": "pieces", "quantity": 3}` for a product priced per piece (its standard
   weight comes from `product_cut_specs`), or with `size_id` / `piece_weight_kg` for a product
   priced per kilo.
 
-What can be quoted but not paid (F-32: stock, the minimum of Stripe and of the store, the maximum
+What can be quoted but not paid (F-32: the minimum of Stripe and of the store, the maximum
 of the store, the weight cap of a line of pieces) is listed in `blocking`; the payment refuses a
 quote that is not `payable`.
 """
@@ -35,6 +38,7 @@ from ventas import catalog, domain, services, shipping
 from ventas.models import DeliveryZone, ProductSize, ShopSettings, StoreSettings
 
 CURRENCIES = ("MXN", "USD")
+RATE_STEP = Decimal("0.0001")
 DELIVERY_TYPES = ("pickup", "delivery")
 GRAMS_PER_UNIT = {"g": Decimal(1), "kg": Decimal(1000), "lb": Decimal("453.59237")}
 # Stripe refuses a charge below these (https://docs.stripe.com/currencies).
@@ -44,6 +48,11 @@ MAX_BODY_BYTES = 32 * 1024
 
 _WEIGHT_TEXT = re.compile(r"[0-9]{1,7}(\.[0-9]{1,4})?")
 _MONEY_TEXT = re.compile(r"[0-9]{1,7}(\.[0-9]{1,2})?")
+
+
+# A pieces line of a product priced per kilo, cut to a thickness, keeps it under this key until
+# its weight is estimated (`_estimated_cut`).
+THICKNESS = "thickness_in"
 
 
 class QuoteRefused(Exception):
@@ -117,6 +126,21 @@ def _money(value: Decimal | None) -> str | None:
     return None if value is None else format(value.quantize(CENT, rounding=ROUND_HALF_UP), "f")
 
 
+KG_PER_UNIT = {"g": Decimal("0.001"), "kg": Decimal(1), "lb": Decimal("0.45359237")}
+
+
+def to_kg(weight: object, unit: object) -> Decimal:
+    """A weight in g, kg or lb as exact kilos, with the factor of the store's `quote_line`
+    (1 lb = 0.45359237 kg): the price is closed on these, never on a rounded weight."""
+    if unit not in KG_PER_UNIT:
+        raise PricingError("invalid_items", "a weight goes in g, kg or lb")
+    if isinstance(weight, bool) or not isinstance(weight, int | str):
+        raise PricingError("invalid_amount", "a weight is digits with a decimal point")
+    if not _WEIGHT_TEXT.fullmatch(str(weight)):
+        raise PricingError("invalid_amount", "a weight is digits with a decimal point")
+    return Decimal(str(weight)) * KG_PER_UNIT[unit]
+
+
 def to_grams(weight: object, unit: object) -> int:
     """A weight in g, kg or lb, in whole grams rounded half up (1 lb = 453.59237 g exactly)."""
     if unit not in GRAMS_PER_UNIT:
@@ -140,12 +164,18 @@ def from_session_line(line: Mapping) -> dict[str, object]:
     if mode == "weight":
         return {**base, "weight": amount, "unit": line.get("unit")}
     if mode == "money":
-        return {**base, "amount": format(Decimal(str(amount)).quantize(CENT), "f")}
+        money = {**base, "amount": format(Decimal(str(amount)).quantize(CENT), "f")}
+        if line.get("amount_currency") in CURRENCIES:
+            money["amount_currency"] = line["amount_currency"]
+        return money
     if mode == "pieces":
         # Never truncate: "2.5" pieces stays text, and `close_price` refuses it (invalid_amount).
         count = Decimal(str(amount))
         whole = count.is_finite() and count == count.to_integral_value()
-        return {**base, "quantity": int(count) if whole else str(amount)}
+        pieces = {**base, "quantity": int(count) if whole else str(amount)}
+        if line.get("thickness_in") not in (None, ""):
+            pieces["thickness_in"] = str(line["thickness_in"])
+        return pieces
     return base
 
 
@@ -157,13 +187,23 @@ def _pricing_line(raw: object) -> dict[str, object]:
     product_id = line.get("product_id")
     if isinstance(product_id, bool) or not isinstance(product_id, int):
         raise PricingError("invalid_items", "product_id is the id of a product")
+    thickness = line.pop("thickness_in", None)
+    if thickness is not None:
+        if line.get("mode") != "pieces" or not _WEIGHT_TEXT.fullmatch(str(thickness)):
+            raise PricingError("invalid_items", "a thickness in inches, for pieces only")
+        line[THICKNESS] = str(thickness)
+    amount_currency = line.pop("amount_currency", None)
+    if amount_currency is not None:
+        if line.get("mode") != "money" or amount_currency not in CURRENCIES:
+            raise PricingError("invalid_items", "amount_currency is MXN or USD, for money only")
+        line["amount_currency"] = amount_currency
     unit = line.pop("unit", None)
     weight = line.pop("weight", None)
     if line.get("mode") == "weight":
         if weight is not None and "grams" in line:
             raise PricingError("invalid_items", "a weight or grams, not both")
         if weight is not None:
-            line["grams"] = to_grams(weight, unit)
+            line["kg"] = to_kg(weight, unit)
         elif unit not in (None, "g"):
             raise PricingError("invalid_items", "grams are already grams")
     elif unit is not None or weight is not None:
@@ -211,11 +251,20 @@ def _whole_pieces(gateway, lines) -> dict[int, list[PieceVariant]]:
     return variants
 
 
+def house_rate_or_none(gateway=None) -> Decimal | None:
+    """The panel's house rate when it is fresh, else None (to show dollars beside pesos)."""
+    try:
+        return _house_rate(gateway or services.get_gateway())
+    except QuoteRefused:
+        return None
+
+
 def _house_rate(gateway) -> Decimal:
     fx = gateway.current_fx()
     if fx.get("status") != "ok" or not fx.get("house_rate"):
         raise QuoteRefused("fx_unavailable")
-    return fx["house_rate"]
+    # orders.fx_rate_used is numeric(12,4): the quote, the attempt and the order use one rate.
+    return Decimal(str(fx["house_rate"])).quantize(RATE_STEP, rounding=ROUND_HALF_UP)
 
 
 def _delivery(delivery_type, zone_id, subtotal, settings):
@@ -236,15 +285,14 @@ def _delivery(delivery_type, zone_id, subtotal, settings):
 
 
 def _blocking(lines, subtotal, total_mxn, total_usd, currency, delivery_type, settings):
-    """What may be quoted but not paid (F-32).
+    """What may be quoted but not paid (F-32). Stock is not on the list (Eduardo's rule 2: a sale
+    is never refused for stock; the paid order is flagged second batch instead).
 
     The store minimum is the rule of every order (`_create_order`, 20261113000002): the row of
     `store_settings` for the delivery type, against the lines without the shipping. The Stripe
     minimum is a separate floor on the charge itself.
     """
     codes = []
-    if any("low_stock" in line.warnings for line in lines):
-        codes.append("insufficient_stock")
     store_min = StoreSettings.current().minimum_for(delivery_type)
     below_stripe = (
         total_usd < STRIPE_MINIMUM["USD"]
@@ -292,7 +340,11 @@ def quote_order(
     for index, line in enumerate(lines):
         if line["product_id"] not in products:
             raise QuoteRefused("product_not_found", index)
-    house_rate = _house_rate(gateway) if currency == "USD" else None
+    for line in lines:
+        if line.get("mode") == "money":
+            line.setdefault("amount_currency", currency)
+    needs_rate = currency == "USD" or any(line.get("amount_currency") == "USD" for line in lines)
+    house_rate = _house_rate(gateway) if needs_rate else None
     promo_prices = _promotion_prices(list(products.values()), now)
     standard = _standard_pieces(list(products.values()))
     whole = _whole_pieces(gateway, lines)
@@ -301,8 +353,14 @@ def quote_order(
     closed, names = [], []
     for index, line in enumerate(lines):
         product = products[line["product_id"]]
+        line = dict(line)
+        amount_currency = line.pop("amount_currency", None)
+        if _is_estimated_cut(product, line):
+            closed.append(_estimated_cut(gateway, product, line, index))
+            names.append(product.name)
+            continue
         try:
-            if currency == "USD" and line.get("mode") == "money":
+            if amount_currency == "USD":
                 pesos = sources.mxn_for_usd(_usd_amount(line.get("amount")), house_rate)
                 line = {**line, "amount": format(pesos, "f")}
             closed.append(
@@ -327,7 +385,7 @@ def quote_order(
     except PricingError as error:
         raise QuoteRefused(error.code, detail=error.detail) from None
     total_usd = None
-    if house_rate is not None:
+    if currency == "USD":
         total_usd = usd_total(total_mxn, house_rate)
     return OrderQuote(
         currency=currency,
@@ -348,6 +406,93 @@ def quote_order(
     )
 
 
+def _is_estimated_cut(product, line) -> bool:
+    """Pieces of a product priced per kilo that name neither a size nor a whole piece: their
+    weight is the store's estimate for the cut (average piece, scaled by the thickness)."""
+    return (
+        line.get("mode") == "pieces"
+        and product.price_unit == "kg"
+        and not {"size_id", "piece_weight_kg"} & set(line)
+    )
+
+
+def _estimated_cut(gateway, product, line, index) -> ClosedPrice:
+    """Close a pieces line with the estimate the store already makes (`quote_line`, the average
+    piece weight times thickness over the default thickness, or the piece lots). It is reused,
+    not re-implemented: one estimate in the database, read here into the one quote."""
+    quantity = line.get("quantity")
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
+        raise QuoteRefused("invalid_amount", index, "pieces must be a whole number")
+    store_line = {
+        "product_id": product.id,
+        "mode": "pieces",
+        "amount": str(quantity),
+        "unit": None,
+        "thickness_in": line.get(THICKNESS),
+        "note": None,
+    }
+    try:
+        quoted = gateway.quote_cart([store_line], "MXN").lines[0]
+    except services.GatewayError as error:
+        raise QuoteRefused(error.code, index) from None
+    return ClosedPrice(
+        product_id=product.id,
+        mode="pieces",
+        source="estimated_cut",
+        size_id=None,
+        quantity=quantity,
+        unit_price=None,
+        price_per_kg=quoted.unit_price,
+        weight_kg=quoted.quantity_kg,
+        total=quoted.line_total_mxn,
+        warnings=list(quoted.warnings),
+    )
+
+
+def as_store_quote(quote: "OrderQuote") -> services.Quote:
+    """The one quote in the shape the cart and counter pages already draw (`services.Quote`)."""
+    rate = quote.house_rate
+    lines = []
+    for line in quote.lines:
+        pieces = line.mode == "pieces"
+        lines_discount = _discount(line)
+        lines.append(
+            services.QuoteLine(
+                product_id=line.product_id,
+                sale_mode=line.mode,
+                quantity_kg=line.weight_kg,
+                pieces=line.quantity if pieces else None,
+                unit_price=line.unit_price if line.unit_price is not None else line.price_per_kg,
+                line_total_mxn=line.total,
+                discount_mxn=lines_discount,
+                line_total_usd=None if rate is None else usd_total(line.total, rate),
+                warnings=list(line.warnings),
+            )
+        )
+    return services.Quote(
+        lines=lines,
+        total_mxn=quote.total_mxn,
+        total_usd=quote.total_usd
+        if quote.total_usd is not None
+        else (None if rate is None else usd_total(quote.total_mxn, rate)),
+        currency=quote.currency,
+        fx=None if rate is None else {"house_rate": format(rate, "f")},
+    )
+
+
+def _discount(line: ClosedPrice) -> Decimal:
+    """What a promotion took off a line priced per kilo: (list - promotion) x its weight."""
+    from inventory.models import Product
+
+    if line.source in ("fixed_piece", "estimated_cut"):
+        return Decimal("0.00")
+    listed = Product.objects.filter(pk=line.product_id).values_list("price_per_kg", flat=True)
+    price = listed.first()
+    if price is None or price <= line.price_per_kg:
+        return Decimal("0.00")
+    return ((price - line.price_per_kg) * line.weight_kg).quantize(CENT)
+
+
 def _usd_amount(value: object) -> Decimal:
     if isinstance(value, bool) or not isinstance(value, int | str):
         raise PricingError("invalid_amount", "an amount in dollars and cents")
@@ -358,5 +503,5 @@ def _usd_amount(value: object) -> Decimal:
 
 def usd_total(total_mxn, house_rate) -> Decimal:
     """The charge in dollars: the peso total over the rate, to the cent, half up (contract §2.2,
-    and what `create_order_checkout` stores, so the quote and the charge never differ)."""
+    and what `open_checkout_attempt` stores, so the quote and the charge never differ)."""
     return (total_mxn / house_rate).quantize(CENT, rounding=ROUND_HALF_UP)

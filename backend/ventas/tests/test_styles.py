@@ -64,7 +64,14 @@ class SalesStylesTests(SimpleTestCase):
                     self.assertIn(name, css)
 
 
-STORE_TEMPLATES = sorted((TEMPLATES / "tienda").glob("*.html"))
+# despedida.html is styled by the Vite shell (css/pages/despedida.css, checked by
+# tests/visual/despedida.test.cjs), not by the store's Tailwind stylesheet.
+VITE_STYLED_STORE_TEMPLATES = {"despedida.html"}
+STORE_TEMPLATES = sorted(
+    path
+    for path in (TEMPLATES / "tienda").glob("*.html")
+    if path.name not in VITE_STYLED_STORE_TEMPLATES
+)
 STORE_CSS = "tienda/tienda.css"
 
 

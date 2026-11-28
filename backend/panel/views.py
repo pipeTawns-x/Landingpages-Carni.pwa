@@ -239,7 +239,8 @@ def salir(request):
     logout(request)
     if supabase_user_id:
         logger.info("Panel session closed for Supabase user %s.", supabase_user_id)
-    return redirect(f"{settings.STORE_LOGIN_URL}?salir=1")
+    # Don Carlos lowers the shutter first; the goodbye page forwards to /acceso/?salir=1.
+    return redirect("ventas:despedida")
 
 
 @never_cache
@@ -317,8 +318,10 @@ def entregas(request):
 @panel_admin_required
 @require_safe
 def inventario(request):
-    """Inventario (entries, sources, cutting and counts): under development until slice 2."""
-    return _in_development(request, "inventario")
+    """Inventario: the real stock, the ledger check of rule 4 and the history."""
+    from panel import views_inventario
+
+    return views_inventario.inventario(request)
 
 
 CUSTOMERS_PER_PAGE = 20

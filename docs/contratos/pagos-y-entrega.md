@@ -4,6 +4,60 @@ Spec: `odd/tasks/rediseno-moderno.md`, T9 (S11, S15.8 y la parte de pagos de S16
 
 Este documento es solo el contrato: no hay código ni migración todavía. Todo lo marcado **SUPOSICIÓN** o **Decisión de Eduardo** está en la §9.
 
+## 0. El pedido nace pagado (ronda 2, 2026-11-28). Manda sobre las §2.4, §2.5, §2.6, §2.7 y §10.1
+
+Reglas de Eduardo (Engram `carni-mvp/prompt-tui-ronda-2`):
+
+1. «no se levanta ningún pedido, no se levanta absolutamente nada, ni se aparta nada si no se paga».
+2. Nunca se niega la venta por stock: si dos compran el último kilo, el segundo pedido nace igual, marcado «segundo lote».
+6. Cada línea por dinero guarda su moneda; la equivalencia sale siempre del tipo de cambio del panel; un solo camino de cotización.
+7. Dinero en `Decimal` y `numeric`, nunca `float`.
+
+Queda anulado el criterio anterior («el pedido nace `pending` y aparta el stock con caducidad»). Se retiraron el apartado con caducidad, el barrido de pedidos sin pagar (`ventas/payments/sweep.py`) y el comando `manage.py expire_unpaid_orders`.
+
+### 0.1 Flujo
+
+| Paso | Qué pasa | Qué NO pasa |
+|---|---|---|
+| `POST /pagos/checkout/` (URL `checkout:pagos_checkout`) | Django cierra el total con `checkout_total.quote_order` y guarda **solo un intento de cobro** con `open_checkout_attempt`; crea la sesión de Stripe Checkout y la recuerda con `attach_checkout_attempt_session`. Responde `{"url"}`. | No hay pedido, no hay fila en `order_payments`, no se toca `products.stock`, no se aparta nada. El stock nunca rechaza el cobro: `insufficient_stock` ya no es un código que bloquee el pago (regla 2). |
+| Stripe falla antes de la sesión | `abandon_checkout_attempt` cierra el intento; respuesta 502. | Nada que liberar. |
+| `POST /pagos/stripe/webhook/` (URL `checkout:stripe_webhook`), evento firmado `checkout.session.completed` con `payment_status = paid` | Una sola transacción, `complete_checkout_attempt`: registra el evento (idempotencia por `event_id`), bloquea el intento por sesión (`FOR UPDATE`), comprueba intento, monto y moneda, **crea el pedido ya pagado** (estado `confirmed`, que el panel muestra como «Pagado») con sus líneas y su fila `order_payments` en `paid`, y descuenta el stock con los productos bloqueados por id ascendente. Si una línea no alcanza, toma lo que hay (el stock nunca baja de 0, el libro cuadra), guarda lo que faltó en `order_items.short_qty` y marca `orders.second_batch = true`. | Nunca rechaza ni reembolsa por stock. |
+| El mismo evento otra vez | `duplicate_event`: nada cambia (un solo pedido). | |
+| Otro evento de una sesión ya completada | `already_processed`. | |
+| Monto, moneda o intento distintos | `mismatch`: el intento queda `mismatch`, no nace pedido; se registra en el log para revisión manual. | |
+| Firma inválida | 400; no se registra el evento ni nace pedido. | |
+| `checkout.session.expired` | `expire_checkout_attempt` cierra el intento (`expired`). | Nada que liberar: nada se apartó. |
+
+El intento (`checkout_attempts`) es invisible para el panel, los carniceros y las métricas: ninguna vista del panel lo lee.
+
+### 0.2 Contrato SQL que Django llama (lo escribe `datos`; nombres exactos)
+
+Tabla `public.checkout_attempts` (migración `20261128000001_pedido_nace_pagado.sql`): guarda el intento con sus líneas cerradas, el cliente y el cobro (`fx_rate numeric(12,4)`, moneda en mayúsculas). **El rol `django` no tiene ningún privilegio sobre ella**: así la regla 1 se cumple en la base. Django no tiene modelo de esa tabla; lee un intento solo con `checkout_attempt_result`. La cotización redondea el tipo de cambio de la casa a 4 decimales antes de cotizar y de abrir el intento, igual que `orders.fx_rate_used`.
+
+| Función (SECURITY DEFINER, EXECUTE al rol `django`) | Devuelve |
+|---|---|
+| `open_checkout_attempt(p_lines jsonb, p_shipping_mxn numeric, p_currency text, p_fx_rate numeric, p_customer_name text, p_customer_phone text, p_user_id uuid, p_delivery_type text, p_delivery_address jsonb, p_notes text, p_channel text, p_provider text)` | `jsonb {attempt_id, total_mxn, total_usd, amount_minor, currency, checkout_minutes}` |
+| `attach_checkout_attempt_session(p_attempt_id uuid, p_session_id text, p_expires_at timestamptz)` | `void` (la misma sesión otra vez no cambia nada; otra sesión: `session_already_set`) |
+| `abandon_checkout_attempt(p_attempt_id uuid)` | `text`: `abandoned`, `has_session`, `already_processed`, `unknown_attempt` |
+| `complete_checkout_attempt(p_event_id text, p_session_id text, p_attempt_id uuid, p_amount_minor bigint, p_currency text, p_payment_intent text)` | `jsonb {outcome, order_id, second_batch}`; `outcome`: `paid`, `duplicate_event`, `unknown_session`, `already_processed`, `mismatch` |
+| `expire_checkout_attempt(p_event_id text, p_session_id text)` | `text`: `expired`, `duplicate_event`, `unknown_session`, `already_processed` |
+| `checkout_attempt_result(p_attempt_id uuid)` | `jsonb {status}` con `open`, `expired`, `abandoned`, `mismatch` o `not_found`; o `{status: "completed", order_id, public_ref, second_batch}` |
+
+Columnas nuevas: `orders.second_batch boolean not null default false`. Lo que falta se guarda por producto en `order_shortfalls(order_id, product_id, short_qty numeric(10,3))`: dos líneas del mismo producto comparten un stock, así que un número por línea sería ambiguo. La vista `panel_orders` agrega al final `second_batch` y `shortfalls` (`jsonb [{product_id, product_name, short_qty}]`, `[]` si no se debe nada); espejo `PanelOrder.second_batch` y `PanelOrder.shortfalls`. `complete_checkout_attempt` también devuelve `public_ref`, y `order_id`/`public_ref` con `already_processed`; un pago tardío de un intento ya `expired` igual crea el pedido. `settle_refund` se conserva para los reembolsos de la ronda 2.
+
+Se retiran: `create_order_checkout`, `reserve_order_stock` y la tabla `stock_reservations`, `abandon_order_payment`, `confirm_order_payment`, `expire_order_payment`, `note_payment_attempt`. Las migraciones de `6bf95fcb` y `a92e425b` no están aplicadas en ninguna base: `datos` las reemplaza con migraciones nuevas.
+
+La sesión de Stripe lleva `client_reference_id = <attempt_id>` y `metadata[attempt_id] = <attempt_id>`; la llave de idempotencia de la creación es `checkout-<attempt_id>`.
+
+### 0.3 Lo que leen los frontends
+
+- `POST /pagos/checkout/` responde `{"url"}` (sin cambio). El formulario del carrito, `POST /carrito/pedido/` (`ventas:tienda_pedido`), ya no crea pedidos sin pagar (`create_order_web` quedó retirado de la tienda): abre el mismo intento de cobro y responde 303 a la sesión de Stripe. Para un envío pide `zone_id`. Necesita `form-action 'self' https://checkout.stripe.com` en la CSP (`config/middleware.py:50`).
+- La sesión del navegador guarda `tienda_ultimo_intento`. `/pedido/confirmado/` pregunta por `checkout_attempt_result`: con el pago abierto pinta la plantilla con `processing=True` y `order=None`; ya pagado, con `processing=False` y `order`, `short_id` y `delivery_label`, y vacía el carrito.
+- Estados del pedido: `confirmed` («Pagado») → `preparing` → `ready` → `delivered`, y `cancelled`. Un pedido con tarjeta nunca pasa por `pending`.
+- `PanelOrder.second_batch` (bool): la tarjeta y el modal del kanban muestran «segundo lote»; el cliente verá el aviso con WhatsApp (ronda 2).
+- Línea por dinero en `POST /carrito/total/` y en el carrito de la sesión: `{"mode": "money", "amount": "10.00", "amount_currency": "USD"}`. 10 USD = 10 × tipo de cambio de la casa del panel, en cualquier carrito; una línea en MXN sigue en MXN en un carrito en USD; sin tipo de cambio vigente, `fx_unavailable` (400). Sin `amount_currency`, la línea se lee en la moneda del carrito, como antes. `POST /carrito/agregar/<id>/` guarda la moneda del campo `currency` que ya envía la ficha.
+- Piezas: solo enteras; `2.5` piezas responde 400 `invalid_amount` en `/carrito/total/` y en `/carrito/agregar/`.
+
 ## 1. Qué ya existe y se reusa (no se duplica)
 
 | Pieza | Dónde | Cómo la usa T9/T10 |
