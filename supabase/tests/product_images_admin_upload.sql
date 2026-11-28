@@ -1,12 +1,11 @@
 -- Subida de fotos por el administrador (migracion 20261127000001_product_images_admin_upload.sql).
 --
--- Necesita el esquema `storage` del stack de Supabase y la migracion del bucket
--- (20261117000001_product_images_bucket.sql) aplicada. Todo va en una transaccion que se revierte:
---   supabase test db --local
---   (o: psql ... -f supabase/tests/product_images_admin_upload.sql)
+-- Necesita el esquema `storage` y la migracion del bucket (20261117000001_product_images_bucket.sql).
+-- correr.sh da ambos en comercio_v1_test (copia minima de storage en andamio/20_storage.sql) y corre
+-- esta prueba como las demas. Todo va en una transaccion que se revierte.
 
 BEGIN;
-SELECT plan(13);
+SELECT plan(14);
 
 -- Un administrador y un cliente. El trigger de auth.users crea su perfil.
 INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
@@ -67,6 +66,10 @@ SELECT throws_ok(
     $$INSERT INTO storage.objects (bucket_id, name, metadata)
       VALUES ('product-images', '7/pesada.jpg', '{"mimetype": "image/jpeg", "size": 5242881}')$$,
     '42501', NULL, 'una foto de mas de 5 MB es rechazada');
+SELECT throws_ok(
+    $$INSERT INTO storage.objects (bucket_id, name, metadata)
+      VALUES ('product-images', '7/seis-mb.webp', '{"mimetype": "image/webp", "size": 6291456}')$$,
+    '42501', NULL, 'una foto de 6 MB es rechazada');
 SELECT throws_ok(
     $$INSERT INTO storage.objects (bucket_id, name, metadata)
       VALUES ('product-images', 'otra/../7/x.png', '{"mimetype": "image/png", "size": 10}')$$,

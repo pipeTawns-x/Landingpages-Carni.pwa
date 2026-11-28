@@ -1,11 +1,9 @@
 -- Bucket `product-images` (migracion 20261117000001_product_images_bucket.sql).
 --
--- A diferencia de las pruebas comercio_v1_*, esta necesita el esquema `storage`, que existe en el
--- stack local de Supabase y no en la base de trabajo comercio_v1_test de correr.sh. Se corre contra
--- el stack local, ya aplicada la migracion:
---   supabase test db --local           (o: psql ... -f supabase/tests/product_images_bucket.sql)
--- Es pgTAP; todo va en una transaccion que se revierte. Supone aplicadas tambien las migraciones
--- posteriores del bucket (20261127000001_product_images_admin_upload.sql).
+-- Necesita el esquema `storage`. correr.sh lo da en la base de trabajo comercio_v1_test con una
+-- copia minima de storage.buckets y storage.objects (andamio/20_storage.sql), aplica esta migracion
+-- y la del administrador (20261127000001_product_images_admin_upload.sql) y corre esta prueba como
+-- las demas. Es pgTAP; todo va en una transaccion que se revierte.
 
 BEGIN;
 SELECT plan(10);

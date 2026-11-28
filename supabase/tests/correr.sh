@@ -3,10 +3,11 @@
 # then the later ones (see `posteriores`), proves every -- DOWN block (apply, revert, apply) and
 # runs every SQL test. A missing number is skipped and the run says so right before the TOTAL line.
 #
-# A later migration that touches the `storage` schema does not exist in this work database (it
-# lives in the local Supabase stack): it is skipped here, and its test runs with
-# `supabase test db --local`. The test of a later migration is named after it without the
-# timestamp: 20261117000002_create_order_web.sql is tested by create_order_web.sql.
+# The `storage` schema of Supabase exists only in the development database; this work database
+# gets a stand-in of storage.buckets and storage.objects (andamio/20_storage.sql), so the later
+# migrations that touch storage (the product photo bucket and its policies) run and are tested here
+# like the others. The test of a later migration is named after it without the timestamp:
+# 20261117000002_create_order_web.sql is tested by create_order_web.sql.
 #
 # Last line of the output:   TOTAL: N pruebas, F fallas
 # Exit code is non-zero when F > 0.
@@ -65,7 +66,7 @@ base_migrations() {
 posteriores() {
   local f
   for f in "$MIG"/*.sql; do
-    [[ "$(basename "$f")" > "20261114" ]] && ! grep -q 'storage\.' "$f" && echo "$f"
+    [[ "$(basename "$f")" > "20261114" ]] && echo "$f"
   done
 }
 prueba_de() { local b; b="$(basename "$1")"; echo "$AQUI/${b#*_}"; }
@@ -78,6 +79,7 @@ crear_base() {
   [ "$DB" = "comercio_v1_test" ] || { echo "refusing to touch database $DB" >&2; return 2; }
   adm -d template1 -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB OWNER postgres" || return 1
   adm -d "$DB" -f - < "$AQUI/andamio/00_proyecto.sql" || return 1
+  adm -d "$DB" -f - < "$AQUI/andamio/20_storage.sql" || return 1
 }
 
 # supabase/seed.sql is written for the full schema: it fills price_unit, stock_unit and sale_modes,
