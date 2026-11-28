@@ -351,11 +351,20 @@ SELECT is(t.privs('django', 'panel_owed_shortfalls') || '/' || t.privs('anon', '
           || '/' || t.privs('authenticated', 'panel_owed_shortfalls'), 'SELECT//', 'only django reads what is owed');
 
 -- ---------------------------------------------------------------- F3: a weight line of a piece-stocked product
-SELECT t.mk_product(9858, 'Pollo entero P', 90, 'kg', ARRAY['weight','pieces'], 0, true, 'piece');
+-- products_piece_stock_needs_pieces sells a piece-counted product only by pieces, so a weight line
+-- reaches the split only when the product switched to pieces after the line was closed. Before F3
+-- such a line needed 0 pieces: the order took nothing and owed nothing.
+SELECT t.mk_product(9858, 'Pollo entero P', 90, 'kg', ARRAY['money','weight'], 0, true);
+SELECT t.mk_product(9859, 'Pieza sin peso P', 90, 'kg', ARRAY['money','weight'], 0, true);
+INSERT INTO k VALUES ('pollo',  t.attempt(t.kg_line(9858, '3', '90.00'), '444 900 0001'));
+INSERT INTO k VALUES ('pollo2', t.attempt(t.kg_line(9858, '1', '90.00'), '444 900 0002'));
+INSERT INTO k VALUES ('sinpeso', t.attempt(t.kg_line(9859, '1', '90.00'), '444 900 0003'));
+SELECT is(t.attach(t.id('pollo'), 'cs_p_pollo') || t.attach(t.id('pollo2'), 'cs_p_pollo2')
+          || t.attach(t.id('sinpeso'), 'cs_p_sinpeso'), '', 'three weight checkouts are open');
+-- The admin now counts both products in pieces: 9858 has pieces of 1.5 kg and 2 in stock.
+UPDATE public.products SET stock_unit = 'piece', sale_modes = ARRAY['pieces'] WHERE id IN (9858, 9859);
 SELECT t.mk_cutspec(9858, 1.5);
 SELECT public.change_product_stock(9858, 'add', 2, 'opening stock', 'test');
-INSERT INTO k VALUES ('pollo', t.attempt(t.kg_line(9858, '3', '90.00'), '444 900 0001'));
-SELECT is(t.attach(t.id('pollo'), 'cs_p_pollo'), '', 'attempt pollo: 3 kg of a product counted in pieces of 1.5 kg');
 INSERT INTO k VALUES ('pollo_paid', t.pay('evt_p_pollo', 'cs_p_pollo', t.id('pollo'), t.minor('pollo')));
 SELECT is((SELECT v ->> 'outcome' || '|' || (v ->> 'second_batch') FROM k WHERE name = 'pollo_paid'), 'paid|false',
           '3 kg are 2 pieces of 1.5 kg: there were 2, so it is not second batch');
@@ -363,13 +372,14 @@ SELECT is(t.stock(9858), 0::numeric, 'the 2 pieces left the stock: a weight line
 SELECT is((SELECT sum(delta) FROM public.stock_movements
             WHERE order_id = (SELECT (v ->> 'order_id')::uuid FROM k WHERE name = 'pollo_paid')), -2.000::numeric,
           'one sale movement of 2 whole pieces');
-INSERT INTO k VALUES ('pollo2', t.attempt(t.kg_line(9858, '1', '90.00'), '444 900 0002'));
-SELECT is(t.attach(t.id('pollo2'), 'cs_p_pollo2'), '', 'attempt pollo2: 1 kg when no piece is left');
 SELECT is((t.pay('evt_p_pollo2', 'cs_p_pollo2', t.id('pollo2'), t.minor('pollo2'))) ->> 'second_batch', 'true',
-          '1 kg rounds up to 1 whole piece, owed as second batch');
-SELECT t.mk_product(9859, 'Pieza sin peso P', 90, 'kg', ARRAY['weight','pieces'], 0, true, 'piece');
-SELECT is(t.co(t.kg_line(9859, '1', '90.00'), '444 900 0003'), 'sale_mode_not_allowed',
-          'a weight line of a piece-counted product with no standard piece weight is refused before payment');
+          '1 kg rounds up to 1 whole piece, owed as second batch when none is left');
+INSERT INTO k VALUES ('sinpeso_paid', t.pay('evt_p_sinpeso', 'cs_p_sinpeso', t.id('sinpeso'), t.minor('sinpeso')));
+SELECT is((SELECT v ->> 'outcome' || '|' || (v ->> 'second_batch') FROM k WHERE name = 'sinpeso_paid'), 'paid|true',
+          'a piece product with no standard weight is never refused either: second batch');
+SELECT is((SELECT product_id || ':' || short_qty FROM public.order_shortfalls
+            WHERE order_id = (SELECT (v ->> 'order_id')::uuid FROM k WHERE name = 'sinpeso_paid')),
+          '9859:1.000', 'it owes at least one piece, so the shortfall is visible, never zero');
 
 -- ---------------------------------------------------------------- F4 and F8: mismatches leave a record
 SELECT is(t.privs('django', 'checkout_mismatches') || '/' || t.privs('anon', 'checkout_mismatches')
@@ -411,6 +421,20 @@ SELECT is(t.djv(format('SELECT public.resolve_checkout_mismatch(%s, %L, %L)',
 SELECT is(t.djv($$SELECT public.resolve_checkout_mismatch(999999, 'dueña', 'x')$$), 'unknown_mismatch', 'an unknown record');
 SELECT is((SELECT resolved_by || '|' || (resolved_at IS NOT NULL)::text FROM public.checkout_mismatches WHERE attempt_id = t.id('gone')),
           'dueña|true', 'it keeps who closed it');
+-- The panel's list of money to give back (agreed with backend: panel_payment_alerts).
+SELECT is(t.privs('django', 'panel_payment_alerts') || '/' || t.privs('anon', 'panel_payment_alerts')
+          || '/' || t.privs('authenticated', 'panel_payment_alerts'), 'SELECT//', 'only django reads panel_payment_alerts');
+SELECT is((SELECT kind || '|' || reason || '|' || amount_minor || '|' || currency || '|' || payment_intent_id
+             || '|' || session_id || '|' || customer_name || '|' || customer_phone
+             FROM public.panel_payment_alerts WHERE attempt_id = t.id('m')),
+          'mismatch|amount|39999|mxn|pi_cs_p_m|cs_p_m|Cliente P|444 100 0001',
+          'an alert says what the customer was charged, on which payment_intent, and who to call');
+SELECT is((SELECT currency FROM public.panel_payment_alerts WHERE attempt_id = t.id('mc')), 'usd',
+          'the currency is the one actually charged');
+SELECT is((SELECT count(*) FROM public.panel_payment_alerts WHERE attempt_id IN (t.id('m'), t.id('mc'), t.id('ma'), t.id('gone'))),
+          3::bigint, 'open alerts only: the resolved one (gone) left the list');
+SELECT ok((SELECT mismatch_id IS NOT NULL FROM public.panel_payment_alerts WHERE attempt_id = t.id('m')),
+          'each alert carries the id resolve_checkout_mismatch takes');
 SELECT ok(t.can_exec('django', 'resolve_checkout_mismatch(bigint, text, text)')
           AND NOT t.can_exec('anon', 'resolve_checkout_mismatch(bigint, text, text)')
           AND NOT t.can_exec('authenticated', 'resolve_checkout_mismatch(bigint, text, text)'),
@@ -468,8 +492,8 @@ SELECT is(t.co(t.kg_line(9851, '1', '400.00'), '444 555 0009') || t.co(t.kg_line
           || t.co(t.kg_line(9851, '1', '400.00'), '4445550009'), '', 'three open attempts for one phone are accepted');
 SELECT is(t.co(t.kg_line(9851, '1', '400.00'), '(444) 555 0009'), 'too_many_pending',
           'the fourth open attempt for that phone is refused');
-SELECT is((SELECT count(*) FROM public.orders) - (SELECT orders FROM before_count), 8::bigint,
-          'after all of this, only the seven paid webhooks and the one staff order created orders; no mismatch did');
+SELECT is((SELECT count(*) FROM public.orders) - (SELECT orders FROM before_count), 9::bigint,
+          'after all of this, only the eight paid webhooks and the one staff order created orders; no mismatch did');
 SELECT is((SELECT count(*) FROM public.orders WHERE status = 'pending' AND payment_method = 'tarjeta'), 0::bigint,
           'no card order is ever pending');
 

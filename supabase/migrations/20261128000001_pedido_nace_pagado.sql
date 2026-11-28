@@ -212,8 +212,9 @@ BEGIN
     FOR v_row IN
         SELECT oi.product_id AS pid, p.name AS pname, p.stock AS stock, p.track_stock,
                p.stock_unit, p.source_product_id AS src, cs.avg_piece_weight_kg AS piece_kg,
-               -- A product counted in pieces needs whole pieces, also for a weight or money line:
-               -- its kilos round up to pieces of the standard weight (F3).
+               -- A product counted in pieces needs whole pieces, also for a weight or money line
+               -- closed before the product switched to pieces: its kilos round up to pieces of the
+               -- standard weight (F3).
                sum(CASE WHEN p.stock_unit <> 'piece' THEN oi.quantity_kg
                         WHEN oi.pieces IS NOT NULL THEN oi.pieces::numeric
                         ELSE ceil(oi.quantity_kg / cs.avg_piece_weight_kg) END) AS need,
@@ -228,8 +229,9 @@ BEGIN
                  p.source_product_id, cs.avg_piece_weight_kg
         ORDER BY oi.product_id
     LOOP
-        -- A weight line of a piece product with no standard weight: owe one piece and say why
-        -- (open_checkout_attempt refuses such a line, so only an old staff order reaches this).
+        -- A weight line of a piece product with no standard weight: owe at least one piece and say
+        -- why. products_piece_stock_needs_pieces sells a piece product only by pieces, so this is
+        -- only reached when the product switched to pieces after the line was closed.
         IF v_row.unweighable THEN
             holder_id := v_row.pid; sold_id := v_row.pid; qty := 0;
             short_qty := greatest(coalesce(v_row.need, 0), 1);
@@ -588,19 +590,12 @@ BEGIN
            OR (v_mode <> 'pieces' AND (v_kg <= 0 OR v_pieces IS NOT NULL)) THEN
             RAISE EXCEPTION 'invalid_items: line % is not a closed line', i + 1;
         END IF;
-        SELECT p.name, p.is_active, p.sale_modes, p.stock_unit, cs.avg_piece_weight_kg AS piece_kg INTO v_prod
-          FROM public.products p LEFT JOIN public.product_cut_specs cs ON cs.product_id = p.id
-         WHERE p.id = v_pid;
+        SELECT p.name, p.is_active, p.sale_modes INTO v_prod FROM public.products p WHERE p.id = v_pid;
         IF NOT FOUND OR NOT v_prod.is_active THEN
             RAISE EXCEPTION 'product_not_found: line % (product %)', i + 1, v_pid;
         END IF;
         IF NOT (v_mode = ANY (v_prod.sale_modes)) THEN
             RAISE EXCEPTION 'sale_mode_not_allowed: % is not sold by %', v_prod.name, v_mode;
-        END IF;
-        -- F3: kilos of a product counted in pieces become pieces only through its standard weight.
-        IF v_mode <> 'pieces' AND v_prod.stock_unit = 'piece' AND v_prod.piece_kg IS NULL THEN
-            RAISE EXCEPTION 'sale_mode_not_allowed: % is counted in pieces and has no standard piece weight, sell it by pieces',
-                v_prod.name;
         END IF;
         IF v_mode = 'pieces' AND v_kg > v_set.max_line_weight_kg THEN
             RAISE EXCEPTION 'line_too_heavy: line % weighs more than % kg', i + 1, v_set.max_line_weight_kg;
@@ -952,6 +947,17 @@ SELECT o.id AS order_id,
 FROM public.orders o
 LEFT JOIN public.profiles pr ON pr.id = o.user_id;
 
+-- Money to give back (F4/F8, shape agreed with backend): the open mismatches, with what was really
+-- charged, the payment_intent to refund and the customer to call. Mirror: ventas.models.PaymentAlert.
+CREATE VIEW public.panel_payment_alerts AS
+SELECT m.id AS mismatch_id, m.attempt_id, m.session_id, m.payment_intent_id,
+       coalesce(m.paid_amount_minor, m.expected_amount_minor) AS amount_minor,
+       coalesce(m.paid_currency, m.expected_currency) AS currency,
+       a.customer_name, a.customer_phone, 'mismatch'::text AS kind, m.reason, m.created_at
+FROM public.checkout_mismatches m
+JOIN public.checkout_attempts a ON a.id = m.attempt_id
+WHERE m.resolved_at IS NULL;
+
 -- What is still owed, per order and product, for the panel's "segundo lote" list and for the stock
 -- that arrives: open shortfalls of orders not delivered or cancelled.
 CREATE VIEW public.panel_owed_shortfalls AS
@@ -967,6 +973,8 @@ REVOKE ALL ON public.panel_stock_ledger_gaps FROM PUBLIC, anon, authenticated, d
 GRANT SELECT ON public.panel_stock_ledger_gaps TO django;
 REVOKE ALL ON public.panel_owed_shortfalls FROM PUBLIC, anon, authenticated, django;
 GRANT SELECT ON public.panel_owed_shortfalls TO django;
+REVOKE ALL ON public.panel_payment_alerts FROM PUBLIC, anon, authenticated, django;
+GRANT SELECT ON public.panel_payment_alerts TO django;
 
 REVOKE EXECUTE ON FUNCTION public._order_stock_split(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public._take_order_stock(uuid, text) FROM PUBLIC, anon, authenticated;
@@ -1004,6 +1012,7 @@ GRANT EXECUTE ON FUNCTION public.resolve_checkout_mismatch(bigint, text, text) T
 -- DROP FUNCTION public.abandon_checkout_attempt(uuid);
 -- DROP FUNCTION public.resolve_checkout_mismatch(bigint, text, text);
 -- DROP VIEW public.panel_owed_shortfalls;
+-- DROP VIEW public.panel_payment_alerts;
 -- DROP FUNCTION public.expire_checkout_attempt(text, text);
 -- DROP FUNCTION public.complete_checkout_attempt(text, text, uuid, bigint, text, text);
 -- DROP FUNCTION public.attach_checkout_attempt_session(uuid, text, timestamptz);
