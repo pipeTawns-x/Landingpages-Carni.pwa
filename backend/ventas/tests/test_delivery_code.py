@@ -59,6 +59,13 @@ class IssueTests(DeliveryCodeCase):
             "no compartas tu código hasta recibir tu pedido",
         )
 
+    def test_a_reload_of_the_thank_you_page_keeps_the_code(self):
+        first = self.client.get(reverse("ventas:pedido_confirmado"))
+        second = self.client.get(reverse("ventas:pedido_confirmado"))
+
+        self.assertEqual((first.status_code, second.status_code), (200, 200))
+        self.assertEqual(second.context["delivery_code"], self.code)
+
     def test_another_secret_key_gives_another_code(self):
         # Option (b): rotating SECRET_KEY voids the live codes (they expire within ~28 h).
         with override_settings(SECRET_KEY="another-secret-key-not-real"):

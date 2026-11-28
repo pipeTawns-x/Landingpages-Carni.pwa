@@ -175,6 +175,11 @@ class PreviewRefundTests(PaymentCase):
             content_type="application/json",
             HTTP_STRIPE_SIGNATURE=sign(payload),
         )
+        # The paid page survives a reload in the preview too (publico's junta finding).
+        for _ in range(2):
+            page = self.client.get(reverse("ventas:pedido_confirmado"))
+            self.assertEqual(page.status_code, 200)
+            self.assertIsNotNone(page.context["delivery_code"])
         sign_in_as_panel_admin(self.client)
 
         response = self.client.post(
