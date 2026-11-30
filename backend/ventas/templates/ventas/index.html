@@ -50,7 +50,6 @@
 
 <body class="dark-premium django-landing" data-server-store data-embers>
   <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
-  <h1 class="visually-hidden">Cortes Premium a Tu Puerta - Carnicería El Señor de La Misericordia</h1>
   <!-- Alerta Offline -->
   <div class="offline-alert alert alert-warning d-none" role="alert">
     <svg class="site-icon me-2" aria-hidden="true"><use href="#i-wifi-off"></use></svg> Estás en modo offline. Algunas funciones pueden estar limitadas.
@@ -59,13 +58,16 @@
   {% include "ventas/parciales/_cabecera.html" with activo="inicio" sobre_video=True %}
 
   <main id="contenido">
-    <!-- SECCIÓN 1: HERO — video de fondo + logo. Sin título textual (el logo ya lo dice) y sin
-         botones: Ver Productos y el club ya viven en el header y en las categorías.
+    <!-- SECCIÓN 1: HERO — video de fondo con el titular encima (docs/design/loop-final.md 2.2): Fraunces,
+         a la izquierda, entre el 65 % y el 92 % de la altura, con un botón principal ("Ver productos")
+         y una segunda entrada callada ("Pedir por WhatsApp", el número de ventas/negocio.py). El titular
+         es el h1 de la página. Sin caja ni tarjeta encima: solo el degradado de negro de abajo.
          El video va mudo, sin pista de audio (2.0 MB el MP4 y 1.2 MB el WebM). El WebM va primero
          porque el navegador elige la primera fuente que sabe reproducir. El poster es su primer
          fotograma real, así que lo que se ve antes de que cargue es lo mismo que se verá después.
          El marco (`data-hero-frame`) se abre al cargar (CSS, solo con movimiento permitido) y el
-         video nunca se mueve ni se escala: se ve entero, en 16:9.
+         video nunca se mueve ni se escala: se ve entero, en 16:9. Las palabras del titular entran una
+         a una con CSS, también solo con movimiento permitido; sin él, el titular nace completo.
          No lleva `autoplay`: lo arranca js/modules/ui/hero-video.js solo si la persona no pidió
          menos movimiento, y le deja un botón de pausa. Sin script se queda el poster. -->
     <section class="hero-section home-hero-section home-hero-video dark-premium">
@@ -78,6 +80,13 @@
         </video>
       </div>
       <div class="home-hero-video__overlay" aria-hidden="true"></div>
+      <div class="home-hero-video__content">
+        <h1 class="home-hero-video__title"><span class="hero-word">Cortes</span> <span class="hero-word">premium</span> <span class="hero-word">a</span> <span class="hero-word">tu</span> <span class="hero-word">puerta</span></h1>
+        <div class="home-hero-video__actions">
+          <a class="home-hero-video__cta" href="{% url 'ventas:catalogo' %}">Ver productos</a>
+          <a class="home-hero-video__cta home-hero-video__cta--quiet" href="{{ negocio.whatsapp_href }}?text=Hola%2C%20quiero%20hacer%20un%20pedido." target="_blank" rel="noopener noreferrer">Pedir por WhatsApp</a>
+        </div>
+      </div>
       <button type="button" class="home-hero-video__toggle" data-hero-playback hidden>Pausar video</button>
     </section>
 

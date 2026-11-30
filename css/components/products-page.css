@@ -275,3 +275,43 @@ ul.product-list {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+/*
+ * Round 4: the headline of the catalogue in the display serif, short, with no eyebrow, and a
+ * header that can shrink to a phone. A flex or grid child never gets narrower than its content
+ * unless it says `min-width: 0`: without it a long headline or the rail of chips pushed the card
+ * past the right edge at 390 px. The rail scrolls inside its own box; the photos obey the card.
+ */
+.django-store .tw-catalog-shell,
+.django-store .tw-catalog-shell__header,
+.django-store .tw-filter-carril {
+  min-width: 0;
+  max-width: 100%;
+}
+.django-store .tw-catalog-shell__header h2 {
+  max-width: 100%;
+  font-family: 'Fraunces Variable', serif;
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.django-store ul.product-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.django-store .tw-card-shell__image { max-width: 100%; }
+
+/*
+ * The action of a card is an outline (docs/design/loop-final.md 2.3: 0 red fills in the grid of the
+ * catalogue; the red fill is for "Agregar" on the sheet and "Pagar" in the cart). It keeps the
+ * 44 px target and the hover of the other buttons; the stretched link of the card is untouched.
+ */
+.django-store .tw-card-shell__enlace {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: 1px solid rgba(228, 209, 176, 0.5);
+  box-shadow: none;
+  color: var(--carni-sand, #e4d1b0);
+}
+.django-store .tw-card-shell__enlace:hover { background: rgba(228, 209, 176, 0.12); border-color: var(--carni-sand, #e4d1b0); }

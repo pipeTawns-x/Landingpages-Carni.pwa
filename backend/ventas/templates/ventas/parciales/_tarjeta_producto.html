@@ -1,6 +1,6 @@
 {% comment %}
   The card of a cut, the one of products.html (src/components/ProductCard): photo with the live stock
-  badge (how much is left, or the second batch at zero), category, name, description and the price, with ONE action, "Agregar", whose stretched
+  badge (how much is left, or the second batch at zero), name, description and the price, with ONE action, "Agregar" (an outline: loop-final 2.3 leaves the red fill for the sheet and the cart), whose stretched
   link covers the whole card (two links to the same place would be read twice by a screen reader).
   The action does not add anything: nothing reaches the cart without passing through the sheet,
   where weight, budget and pieces are chosen. Prices drop the cents only when they are zero, so
@@ -13,9 +13,6 @@
     {% include "ventas/parciales/_existencias.html" %}
   </div>
   <div class="tw-card-shell__body">
-    <div class="tw-card-shell__meta">
-      <p class="tw-card-shell__category">{{ producto.category.name }}</p>
-    </div>
     <h3 class="tw-card-shell__title producto-card__title">{{ producto.name }}</h3>
     {% if producto.description %}<p class="tw-card-shell__description producto-card__description">{{ producto.description }}</p>{% endif %}
     <div class="tw-card-shell__footer">
@@ -24,7 +21,7 @@
         <span class="tw-card-shell__unit">/ {{ producto.unit_label }}</span>
         {% if producto.unit_label == "kg" %}<span class="tw-card-shell__price-alt">${{ producto.price_per_lb|floatformat:"-2" }} / lb</span>{% endif %}
       </div>
-      <a class="tw-button tw-button--primary tw-card-shell__enlace" href="{% url 'ventas:producto' producto.pk %}" aria-label="Configurar y agregar {{ producto.name }}">Agregar</a>
+      <a class="tw-button tw-button--ghost tw-card-shell__enlace" href="{% url 'ventas:producto' producto.pk %}" aria-label="Configurar y agregar {{ producto.name }}">Agregar</a>
     </div>
   </div>
 </li>

@@ -165,7 +165,7 @@ class CatalogueTests(ProductsPageCase):
 
         url = reverse("ventas:producto", args=[self.bistec.pk])
         self.assertIn(
-            f'<a class="tw-button tw-button--primary tw-card-shell__enlace" href="{url}"', html
+            f'<a class="tw-button tw-button--ghost tw-card-shell__enlace" href="{url}"', html
         )
         self.assertIn('aria-label="Configurar y agregar Bistec"', html)
 
