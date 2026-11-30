@@ -235,6 +235,37 @@ class StageTimesTests(SalesTestCase):
 
         self.assertRegex(render_board(columns), r"Listo desde hace\s+40\s+minutos")
 
+    def test_the_stage_time_reads_the_largest_unit_when_the_view_gives_it(self):
+        # `order.stage_ago` is what `with_labels` computes with depth=1, like `paid_ago`.
+        order = aged_order(
+            "preparing",
+            paid_ago=datetime.timedelta(days=1, hours=2),
+            in_stage=datetime.timedelta(days=1, hours=1),
+        )
+        order = with_labels(order)
+        order.stage_ago = "1 día"
+        columns = [{"status": "preparing", "label": "En preparación", "orders": [order]}]
+
+        html = render_board(columns).split("<details")[0]
+
+        self.assertRegex(html, r"En preparación desde hace\s+1 día\s*</time>")
+        self.assertNotRegex(html, r"día,\s*\d")
+
+    def test_a_ready_card_reads_the_same_way(self):
+        order = with_labels(
+            aged_order(
+                "ready",
+                paid_ago=datetime.timedelta(days=2),
+                in_stage=datetime.timedelta(days=2, hours=1),
+            )
+        )
+        order.stage_ago = "2 días"
+        columns = [{"status": "ready", "label": "Listo", "orders": [order]}]
+
+        html = render_board(columns).split("<details")[0]
+
+        self.assertRegex(html, r"Listo desde hace\s+2 días\s*</time>")
+
     def test_the_time_is_a_machine_readable_element(self):
         order = aged_order(
             "preparing",
