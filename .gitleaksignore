@@ -10,3 +10,8 @@ f8bb65f11e2e58c854dc4d7ebf08eba3c6c4790c:src/components/Lupa/Lupa.tsx:generic-ap
 # RLS. Rotating it is the owner's call; until then it is accepted here.
 006aaa16885eff78372de524c0d5768d99607acf:README.md:generic-api-key:787
 006aaa16885eff78372de524c0d5768d99607acf:test-supabase.html:generic-api-key:49
+# The Supabase publishable key (sb_publishable_), named VITE_SUPABASE_ANON_KEY in the committed
+# Vite bundle of 9c12250e. It is public by design (every frontend bundle ships it) and the data
+# behind it is guarded by RLS. No rotation needed (owner's decision, 2026-11-30).
+9c12250e78ab6ec4666fc191e0dbf7bba7e95e14:backend/static/vite/assets/chatbot-Bdzp3Zxw.js:generic-api-key:1
+9c12250e78ab6ec4666fc191e0dbf7bba7e95e14:backend/static/vite/assets/shared-D7t8Rr5a.js:generic-api-key:44
