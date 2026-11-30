@@ -2,7 +2,7 @@
 -- (migration 20261113000002_comercio_v1_cotizacion_y_pedidos.sql).
 --
 -- Covers: who may call what, what an order stores, every limit of create_order_v2, the staff
--- order, the 36 status transitions of the shared JSON, the 6 stock cases of the JSON, stock
+-- order, the 49 status transitions of each delivery type in the shared JSON, the 6 stock cases of the JSON, stock
 -- movements, frozen costs, the legacy wrapper update_order_status, and the invariant that a
 -- rejected call changes no data.
 --
@@ -37,21 +37,21 @@ CREATE FUNCTION t.fp() RETURNS text LANGUAGE sql AS $$
 $$;
 
 -- A staff-channel order in a given status with one kilo of bistec, built as the superuser.
-CREATE FUNCTION t.mk_order(p_status text DEFAULT 'pending') RETURNS uuid LANGUAGE plpgsql AS $$
+CREATE FUNCTION t.mk_order(p_status text DEFAULT 'pending', p_type text DEFAULT 'pickup') RETURNS uuid LANGUAGE plpgsql AS $$
 DECLARE
     v uuid := gen_random_uuid();
 BEGIN
     INSERT INTO public.orders (id, total, delivery_type, status, channel, customer_name)
-    VALUES (v, 200, 'pickup', p_status, 'mostrador', 'Test');
+    VALUES (v, 200, p_type, p_status, 'mostrador', 'Test');
     INSERT INTO public.order_items (order_id, product_id, quantity_kg, unit_price, subtotal, sale_mode)
     VALUES (v, 9001, 1, 200, 200, 'weight');
     RETURN v;
 END $$;
 
 -- Moves a fresh order from one status to another as django: 'ok:<status>' or the error code.
-CREATE FUNCTION t.try_transition(p_from text, p_to text) RETURNS text LANGUAGE plpgsql AS $$
+CREATE FUNCTION t.try_transition(p_from text, p_to text, p_type text DEFAULT 'pickup') RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
-    v_id   uuid := t.mk_order(p_from);
+    v_id   uuid := t.mk_order(p_from, p_type);
     v_code text;
 BEGIN
     PERFORM t.as_django();
@@ -346,13 +346,21 @@ SELECT is(t.code(format('SELECT public.set_order_status(%L, ''confirmed'')', gen
 SELECT is(t.code('SELECT public.set_order_status(NULL, ''confirmed'')'), 'order_not_found', 'a NULL order');
 SELECT t.reset();
 
--- ================================================================ the 36 transitions
-SELECT is(t.try_transition(f, tt),
+-- ================================================================ the 49 transitions of each delivery type
+-- A pickup order is handed over from `ready`; a delivery order goes ready -> out_for_delivery ->
+-- delivered. The only difference between the two maps is the step after `ready`.
+SELECT is(t.try_transition(f, tt, 'pickup'),
           CASE WHEN tt IN (SELECT jsonb_array_elements_text(current_setting('casos.json')::jsonb #> ARRAY['transiciones', 'permitidas', f]))
                THEN 'ok:' || tt ELSE 'invalid_transition' END,
-          f || ' -> ' || tt)
-FROM unnest(ARRAY['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled']) AS f,
-     unnest(ARRAY['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled']) AS tt;
+          'pickup: ' || f || ' -> ' || tt)
+FROM unnest(ARRAY['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'cancelled']) AS f,
+     unnest(ARRAY['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'cancelled']) AS tt;
+SELECT is(t.try_transition(f, tt, 'delivery'),
+          CASE WHEN tt IN (SELECT jsonb_array_elements_text(current_setting('casos.json')::jsonb #> ARRAY['transiciones', 'permitidas_domicilio', f]))
+               THEN 'ok:' || tt ELSE 'invalid_transition' END,
+          'delivery: ' || f || ' -> ' || tt)
+FROM unnest(ARRAY['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'cancelled']) AS f,
+     unnest(ARRAY['pending', 'confirmed', 'preparing', 'ready', 'out_for_delivery', 'delivered', 'cancelled']) AS tt;
 SELECT is(t.try_transition(current_setting('casos.json')::jsonb #>> '{transiciones,ejemplo_rechazado,de}',
                            current_setting('casos.json')::jsonb #>> '{transiciones,ejemplo_rechazado,a}'),
           current_setting('casos.json')::jsonb #>> '{transiciones,ejemplo_rechazado,error}',

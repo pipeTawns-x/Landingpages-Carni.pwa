@@ -220,7 +220,8 @@ class StableSelectorTests(SalesTestCase):
 
 
 class DeliveryCodeFormTests(SalesTestCase):
-    """The modal's code form posts to orders:validar_codigo; only a "ready" order can take it."""
+    """The modal's code form posts to orders:validar_codigo; a pick-up order takes it when it is
+    "ready", a delivery order when it is "out_for_delivery" (E9)."""
 
     html = BoardUiTests.html
 
@@ -253,7 +254,7 @@ class DeliveryCodeFormTests(SalesTestCase):
         dialog = self.dialog(order)
 
         self.assertNotIn("data-code-form", dialog)
-        self.assertIn("El código se valida cuando el pedido está Listo.", dialog)
+        self.assertIn("El código se valida cuando el pedido está Listo para recoger.", dialog)
 
 
 class CodeResultMessageTests(SalesTestCase):

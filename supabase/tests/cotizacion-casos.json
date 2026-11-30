@@ -50,7 +50,8 @@
     {"id": "sin-seguimiento-no-descuenta", "track_stock": false, "stock_inicial": "0.000", "pedido": {"quantity_kg": "0.500"}, "al_confirmar": "0.000"}
   ],
   "transiciones": {
-    "permitidas": {"pending": ["confirmed", "cancelled"], "confirmed": ["preparing", "cancelled"], "preparing": ["ready", "cancelled"], "ready": ["delivered", "cancelled"], "delivered": [], "cancelled": []},
+    "permitidas": {"pending": ["confirmed", "cancelled"], "confirmed": ["preparing", "cancelled"], "preparing": ["ready", "cancelled"], "ready": ["delivered", "cancelled"], "out_for_delivery": ["delivered", "cancelled"], "delivered": [], "cancelled": []},
+    "permitidas_domicilio": {"pending": ["confirmed", "cancelled"], "confirmed": ["preparing", "cancelled"], "preparing": ["ready", "cancelled"], "ready": ["out_for_delivery", "cancelled"], "out_for_delivery": ["delivered", "cancelled"], "delivered": [], "cancelled": []},
     "ejemplo_rechazado": {"de": "pending", "a": "delivered", "error": "invalid_transition"}
   }
 }

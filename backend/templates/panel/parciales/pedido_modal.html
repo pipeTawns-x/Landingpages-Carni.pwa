@@ -45,7 +45,7 @@
     </section>
 
     {% url 'orders:validar_codigo' as code_url %}
-    {% if order.status == "ready" %}
+    {% if order.status == "ready" and not order.is_delivery or order.status == "out_for_delivery" and order.is_delivery %}
     <form data-code-form method="post" action="{{ code_url }}" class="flex flex-col gap-2">
       {% csrf_token %}
       <input type="hidden" name="order" value="{{ order.pk }}">
@@ -60,11 +60,11 @@
       </fieldset>
     </form>
     {% else %}
-    <p class="text-meta text-text-muted">El código se valida cuando el pedido está Listo.</p>
+    <p class="text-meta text-text-muted">{% if order.is_delivery %}El código se valida cuando el pedido va En camino.{% else %}El código se valida cuando el pedido está Listo para recoger.{% endif %}</p>
     {% endif %}
 
     {% url 'orders:reembolsar' as refund_url %}
-    {% if order.status == "confirmed" or order.status == "preparing" or order.status == "ready" or order.status == "delivered" %}
+    {% if order.status == "confirmed" or order.status == "preparing" or order.status == "ready" or order.status == "out_for_delivery" or order.status == "delivered" %}
     <form data-refund method="post" action="{{ refund_url }}" class="flex flex-col gap-2 border-t border-border pt-4">
       {% csrf_token %}
       <input type="hidden" name="order" value="{{ order.pk }}">

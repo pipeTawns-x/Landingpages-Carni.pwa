@@ -354,3 +354,41 @@ class DeliveryStageTests(SalesTestCase):
             re.findall(r'data-kanban-col="(\w+)"', html),
             ["confirmed", "preparing", "ready", "out_for_delivery", "delivered"],
         )
+
+
+class DoorCodeAndRefundByDeliveryTypeTests(SalesTestCase):
+    """E9 migration: the door code is redeemed at «Listo» for a pick-up and at «En camino» for a
+    delivery; a refund is possible from «En camino» too (SQL and refund.py allow it)."""
+
+    def modal(self, status, delivery_type):
+        order = make_order(status, name="Lucía")
+        order.delivery_type = delivery_type
+        order = with_labels(order)
+        html = board([order], status=status, late_after_minutes=240)
+        return re.search(r"<dialog.*?</dialog>", html, re.S).group(0)
+
+    def test_a_pickup_order_that_is_ready_takes_the_code(self):
+        self.assertIn("data-code-form", self.modal("ready", "pickup"))
+
+    def test_a_delivery_order_that_is_ready_does_not_take_the_code_yet(self):
+        dialog = self.modal("ready", "delivery")
+
+        self.assertNotIn("data-code-form", dialog)
+        self.assertIn("El código se valida cuando el pedido va En camino.", dialog)
+
+    def test_a_delivery_order_on_its_way_takes_the_code(self):
+        self.assertIn("data-code-form", self.modal("out_for_delivery", "delivery"))
+
+    def test_a_pickup_order_that_is_not_ready_says_when_the_code_is_checked(self):
+        dialog = self.modal("preparing", "pickup")
+
+        self.assertNotIn("data-code-form", dialog)
+        self.assertIn("El código se valida cuando el pedido está Listo para recoger.", dialog)
+
+    def test_the_refund_form_is_there_while_the_order_is_on_its_way(self):
+        self.assertIn("data-refund", self.modal("out_for_delivery", "delivery"))
+
+    def test_the_refund_form_keeps_showing_in_the_other_stages(self):
+        for status in ("confirmed", "preparing", "ready", "delivered"):
+            with self.subTest(status=status):
+                self.assertIn("data-refund", self.modal(status, "pickup"))
