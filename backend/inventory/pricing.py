@@ -172,6 +172,20 @@ def size_price(
     return round_money(Decimal(grams) / 1000 * price, rounding_step)
 
 
+def size_unit_price(price_per_kg: Decimal, size) -> Decimal:
+    """What one piece of `size` costs: the owner's fixed price when she typed one, else derived.
+
+    The fixed price is exactly what she typed, to the cent: it ignores the price per kilo and the
+    rounding step. The catalogue and the order both call this, so what is shown is what is charged.
+    """
+    fixed = getattr(size, "fixed_price", None)
+    if fixed is None:
+        return size_price(price_per_kg, size.grams, size.rounding_step)
+    if not isinstance(fixed, Decimal) or not fixed.is_finite() or fixed <= 0:
+        raise PricingError("invalid_amount", "a fixed size price is a positive Decimal")
+    return fixed.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
 def weight_for_amount(price_per_kg: Decimal, amount: Decimal) -> Decimal:
     """The kilos an amount buys, to the gram (half up): what the butcher cuts for "por precio"."""
     price = _positive_price(price_per_kg)
@@ -439,7 +453,7 @@ def _close_standard_size(
     )
     if size is None:
         raise PricingError("sale_mode_not_allowed", "that size is not offered")
-    unit = size_price(per_kg, size.grams, size.rounding_step)
+    unit = size_unit_price(per_kg, size)
     weight = (Decimal(size.grams) * quantity / 1000).quantize(MILLI)
     return ClosedPrice(
         product_id=product.id,
@@ -497,7 +511,7 @@ def size_listing(
             "id": size.id,
             "grams": size.grams,
             "weight_kg": _text(Decimal(size.grams) / 1000, MILLI),
-            "price": _text(size_price(per_kg, size.grams, size.rounding_step), CENT),
+            "price": _text(size_unit_price(per_kg, size), CENT),
         }
         for size in sorted(
             (s for s in sizes if s.is_active and s.product_id == product.id),

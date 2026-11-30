@@ -1,12 +1,14 @@
 """The standard sizes of a product, from the panel: "a piece of 340 g costs $265" (S13).
 
-The table `product_sizes` keeps a size as its weight and the step its price rounds to. The price
-is not stored: it is the weight times the price per kilo (`pricing.size_price`), so changing the
-price per kilo of the product reprices every size and none goes stale. These routes add, change
-and remove a size; each one is admin-only, takes a POST with the CSRF token, validates on the
-server, and sends the admin back to the product form with a message.
+The table `product_sizes` keeps a size as its weight, the step its price rounds to, an optional
+label and an optional `fixed_price`. Without a fixed price the price is the weight times the price
+per kilo (`pricing.size_price`), so changing the price per kilo reprices the size and it never
+goes stale; with one, the price is exactly what the owner typed (`pricing.size_unit_price`).
+These routes add, change and remove a size; each one is admin-only, takes a POST with the CSRF
+token, validates on the server, and sends the admin back to the product form with a message.
 """
 
+import re
 from decimal import Decimal
 
 from django import forms
@@ -26,6 +28,10 @@ NOT_BY_PIECE = "Activa la venta por pieza de este producto antes de darle tamañ
 SAVED = "Tamaño de {grams} g guardado."
 REMOVED = "Tamaño de {grams} g quitado."
 UNAVAILABLE = "No se pudo guardar el tamaño. Intenta de nuevo."
+
+LABEL_MAX = 40
+# 8 digits and two decimals at most: `fixed_price` is numeric(10,2).
+PRICE_TEXT = re.compile(r"\d{1,8}(\.\d{1,2})?")
 
 ROUNDING_CHOICES = [(str(step), label) for step, label in ROUNDING_STEP_LABELS.items()]
 
@@ -53,8 +59,32 @@ class SizeForm(forms.Form):
         },
     )
 
+    label = forms.CharField(
+        required=False,
+        max_length=LABEL_MAX,
+        label="Nombre",
+        error_messages={"max_length": f"El nombre puede tener hasta {LABEL_MAX} letras."},
+    )
+    # Text, not DecimalField: "1e3", "NaN" and "Infinity" are numbers to Decimal and not prices.
+    fixed_price = forms.CharField(required=False, label="Precio de la pieza")
+
     def clean_rounding_step(self):
         return Decimal(self.cleaned_data["rounding_step"])
+
+    def clean_label(self):
+        """The label the owner typed, or None when it is empty (the column is nullable)."""
+        return self.cleaned_data["label"].strip() or None
+
+    def clean_fixed_price(self):
+        """The price of one piece with at most two decimals and above zero, or None for none."""
+        text = self.cleaned_data["fixed_price"].strip().replace(",", "")
+        if not text:
+            return None
+        if not PRICE_TEXT.fullmatch(text) or Decimal(text) <= 0:
+            raise forms.ValidationError(
+                "El precio de la pieza es una cantidad mayor que cero, con hasta dos decimales."
+            )
+        return Decimal(text)
 
 
 def sizes_enabled(product):
@@ -77,7 +107,7 @@ def sizes_context(product):
         return context
     for size in ProductSize.objects.filter(product=product).order_by("grams"):
         try:
-            price = pricing.size_price(product.price_per_kg, size.grams, size.rounding_step)
+            price = pricing.size_unit_price(product.price_per_kg, size)
         except pricing.PricingError:
             price = None
         context["sizes"].append(
@@ -86,6 +116,9 @@ def sizes_context(product):
                 "grams": size.grams,
                 "weight_kg": (Decimal(size.grams) / 1000).quantize(Decimal("0.001")),
                 "rounding_step": size.rounding_step,
+                "label": size.label,
+                "fixed_price": size.fixed_price,
+                "price_is_fixed": size.fixed_price is not None,
                 "price": price,
                 "is_active": size.is_active,
                 "update_url": reverse("inventory:size_update", args=[product.pk, size.pk]),
@@ -121,14 +154,20 @@ def _write(request, product, form, size=None):
     if _taken(product, grams, besides=size):
         messages.error(request, DUPLICATE)
         return
-    step = form.cleaned_data["rounding_step"]
+    values = {
+        "grams": grams,
+        "rounding_step": form.cleaned_data["rounding_step"],
+        "label": form.cleaned_data["label"],
+        "fixed_price": form.cleaned_data["fixed_price"],
+    }
     try:
         with transaction.atomic():
             if size is None:
-                ProductSize.objects.create(product=product, grams=grams, rounding_step=step)
+                ProductSize.objects.create(product=product, **values)
             else:
-                size.grams, size.rounding_step = grams, step
-                size.save(update_fields=["grams", "rounding_step"])
+                for name, value in values.items():
+                    setattr(size, name, value)
+                size.save(update_fields=list(values))
     except IntegrityError:
         # Another save took the same weight between the check and the write.
         messages.error(request, DUPLICATE)

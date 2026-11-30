@@ -194,6 +194,19 @@ class ByPieceTests(TotalCase):
         self.assertEqual(quote.lines[0].unit_price, Decimal("102.00"))
         self.assertEqual(quote.total_mxn, Decimal("204.00"))
 
+    def test_a_size_with_a_fixed_price_is_quoted_at_that_price(self):
+        # 500 g at the derived price would be $150.00; the owner priced the piece at $120.00.
+        size = ProductSize.objects.create(
+            product=self.pierna, grams=500, fixed_price=Decimal("120.00"), label="Medio kilo"
+        )
+
+        quote = self.quote(
+            [{"product_id": self.pierna.pk, "mode": "pieces", "quantity": 2, "size_id": size.pk}]
+        )
+
+        self.assertEqual(quote.lines[0].unit_price, Decimal("120.00"))
+        self.assertEqual(quote.total_mxn, Decimal("240.00"))
+
     def test_the_size_of_another_product_is_refused(self):
         other = Product.objects.create(
             category=self.store["meat"],

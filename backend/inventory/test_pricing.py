@@ -518,3 +518,61 @@ class SizeListingTests(SimpleTestCase):
             pricing.size_listing(kg_product(sale_modes=["money", "weight"]), standard_sizes()), []
         )
         self.assertEqual(pricing.size_listing(kg_product(price_unit="piece"), standard_sizes()), [])
+
+
+class FixedPriceSizeTests(SimpleTestCase):
+    """A size the owner priced by hand ("una pieza de tal gramaje cuesta tanto") is charged and
+    shown at exactly that price; a size without one keeps the weight times the kilo price."""
+
+    def sizes(self):
+        return [a_size(1, 340), a_size(2, 500, fixed_price=Decimal("350.00"))]
+
+    def close(self, size_id, quantity=2, **product):
+        line = {"mode": "pieces", "size_id": size_id, "quantity": quantity}
+        return pricing.close_price(kg_product(**product), line, sizes=self.sizes())
+
+    def test_a_size_with_a_fixed_price_is_charged_exactly_that(self):
+        closed = self.close(2)
+
+        self.assertEqual(closed.unit_price, Decimal("350.00"))
+        self.assertEqual(closed.total, Decimal("700.00"))
+        self.assertEqual(closed.weight_kg, Decimal("1.000"))
+
+    def test_the_fixed_price_does_not_follow_the_price_per_kilo(self):
+        for per_kg in ("600.00", "779.00", "1200.00"):
+            with self.subTest(per_kg=per_kg):
+                self.assertEqual(self.close(2, price_per_kg=per_kg).unit_price, Decimal("350.00"))
+
+    def test_a_size_without_a_fixed_price_keeps_the_derived_price(self):
+        self.assertEqual(self.close(1).unit_price, Decimal("265.00"))
+        self.assertEqual(self.close(1, price_per_kg="800.00").unit_price, Decimal("272.00"))
+
+    def test_the_catalogue_shows_what_the_order_charges(self):
+        listing = pricing.size_listing(kg_product(), self.sizes())
+
+        self.assertEqual(
+            [(row["grams"], row["price"]) for row in listing], [(340, "265.00"), (500, "350.00")]
+        )
+        for row in listing:
+            with self.subTest(grams=row["grams"]):
+                charged = self.close(row["id"], quantity=1).unit_price
+                self.assertEqual(row["price"], str(charged))
+
+    def test_a_fixed_price_that_is_not_a_positive_finite_decimal_is_refused(self):
+        for bad in (Decimal("0"), Decimal("-1.00"), Decimal("NaN"), Decimal("Infinity"), 350.0):
+            with self.subTest(price=bad):
+                sizes = [a_size(2, 500, fixed_price=bad)]
+                line = {"mode": "pieces", "size_id": 2, "quantity": 1}
+
+                with self.assertRaises(PricingError) as caught:
+                    pricing.close_price(kg_product(), line, sizes=sizes)
+
+                self.assertEqual(caught.exception.code, "invalid_amount")
+
+    def test_a_fixed_price_is_kept_to_the_cent(self):
+        sizes = [a_size(2, 500, fixed_price=Decimal("350.005"))]
+        line = {"mode": "pieces", "size_id": 2, "quantity": 1}
+
+        closed = pricing.close_price(kg_product(), line, sizes=sizes)
+
+        self.assertEqual(closed.unit_price, Decimal("350.01"))

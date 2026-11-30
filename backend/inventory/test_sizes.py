@@ -229,6 +229,9 @@ class SizesInTheProductFormTests(SizesCase):
                 "weight_kg",
                 "rounding_step",
                 "price",
+                "label",
+                "fixed_price",
+                "price_is_fixed",
                 "is_active",
                 "update_url",
                 "delete_url",
@@ -311,3 +314,92 @@ class SizesAreAdminOnlyTests(SizesCase):
                     strict.post(url, {"grams": "999", "rounding_step": "0.01"}).status_code, 403
                 )
         self.assertEqual([s.grams for s in self.sizes()], [340])
+
+
+class FixedPriceAndLabelTests(SizesCase):
+    """The sister gives a piece of a weight at a price ("una pieza en tal precio y en tal peso")."""
+
+    def rows(self):
+        return self.client.get(reverse("inventory:update", args=[self.product.pk])).context["sizes"]
+
+    def test_a_size_keeps_its_label_and_the_price_typed_for_it(self):
+        self.add(grams="500", label="  Medio kilo  ", fixed_price="350.00")
+
+        [size] = self.sizes()
+        self.assertEqual((size.label, size.fixed_price), ("Medio kilo", Decimal("350.00")))
+
+    def test_the_context_shows_the_fixed_price_and_it_does_not_follow_the_kilo_price(self):
+        self.add(grams="500", label="Medio kilo", fixed_price="350.00")
+        self.product.price_per_kg = Decimal("900.00")
+        self.product.save()
+
+        [row] = self.rows()
+
+        self.assertEqual(
+            (row["label"], row["fixed_price"], row["price"], row["price_is_fixed"]),
+            ("Medio kilo", Decimal("350.00"), Decimal("350.00"), True),
+        )
+
+    def test_without_a_fixed_price_the_size_is_derived_and_says_so(self):
+        self.add(grams="340", rounding_step="1.00", label="", fixed_price="")
+
+        [size] = self.sizes()
+        [row] = self.rows()
+
+        self.assertEqual((size.label, size.fixed_price), (None, None))
+        self.assertEqual(
+            (row["label"], row["fixed_price"], row["price"], row["price_is_fixed"]),
+            (None, None, Decimal("265.00"), False),
+        )
+
+    def test_a_price_that_is_not_a_positive_amount_with_two_decimals_is_refused(self):
+        for price in ("0", "0.00", "-1", "350.005", "abc", "NaN", "Infinity", "1e3", "100000000"):
+            with self.subTest(price=price):
+                response = self.add(grams="500", fixed_price=price)
+
+                self.assertEqual(self.sizes(), [])
+                self.assertTrue(self.said(response))
+
+    def test_a_label_of_more_than_40_characters_is_refused(self):
+        self.add(grams="500", label="x" * 41)
+        self.assertEqual(self.sizes(), [])
+
+        self.add(grams="500", label="x" * 40)
+        self.assertEqual(len(self.sizes()), 1)
+
+    def test_a_label_of_only_spaces_is_no_label(self):
+        self.add(grams="500", label="   ")
+
+        self.assertIsNone(self.sizes()[0].label)
+
+    def test_the_price_and_the_label_can_be_changed_and_cleared(self):
+        self.add(grams="500", label="Medio kilo", fixed_price="350.00")
+        [size] = self.sizes()
+        url = reverse("inventory:size_update", args=[self.product.pk, size.pk])
+
+        self.client.post(
+            url,
+            {"grams": "500", "rounding_step": "1.00", "fixed_price": "360.50", "label": "Chico"},
+        )
+        size.refresh_from_db()
+        self.assertEqual((size.label, size.fixed_price), ("Chico", Decimal("360.50")))
+
+        self.client.post(
+            url, {"grams": "500", "rounding_step": "1.00", "fixed_price": "", "label": ""}
+        )
+        size.refresh_from_db()
+        self.assertEqual((size.label, size.fixed_price), (None, None))
+
+    def test_an_invalid_price_on_a_change_changes_nothing(self):
+        self.add(grams="500", label="Medio kilo", fixed_price="350.00")
+        [size] = self.sizes()
+        url = reverse("inventory:size_update", args=[self.product.pk, size.pk])
+
+        self.client.post(
+            url, {"grams": "400", "rounding_step": "0.01", "fixed_price": "-5", "label": "Otro"}
+        )
+
+        size.refresh_from_db()
+        self.assertEqual(
+            (size.grams, size.label, size.fixed_price), (500, "Medio kilo", Decimal("350.00"))
+        )

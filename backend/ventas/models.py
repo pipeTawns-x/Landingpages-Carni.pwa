@@ -21,6 +21,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, UniqueConstraint
+from django.db.models.functions import Length
+from django.db.models.lookups import LessThanOrEqual
 from django.utils import timezone
 
 from inventory.models import Product, ReadOnlyModel
@@ -91,9 +93,11 @@ ROUNDING_STEP_LABELS = {
 class ProductSize(models.Model):
     """A standard weight a product is sold in: "340 g costs $265" (Eduardo, 2026-11-23).
 
-    Only the weight is stored. The price is `weight x price per kilo`, rounded half up to
-    `rounding_step`, so changing the price per kilo of the product reprices every size and no
-    price can go stale (see `inventory.pricing.size_price`). A product has one size per weight.
+    The weight is stored, and optionally a `fixed_price` typed by the owner. Without one the price
+    is `weight x price per kilo`, rounded half up to `rounding_step`, so changing the price per
+    kilo reprices the size and it cannot go stale (see `inventory.pricing.size_price`); with one,
+    the price is exactly that (see `inventory.pricing.size_unit_price`). A product has one size
+    per weight.
     """
 
     product = models.ForeignKey(
@@ -111,6 +115,19 @@ class ProductSize(models.Model):
         choices=list(ROUNDING_STEP_LABELS.items()),
         verbose_name="redondeo del precio",
         help_text="Al peso: 340 g a $779/kg cuestan $265 y no $264.86.",
+    )
+    # 20261129000001: what the owner calls the size, and the price she typed for it. NULL in
+    # `fixed_price` keeps the derived price (weight x price per kilo, rounded at `rounding_step`).
+    label = models.CharField(  # noqa: DJ001 (a nullable text column of Supabase)
+        max_length=40, null=True, blank=True, verbose_name="nombre"
+    )
+    fixed_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="precio fijo",
+        help_text="Lo que cuesta una pieza de este gramaje, sin importar el precio por kilo.",
     )
     is_active = models.BooleanField(default=True, verbose_name="activo")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="creado el")
@@ -130,6 +147,14 @@ class ProductSize(models.Model):
             CheckConstraint(
                 condition=Q(rounding_step__in=list(ROUNDING_STEPS)),
                 name="product_sizes_rounding_step_allowed",
+            ),
+            CheckConstraint(
+                condition=Q(label__isnull=True) | Q(LessThanOrEqual(Length("label"), 40)),
+                name="product_sizes_label_length",
+            ),
+            CheckConstraint(
+                condition=Q(fixed_price__isnull=True) | Q(fixed_price__gt=0),
+                name="product_sizes_fixed_price_positive",
             ),
         ]
 
