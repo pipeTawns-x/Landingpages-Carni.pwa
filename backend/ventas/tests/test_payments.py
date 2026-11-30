@@ -1145,3 +1145,19 @@ class RefundAfterDeliveryTests(RefundTests):
         self.assertEqual(PanelOrder.objects.get().status, "delivered")
         self.assertEqual(OrderPayment.objects.get().status, "refunded")
         self.assertEqual(len(self.provider.refunds), 1)
+
+    def test_a_second_full_refund_of_a_delivered_order_refunds_nothing(self):
+        from django.contrib.messages import get_messages
+
+        from ventas.models import OrderRefund
+
+        for status in ("preparing", "ready", "delivered"):
+            self.gateway.set_order_status(self.order.pk, status)
+        self.refund()
+
+        response = self.refund()
+
+        said = [m.message for m in get_messages(response.wsgi_request)]
+        self.assertIn("Ese reembolso ya se pidió o pasa de lo que se cobró.", said)
+        self.assertEqual(len(self.provider.refunds), 1)
+        self.assertEqual(OrderRefund.objects.count(), 1)

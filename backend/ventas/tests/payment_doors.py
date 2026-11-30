@@ -403,7 +403,11 @@ class PaymentDoors:
             raise GatewayError("invalid_amount")
         if not (reason or "").strip():
             raise GatewayError("reason_required")
-        payment = OrderPayment.objects.filter(order_id=order_id, status="paid").first()
+        # As 20261128000005: a paid, refund_pending or already refunded card charge; a refunded
+        # one then falls on the cap (refund_exceeds_payment), never on no_card_payment.
+        payment = OrderPayment.objects.filter(
+            order_id=order_id, status__in=("paid", "refund_pending", "refunded")
+        ).first()
         if payment is None or not payment.payment_intent_id:
             raise GatewayError("no_card_payment")
         taken = sum(
