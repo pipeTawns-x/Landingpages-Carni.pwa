@@ -106,6 +106,15 @@ class EntregasTemplateTests(SalesTestCase):
         self.assertIn("border-danger", html)
         self.assertIn(">Atrasado<", html)
 
+    def test_a_paid_order_reads_pagado_like_the_board_not_confirmado(self):
+        # Rule 1: an order is born paid, so its first status is called Pagado everywhere.
+        paid = self.order("confirmed", "delivery", {"address": "Calle 5"})
+
+        html = self.render(domicilio=[paid], recoger=[], late_after_minutes=240)
+
+        self.assertIn(">Pagado</li>", html)
+        self.assertNotIn("Confirmado", html)
+
     def test_it_says_when_there_is_nothing_to_send(self):
         html = self.render(domicilio=[], recoger=[], late_after_minutes=240)
 

@@ -25,7 +25,7 @@
         </div>
         <p class="text-ui text-text">{% firstof order.delivery_address.address order.delivery_address.street "Sin dirección registrada" %}{% if order.delivery_address.zone %} · <span class="text-text-muted">{{ order.delivery_address.zone }}</span>{% endif %}</p>
         <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
-          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{{ order.status_label }}</li>
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.status == "confirmed" or order.status == "paid" %}Pagado{% else %}{{ order.status_label }}{% endif %}</li>
           {% if order.is_late %}<li data-late class="inline-flex h-6 items-center rounded-control border border-danger px-2 font-semibold text-red-text">Atrasado</li>{% endif %}
         </ul>
         <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {{ order.paid_ago }}</time>{% if order.customer_phone %}<a class="inline-flex min-h-11 items-center text-text underline decoration-border-control underline-offset-4 hover:decoration-sand" href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>{% endif %}</p>
@@ -47,7 +47,7 @@
           <span class="shrink-0 font-semibold tabular-nums">${{ order.total_mxn }}</span>
         </div>
         <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
-          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{{ order.status_label }}</li>
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.status == "confirmed" or order.status == "paid" %}Pagado{% else %}{{ order.status_label }}{% endif %}</li>
           {% if order.is_late %}<li data-late class="inline-flex h-6 items-center rounded-control border border-danger px-2 font-semibold text-red-text">Atrasado</li>{% endif %}
         </ul>
         <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {{ order.paid_ago }}</time>{% if order.customer_phone %}<a class="inline-flex min-h-11 items-center text-text underline decoration-border-control underline-offset-4 hover:decoration-sand" href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>{% endif %}</p>
