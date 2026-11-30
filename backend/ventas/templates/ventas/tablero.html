@@ -48,9 +48,9 @@
   <p class="pb-2">Se marca como atrasado un pedido pagado que lleva más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %} sin entregarse.</p>
 </details>
 {% endif %}
-<div class="-mx-4 mb-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
-  {% for column in columns %}{% if column.status == "paid" or column.status == "confirmed" or column.status == "preparing" or column.status == "ready" or column.status == "delivered" %}
-  <section class="flex w-[85%] min-w-0 shrink-0 snap-start flex-col gap-3 rounded-card border border-border bg-surface-1 p-3.5 sm:w-80 lg:w-auto" aria-labelledby="col-{{ column.status }}" data-kanban-col="{{ column.status }}">
+<div class="-mx-4 mb-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:mx-0 lg:px-0">
+  {% for column in columns %}{% if column.status == "paid" or column.status == "confirmed" or column.status == "preparing" or column.status == "ready" or column.status == "out_for_delivery" or column.status == "delivered" %}
+  <section class="flex w-[85%] min-w-0 shrink-0 snap-start flex-col gap-3 rounded-card border border-border bg-surface-1 p-3.5 sm:w-80" aria-labelledby="col-{{ column.status }}" data-kanban-col="{{ column.status }}">
     <h2 id="col-{{ column.status }}" class="flex items-center justify-between gap-2 font-sans text-ui font-semibold">
       <span>{% if column.status == "paid" or column.status == "confirmed" %}Pagado{% else %}{{ column.label }}{% endif %}</span>
       <span class="inline-flex h-6 items-center rounded-control border border-border bg-surface-2 px-2 text-meta font-semibold tabular-nums">{{ column.orders|length }}</span>
@@ -66,13 +66,12 @@
         <p class="text-meta text-text"><span class="font-semibold tabular-nums">{{ order.lines|length }} producto{{ order.lines|length|pluralize }}</span>{% if order.lines %} · <span class="text-text-muted">{% for line in order.lines|slice:":2" %}{{ line.product_name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if order.lines|length > 2 %} y {{ order.lines|length|add:"-2" }} más{% endif %}</span>{% endif %}</p>
         <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
           <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{{ order.channel_label }}</li>
-          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.delivery_type == "delivery" %}Envío a domicilio{% else %}Recoger en tienda{% endif %}</li>
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.delivery_label %}{{ order.delivery_label }}{% elif order.delivery_type == "delivery" %}Envío a domicilio{% else %}Recoger en tienda{% endif %}</li>
           {% if order.second_batch %}<li class="inline-flex h-6 items-center rounded-control border border-sand px-2 font-semibold text-sand"><span>Segundo lote</span></li>{% endif %}
           {% if order.is_late %}<li data-late class="inline-flex h-6 items-center gap-1 rounded-control border border-danger px-2 text-red-text"><span class="font-semibold">Atrasado</span><span>· más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %}</span></li>{% endif %}
         </ul>
         <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {% if order.paid_ago %}{{ order.paid_ago }}{% else %}{{ order.created_at|timesince }}{% endif %}</time><span class="tabular-nums">{{ order.short_id }}</span></p>
-        {% if order.status == "preparing" %}<p class="text-meta text-text-muted"><time datetime="{{ order.updated_at|date:'c' }}">En preparación desde hace {% if order.stage_ago %}{{ order.stage_ago }}{% else %}{{ order.updated_at|timesince }}{% endif %}</time></p>
-        {% elif order.status == "ready" %}<p class="text-meta text-text-muted"><time datetime="{{ order.ready_at|default:order.updated_at|date:'c' }}">Listo desde hace {% if order.stage_ago %}{{ order.stage_ago }}{% else %}{{ order.ready_at|default:order.updated_at|timesince }}{% endif %}</time></p>{% endif %}
+        {% if order.status == "preparing" or order.status == "ready" or order.status == "out_for_delivery" %}<p class="text-meta text-text-muted"><time datetime="{% if order.status == "ready" %}{{ order.ready_at|default:order.updated_at|date:'c' }}{% else %}{{ order.updated_at|date:'c' }}{% endif %}">{% if order.status == "preparing" %}En preparación{% else %}{{ order.status_label|default:"Listo" }}{% endif %} desde hace {% if order.stage_ago %}{{ order.stage_ago }}{% elif order.status == "ready" %}{{ order.ready_at|default:order.updated_at|timesince }}{% else %}{{ order.updated_at|timesince }}{% endif %}</time></p>{% endif %}
         <div class="flex flex-wrap items-center gap-2">
           {% for to, label in order.moves %}{% if to != "cancelled" %}
           <form data-advance method="post" action="{% url 'orders:mover' order.pk %}">

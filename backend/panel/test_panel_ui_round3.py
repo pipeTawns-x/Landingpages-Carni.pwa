@@ -195,7 +195,7 @@ class ExampleSecondLotTests(SalesTestCase):
         html = self.html()
         chips = re.findall(r'<span class="inline-flex h-6[^>]*tabular-nums">(\d+)</span>', html)
 
-        self.assertEqual(chips, ["0", "0", "0", "0"])
+        self.assertEqual(chips, ["0", "0", "0", "0", "0"])
         self.assertEqual(html.count("data-order-card"), 0)
 
     def test_the_example_says_what_a_second_lot_is(self):
@@ -235,7 +235,7 @@ class StageTimesTests(SalesTestCase):
         )
         columns = [{"status": "ready", "label": "Listo", "orders": [with_labels(order)]}]
 
-        self.assertRegex(render_board(columns), r"Listo desde hace\s+40\s+minutos")
+        self.assertRegex(render_board(columns), r"Listo para recoger desde hace\s+40\s+minutos")
 
     def test_the_stage_time_reads_the_largest_unit_when_the_view_gives_it(self):
         # `order.stage_ago` is what `with_labels` computes with depth=1, like `paid_ago`.
@@ -266,7 +266,7 @@ class StageTimesTests(SalesTestCase):
 
         html = render_board(columns).split("<details")[0]
 
-        self.assertRegex(html, r"Listo desde hace\s+2 días\s*</time>")
+        self.assertRegex(html, r"Listo para recoger desde hace\s+2 días\s*</time>")
 
     def test_the_time_is_a_machine_readable_element(self):
         order = aged_order(

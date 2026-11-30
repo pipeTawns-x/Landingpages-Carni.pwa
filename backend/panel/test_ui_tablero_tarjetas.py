@@ -92,7 +92,10 @@ class RichCardTests(SalesTestCase):
             )
         }
 
-        self.assertEqual(counts, {"confirmed": 2, "preparing": 0, "ready": 1, "delivered": 0})
+        self.assertEqual(
+            counts,
+            {"confirmed": 2, "preparing": 0, "ready": 1, "out_for_delivery": 0, "delivered": 0},
+        )
 
 
 class LateMarkTests(SalesTestCase):

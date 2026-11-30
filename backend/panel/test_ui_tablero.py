@@ -55,9 +55,10 @@ class BoardUiTests(SalesTestCase):
         self.assertIn("<title>Hoy en la tienda · Panel", html)
         self.assertRegex(html, r"<h1[^>]*>\s*Hoy en la tienda\s*</h1>")
 
-    def test_it_has_four_columns_from_paid_to_delivered_in_order(self):
+    def test_it_has_five_columns_from_paid_to_delivered_in_order(self):
         self.assertEqual(
-            column_headings(self.html()), ["Pagado", "En preparación", "Listo", "Entregado"]
+            column_headings(self.html()),
+            ["Pagado", "En preparación", "Listo", "En camino", "Entregado"],
         )
 
     def test_an_unpaid_or_cancelled_order_is_not_on_the_board(self):

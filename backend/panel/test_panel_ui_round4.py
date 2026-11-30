@@ -279,3 +279,78 @@ class EntregasLayoutTests(SalesTestCase):
 
         self.assertIn("A domicilio 0", rail)
         self.assertIn("Para recoger 0", rail)
+
+
+class DeliveryStageTests(SalesTestCase):
+    """E9: delivery orders go through «En camino»; the card says which kind it is."""
+
+    def order(self, status, delivery_type="delivery"):
+        order = with_labels(make_order(status, name="Lucía"))
+        order.delivery_type = delivery_type
+        order.is_delivery = delivery_type == "delivery"
+        order.delivery_label = "Envío a domicilio" if order.is_delivery else "Recoger en tienda"
+        if status == "ready":
+            order.status_label = "Listo para envío" if order.is_delivery else "Listo para recoger"
+        if status == "out_for_delivery":
+            order.status_label = "En camino"
+        order.moves = [("delivered", "Entregado")] if status == "out_for_delivery" else order.moves
+        return order
+
+    def page(self, orders, status):
+        labels = {"ready": "Listo", "out_for_delivery": "En camino"}
+        return (
+            board(orders, status=status, late_after_minutes=240)
+            if status not in labels
+            else (
+                render(
+                    "ventas/tablero.html",
+                    "orders:board",
+                    {
+                        "columns": [{"status": status, "label": labels[status], "orders": orders}],
+                        "late_after_minutes": 240,
+                    },
+                )
+            )
+        )
+
+    def test_the_en_camino_column_is_drawn_with_its_orders(self):
+        html = self.page([self.order("out_for_delivery")], "out_for_delivery")
+
+        self.assertIn('data-kanban-col="out_for_delivery"', html)
+        self.assertRegex(html, r'id="col-out_for_delivery"[^>]*>\s*<span>En camino</span>')
+        self.assertIn('data-order-status="out_for_delivery"', html)
+
+    def test_the_type_chip_is_the_one_the_server_gives(self):
+        for delivery_type, label in (
+            ("delivery", "Envío a domicilio"),
+            ("pickup", "Recoger en tienda"),
+        ):
+            with self.subTest(delivery_type=delivery_type):
+                html = self.page([self.order("ready", delivery_type)], "ready")
+
+                self.assertIn(f">{label}</li>", html)
+
+    def test_the_stage_line_uses_the_status_label_of_the_order(self):
+        ready = self.page([self.order("ready", "delivery")], "ready")
+        out = self.page([self.order("out_for_delivery")], "out_for_delivery")
+
+        self.assertRegex(ready, r"Listo para envío desde hace")
+        self.assertRegex(out, r"En camino desde hace")
+
+    def test_the_move_buttons_come_from_the_order_and_there_is_no_cancel(self):
+        html = self.page([self.order("out_for_delivery")], "out_for_delivery")
+        forms = re.findall(r"<form data-advance.*?</form>", html, re.S)
+
+        self.assertEqual(len(forms), 1)
+        self.assertIn('name="status" value="delivered"', forms[0])
+        self.assertIn(">Entregado</button>", forms[0])
+        self.assertNotIn("cancelled", html)
+
+    def test_five_columns_keep_the_scrolling_row_and_the_live_page_has_them(self):
+        response = self.client.get(reverse("orders:board"))
+        html = response.content.decode()
+
+        self.assertEqual(
+            re.findall(r'data-kanban-col="(\w+)"', html),
+            ["confirmed", "preparing", "ready", "out_for_delivery", "delivered"],
+        )
