@@ -69,7 +69,7 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - Django sirve la tienda en `/`, `/productos/` y `/acceso/`; `/index.html`, `/products.html` y `/accessweb.html` redirigen con 301.
 - El panel de administracion no vive en la raiz: lo sirve Django desde `backend/templates/`. `dashboar.html` se movio a `backend/templates/panel/base.html` (marco) y `panel/inicio.html` (Inicio).
 - No renombrar rutas ni mover HTML sin revisar referencias en JS, CSS, manifest y service worker.
-- Mantener JS modular dentro de `js/modules/`.
+- El JS heredado de las páginas estáticas vive en `js/modules/`; el código de Vite y React vive en `src/` (landing, products, catalogo, acceso, ui, components, lib, panel, asistente).
 
 ### Estilos
 
@@ -97,6 +97,7 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - Precios y cantidades con `DecimalField`, nunca `FloatField`.
 - Las vistas que modifican datos exigen usuario autenticado y validan en el servidor; nunca confiar solo en el frontend.
 - Excepción documentada: la tienda pública (carrito y pedido de invitado) escribe sin cuenta; lo compensan CSRF, validación en el servidor, tope de pedidos pendientes por teléfono y límite de intentos.
+- Excepción documentada: `panel.views.sesion` (el traspaso de la sesión de Supabase a Django) no lleva token CSRF; lo compensan la lista `PANEL_ALLOWED_ORIGINS` y el token de acceso de Supabase verificado en el servidor.
 - Django nunca guarda contrasenas de clientes: los usuarios viven en Supabase Auth.
 - Dependencias con `uv` (`backend/pyproject.toml` y `uv.lock`); `ruff check` y `ruff format --check` deben pasar.
 - Las migraciones autogeneradas de Django no pasan por la revision de GGA.
