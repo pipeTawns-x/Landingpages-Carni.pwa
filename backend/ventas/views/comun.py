@@ -126,14 +126,22 @@ def wants_json(request):
     return "application/json" in request.headers.get("Accept", "")
 
 
+def stage_start(order):
+    """When the order entered its current stage: `ready_at` if it is ready, else its last change.
+
+    None when neither is known. `with_labels` and the averages of the board read the stage here.
+    """
+    return (order.ready_at if order.status == "ready" else None) or order.updated_at
+
+
 def with_labels(order):
     order.status_label = domain.STATUS_LABELS.get(order.status, order.status)
     # Orders are born paid: the time since created_at, in its largest unit ("5 horas", "1 día").
     order.paid_ago = timesince(order.created_at, depth=1)
     # How long it has been in its stage, in one unit too ("1 día", not "1 día, 1 hora"): a ready
     # order counts from `ready_at`, any other from its last change. Empty when neither is known.
-    stage_start = (order.ready_at if order.status == "ready" else None) or order.updated_at
-    order.stage_ago = timesince(stage_start, depth=1) if stage_start else ""
+    start = stage_start(order)
+    order.stage_ago = timesince(start, depth=1) if start else ""
     order.channel_label = domain.CHANNEL_LABELS.get(order.channel, order.channel)
     order.moves = [(to, domain.MOVE_LABELS[to]) for to in domain.TRANSITIONS.get(order.status, ())]
     return order

@@ -85,3 +85,32 @@ class EntregasPageTests(TestCase):
             response = client.get(reverse("panel:entregas"))
 
             self.assertRedirects(response, reverse("panel:acceso"), fetch_redirect_response=False)
+
+
+class EntregasLateCountTests(TestCase):
+    def setUp(self):
+        sign_in_as_panel_admin(self.client)
+
+    def late_count(self):
+        return self.client.get(reverse("panel:entregas")).context["late_count"]
+
+    def test_it_counts_the_late_orders_of_both_lists_by_the_rule_of_the_board(self):
+        order("preparing", "Atrasado a casa", "delivery", hours_ago=5)
+        order("confirmed", "Atrasado recoge", "pickup", hours_ago=6)
+        order("ready", "A tiempo", "pickup", hours_ago=1)
+
+        self.assertEqual(self.late_count(), 2)
+
+    def test_a_delivered_or_unpaid_old_order_is_not_late(self):
+        order("delivered", "Entregado viejo", hours_ago=9)
+        order("pending", "Sin pagar", hours_ago=9)
+
+        self.assertEqual(self.late_count(), 0)
+
+    def test_the_threshold_is_the_one_of_the_settings(self):
+        order("confirmed", "Hace 3 horas", hours_ago=3)
+        self.assertEqual(self.late_count(), 0)
+
+        ShopSettings.objects.create(delivery_window_hours=2)
+
+        self.assertEqual(self.late_count(), 1)

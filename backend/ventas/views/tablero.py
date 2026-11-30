@@ -19,13 +19,14 @@ from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.timesince import timesince
 from django.views.decorators.http import require_POST, require_safe
 
 from panel import metrics as panel_metrics
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import domain, services
 from ventas.models import OrderPayment, PanelOrder, PaymentAlert, ShopSettings
-from ventas.views.comun import with_labels
+from ventas.views.comun import stage_start, with_labels
 
 WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 RECENT_ORDERS = 6
@@ -149,6 +150,30 @@ def home(request):
     return render(request, "ventas/inicio.html", context)
 
 
+def late_after_minutes():
+    """The board's late threshold: the store's delivery window (shop_settings), in minutes."""
+    return (ShopSettings.current().delivery_window_hours or 4) * 60
+
+
+def is_late(order, late_since):
+    """A paid order still open past the delivery window. One rule for the board and Entregas."""
+    return order.status != "delivered" and order.created_at < late_since
+
+
+def today_start():
+    """Midnight today in the time zone of the store (America/Mexico_City)."""
+    return timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _average_stage_label(open_orders):
+    """How long the open orders have been in their stage, on average, in the largest unit only."""
+    now = timezone.now()
+    ages = [now - start for start in map(stage_start, open_orders) if start]
+    if not ages:
+        return None
+    return timesince(now - sum(ages, datetime.timedelta()) / len(ages), now, depth=1)
+
+
 @panel_admin_required
 @require_safe
 def tablero(request):
@@ -158,7 +183,7 @@ def tablero(request):
     order is refunded through Stripe from its modal (rule 3). Delivered orders are the recent ones.
     """
     # Late: a paid order still open past the store's delivery window (shop_settings).
-    late_after = (ShopSettings.current().delivery_window_hours or 4) * 60
+    late_after = late_after_minutes()
     late_since = timezone.now() - datetime.timedelta(minutes=late_after)
     columns = []
     for status in BOARD_STATUSES:
@@ -169,11 +194,21 @@ def tablero(request):
         for order in orders:
             order = with_labels(order)
             order.moves = [(to, label) for to, label in order.moves if to != "cancelled"]
-            order.is_late = status != "delivered" and order.created_at < late_since
+            order.is_late = is_late(order, late_since)
             cards.append(order)
         columns.append({"status": status, "label": BOARD_LABELS[status], "orders": cards})
-    late_count = sum(1 for column in columns for order in column["orders"] if order.is_late)
-    context = {"columns": columns, "late_after_minutes": late_after, "late_count": late_count}
+    orders = [order for column in columns for order in column["orders"]]
+    open_orders = [order for order in orders if order.status != "delivered"]
+    context = {
+        "columns": columns,
+        "late_after_minutes": late_after,
+        "late_count": sum(1 for order in orders if order.is_late),
+        "open_count": len(open_orders),
+        "today_count": PanelOrder.objects.filter(
+            status__in=BOARD_STATUSES, created_at__gte=today_start()
+        ).count(),
+        "avg_stage_label": _average_stage_label(open_orders),
+    }
     return render(request, "ventas/tablero.html", context)
 
 

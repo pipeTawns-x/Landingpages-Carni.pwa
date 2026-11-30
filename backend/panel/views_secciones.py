@@ -22,11 +22,16 @@ from ventas.models import (
     LoyaltySettings,
     LoyaltyTier,
     PanelOrder,
-    ShopSettings,
     StockMovement,
 )
 from ventas.views.comun import with_labels
-from ventas.views.tablero import BOARD_LABELS, BOARD_STATUSES
+from ventas.views.tablero import (
+    BOARD_LABELS,
+    BOARD_STATUSES,
+    is_late,
+    late_after_minutes,
+    today_start,
+)
 
 OPEN = ("confirmed", "preparing", "ready")
 SLOW_DAYS = 10
@@ -38,11 +43,6 @@ def threshold_words(minutes):
     if minutes % 60 == 0:
         return f"más de {minutes // 60} h"
     return f"más de {minutes} min"
-
-
-def late_after_minutes():
-    """The board's threshold: the store's delivery window (shop_settings), in minutes."""
-    return (ShopSettings.current().delivery_window_hours or 4) * 60
 
 
 def _late_orders():
@@ -63,19 +63,20 @@ def entregas(request):
     domicilio, recoger = [], []
     for order in PanelOrder.objects.filter(status__in=OPEN).order_by("created_at"):
         order = with_labels(order)
-        order.is_late = order.created_at < late_since
+        order.is_late = is_late(order, late_since)
         (domicilio if order.delivery_type == "delivery" else recoger).append(order)
-    context = {"domicilio": domicilio, "recoger": recoger, "late_after_minutes": late_after}
+    context = {
+        "domicilio": domicilio,
+        "recoger": recoger,
+        "late_after_minutes": late_after,
+        "late_count": sum(1 for order in (*domicilio, *recoger) if order.is_late),
+    }
     return render(request, "panel/entregas.html", context)
-
-
-def _today_start():
-    return timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def _productivity():
     paid = PanelOrder.objects.filter(status__in=BOARD_STATUSES)
-    today = paid.filter(created_at__gte=_today_start())
+    today = paid.filter(created_at__gte=today_start())
     counts = {status: paid.filter(status=status).count() for status in BOARD_STATUSES}
     return {
         "avg_paid_to_ready_min": _avg_paid_to_ready(paid),
@@ -105,7 +106,7 @@ def _avg_paid_to_ready(paid):
 def _agenda_today():
     """Today's paid orders still to hand over. Orders carry no scheduled time yet, so `at` is
     when the order was paid (it is born paid)."""
-    orders = PanelOrder.objects.filter(status__in=OPEN, created_at__gte=_today_start()).order_by(
+    orders = PanelOrder.objects.filter(status__in=OPEN, created_at__gte=today_start()).order_by(
         "created_at"
     )
     return [
