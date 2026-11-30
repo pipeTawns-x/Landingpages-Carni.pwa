@@ -473,6 +473,10 @@ class PostgresGateway:
             "SELECT public.set_manual_fx_rate(%s, %s, %s)", [rate, buffer_pct, staff_ref]
         )
 
+    def record_fx_rate(self, rate, source, fetched_on):
+        """Record the rate a public source gave for a day; the function checks all three."""
+        return self._call("SELECT public.record_fx_rate(%s, %s, %s)", [rate, source, fetched_on])
+
     def register_purchase(self, product_id, qty, total_cost, note=None, staff_ref=None):
         """Record a purchase lot; the function applies the yield, the cost and the stock."""
         return self._call(

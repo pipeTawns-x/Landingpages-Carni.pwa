@@ -99,3 +99,31 @@ class SetManualFxRateTests(SimpleTestCase):
     def test_it_is_a_method_of_the_real_gateway(self):
         self.assertTrue(callable(PostgresGateway.set_manual_fx_rate))
         self.assertTrue(callable(PostgresGateway.current_fx))
+
+
+class RecordFxRateTests(SimpleTestCase):
+    def open_gateway(self, **cursor_args):
+        cursor = RecordingCursor(**cursor_args)
+        gateway, patcher = gateway_over(cursor)
+        self.addCleanup(patcher.stop)
+        return gateway, cursor
+
+    def test_it_calls_the_function_with_every_value_as_a_parameter(self):
+        gateway, cursor = self.open_gateway(result=9)
+
+        row_id = gateway.record_fx_rate(Decimal("17.9877"), "fallback", date(2026, 11, 27))
+
+        sql, params = cursor.calls[0]
+        self.assertIn("public.record_fx_rate(%s, %s, %s)", sql)
+        self.assertEqual(params, [Decimal("17.9877"), "fallback", date(2026, 11, 27)])
+        self.assertEqual(row_id, 9)
+
+    def test_a_refusal_of_the_function_is_a_rule_of_the_store(self):
+        error = InternalError("invalid_rate: the date must be today or earlier")
+        error.__cause__ = RaisedByTheStore()
+        gateway, _ = self.open_gateway(error=error)
+
+        with self.assertRaises(GatewayError) as caught:
+            gateway.record_fx_rate(Decimal("18"), "fallback", date(2999, 1, 1))
+
+        self.assertEqual(caught.exception.code, "invalid_rate")

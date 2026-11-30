@@ -152,6 +152,13 @@ class ByPriceTests(TotalCase):
                 line = {"product_id": self.pierna.pk, "mode": "weight", "grams": 500}
                 self.assertEqual(self.refusal([line], currency="USD").code, "fx_unavailable")
 
+    def test_a_fresh_but_unusable_house_rate_cannot_quote_a_dollar_order(self):
+        line = {"product_id": self.pierna.pk, "mode": "weight", "grams": 500}
+        for rate in ("-1", "NaN", "Infinity", "0.00001"):
+            with self.subTest(rate=rate):
+                self.gateway = StubGateway(status="ok", house_rate=Decimal(rate))
+                self.assertEqual(self.refusal([line], currency="USD").code, "fx_unavailable")
+
     def test_pesos_never_ask_for_the_rate(self):
         self.quote([{"product_id": self.pierna.pk, "mode": "weight", "grams": 500}])
 

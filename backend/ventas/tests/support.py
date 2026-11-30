@@ -89,6 +89,7 @@ class FakeGateway(PaymentDoors, StockDoors):
         self.moves = []
         self.kpis = None
         self.manual_rates = []
+        self.recorded_rates = []
         self.purchases = []
         self.piece_lots = []
         self.cuts = []
@@ -170,6 +171,14 @@ class FakeGateway(PaymentDoors, StockDoors):
         kept = self.fx.get("buffer_pct", Decimal("2")) if self.fx else Decimal("2")
         self.fx = {"rate": rate, "buffer_pct": kept, "age_days": 0}
         return len(self.manual_rates)
+
+    def record_fx_rate(self, rate, source, fetched_on):
+        """Record a rate a public source gave, refusing what record_fx_rate refuses."""
+        self._fail_if_asked("record_fx_rate")
+        if rate <= 0 or rate > 1000 or source not in ("banxico", "manual", "fallback"):
+            raise GatewayError("invalid_rate")
+        self.recorded_rates.append((rate, source, fetched_on))
+        return len(self.recorded_rates)
 
     @classmethod
     def from_cases(cls, ids, *, fx_age_days=None, promos=None):

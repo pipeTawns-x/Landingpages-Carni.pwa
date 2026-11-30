@@ -8,7 +8,7 @@ development, and Publicidad is gone: it answers 404.
 
 import re
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -270,6 +270,32 @@ class AjustesTests(TestCase):
 
         self.assertContains(response, "18.50")
         self.assertContains(response, "2.00")
+
+    def test_settings_identify_the_mode_provider_and_observation_date_from_the_effective_rate(self):
+        for source, mode, provider in (
+            ("manual", "Manual", "Captura del administrador"),
+            ("banxico", "Automático", "Banco de México"),
+            ("fallback", "Automático", "Fuente de respaldo"),
+        ):
+            with self.subTest(source=source):
+                observation = {
+                    **self.gateway.current_fx(),
+                    "source": source,
+                    "fetched_on": date(2026, 11, 16),
+                }
+                with mock.patch.object(self.gateway, "current_fx", return_value=observation):
+                    response = self.client.get(self.url)
+                self.assertContains(response, f"<dd>{mode}</dd>", html=True)
+                self.assertContains(response, f"<dd>{provider}</dd>", html=True)
+                self.assertContains(response, "16/11/2026")
+
+    def test_the_form_says_a_manual_rate_rules_over_the_automatic_one_while_it_is_fresh(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response,
+            "La tasa manual manda sobre la automática mientras no tenga más de cuatro días.",
+        )
 
     def test_without_a_rate_it_says_there_is_none(self):
         self.gateway.fx = None

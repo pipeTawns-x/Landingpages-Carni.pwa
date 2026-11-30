@@ -24,6 +24,8 @@
     <h2 id="cambio-titulo" class="font-display text-titulo font-medium">Tipo de cambio</h2>
     {% if fx and fx.status != "missing" %}
     <dl class="flex flex-col gap-3 text-ui">
+      <div class="flex flex-col gap-1"><dt class="text-meta text-text-muted">Modo de la tasa</dt><dd>{% if fx.source == "manual" %}Manual{% elif fx.source == "banxico" or fx.source == "fallback" %}Automático{% else %}Desconocido{% endif %}</dd></div>
+      <div class="flex flex-col gap-1"><dt class="text-meta text-text-muted">Fuente</dt><dd>{% if fx.source == "manual" %}Captura del administrador{% elif fx.source == "banxico" %}Banco de México{% elif fx.source == "fallback" %}Fuente de respaldo{% else %}Desconocida{% endif %}</dd></div>
       <div class="flex flex-col gap-1"><dt class="text-meta text-text-muted">Pesos por dólar (MXN por USD)</dt><dd class="font-semibold tabular-nums">${{ fx.rate|floatformat:"2" }}</dd></div>
       <div class="flex flex-col gap-1"><dt class="text-meta text-text-muted">Margen de seguridad</dt><dd class="tabular-nums">{{ fx.buffer_pct|floatformat:"2" }} %</dd></div>
       <div class="flex flex-col gap-1"><dt class="text-meta text-text-muted">Tasa de la casa</dt><dd class="tabular-nums">${{ fx.house_rate|floatformat:"2" }}</dd></div>
@@ -44,7 +46,7 @@
         <label for="{{ form.rate.id_for_label }}" class="text-ui font-semibold">{{ form.rate.label }}<span class="font-normal text-text-muted"> · obligatorio</span></label>
         {{ form.rate }}
         {% include "inventory/_field_error.html" with field=form.rate %}
-        <p class="text-meta text-text-muted">Es la tasa de hoy: si ya habías capturado una hoy, se reemplaza.</p>
+        <p class="text-meta text-text-muted">Es la tasa de hoy: si ya habías capturado una hoy, se reemplaza. La tasa manual manda sobre la automática mientras no tenga más de cuatro días.</p>
       </div>
       <div class="flex"><button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Guardar tipo de cambio</button></div>
     </form>

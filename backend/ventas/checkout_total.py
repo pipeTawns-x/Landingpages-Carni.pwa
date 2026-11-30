@@ -27,7 +27,7 @@ quote that is not `payable`.
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.utils import timezone
 
@@ -261,10 +261,16 @@ def house_rate_or_none(gateway=None) -> Decimal | None:
 
 def _house_rate(gateway) -> Decimal:
     fx = gateway.current_fx()
-    if fx.get("status") != "ok" or not fx.get("house_rate"):
+    if fx.get("status") != "ok" or fx.get("house_rate") is None:
         raise QuoteRefused("fx_unavailable")
     # orders.fx_rate_used is numeric(12,4): the quote, the attempt and the order use one rate.
-    return Decimal(str(fx["house_rate"])).quantize(RATE_STEP, rounding=ROUND_HALF_UP)
+    try:
+        rate = Decimal(str(fx["house_rate"])).quantize(RATE_STEP, rounding=ROUND_HALF_UP)
+    except InvalidOperation as error:
+        raise QuoteRefused("fx_unavailable") from error
+    if not rate.is_finite() or rate <= 0:
+        raise QuoteRefused("fx_unavailable")
+    return rate
 
 
 def _delivery(delivery_type, zone_id, subtotal, settings):
