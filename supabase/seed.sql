@@ -5,14 +5,12 @@
 -- Catálogo de 9 categorías. Los precios de agosto 2026 están anclados a
 -- datos reales de julio 2025 y ajustados al alza; cada uno lleva su nota.
 --
--- REGLA DE IMÁGENES: solo se usan archivos que existen en img/products/.
--- Un producto con foto propia la usa; el resto hereda la de su categoría.
--- Las 18 disponibles, y no hay más:
---   Corte real: tomahawk · rib-eye · porterhouse · filet_mignon
---               ney_york_strip · top_sirloin · skirt_steak · flak_steak
---               bravette_steak
---   Categoría:  res · cerdo · pollo · embutidos · preparadas · premium
---               merch · otrosproductos · frutasverduras
+-- REGLA DE IMÁGENES: cada producto tiene su propia foto; ninguna se repite.
+-- Las rutas apuntan a archivos bajo public/img/. 20 productos usan una foto
+-- que ya existía (asignada por lo que muestra, no por el nombre del archivo);
+-- los otros 33 usan una imagen de ejemplo generada, con sufijo -ejemplo en
+-- img/products/. De dónde sale cada una y con qué prompt: img/products/PENDIENTES.md.
+-- Lo comprueba tests/visual/fotos-unicas.test.cjs.
 --
 -- price_per_lb NO se escribe a mano: se calcula como price_per_kg × 0.45359237
 -- (1 lb = 0.45359237 kg, el mismo factor con el que se cobra). Escribirlo a mano en 53 filas es pedir un error.
@@ -80,32 +78,32 @@ FROM (VALUES
 
     ('carnes-rojas', 'Molida de Res Especial',
      'Molida del día, sin relleno ni recortes de grasa. Para picadillo, albóndigas o hamburguesa.',
-     215.00, '/img/products/res.webp', 100, 0.250, 'kg'),
+     215.00, '/img/products/molida-de-res-ejemplo.webp', 100, 0.250, 'kg'),
 
     ('carnes-rojas', 'Diezmillo',
      'Corte del cuarto delantero, con buen jaspeado. Aguanta cocción larga sin secarse.',
-     249.00, '/img/products/res.webp', 60, 0.250, 'kg'),
+     249.00, '/img/products/diezmillo-ejemplo.webp', 60, 0.250, 'kg'),
 
     ('carnes-rojas', 'Falda para Deshebrar',
      'La de la tinga y los tacos de hebra. Se cuece, se deshebra y rinde.',
-     235.00, '/img/products/res.webp', 55, 0.250, 'kg'),
+     235.00, '/img/products/falda-para-deshebrar-ejemplo.webp', 55, 0.250, 'kg'),
 
     ('carnes-rojas', 'Chambarete con Tuétano',
      'Con hueso y tuétano incluido. La base del caldo de res.',
-     189.00, '/img/products/res.webp', 45, 0.500, 'kg'),
+     189.00, '/img/products/chambarete-con-tuetano-ejemplo.webp', 45, 0.500, 'kg'),
 
     ('carnes-rojas', 'Retazo con Hueso',
      'Para caldo y cocido. Rendidor y con sabor.',
-     145.00, '/img/products/res.webp', 70, 0.500, 'kg'),
+     145.00, '/img/comercio-v1/categoria-carnes-rojas.webp', 70, 0.500, 'kg'),
 
     -- ---------- Cortes Especiales ----------
     ('cortes-especiales', 'Tomahawk',
      'Rib eye con el hueso largo entero. Corte de exhibición: pesa de 1.2 a 1.5 kg por pieza.',
-     649.00, '/img/products/tomahawk.webp', 15, 0.800, 'kg'),
+     649.00, '/img/products/tomahawk-ejemplo.webp', 15, 0.800, 'kg'),
 
     ('cortes-especiales', 'Rib Eye',
      'El más jaspeado del lomo alto. La grasa se derrite adentro y lo mantiene jugoso.',
-     549.00, '/img/products/rib-eye.webp', 30, 0.300, 'kg'),
+     549.00, '/img/products/tomahawk.webp', 30, 0.300, 'kg'),
 
     ('cortes-especiales', 'Porterhouse',
      'Dos cortes en uno, separados por el hueso en T: New York de un lado, filete del otro.',
@@ -117,7 +115,7 @@ FROM (VALUES
 
     ('cortes-especiales', 'New York Strip',
      'Lomo corto con su cordón de grasa al borde. Firme, con carácter.',
-     529.00, '/img/products/ney_york_strip.webp', 25, 0.300, 'kg'),
+     529.00, '/img/products/new-york-strip-ejemplo.webp', 25, 0.300, 'kg'),
 
     ('cortes-especiales', 'Top Sirloin',
      'Sirloin de la parte alta. El equilibrio entre precio y suavidad.',
@@ -138,96 +136,96 @@ FROM (VALUES
 
     ('cerdo', 'Costilla de Cerdo',
      'Costillar cortado en tiras. Para el asador o para hornear lento.',
-     189.00, '/img/products/cerdo.webp', 55, 0.500, 'kg'),
+     189.00, '/img/products/costilla-de-cerdo-ejemplo.webp', 55, 0.500, 'kg'),
 
     ('cerdo', 'Pierna de Cerdo sin Hueso',
      'Pulpa limpia, sin hueso. Para hornear entera o cortar en bistec.',
-     179.00, '/img/products/cerdo.webp', 60, 0.250, 'kg'),
+     179.00, '/img/products/pierna-de-cerdo-sin-hueso-ejemplo.webp', 60, 0.250, 'kg'),
 
     ('cerdo', 'Lomo de Cerdo',
      'Magro y parejo. Se reseca si se pasa de cocción: cuidado con el fuego.',
-     185.00, '/img/products/cerdo.webp', 50, 0.250, 'kg'),
+     185.00, '/img/comercio-v1/categoria-cerdo.webp', 50, 0.250, 'kg'),
 
     ('cerdo', 'Carnitas Surtidas',
      'Surtido de maciza, cuerito y buche, ya preparado. Se pide por kilo.',
-     215.00, '/img/products/cerdo.webp', 40, 0.250, 'kg'),
+     215.00, '/img/products/carnitas-surtidas-ejemplo.webp', 40, 0.250, 'kg'),
 
     ('cerdo', 'Manteca de Cerdo',
      'Manteca de la casa, de la fritura de carnitas. Para frijoles y tamales.',
-     89.00, '/img/products/cerdo.webp', 30, 0.500, 'kg'),
+     89.00, '/img/products/manteca-de-cerdo-ejemplo.webp', 30, 0.500, 'kg'),
 
     -- ---------- Pollo ----------
     -- Regla del oficio: la pierna NO se vende sola. Sale unida al muslo,
     -- que es como llega del despiece y como la pide el cliente.
     ('pollo', 'Pierna y Muslo',
      'Va siempre en pieza unida, como se despieza: la pierna no se vende suelta. Jugosa y rendidora.',
-     89.00, '/img/products/pollo.webp', 150, 0.500, 'kg'),
+     89.00, '/img/products/pollo-detalle.webp', 150, 0.500, 'kg'),
 
     ('pollo', 'Pechuga Completa',
      'Pechuga entera con alas. La más magra del pollo.',
-     159.00, '/img/products/pollo.webp', 90, 0.250, 'kg'),
+     159.00, '/img/products/pechuga-completa-ejemplo.webp', 90, 0.250, 'kg'),
 
     ('pollo', 'Media Pechuga sin Alas',
      'Media pechuga limpia, sin ala. Para milanesas o para rellenar.',
-     165.00, '/img/products/pollo.webp', 85, 0.250, 'kg'),
+     165.00, '/img/products/media-pechuga-sin-alas-ejemplo.webp', 85, 0.250, 'kg'),
 
     ('pollo', 'Pollo Entero',
      'Pollo completo, limpio. Se lleva entero o se parte aquí sin costo.',
-     119.00, '/img/products/pollo.webp', 60, 1.000, 'kg'),
+     119.00, '/img/comercio-v1/categoria-pollo.webp', 60, 1.000, 'kg'),
 
     ('pollo', 'Mitad de Pollo a lo Largo',
      'Partido de la pechuga a la rabadilla: media pechuga, un ala, pierna y muslo. Para el asador.',
-     125.00, '/img/products/pollo.webp', 50, 0.500, 'kg'),
+     125.00, '/img/products/mitad-de-pollo-a-lo-largo-ejemplo.webp', 50, 0.500, 'kg'),
 
     ('pollo', 'Mitad de Pollo a lo Ancho',
      'Partido a la mitad del cuerpo: arriba las pechugas y alas, abajo piernas y muslos.',
-     125.00, '/img/products/pollo.webp', 50, 0.500, 'kg'),
+     125.00, '/img/products/mitad-de-pollo-a-lo-ancho-ejemplo.webp', 50, 0.500, 'kg'),
 
     ('pollo', 'Alas Naturales',
      'Alas limpias, sin sazonar. Enteras, con los tres segmentos.',
-     109.00, '/img/products/pollo.webp', 95, 0.500, 'kg'),
+     109.00, '/img/products/alas-naturales-ejemplo.webp', 95, 0.500, 'kg'),
 
     ('pollo', 'Alas Adobadas',
      'Alas en adobo de la casa, listas para el asador. Ya vienen sazonadas.',
-     129.00, '/img/products/pollo.webp', 80, 0.500, 'kg'),
+     129.00, '/img/products/alas-adobadas-ejemplo.webp', 80, 0.500, 'kg'),
 
     -- ---------- Embutidos ----------
     ('embutidos', 'Salchicha Argentina',
      'Salchicha gruesa de cerdo para asador. Se abre a lo largo y va al choripán.',
-     145.00, '/img/products/embutidos.webp', 70, 0.250, 'kg'),
+     145.00, '/img/products/salchicha-argentina-ejemplo.webp', 70, 0.250, 'kg'),
 
     ('embutidos', 'Longaniza',
      'Longaniza de cerdo en tripa larga, sin porcionar. Se corta al gusto.',
-     135.00, '/img/products/embutidos.webp', 75, 0.250, 'kg'),
+     135.00, '/img/comercio-v1/categoria-embutidos.webp', 75, 0.250, 'kg'),
 
     ('embutidos', 'Tocino',
      'Tocino de panza, rebanado grueso. Para el asador o para la mañana.',
-     199.00, '/img/products/embutidos.webp', 60, 0.250, 'kg'),
+     199.00, '/img/products/tocino-ejemplo.webp', 60, 0.250, 'kg'),
 
     ('embutidos', 'Chistorra',
      'Chistorra delgada y curada. Se hace rápido y suelta mucha grasa con sabor.',
-     189.00, '/img/products/embutidos.webp', 45, 0.250, 'kg'),
+     189.00, '/img/products/chistorra-ejemplo.webp', 45, 0.250, 'kg'),
 
     ('embutidos', 'Jamón de Pierna',
      'Jamón de pierna rebanado al momento, del grosor que pidas.',
-     155.00, '/img/products/embutidos.webp', 65, 0.250, 'kg'),
+     155.00, '/img/products/jamon-de-pierna-ejemplo.webp', 65, 0.250, 'kg'),
 
     -- ---------- Preparadas ----------
     ('preparadas', 'Chorizo Rojo',
      'Chorizo de cerdo con chile guajillo y pimentón. El color viene de la especia, no de colorante.',
-     139.00, '/img/products/preparadas.webp', 90, 0.250, 'kg'),
+     139.00, '/img/products/chorizo-rojo-ejemplo.webp', 90, 0.250, 'kg'),
 
     ('preparadas', 'Chorizo Verde',
      'Al estilo Toluca: cilantro, epazote y chile verde. Verde de hierba, no de tinte.',
-     149.00, '/img/products/preparadas.webp', 70, 0.250, 'kg'),
+     149.00, '/img/products/chorizo-verde-ejemplo.webp', 70, 0.250, 'kg'),
 
     ('preparadas', 'Chorizo Argentino',
      'Chorizo fresco de cerdo, poco condimentado. El del choripán.',
-     169.00, '/img/products/preparadas.webp', 65, 0.250, 'kg'),
+     169.00, '/img/products/chorizo-argentino-ejemplo.webp', 65, 0.250, 'kg'),
 
     ('preparadas', 'Ranchera',
      'Longaniza ranchera en rueda, ya sazonada. Va directo a la parrilla.',
-     159.00, '/img/products/preparadas.webp', 60, 0.250, 'kg'),
+     159.00, '/img/products/embutidos.webp', 60, 0.250, 'kg'),
 
     ('preparadas', 'Bistec Adobado',
      'Bistec de res en adobo de la casa. Reposa mínimo doce horas antes de venderse.',
@@ -235,7 +233,7 @@ FROM (VALUES
 
     ('preparadas', 'Pollo Marinado',
      'Pollo en marinada de cítricos y achiote. Para el asador, sin más trabajo.',
-     139.00, '/img/products/preparadas.webp', 70, 0.500, 'kg'),
+     139.00, '/img/products/pollo-marinado-ejemplo.webp', 70, 0.500, 'kg'),
 
     -- ---------- Ofertas ----------
     ('ofertas', 'Vacío en Oferta',
@@ -248,53 +246,53 @@ FROM (VALUES
 
     ('ofertas', 'Paquete Parrillada Familiar 8 a 10 Personas',
      'Rib eye, costilla de cerdo, pollo marinado, embutidos surtidos y guarnición. Por paquete.',
-     3249.00, '/img/products/premium.webp', 8, 0, 'package'),
+     3249.00, '/img/comercio-v1/categoria-ofertas.webp', 8, 0, 'package'),
 
     ('ofertas', 'Paquete Carnitas por Kilo',
      'Kilo de carnitas surtidas con tortillas, salsa y cebolla. Encargo del día anterior.',
-     389.00, '/img/products/cerdo.webp', 15, 0, 'kg'),
+     389.00, '/img/products/paquete-carnitas-por-kilo-ejemplo.webp', 15, 0, 'kg'),
 
     -- ---------- Merch (por pieza, nunca por kilo) ----------
     ('merch', 'Gorra Bordada',
      'Gorra con el logo de la carnicería, bordado. Talla ajustable.',
-     250.00, '/img/products/merch.webp', 40, 0, 'piece'),
+     250.00, '/img/comercio-v1/categoria-merch.webp', 40, 0, 'piece'),
 
     ('merch', 'Hielera Rígida',
      'Hielera de 24 litros con el logo. Mantiene frío toda la jornada.',
-     890.00, '/img/products/merch.webp', 10, 0, 'piece'),
+     890.00, '/img/products/merch-detalle.webp', 10, 0, 'piece'),
 
     ('merch', 'Cuchillo Cebollero',
      'Cuchillo de acero inoxidable de 20 cm. El de uso diario en la tabla.',
-     650.00, '/img/products/merch.webp', 18, 0, 'piece'),
+     650.00, '/img/products/cuchillo-cebollero-ejemplo.webp', 18, 0, 'piece'),
 
     ('merch', 'Tabla para Picar',
      'Tabla de madera dura con canal para los jugos.',
-     420.00, '/img/products/merch.webp', 22, 0, 'piece'),
+     420.00, '/img/products/tabla-para-picar-ejemplo.webp', 22, 0, 'piece'),
 
     ('merch', 'Delantal de Carnicero',
      'Delantal de lona encerada, resistente a manchas.',
-     380.00, '/img/products/merch.webp', 25, 0, 'piece'),
+     380.00, '/img/products/delantal-de-carnicero-ejemplo.webp', 25, 0, 'piece'),
 
     -- ---------- Otros (por pieza o por bolsa) ----------
     ('otros', 'Carbón de Mezquite',
      'Bolsa de 3 kg. Prende parejo y aguanta la brasa.',
-     120.00, '/img/products/otrosproductos.webp', 50, 0, 'piece'),
+     120.00, '/img/products/carbon-de-mezquite-ejemplo.webp', 50, 0, 'piece'),
 
     ('otros', 'Leña de Mezquite',
      'Manojo de leña seca. Para el ahumado o para arrancar el asador.',
-     95.00, '/img/products/otrosproductos.webp', 35, 0, 'piece'),
+     95.00, '/img/products/lena-de-mezquite-ejemplo.webp', 35, 0, 'piece'),
 
     ('otros', 'Bolsa de Hielo',
      'Bolsa de 5 kg de hielo en cubo.',
-     35.00, '/img/products/otrosproductos.webp', 80, 0, 'piece'),
+     35.00, '/img/products/bolsa-de-hielo-ejemplo.webp', 80, 0, 'piece'),
 
     ('otros', 'Limón con Sal y Chile',
      'Bolsa de limón partido con sal y chile en polvo, lista para la carne asada.',
-     45.00, '/img/products/frutasverduras.webp', 60, 0, 'piece'),
+     45.00, '/img/products/limon-con-sal-y-chile-ejemplo.webp', 60, 0, 'piece'),
 
     ('otros', 'Cebolla Cambray',
      'Manojo de cebolla cambray con rabo, para el asador.',
-     55.00, '/img/products/frutasverduras.webp', 45, 0, 'piece')
+     55.00, '/img/products/cebolla-cambray-ejemplo.webp', 45, 0, 'piece')
 
 ) AS v(slug, nombre, descripcion, precio_kg, imagen, stock, minimo, unidad);
 
