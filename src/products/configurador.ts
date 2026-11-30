@@ -207,7 +207,25 @@ export function wireConfigurador(): void {
     amount.step = way.step;
     amount.min = way.min;
     amount.inputMode = mode() === 'pieces' ? 'numeric' : 'decimal';
+    if (mode() === 'pieces') {
+      wholeStart();
+    }
     quote();
+  };
+
+  /**
+   * Arriving at pieces, the box and the slider must say the same whole number: an empty box starts
+   * at one piece (the slider's own start, which it could never "move to"), a weight such as 2.5
+   * keeps its whole part, and nothing falls below one.
+   */
+  const wholeStart = (): void => {
+    const typed = Number(amount.value);
+    const whole = amount.value.trim() === '' || !Number.isFinite(typed) ? 1 : Math.max(1, Math.floor(typed));
+    amount.value = String(whole);
+    if (slider) {
+      slider.value = String(whole);
+      slider.setAttribute('aria-valuetext', piecesText(slider.value));
+    }
   };
 
   form.addEventListener('change', (event) => {
