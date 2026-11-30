@@ -17,7 +17,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from inventory import services, storage
+from inventory import pricing, services, storage
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import Category, CutSpec, Product
 from inventory.sources import InventoryError
@@ -62,6 +62,28 @@ def _stock_refusal(error):
     if error.code == "invalid_amount":
         return STOCK_REFUSED.format(detail="un producto por pieza se cuenta en piezas enteras")
     return STOCK_REFUSED.format(detail=error.code)
+
+
+def _piece_context(product, spec):
+    """What the form shows about the piece of a kilo product that is also sold by the piece.
+
+    The price of a piece is not stored: it is the weight of a piece times the price per kilo
+    (`pricing.piece_price`). Both are None unless the product is priced per kilo, sells by pieces
+    and its spec gives a weight, so the page can leave the line out.
+    """
+    weight = getattr(spec, "avg_piece_weight_kg", None)
+    if (
+        product is None
+        or product.price_unit != Product.PriceUnit.KG
+        or "pieces" not in (product.sale_modes or [])
+        or not weight
+        or weight <= 0
+    ):
+        return {"piece_weight_kg": None, "piece_price": None}
+    return {
+        "piece_weight_kg": weight,
+        "piece_price": pricing.piece_price(product, weight),
+    }
 
 
 def _render_form(request, product_form, spec_form, product=None):
@@ -149,6 +171,7 @@ def product_create(request):
         "spec_form": spec_form,
         "is_update": False,
         "photo_upload": None,
+        **_piece_context(None, None),
     }
     return render(request, "inventory/product_form.html", context)
 
@@ -230,6 +253,7 @@ def product_update(request, product_id):
         "is_update": True,
         "product": product,
         "photo_upload": _photo_upload(product),
+        **_piece_context(product, spec),
     }
     return render(request, "inventory/product_form.html", context)
 
