@@ -3,15 +3,15 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 
 /**
- * The scroll choreography of the Django landing, rescued from the parallel store (Engram #3328):
+ * The scroll choreography of the Django landing, moved here from the former standalone store page:
  *
- * - Titles rise word by word as they enter.
+ * - Titles rise word by word as they enter (from 768 px up; a phone shows every section at once).
  * - The kinetic strip: its two lines slide in opposite directions with the scroll.
  * - Bento: the tiles open with a wipe from below, in batches; each photo drifts inside its tile.
  * - Cards and questions rise into place as they enter.
  *
  * The hero is not here: its frame opens with a CSS animation (store-motion.css) so it starts on
- * the first paint and the film never jumps. Nothing here touches the film (Eduardo: "sin zoom").
+ * the first paint and the film never jumps. Nothing here zooms or moves the film.
  *
  * The page is complete and still without this file. Everything below runs only while
  * `prefers-reduced-motion: no-preference` matches; if the preference flips to `reduce`, GSAP
@@ -163,10 +163,7 @@ export function initLandingMotion(scope: HTMLElement = document.body): () => voi
 
   media.add('(prefers-reduced-motion: no-preference)', () => {
     document.documentElement.classList.add('gsap');
-    riseTitles(scope);
     slideStrip(scope);
-    openBento(scope);
-    riseCards(scope);
     stokeFire(scope);
     const stopRefreshing = refreshWhenSettled();
 
@@ -176,6 +173,16 @@ export function initLandingMotion(scope: HTMLElement = document.body): () => voi
       stopRefreshing();
       document.documentElement.classList.remove('gsap');
     };
+  });
+
+  // What starts hidden to be revealed on the scroll (titles, bento tiles, cards) only does so
+  // from 768 px up. On a phone every section is already there when the page loads: a tile that
+  // waits for a scroll that never comes (a capture, a slow thumb, a reader that jumps to the
+  // anchor) was an empty black block at 390 px.
+  media.add('(prefers-reduced-motion: no-preference) and (min-width: 768px)', () => {
+    riseTitles(scope);
+    openBento(scope);
+    riseCards(scope);
   });
 
   return () => media.revert();
