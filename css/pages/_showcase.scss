@@ -349,6 +349,7 @@
 // dentro de su caja. Misma regla que el bento: si se mueve el elemento que
 // dispara el `:hover`, se pierde el `:hover`.
 .showcase-card__frame {
+  position: relative; // the stock badge (parciales/_existencias.html) sits on the photo
   overflow: hidden;
   aspect-ratio: 4 / 3;
 }

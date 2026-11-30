@@ -163,6 +163,7 @@
             <a class="showcase-card__link" href="{% url 'ventas:producto' producto.pk %}">
               <div class="showcase-card__frame">
                 <img src="{{ producto.image_src }}" class="showcase-card__img" alt="{{ producto.name }}" width="640" height="480" loading="lazy" decoding="async">
+                {% include "ventas/parciales/_existencias.html" %}
               </div>
               <div class="showcase-card__body">
                 <h3 class="showcase-card__name">{{ producto.name }}</h3>

@@ -25,6 +25,7 @@
       <h1 class="ficha__titulo" id="ficha-titulo">{{ product.name }}</h1>
 
       <p class="ficha__precio">${{ product.price_per_kg }}<span class="ficha__unidad"> / {{ product.unit_label }}</span>{% if product.unit_label == "kg" %}<span class="ficha__libra">${{ product.price_per_lb }} / lb</span>{% endif %}</p>
+      <p class="ficha__stock">{% include "ventas/parciales/_existencias.html" with producto=product clase="ficha__existencias" %}</p>
 
       <form method="post" action="{% url 'ventas:tienda_agregar' product.pk %}" data-configurador data-cotizar="{% url 'ventas:producto_cotizar' product.pk %}" class="ficha__formulario">
         {% csrf_token %}

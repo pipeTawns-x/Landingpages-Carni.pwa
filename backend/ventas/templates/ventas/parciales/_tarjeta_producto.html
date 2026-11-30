@@ -10,8 +10,7 @@
 {% endcomment %}<li class="tw-card-shell tw-card-shell--medium producto-card" data-categoria="{{ producto.category.slug }}">
   <div class="tw-card-shell__image-wrap">
     {% if producto.image_src %}<img class="tw-card-shell__image" src="{{ producto.image_src }}" alt="{{ producto.name }}" width="800" height="600" decoding="async"{% if destacada %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endif %}
-    {# The owner's availability first (out until notice, or orderable from a time: those are refused at payment with product_unavailable), then the live stock (rule 2: shown, never a block). Pieces are whole; kilos keep one decimal. #}
-    <span class="tw-card-shell__stock-badge{% if producto.availability != "available" or producto.stock <= 0 %} tw-card-shell__stock-badge--out{% endif %}">{% if producto.availability == "out_until_notice" %}Sin stock hasta nuevo aviso{% elif producto.availability == "available_from" %}Disponible a partir de {{ producto.available_from|time:"H:i" }}{% elif producto.stock <= 0 %}Sin stock: sale en segundo lote{% elif producto.stock_unit == "piece" %}Quedan {{ producto.stock|floatformat:0 }} pieza{{ producto.stock|floatformat:0|pluralize }}{% else %}Quedan {{ producto.stock|floatformat:"-1" }} kg{% endif %}</span>
+    {% include "ventas/parciales/_existencias.html" %}
   </div>
   <div class="tw-card-shell__body">
     <div class="tw-card-shell__meta">
