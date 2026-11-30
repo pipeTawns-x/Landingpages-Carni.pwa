@@ -135,7 +135,8 @@ def home(request):
         trends = None
     try:
         # F1: a customer charged without an order; the panel shows it until it is refunded.
-        payment_alerts = list(PaymentAlert.objects.all())  # the view lists open ones only
+        # The panel_payment_alerts SQL view holds open alerts only, so no filter is needed here.
+        payment_alerts = list(PaymentAlert.objects.all())
     except DatabaseError:
         payment_alerts = []
     context = {
@@ -171,7 +172,8 @@ def tablero(request):
             order.is_late = status != "delivered" and order.created_at < late_since
             cards.append(order)
         columns.append({"status": status, "label": BOARD_LABELS[status], "orders": cards})
-    context = {"columns": columns, "late_after_minutes": late_after}
+    late_count = sum(1 for column in columns for order in column["orders"] if order.is_late)
+    context = {"columns": columns, "late_after_minutes": late_after, "late_count": late_count}
     return render(request, "ventas/tablero.html", context)
 
 

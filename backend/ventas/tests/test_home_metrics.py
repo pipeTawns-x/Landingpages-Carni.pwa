@@ -72,6 +72,24 @@ class LateOrdersTests(SalesTestCase):
         self.assertFalse(cards["A tiempo"].is_late)
         self.assertFalse(cards["Entregado viejo"].is_late)
 
+    def test_the_board_counts_its_late_orders(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from ventas.tests.test_dashboard import make_order
+
+        old = timezone.now() - timedelta(hours=5)
+        make_order("preparing", "Atrasado 1", created_at=old)
+        make_order("confirmed", "Atrasado 2", created_at=old)
+        make_order("confirmed", "A tiempo")
+        make_order("delivered", "Entregado viejo", created_at=old)
+
+        self.assertEqual(self.board()["late_count"], 2)
+
+    def test_an_empty_board_has_no_late_orders(self):
+        self.assertEqual(self.board()["late_count"], 0)
+
     def test_the_threshold_follows_the_settings_of_the_panel(self):
         from ventas.models import ShopSettings
 

@@ -4,7 +4,7 @@ Rule 1 of the owner: an order is born paid, so the board has four columns, Pagad
 preparación, Listo and Entregado, and no pending one. Each card opens a modal (a native <dialog>
 opened with invoker commands, no script) with the ticket, the delivery-code check and the refund
 button. Rule 2: an order sold beyond the stock carries the "Segundo lote" mark. Rule 3: refunds
-go only through Stripe, so the refund button is disabled until the endpoint exists.
+go only through Stripe: the refund button posts to orders:reembolsar with a required reason.
 """
 
 import re
@@ -173,7 +173,9 @@ class SecondBatchMarkTests(SalesTestCase):
         self.assertIn("Segundo lote: se vendió sin stock; puede tardar más.", html)
 
     def test_an_order_within_the_stock_has_no_mark(self):
-        self.assertNotIn("Segundo lote", self.render(second_batch=False))
+        # The labeled example below the board (data-example-lot) always says "Segundo lote";
+        # only the live cards above it are read.
+        self.assertNotIn("Segundo lote", self.render(second_batch=False).split("<details")[0])
 
     def test_the_modal_says_what_the_second_batch_is_short_of(self):
         html = self.render(
