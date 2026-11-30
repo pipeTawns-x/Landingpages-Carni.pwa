@@ -848,7 +848,7 @@ class PanelAccessTests(TestCase):
 
         # A walk that found nothing under panel/productos/ would pass for the wrong reason.
         products = [path for path in panel_routes if path.startswith("panel/productos/")]
-        self.assertEqual(len(products), 5)
+        self.assertEqual(len(products), 8)  # list, detail, create, update, delete, 3 for sizes
 
 
 class RoleRevalidationTests(TestCase):

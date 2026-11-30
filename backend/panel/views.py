@@ -272,7 +272,7 @@ def inicio(request):
 def mas(request):
     """The "Más" page of the phone layout: the sections that do not fit in the tab bar.
 
-    The tab bar has room for five entries, so Clientes, Publicidad, Ajustes and the
+    The tab bar has room for five entries, so Clientes, Ajustes and the
     sign-out live on a page of their own instead of in a drawer.
     """
     return render(request, "panel/mas.html")
@@ -283,10 +283,6 @@ def mas(request):
 IN_DEVELOPMENT = {
     "buildads": "BuildAds",
     "productads": "ProductAds",
-    # Two sections of the panel that T7d builds in its slice 2 (S15.9); until then the frame links
-    # them to this page so the navigation is complete and honest.
-    "entregas": "Entregas",
-    "inventario": "Inventario",
 }
 
 
@@ -311,8 +307,10 @@ def productads(request):
 @panel_admin_required
 @require_safe
 def entregas(request):
-    """Entregas (deliveries and pick-ups): under development until slice 2 of T7d."""
-    return _in_development(request, "entregas")
+    """Entregas: the paid orders that have not left the store, by how they leave."""
+    from panel import views_secciones
+
+    return views_secciones.entregas(request)
 
 
 @panel_admin_required

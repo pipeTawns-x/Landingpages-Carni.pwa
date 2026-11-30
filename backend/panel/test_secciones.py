@@ -118,25 +118,18 @@ class InDevelopmentTests(TestCase):
                 self.assertIn('viewBox="0 0 24 24"', html.split('id="proximamente-titulo"')[0])
                 self.assertContains(response, product, count=html.count(product))
 
-    def test_entregas_is_a_guarded_page_in_development_until_slice_2(self):
-        # Inventario left this list in round 2: it renders panel/inventario.html
-        # (panel/test_inventario_view.py), still guarded and read-only on GET.
-        for name, title, path in (("panel:entregas", "Entregas", "/panel/entregas/"),):
-            with self.subTest(name=name):
-                self.assertEqual(reverse(name), path)
-                response = self.client.get(path)
-                html = response.content.decode()
+    def test_entregas_is_a_real_guarded_read_only_page(self):
+        # It left this class when it got its own page (panel/test_entregas.py).
+        path = reverse("panel:entregas")
+        self.assertEqual(path, "/panel/entregas/")
 
-                self.assertTemplateUsed(response, "panel/proximamente.html")
-                self.assertEqual(
-                    re.findall(r"<h1[^>]*>(.*?)</h1>", html, flags=re.DOTALL)[0].strip(), title
-                )
-                self.assertContains(response, "Página en desarrollo")
-                self.assertEqual(self.client.post(path).status_code, 405)
-                anonymous = self.client_class().get(path)
-                self.assertRedirects(
-                    anonymous, reverse("panel:acceso"), fetch_redirect_response=False
-                )
+        response = self.client.get(path)
+
+        self.assertTemplateUsed(response, "panel/entregas.html")
+        self.assertTemplateNotUsed(response, "panel/proximamente.html")
+        self.assertEqual(self.client.post(path).status_code, 405)
+        anonymous = self.client_class().get(path)
+        self.assertRedirects(anonymous, reverse("panel:acceso"), fetch_redirect_response=False)
 
     def test_inventario_is_still_guarded_and_read_only(self):
         path = reverse("panel:inventario")

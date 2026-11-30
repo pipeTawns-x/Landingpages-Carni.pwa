@@ -17,7 +17,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from inventory import pricing, services, storage
+from inventory import pricing, services, storage, views_sizes
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import Category, CutSpec, Product
 from inventory.sources import InventoryError
@@ -172,6 +172,7 @@ def product_create(request):
         "is_update": False,
         "photo_upload": None,
         **_piece_context(None, None),
+        **views_sizes.sizes_context(None),
     }
     return render(request, "inventory/product_form.html", context)
 
@@ -254,6 +255,7 @@ def product_update(request, product_id):
         "product": product,
         "photo_upload": _photo_upload(product),
         **_piece_context(product, spec),
+        **views_sizes.sizes_context(product),
     }
     return render(request, "inventory/product_form.html", context)
 

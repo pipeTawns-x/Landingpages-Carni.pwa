@@ -25,6 +25,7 @@ from ventas.models import (
     ShopSettings,
     StockMovement,
 )
+from ventas.views.comun import with_labels
 from ventas.views.tablero import BOARD_LABELS, BOARD_STATUSES
 
 OPEN = ("confirmed", "preparing", "ready")
@@ -47,6 +48,25 @@ def late_after_minutes():
 def _late_orders():
     since = timezone.now() - timedelta(minutes=late_after_minutes())
     return PanelOrder.objects.filter(status__in=OPEN, created_at__lt=since)
+
+
+@panel_admin_required
+@require_safe
+def entregas(request):
+    """Entregas: the paid orders that have not left the store, by how they leave, oldest first.
+
+    "Paid and not delivered" is `OPEN` (the statuses of the board before Entregado); each order
+    carries the labels of the board and `is_late`, past the store's delivery window.
+    """
+    late_after = late_after_minutes()
+    late_since = timezone.now() - timedelta(minutes=late_after)
+    domicilio, recoger = [], []
+    for order in PanelOrder.objects.filter(status__in=OPEN).order_by("created_at"):
+        order = with_labels(order)
+        order.is_late = order.created_at < late_since
+        (domicilio if order.delivery_type == "delivery" else recoger).append(order)
+    context = {"domicilio": domicilio, "recoger": recoger, "late_after_minutes": late_after}
+    return render(request, "panel/entregas.html", context)
 
 
 def _today_start():
