@@ -76,7 +76,13 @@ class SectionContextTests(TestCase):
         self.assertEqual(data["delivered_today"], 1)
         self.assertEqual(
             [(row["status"], row["count"]) for row in data["by_status"]],
-            [("confirmed", 0), ("preparing", 1), ("ready", 1), ("delivered", 1)],
+            [
+                ("confirmed", 0),
+                ("preparing", 1),
+                ("ready", 1),
+                ("out_for_delivery", 0),
+                ("delivered", 1),
+            ],
         )
         self.assertIsNone(data["avg_paid_to_ready_min"])
 

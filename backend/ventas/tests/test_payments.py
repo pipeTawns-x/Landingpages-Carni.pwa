@@ -47,7 +47,9 @@ SECRET_KEY = "test-stripe-key-not-real"
 TRANSITIONS = {
     "confirmed": ("preparing", "cancelled"),
     "preparing": ("ready", "cancelled"),
+    # Pick-up orders only: these tests never put a delivery order in transit.
     "ready": ("delivered", "cancelled"),
+    "out_for_delivery": ("delivered", "cancelled"),
 }
 
 

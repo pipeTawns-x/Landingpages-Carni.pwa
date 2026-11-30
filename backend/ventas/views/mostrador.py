@@ -176,7 +176,7 @@ def pedido_detalle(request, pk):
     address = order.delivery_address if isinstance(order.delivery_address, dict) else {}
     context = {
         "order": order,
-        "status_label": domain.STATUS_LABELS.get(order.status, order.status),
+        "status_label": domain.status_label(order.status, order.delivery_type),
         "channel_label": domain.CHANNEL_LABELS.get(order.channel, order.channel),
         "payment_label": domain.PAYMENT_LABELS.get(order.payment_method or "", "Sin indicar"),
         "delivery_label": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),

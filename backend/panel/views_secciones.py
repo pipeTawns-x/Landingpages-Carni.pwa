@@ -1,9 +1,10 @@
-"""The panel sections of round 3: Lealtad, Asistente, Agenda and Productividad.
+"""The panel sections: Entregas, Lealtad, Asistente, Agenda and Productividad.
 
-Each is a guarded page of its own. Where the store has the data, the context carries it; where
-it does not (loyalty, worker accounts), the templates draw example cards marked as examples
-(Eduardo: no "próximamente"). No chatbot, no n8n, no AI call: the assistant's suggestions are
-rules over real data.
+Each is a guarded page of its own. Where the store has the data, the context carries it:
+loyalty shows the real program when its settings, tiers and customers exist. Where it does not
+(an empty loyalty program, worker accounts), the templates draw example cards marked as
+examples, never a "coming soon" page. No chatbot, no n8n, no AI call: the assistant's
+suggestions are rules over real data.
 """
 
 from datetime import timedelta
@@ -33,7 +34,7 @@ from ventas.views.tablero import (
     today_start,
 )
 
-OPEN = ("confirmed", "preparing", "ready")
+OPEN = ("confirmed", "preparing", "ready", "out_for_delivery")
 SLOW_DAYS = 10
 SLOW_LIMIT = 5
 

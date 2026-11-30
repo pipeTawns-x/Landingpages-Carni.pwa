@@ -51,7 +51,7 @@ def make_order(status="pending", name="Cliente", total="100.00", **fields):
         channel=fields.get("channel", "mostrador"),
         customer_name=name,
         customer_phone=None,
-        delivery_type="pickup",
+        delivery_type=fields.get("delivery_type", "pickup"),
         delivery_address={},
         notes=None,
         payment_method=None,
@@ -170,7 +170,7 @@ class BoardTests(SalesTestCase):
         self.assertEqual(self.url, "/panel/pedidos/")
         self.assertEqual(resolve(self.url).namespace, "orders")
 
-    def test_it_shows_the_four_paid_statuses_with_their_orders(self):
+    def test_it_shows_the_paid_statuses_with_their_orders(self):
         pending = make_order("confirmed", "Ana")
         ready = make_order("ready", "Beto")
 
@@ -213,7 +213,8 @@ class BoardTests(SalesTestCase):
 
         response = self.client.post(self.move_url(order), {"status": "delivered"})
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        # E9: a move no stage allows is a 409 with the board drawn again, not a redirect.
+        self.assertEqual(response.status_code, 409)
         self.assertEqual(PanelOrder.objects.get(pk=order.pk).status, "pending")
         self.assertEqual(
             messages_of(response), [("error", domain.ERROR_MESSAGES["invalid_transition"])]
@@ -301,7 +302,7 @@ class BoardTests(SalesTestCase):
 class PaidBoardContextTests(SalesTestCase):
     """Rule 1: the board and the home show paid orders only; a pending row never appears."""
 
-    def test_the_board_has_exactly_the_four_paid_columns(self):
+    def test_the_board_has_exactly_the_five_paid_columns(self):
         response = self.client.get(reverse("orders:board"))
 
         self.assertEqual(
@@ -310,6 +311,7 @@ class PaidBoardContextTests(SalesTestCase):
                 ("confirmed", "Pagado"),
                 ("preparing", "En preparación"),
                 ("ready", "Listo"),
+                ("out_for_delivery", "En camino"),
                 ("delivered", "Entregado"),
             ],
         )

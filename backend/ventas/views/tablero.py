@@ -31,11 +31,12 @@ from ventas.views.comun import stage_start, with_labels
 WEEKDAYS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 RECENT_ORDERS = 6
 # Rule 1: the panel only ever sees paid orders. "confirmed" is the status the webhook gives them.
-BOARD_STATUSES = ("confirmed", "preparing", "ready", "delivered")
+BOARD_STATUSES = ("confirmed", "preparing", "ready", "out_for_delivery", "delivered")
 BOARD_LABELS = {
     "confirmed": "Pagado",
     "preparing": "En preparación",
     "ready": "Listo",
+    "out_for_delivery": "En camino",
     "delivered": "Entregado",
 }
 CLOSED_ON_BOARD = 20
@@ -177,18 +178,24 @@ def _average_stage_label(open_orders):
 @panel_admin_required
 @require_safe
 def tablero(request):
-    """The orders board, "Hoy en la tienda": Pagado -> En preparación -> Listo -> Entregado.
+    """The orders board, "Hoy en la tienda": Pagado -> En preparación -> Listo -> En camino ->
+    Entregado ("En camino" only for the orders that are delivered to the door).
 
     Rule 1: an order is born paid, so a pending row never shows. No card offers to cancel: a paid
     order is refunded through Stripe from its modal (rule 3). Delivered orders are the recent ones.
     """
+    return _render_board(request)
+
+
+def _render_board(request, status_code=200):
+    """The board page; a refused move draws it again with the reason and a 409 or 422."""
     # Late: a paid order still open past the store's delivery window (shop_settings).
     late_after = late_after_minutes()
     late_since = timezone.now() - datetime.timedelta(minutes=late_after)
     columns = []
     for status in BOARD_STATUSES:
         orders = PanelOrder.objects.filter(status=status)
-        if not domain.TRANSITIONS[status]:
+        if status == "delivered":
             orders = orders[:CLOSED_ON_BOARD]
         cards = []
         for order in orders:
@@ -209,7 +216,31 @@ def tablero(request):
         ).count(),
         "avg_stage_label": _average_stage_label(open_orders),
     }
-    return render(request, "ventas/tablero.html", context)
+    return render(request, "ventas/tablero.html", context, status=status_code)
+
+
+ALREADY_THERE = "El pedido ya estaba en ese estado."
+
+
+def _back(request):
+    """Where a move returns to: the page it came from when it is of this site, else the board."""
+    target = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(target)
+    return redirect("orders:board")
+
+
+def _refused_move(request, order, status):
+    """Answer a move the stages do not allow, with nothing changed and the board drawn again.
+
+    422 when the order's way of leaving the store is the reason (a pick-up order asked to be "En
+    camino", a delivery order asked to skip it); 409 when no order can make that move from there.
+    """
+    mismatch = status in domain.allowed_moves(order.status, domain.other_type(order.delivery_type))
+    messages.error(request, domain.message_for("invalid_transition"))
+    return _render_board(request, 422 if mismatch else 409)
 
 
 @panel_admin_required
@@ -223,10 +254,21 @@ def pedido_mover(request, pk):
         # money goes back to the same card; the board never cancels it, not even a forged POST.
         messages.error(request, CARD_ORDER_CANCEL)
         return redirect("orders:board")
+    order = PanelOrder.objects.filter(pk=pk).first()
+    if order is not None:
+        if order.status == status:
+            # A second click on the same button: nothing to do, nothing to log, no points twice.
+            messages.info(request, ALREADY_THERE)
+            return _back(request)
+        if status not in domain.allowed_moves(order.status, order.delivery_type):
+            return _refused_move(request, order, status)
     try:
         services.get_gateway().set_order_status(pk, status, request.session.get(PANEL_SESSION_KEY))
     except services.GatewayError as error:
         messages.error(request, domain.message_for(error.code))
+        if error.code == "invalid_transition":
+            # The store locks the order and found it elsewhere: another clerk moved it first.
+            return _render_board(request, 409)
     except services.GatewayUnavailable:
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
     else:
@@ -235,12 +277,7 @@ def pedido_mover(request, pk):
 
             loyalty.award(pk, request.session.get(PANEL_SESSION_KEY))
         messages.success(request, f"Pedido {str(pk)[:8]}: {domain.STATUS_LABELS[status].lower()}.")
-    target = request.POST.get("next", "")
-    if url_has_allowed_host_and_scheme(
-        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return redirect(target)
-    return redirect("orders:board")
+    return _back(request)
 
 
 CARD_ORDER_CANCEL = (

@@ -135,7 +135,9 @@ def stage_start(order):
 
 
 def with_labels(order):
-    order.status_label = domain.STATUS_LABELS.get(order.status, order.status)
+    order.status_label = domain.status_label(order.status, order.delivery_type)
+    order.delivery_label = domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type)
+    order.is_delivery = order.delivery_type == "delivery"
     # Orders are born paid: the time since created_at, in its largest unit ("5 horas", "1 día").
     order.paid_ago = timesince(order.created_at, depth=1)
     # How long it has been in its stage, in one unit too ("1 día", not "1 día, 1 hora"): a ready
@@ -143,7 +145,10 @@ def with_labels(order):
     start = stage_start(order)
     order.stage_ago = timesince(start, depth=1) if start else ""
     order.channel_label = domain.CHANNEL_LABELS.get(order.channel, order.channel)
-    order.moves = [(to, domain.MOVE_LABELS[to]) for to in domain.TRANSITIONS.get(order.status, ())]
+    order.moves = [
+        (to, domain.move_label(to, order.delivery_type))
+        for to in domain.allowed_moves(order.status, order.delivery_type)
+    ]
     return order
 
 

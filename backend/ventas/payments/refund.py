@@ -24,7 +24,7 @@ from ventas.payments import gateway as provider_port
 logger = logging.getLogger("ventas.payments")
 
 
-OPEN_STATUSES = ("confirmed", "preparing", "ready")
+OPEN_STATUSES = ("confirmed", "preparing", "ready", "out_for_delivery")
 
 
 class RefundFailed(Exception):

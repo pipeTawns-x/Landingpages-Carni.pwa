@@ -8,31 +8,82 @@ worded once.
 MODE_LABELS = {"money": "Por dinero", "weight": "Por peso", "pieces": "Por piezas"}
 UNITS = ("kg", "g", "lb")
 
-STATUSES = ("pending", "confirmed", "preparing", "ready", "delivered", "cancelled")
+STATUSES = (
+    "pending",
+    "confirmed",
+    "preparing",
+    "ready",
+    "out_for_delivery",
+    "delivered",
+    "cancelled",
+)
 STATUS_LABELS = {
     "pending": "Pendiente",
     "confirmed": "Confirmado",
     "preparing": "En preparación",
     "ready": "Listo",
+    "out_for_delivery": "En camino",
     "delivered": "Entregado",
     "cancelled": "Cancelado",
 }
-# Where an order can go from each status: the map of `set_order_status` (A2), for the buttons.
+# "Listo" alone says nothing: an order is ready to be picked up or ready to be sent out.
+READY_LABELS = {"pickup": "Listo para recoger", "delivery": "Listo para envío"}
+# Where an order can go from each status, by how it leaves the store: the map of
+# `set_order_status` (migration 20261129000002). A pick-up order goes from ready straight to
+# delivered; a delivery order goes out first ("En camino") and is delivered from there.
 TRANSITIONS = {
-    "pending": ("confirmed", "cancelled"),
-    "confirmed": ("preparing", "cancelled"),
-    "preparing": ("ready", "cancelled"),
-    "ready": ("delivered", "cancelled"),
-    "delivered": (),
-    "cancelled": (),
+    "pickup": {
+        "pending": ("confirmed", "cancelled"),
+        "confirmed": ("preparing", "cancelled"),
+        "preparing": ("ready", "cancelled"),
+        "ready": ("delivered", "cancelled"),
+        "out_for_delivery": (),
+        "delivered": (),
+        "cancelled": (),
+    },
+    "delivery": {
+        "pending": ("confirmed", "cancelled"),
+        "confirmed": ("preparing", "cancelled"),
+        "preparing": ("ready", "cancelled"),
+        "ready": ("out_for_delivery", "cancelled"),
+        "out_for_delivery": ("delivered", "cancelled"),
+        "delivered": (),
+        "cancelled": (),
+    },
 }
 MOVE_LABELS = {
     "confirmed": "Confirmar",
     "preparing": "A preparar",
-    "ready": "Marcar listo",
+    "out_for_delivery": "En camino",
     "delivered": "Entregado",
     "cancelled": "Cancelar",
 }
+
+
+def allowed_moves(status, delivery_type):
+    """The statuses an order can move to from `status`, given how it leaves the store."""
+    return TRANSITIONS.get(delivery_type, TRANSITIONS["pickup"]).get(status, ())
+
+
+def other_type(delivery_type):
+    """The other way an order can leave the store."""
+    return "delivery" if delivery_type != "delivery" else "pickup"
+
+
+def status_label(status, delivery_type):
+    """The status as the staff reads it: the ready stage names how the order leaves."""
+    if status == "ready":
+        return READY_LABELS.get(delivery_type, STATUS_LABELS["ready"])
+    return STATUS_LABELS.get(status, status)
+
+
+def move_label(target, delivery_type):
+    """The button that moves an order to `target`."""
+    if target == "ready":
+        return READY_LABELS.get(delivery_type, "Marcar listo")
+    return MOVE_LABELS[target]
+
+
 CHANNEL_LABELS = {"web": "Tienda en línea", "mostrador": "Mostrador", "whatsapp": "WhatsApp"}
 # A sale registered by the staff is never a `web` order: that channel is the store's own.
 STAFF_CHANNELS = ("mostrador", "whatsapp")

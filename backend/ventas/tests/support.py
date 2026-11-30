@@ -37,14 +37,28 @@ KG_PER = {
 }
 MAX_LINES = 50
 STALE_AFTER_DAYS = 4
-# set_order_status (A2): where an order can go from each status.
+# set_order_status (migration 20261129000002): where an order can go from each status, by how it
+# leaves the store. Written out here on purpose, apart from `ventas.domain`: the double mirrors the
+# SQL map, so a mistake in the Django map is not repeated by its own test double.
 TRANSITIONS = {
-    "pending": ("confirmed", "cancelled"),
-    "confirmed": ("preparing", "cancelled"),
-    "preparing": ("ready", "cancelled"),
-    "ready": ("delivered", "cancelled"),
-    "delivered": (),
-    "cancelled": (),
+    "pickup": {
+        "pending": ("confirmed", "cancelled"),
+        "confirmed": ("preparing", "cancelled"),
+        "preparing": ("ready", "cancelled"),
+        "ready": ("delivered", "cancelled"),
+        "out_for_delivery": (),
+        "delivered": (),
+        "cancelled": (),
+    },
+    "delivery": {
+        "pending": ("confirmed", "cancelled"),
+        "confirmed": ("preparing", "cancelled"),
+        "preparing": ("ready", "cancelled"),
+        "ready": ("out_for_delivery", "cancelled"),
+        "out_for_delivery": ("delivered", "cancelled"),
+        "delivered": (),
+        "cancelled": (),
+    },
 }
 # panel_kpis with no orders at all (the shape D4 and the SQL test of A3 fix).
 EMPTY_KPIS = {
@@ -340,12 +354,12 @@ class FakeGateway(PaymentDoors, StockDoors):
     def set_order_status(self, order_id, status, actor=None):
         """The transitions of `set_order_status` (A2), applied to the mirror the tests read."""
         self._fail_if_asked("set_order_status")
-        if status not in TRANSITIONS:
+        if status not in TRANSITIONS["pickup"]:
             raise GatewayError("invalid_status")
         row = PanelOrder.objects.filter(pk=order_id).first()
         if row is None:
             raise GatewayError("order_not_found")
-        if status not in TRANSITIONS[row.status]:
+        if status not in TRANSITIONS[row.delivery_type][row.status]:
             raise GatewayError("invalid_transition")
         self.moves.append((order_id, status, actor))
         row.status = status
