@@ -76,6 +76,7 @@ ERROR_CODES = (
     "tier_not_found",
     "customer_not_found",
     "insufficient_points",
+    "invalid_rate",
 )
 _CODE_PATTERN = re.compile(r"\b(" + "|".join(ERROR_CODES) + r")\b")
 RULE_SQLSTATE = "P0001"
@@ -447,17 +448,24 @@ class PostgresGateway:
         """The rate in force, read from the view `current_fx` (D8), numbers and date decoded.
 
         `status` is "ok", "stale" (older than four days) or "missing" (no rate at all: then the
-        numbers are None).
+        numbers are None). `updated_at` is when the row in force was written (a manual rate
+        saved again the same day moves it). The view does not carry that column, so the row is
+        found by its day and source: the constraint `fx_rates_fetched_on_source_key` (UNIQUE
+        (fetched_on, source), supabase/migrations/20261113000001_comercio_v1_esquema.sql:327)
+        makes that subquery return at most one row.
         """
         result = self._call(
             "SELECT jsonb_build_object('status', f.status, 'rate', f.rate::text, "
             "'buffer_pct', f.buffer_pct::text, 'house_rate', f.house_rate::text, "
-            "'fetched_on', f.fetched_on::text, 'source', f.source) "
+            "'fetched_on', f.fetched_on::text, 'source', f.source, "
+            "'updated_at', (SELECT r.created_at FROM public.fx_rates r "
+            "WHERE r.fetched_on = f.fetched_on AND r.source = f.source)) "
             "FROM public.current_fx f LIMIT 1",
             [],
         )
         data = json.loads(result) if isinstance(result, str | bytes) else result
         fetched_on = data.get("fetched_on")
+        updated_at = data.get("updated_at")
         return {
             "status": data["status"],
             "rate": _decimal(data.get("rate")),
@@ -465,6 +473,7 @@ class PostgresGateway:
             "house_rate": _decimal(data.get("house_rate")),
             "fetched_on": date.fromisoformat(fetched_on) if fetched_on else None,
             "source": data.get("source"),
+            "updated_at": datetime.fromisoformat(updated_at) if updated_at else None,
         }
 
     def set_manual_fx_rate(self, rate, buffer_pct=None, staff_ref=None):

@@ -20,7 +20,7 @@ from django.utils import timezone
 from inventory.models import Category, CutSpec, Product
 from panel.tests import sign_in_as_panel_admin
 from ventas.models import PanelOrder
-from ventas.services import GatewayError, Quote, QuoteLine
+from ventas.services import GatewayError, PostgresGateway, Quote, QuoteLine
 from ventas.tests.payment_doors import PaymentDoors, StockDoors
 
 # backend/ventas/tests/support.py -> the root of the repository is three levels up.
@@ -68,6 +68,38 @@ def q3(value):
 def usd_cents(value):
     """Dollars to the cent, half up: `round(x, 2)` of quote_line and quote_cart (20261126000004)."""
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+class RecordingCursor:
+    """Stands for `connection.cursor()`: remembers what runs and answers with one value."""
+
+    def __init__(self, result=None, error=None):
+        self.result = result
+        self.error = error
+        self.calls = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+    def execute(self, sql, params=None):
+        self.calls.append((sql, params))
+        if self.error is not None:
+            raise self.error
+
+    def fetchone(self):
+        return (self.result,)
+
+
+def gateway_over(cursor):
+    """Return a real gateway whose database connection is `cursor`."""
+    connection = mock.Mock()
+    connection.cursor.return_value = cursor
+    patcher = mock.patch("ventas.services.connection", connection)
+    patcher.start()
+    return PostgresGateway(), patcher
 
 
 class FakeGateway(PaymentDoors, StockDoors):
@@ -152,6 +184,7 @@ class FakeGateway(PaymentDoors, StockDoors):
                 "house_rate": None,
                 "fetched_on": None,
                 "source": None,
+                "updated_at": None,
             }
         return {
             "status": "ok" if self.usd_available() else "stale",
@@ -160,6 +193,7 @@ class FakeGateway(PaymentDoors, StockDoors):
             "house_rate": self.house_rate(),
             "fetched_on": timezone.localdate(),
             "source": "manual",
+            "updated_at": timezone.now(),
         }
 
     def set_manual_fx_rate(self, rate, buffer_pct=None, staff_ref=None):
@@ -293,7 +327,9 @@ class FakeGateway(PaymentDoors, StockDoors):
             updated_at=now,
             lines=lines,
         )
-        # The mirror refuses writes from Django, as it should; the database is what writes it.
+        # Deliberate: the mirror refuses writes from Django, as it should, because the database is
+        # what writes it. This double stands for the database, so it goes around that guard with
+        # `models.Model.save`; no production code path does.
         models.Model.save(row, force_insert=True)
         return row.pk
 
@@ -313,6 +349,8 @@ class FakeGateway(PaymentDoors, StockDoors):
             raise GatewayError("invalid_transition")
         self.moves.append((order_id, status, actor))
         row.status = status
+        # Deliberate, like `_store_order`: this double is the database, the only writer of the
+        # mirror, so it skips the guard of the mirror with `models.Model.save`.
         models.Model.save(row, update_fields=["status"])
         return status
 

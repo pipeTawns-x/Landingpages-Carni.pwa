@@ -9,7 +9,6 @@ the double (which applies `cotizacion-casos.json`) and by the SQL tests that rea
 import json
 import uuid
 from decimal import Decimal
-from unittest import mock
 
 from django.db import InternalError, ProgrammingError
 from django.test import SimpleTestCase
@@ -23,7 +22,7 @@ from ventas.services import (
     PostgresGateway,
     get_gateway,
 )
-from ventas.tests.support import CASES, FakeGateway
+from ventas.tests.support import CASES, FakeGateway, RecordingCursor, gateway_over
 
 IDS = {"bistec": 1, "molida": 2, "camiseta": 3}
 
@@ -144,6 +143,7 @@ class ErrorCodesTests(SimpleTestCase):
                     "tier_not_found",
                     "customer_not_found",
                     "insufficient_points",
+                    "invalid_rate",
                 ]
             ),
         )
@@ -170,38 +170,6 @@ class MissingFunction(Exception):
     """Stands for the psycopg `UndefinedFunction` error (SQLSTATE 42883)."""
 
     sqlstate = "42883"
-
-
-class RecordingCursor:
-    """Stands for `connection.cursor()`: remembers what runs and answers with one value."""
-
-    def __init__(self, result=None, error=None):
-        self.result = result
-        self.error = error
-        self.calls = []
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc_info):
-        return False
-
-    def execute(self, sql, params=None):
-        self.calls.append((sql, params))
-        if self.error is not None:
-            raise self.error
-
-    def fetchone(self):
-        return (self.result,)
-
-
-def gateway_over(cursor):
-    """Return a real gateway whose database connection is `cursor`."""
-    connection = mock.Mock()
-    connection.cursor.return_value = cursor
-    patcher = mock.patch("ventas.services.connection", connection)
-    patcher.start()
-    return PostgresGateway(), patcher
 
 
 QUOTE = {

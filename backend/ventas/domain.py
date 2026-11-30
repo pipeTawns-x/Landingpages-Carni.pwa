@@ -97,6 +97,7 @@ ERROR_MESSAGES = {
     "unit_mismatch": "Los productos se cuentan en unidades distintas: escribe cuánto llega.",
     "same_product": "Un traspaso necesita dos productos distintos.",
     "invalid_customer": "No encontramos tu cuenta: vuelve a iniciar sesión.",
+    "invalid_rate": "El tipo de cambio debe estar entre 0 y 1,000 pesos por dólar.",
 }
 WARNING_MESSAGES = {
     "low_stock": "Poco stock: puede que no alcance.",

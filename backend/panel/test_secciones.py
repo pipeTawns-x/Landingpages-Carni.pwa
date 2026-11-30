@@ -8,7 +8,7 @@ development, and Publicidad is gone: it answers 404.
 
 import re
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -37,7 +37,11 @@ class FxGateway(FakeGateway):
 
 
 def add_order(name, phone, total, *, days_ago=0, status="delivered"):
-    """Insert one row in the mirror, the way the database would."""
+    """Insert one row in the mirror, the way the database would.
+
+    `models.Model.save` skips the write guard of the mirror on purpose: this is a test double of
+    the database, which is the only writer of that table in production.
+    """
     when = timezone.now() - timedelta(days=days_ago)
     row = PanelOrder(
         order_id=uuid.uuid4(),
@@ -282,6 +286,28 @@ class AjustesTests(TestCase):
                 self.assertContains(response, f"<dd>{provider}</dd>", html=True)
                 self.assertContains(response, "16/11/2026")
 
+    def test_settings_show_when_the_rate_was_updated_in_mexico_city_time(self):
+        # 17:42 UTC is 11:42 in Mexico City (UTC-6, no daylight saving time since 2022).
+        observation = {
+            **self.gateway.current_fx(),
+            "fetched_on": date(2026, 11, 30),
+            "updated_at": datetime(2026, 11, 30, 17, 42, tzinfo=UTC),
+        }
+
+        with mock.patch.object(self.gateway, "current_fx", return_value=observation):
+            response = self.client.get(self.url)
+
+        self.assertContains(response, "Actualizada el")
+        self.assertContains(response, "30/11/2026 11:42")
+
+    def test_a_rate_without_an_update_time_leaves_that_line_out(self):
+        observation = {**self.gateway.current_fx(), "updated_at": None}
+
+        with mock.patch.object(self.gateway, "current_fx", return_value=observation):
+            response = self.client.get(self.url)
+
+        self.assertNotContains(response, "Actualizada el")
+
     def test_the_form_says_a_manual_rate_rules_over_the_automatic_one_while_it_is_fresh(self):
         response = self.client.get(self.url)
 
@@ -324,6 +350,8 @@ class AjustesTests(TestCase):
             "abc": "número",
             "": "obligatorio",
             "NaN": "número",
+            "Infinity": "número",
+            "-Infinity": "número",
             "1001": "1,000",
         }
         for value, expected in cases.items():
@@ -340,7 +368,10 @@ class AjustesTests(TestCase):
         response = self.post("19")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(list(get_messages(response.wsgi_request))), 1)
+        self.assertEqual(
+            [m.message for m in get_messages(response.wsgi_request)],
+            ["El tipo de cambio debe estar entre 0 y 1,000 pesos por dólar."],
+        )
 
     def test_an_unavailable_database_is_shown_and_the_page_still_renders(self):
         self.gateway.errors["set_manual_fx_rate"] = GatewayUnavailable()
