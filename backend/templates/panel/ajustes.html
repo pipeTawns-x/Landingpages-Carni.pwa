@@ -3,7 +3,8 @@
   Ajustes (/panel/ajustes/, panel:ajustes): the basic settings of the store. The data of the
   business is read-only (ventas/negocio.py). The exchange rate is the one in force (`fx`, or None
   when the database could not answer) and a POST form with Django's CSRF token that sets today's
-  manual rate through the gateway. Context of the view: negocio, horario, fx, form.
+  manual rate through the gateway. Context of the view: negocio, horario, fx, form and
+  fx_automatic_connected (False until something calls the automatic refresh: the page says so).
 {% endcomment %}
 {% block title %}<title>Ajustes · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
 {% block titulo %}Ajustes{% endblock %}
@@ -41,13 +42,17 @@
     <p class="text-ui text-text-muted">No se pudo leer el tipo de cambio vigente.</p>
     {% endif %}
 
+    {% if not fx_automatic_connected %}
+    <p class="text-ui text-text-muted">La actualización automática todavía no está conectada: la tasa se captura aquí a mano.</p>
+    {% endif %}
+
     <form method="post" action="{% url 'panel:ajustes' %}" novalidate class="flex flex-col gap-3 border-t border-border pt-3">
       {% csrf_token %}
       <div class="flex flex-col gap-2">
         <label for="{{ form.rate.id_for_label }}" class="text-ui font-semibold">{{ form.rate.label }}<span class="font-normal text-text-muted"> · obligatorio</span></label>
         {{ form.rate }}
         {% include "inventory/_field_error.html" with field=form.rate %}
-        <p class="text-meta text-text-muted">Es la tasa de hoy: si ya habías capturado una hoy, se reemplaza. La tasa manual manda sobre la automática mientras no tenga más de cuatro días.</p>
+        <p class="text-meta text-text-muted">Es la tasa de hoy: si ya habías capturado una hoy, se reemplaza. {% if fx_automatic_connected %}La tasa manual manda sobre la automática mientras no tenga más de cuatro días.{% else %}Cuando la actualización automática esté conectada, la tasa manual mandará sobre ella mientras no tenga más de cuatro días.{% endif %}</p>
       </div>
       <div class="flex"><button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Guardar tipo de cambio</button></div>
     </form>

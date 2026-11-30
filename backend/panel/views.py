@@ -401,6 +401,12 @@ def _current_fx(request):
     return None
 
 
+# Whether something calls `ventas.fx_refresh.refresh_automatic_rate`. Nothing does yet: the public
+# source waits for the owner's OK. While it is False, Ajustes says plainly that the rate is typed
+# by hand; flip it in the same change that schedules the refresh.
+AUTOMATIC_FX_CONNECTED = False
+
+
 @panel_admin_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def ajustes(request):
@@ -426,6 +432,7 @@ def ajustes(request):
         "negocio": NEGOCIO,
         "horario": HORARIO,
         "fx": _current_fx(request),
+        "fx_automatic_connected": AUTOMATIC_FX_CONNECTED,
         "form": form,
     }
     return render(request, "panel/ajustes.html", context)

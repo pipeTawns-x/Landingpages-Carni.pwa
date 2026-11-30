@@ -308,12 +308,28 @@ class AjustesTests(TestCase):
 
         self.assertNotContains(response, "Actualizada el")
 
-    def test_the_form_says_a_manual_rate_rules_over_the_automatic_one_while_it_is_fresh(self):
+    def test_the_page_says_the_automatic_update_is_not_connected_yet(self):
         response = self.client.get(self.url)
 
         self.assertContains(
             response,
-            "La tasa manual manda sobre la automática mientras no tenga más de cuatro días.",
+            "La actualización automática todavía no está conectada: "
+            "la tasa se captura aquí a mano.",
+        )
+
+    def test_the_notice_goes_away_once_the_automatic_update_is_connected(self):
+        with mock.patch("panel.views.AUTOMATIC_FX_CONNECTED", True):
+            response = self.client.get(self.url)
+
+        self.assertNotContains(response, "todavía no está conectada")
+
+    def test_the_form_does_not_promise_a_connected_automatic_rate_while_it_is_not(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response,
+            "Cuando la actualización automática esté conectada, la tasa manual mandará sobre "
+            "ella mientras no tenga más de cuatro días.",
         )
 
     def test_without_a_rate_it_says_there_is_none(self):
