@@ -77,18 +77,22 @@ class RichCardTests(SalesTestCase):
         self.assertRegex(card, r"Pagado hace\s+0\xa0minutos|Pagado hace\s+0 minutos")
         self.assertRegex(card, r'<time datetime="\d{4}-\d{2}-\d{2}T')
 
-    def test_the_board_has_a_summary_strip_with_each_column_count(self):
+    def test_the_columns_carry_their_own_counts(self):
+        # Round 4: the strip above the board is a summary (open, late, today, average time); the
+        # count of each stage is the chip in the header of its column.
         make_order("confirmed", lines=LINES)
         make_order("confirmed", lines=LINES)
         make_order("ready", lines=LINES)
 
-        strip = re.search(r"<dl[^>]*data-board-summary.*?</dl>", self.html(), flags=re.S).group(0)
-        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", strip))
+        html = self.html()
+        counts = {
+            status: int(count)
+            for status, count in re.findall(
+                r'data-kanban-col="(\w+)".*?tabular-nums">(\d+)</span>', html, flags=re.S
+            )
+        }
 
-        self.assertIn("Pagado 2", text)
-        self.assertIn("En preparación 0", text)
-        self.assertIn("Listo 1", text)
-        self.assertIn("Entregado 0", text)
+        self.assertEqual(counts, {"confirmed": 2, "preparing": 0, "ready": 1, "delivered": 0})
 
 
 class LateMarkTests(SalesTestCase):

@@ -97,13 +97,15 @@ class EntregasTemplateTests(SalesTestCase):
         self.assertIn("más de 4 h sin entregarse", html)
         self.assertEqual(html.count("data-delivery-card"), 2)
 
-    def test_a_late_order_is_marked_in_words_and_with_the_danger_border(self):
+    def test_a_late_order_is_marked_in_words_and_tinted_with_a_neutral_border(self):
         late = self.order("ready", "delivery", {"street": "Calle 5"}, late=True)
 
         html = self.render(domicilio=[late], recoger=[], late_after_minutes=240)
 
         self.assertIn("data-late", html)
-        self.assertIn("border-danger", html)
+        card = re.search(r"<li data-delivery-card[^>]*>", html).group(0)
+        self.assertIn("bg-surface-3", card)
+        self.assertNotIn("border-danger", card)
         self.assertIn(">Atrasado<", html)
 
     def test_a_paid_order_reads_pagado_like_the_board_not_confirmado(self):
@@ -191,9 +193,9 @@ class ExampleSecondLotTests(SalesTestCase):
 
     def test_the_example_is_not_counted_in_the_columns(self):
         html = self.html()
-        summary = re.search(r"<dl data-board-summary.*?</dl>", html, re.S).group(0)
+        chips = re.findall(r'<span class="inline-flex h-6[^>]*tabular-nums">(\d+)</span>', html)
 
-        self.assertEqual(re.findall(r"tabular-nums\">(\d+)</dd>", summary), ["0", "0", "0", "0"])
+        self.assertEqual(chips, ["0", "0", "0", "0"])
         self.assertEqual(html.count("data-order-card"), 0)
 
     def test_the_example_says_what_a_second_lot_is(self):
@@ -286,15 +288,15 @@ class LateAlertTests(SalesTestCase):
         columns = [{"status": "preparing", "label": "En preparación", "orders": [order]}]
         return render_board(columns, late_after_minutes=240, **extra)
 
-    def test_a_late_card_carries_the_danger_border_and_the_word_atrasado(self):
+    def test_a_late_card_is_tinted_and_carries_the_word_atrasado(self):
         html = self.late_board()
         card = re.search(r"<li data-order-card.*?</li>\s*</ul>", html, re.S).group(0)
 
-        self.assertIn("border-danger", card.split("<dialog")[0])
+        self.assertIn("bg-surface-3", re.search(r"<li data-order-card[^>]*>", card).group(0))
         self.assertIn(">Atrasado</span>", card)
         self.assertIn("data-late", card)
 
-    def test_a_card_on_time_has_no_danger_border(self):
+    def test_a_card_on_time_is_not_tinted(self):
         order = with_labels(make_order("preparing", name="Beto"))
         order.is_late = False
         html = render_board(
@@ -302,22 +304,20 @@ class LateAlertTests(SalesTestCase):
             late_after_minutes=240,
         )
 
-        self.assertNotIn("border-danger", html.split("<dialog")[0])
+        self.assertNotIn("bg-surface-3", re.search(r"<li data-order-card[^>]*>", html).group(0))
 
     def test_the_board_says_when_an_order_counts_as_late(self):
         self.assertIn("más de 4 h sin entregarse", self.late_board())
 
-    def test_a_banner_counts_the_late_orders_when_the_view_gives_the_count(self):
+    def test_the_late_count_is_announced_in_the_summary_when_the_view_gives_it(self):
         html = self.late_board(late_count=2)
 
-        banner = re.search(r'<p role="status" data-late-banner[^>]*>(.*?)</p>', html, re.S)
-        self.assertIsNotNone(banner)
-        self.assertIn("2 pedidos atrasados", re.sub(r"\s+", " ", banner.group(1)))
+        tile = re.search(r"<dd data-late-count[^>]*>(\d+)</dd>", html)
+        self.assertIsNotNone(tile)
+        self.assertEqual(tile.group(1), "2")
 
-    def test_the_banner_is_singular_for_one_and_absent_for_none(self):
-        self.assertIn("1 pedido atrasado", re.sub(r"\s+", " ", self.late_board(late_count=1)))
-        self.assertNotIn("data-late-banner", self.late_board(late_count=0))
-        self.assertNotIn("data-late-banner", self.late_board())
+    def test_the_late_tile_is_absent_when_the_view_gives_no_count(self):
+        self.assertNotIn("data-late-count", self.late_board())
 
 
 class BoardStylesheetTests(SalesTestCase):
