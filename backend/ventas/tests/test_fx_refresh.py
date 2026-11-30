@@ -6,7 +6,7 @@ automatic one while it is fresh. The source sits behind a two-member interface (
 `fetch()`), so these tests use a fake and never touch the network.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.test import SimpleTestCase
@@ -123,7 +123,7 @@ class RecordingTests(SimpleTestCase):
 
     def test_an_unusable_rate_is_never_recorded(self):
         today = timezone.localdate()
-        for rate in ("0", "-1", "NaN", "Infinity", "1000.5", "0.00001"):
+        for rate in ("0", "-1", "NaN", "Infinity", "1000.5", "0.00001", "1e30", "1e-30", "-1e30"):
             with self.subTest(rate=rate):
                 gateway = RecordingGateway(in_force(None))
 
@@ -142,6 +142,27 @@ class RecordingTests(SimpleTestCase):
 
         self.assertEqual(result, fx_refresh.UNAVAILABLE)
         self.assertEqual(gateway.recorded, [])
+
+    def test_a_float_rate_is_refused_because_money_is_decimal(self):
+        gateway = RecordingGateway(in_force(None))
+
+        result = refresh_automatic_rate(
+            gateway, FakeSource(FxObservation(17.98, timezone.localdate()))
+        )
+
+        self.assertEqual(result, fx_refresh.UNAVAILABLE)
+        self.assertEqual(gateway.recorded, [])
+
+    def test_an_observation_day_that_is_not_a_plain_date_is_refused_without_raising(self):
+        gateway = RecordingGateway(in_force(None))
+        for day in (timezone.now(), datetime(2026, 1, 1), "2026-11-27", None):
+            with self.subTest(day=day):
+                result = refresh_automatic_rate(
+                    gateway, FakeSource(FxObservation(Decimal("18"), day))
+                )
+
+                self.assertEqual(result, fx_refresh.UNAVAILABLE)
+                self.assertEqual(gateway.recorded, [])
 
     def test_the_source_name_must_be_one_the_store_knows(self):
         gateway = RecordingGateway(in_force(None))

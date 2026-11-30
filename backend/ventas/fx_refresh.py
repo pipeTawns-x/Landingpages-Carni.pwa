@@ -5,15 +5,16 @@ Two modes, both set from Ajustes in the panel:
 * Automatic: a source (anything with a `name` and a `fetch()`) gives today's rate and it is
   recorded through the store function `record_fx_rate`.
 * Manual: the admin sets the rate and that one rules over the automatic one for as long as it is
-  fresh (the view `current_fx` calls a rate stale after four days). Once it is stale the
-  automatic rate takes over again, so a forgotten manual rate never switches dollars off.
+  fresh (the store's `current_fx` reading, `PostgresGateway.current_fx`, calls a rate stale after
+  four days). Once it is stale the automatic rate takes over again, so a forgotten manual rate
+  never switches dollars off.
 
 The money is `Decimal` all the way: a source must hand a `Decimal`, never a float.
 """
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.utils import timezone
 
@@ -45,8 +46,17 @@ def _usable(observation):
     rate = observation.rate
     if not isinstance(rate, Decimal) or not rate.is_finite():
         return None
-    rate = rate.quantize(RATE_STEP, rounding=ROUND_HALF_UP)
+    # Bounds first: quantizing 1e30 to four decimals overflows the context precision and raises.
     if rate <= 0 or rate > MAX_RATE:
+        return None
+    try:
+        rate = rate.quantize(RATE_STEP, rounding=ROUND_HALF_UP)
+    except InvalidOperation:
+        return None
+    if rate <= 0:  # 0.00001 rounds to nothing
+        return None
+    # A datetime is a date for Python, but comparing it with one raises: only a plain date counts.
+    if type(observation.observed_on) is not date:
         return None
     if observation.observed_on > timezone.localdate():
         return None
