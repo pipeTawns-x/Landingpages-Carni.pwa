@@ -440,7 +440,8 @@ class WebhookCreatesThePaidOrderTests(WebhookCase):
         self.assertEqual(movement.order_id, order.pk)
 
     def test_every_line_of_the_paid_order_carries_its_product_name(self):
-        # Junta 2026-11-28: the e2e order showed "1 producto ·" with an empty name on the board.
+        # Team meeting 2026-11-28: the e2e order showed "1 producto ·" with an empty name on
+        # the board.
         attempt = self.started()
 
         self.deliver(self.event(attempt))
@@ -598,13 +599,17 @@ class WebhookExpiryTests(WebhookCase):
         self.assertFalse(PanelOrder.objects.exists())
 
 
-class StripeGatewayTests(TestCase):
-    """The adapter speaks to the Stripe API over HTTPS with the standard library (no SDK)."""
+class StripeResponseMixin:
+    """The fake answer of the Stripe API that the tests of the adapter share."""
 
     def response(self, body):
         answer = mock.MagicMock()
         answer.__enter__.return_value = io.BytesIO(json.dumps(body).encode())
         return answer
+
+
+class StripeGatewayTests(StripeResponseMixin, TestCase):
+    """The adapter speaks to the Stripe API over HTTPS with the standard library (no SDK)."""
 
     def test_create_checkout_sends_the_contract_fields(self):
         attempt_id = uuid.uuid4()
@@ -718,7 +723,7 @@ class StripeGatewayTests(TestCase):
         self.assertEqual(request.data, b"payment_intent=pi_1")
 
 
-class DatosContractTests(PaymentCase):
+class DatosContractTests(WebhookCase):
     """What 20261128000001_pedido_nace_pagado.sql asks of Django."""
 
     def test_no_django_model_reads_the_checkout_attempts(self):
@@ -744,7 +749,7 @@ class DatosContractTests(PaymentCase):
         Product.objects.filter(pk=self.pierna.pk).update(stock=Decimal("0.400"))
         attempt = self.started()
 
-        WebhookCase.deliver(self, WebhookCase.event(self, attempt))
+        self.deliver(self.event(attempt))
 
         order = PanelOrder.objects.get()
         self.assertTrue(order.second_batch)
@@ -853,8 +858,6 @@ class MismatchVisibleTests(WebhookCase):
     def test_a_mismatch_is_an_open_alert_with_what_was_charged(self):
         # datos' view panel_payment_alerts (20261128000001): open alerts only, no expected
         # amount; the panel shows what was really charged, in pesos.
-        from decimal import Decimal as D
-
         from ventas.models import PaymentAlert
 
         attempt = self.started()
@@ -864,7 +867,7 @@ class MismatchVisibleTests(WebhookCase):
         row = PaymentAlert.objects.get()
         self.assertEqual((row.reason, row.kind), ("amount", "mismatch"))
         self.assertEqual((row.amount_minor, row.currency), (1, "mxn"))
-        self.assertEqual(row.amount, D("0.01"))
+        self.assertEqual(row.amount, Decimal("0.01"))
         self.assertEqual(row.payment_intent_id, "pi_test_1")
         self.assertEqual(row.customer_name, "Ana López")
         self.assertEqual(row.reason_label, "El monto cobrado no coincide")
@@ -895,9 +898,12 @@ class MismatchVisibleTests(WebhookCase):
             self.assertNotIn(private, logged)
 
 
-class RefundTests(WebhookCase):
-    """Rule 3: refunds only through Stripe, to the same card, from the order's modal
-    (`orders:reembolsar`, 20261128000005: request_order_refund → Stripe → record_refund_result)."""
+class RefundSetupMixin:
+    """A paid card order and a signed-in panel admin, and the POST that asks for its refund.
+
+    A mixin, not a TestCase: the test classes that share this setup inherit it without also
+    inheriting (and re-running) the tests of `RefundTests`.
+    """
 
     def setUp(self):
         super().setUp()
@@ -914,6 +920,11 @@ class RefundTests(WebhookCase):
             reverse("orders:reembolsar"),
             {"order": str(self.order.pk), "reason": "El cliente canceló", **data},
         )
+
+
+class RefundTests(RefundSetupMixin, WebhookCase):
+    """Rule 3: refunds only through Stripe, to the same card, from the order's modal
+    (`orders:reembolsar`, 20261128000005: request_order_refund → Stripe → record_refund_result)."""
 
     def test_a_full_refund_goes_to_the_same_card_once_and_cancels_the_order(self):
         response = self.refund()
@@ -964,7 +975,7 @@ class RefundTests(WebhookCase):
         self.assertEqual(self.client.get(reverse("orders:reembolsar")).status_code, 405)
 
 
-class StripeRefundAmountTests(StripeGatewayTests):
+class StripeRefundAmountTests(StripeResponseMixin, TestCase):
     def test_a_partial_refund_sends_its_amount_and_returns_the_refund(self):
         adapter = stripe_gateway.StripeGateway(SECRET_KEY)
         answer = self.response({"id": "re_1", "status": "succeeded"})
@@ -985,7 +996,7 @@ class StripeRefundAmountTests(StripeGatewayTests):
         self.assertIn(b"metadata%5Brefund_id%5D=8", urlopen.call_args.args[0].data)
 
 
-class CardOrderCancelOnlyByRefundTests(RefundTests):
+class CardOrderCancelOnlyByRefundTests(RefundSetupMixin, WebhookCase):
     """GGA blocker, rule 3: only the refund path cancels a card-paid order; the board's move
     cannot, even with a forged POST from a panel admin."""
 
@@ -1005,7 +1016,7 @@ class CardOrderCancelOnlyByRefundTests(RefundTests):
         self.assertEqual(PanelOrder.objects.get().status, "preparing")
 
 
-class PartialAndPendingRefundTests(RefundTests):
+class PartialAndPendingRefundTests(RefundSetupMixin, WebhookCase):
     """GGA: `full` counts every succeeded refund; a Stripe `pending` refund is not succeeded."""
 
     def test_two_partials_that_cover_the_charge_cancel_the_order(self):
@@ -1129,7 +1140,7 @@ class RefundUpdatedWebhookTests(WebhookCase):
         self.assertEqual(kwargs.get("refund_id", args[3] if len(args) > 3 else None), 1)
 
 
-class RefundAfterDeliveryTests(RefundTests):
+class RefundAfterDeliveryTests(RefundSetupMixin, WebhookCase):
     """The e2e path (junta 2026-11-28): pay → ready → code validated (delivered) → refund. A
     delivered order cannot be cancelled (set_order_status refuses), so the money goes back and the
     order stays delivered; the refund must not fail after Stripe already refunded."""
