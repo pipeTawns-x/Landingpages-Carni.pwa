@@ -190,8 +190,8 @@ class ChangeAndRemoveSizeTests(SizesCase):
         self.add(other, grams="400")
         [foreign] = self.sizes(other)
 
-        self.assertEqual(self.update(foreign, grams="450").redirect_chain, [])
-        self.assertEqual(self.remove(foreign).redirect_chain, [])
+        self.assertEqual(self.update(foreign, grams="450").status_code, 404)
+        self.assertEqual(self.remove(foreign).status_code, 404)
 
         foreign.refresh_from_db()
         self.assertEqual(foreign.grams, 400)
@@ -353,12 +353,50 @@ class FixedPriceAndLabelTests(SizesCase):
         )
 
     def test_a_price_that_is_not_a_positive_amount_with_two_decimals_is_refused(self):
-        for price in ("0", "0.00", "-1", "350.005", "abc", "NaN", "Infinity", "1e3", "100000000"):
+        for price in (
+            "0",
+            "0.00",
+            "-1",
+            "350.005",
+            "abc",
+            "NaN",
+            "Infinity",
+            "1e3",
+            "100000000",
+            "350,50",
+            "1,2,3",
+            "1,25",
+            "1,2500.00",
+            ",350",
+            "350,",
+            "1,000,000,000",
+            "٣٥٠",  # Arabic-Indic digits: Decimal() reads them, a price must not
+            "３５０",  # full-width digits
+            "350.٥٠",
+        ):
             with self.subTest(price=price):
                 response = self.add(grams="500", fixed_price=price)
 
                 self.assertEqual(self.sizes(), [])
                 self.assertTrue(self.said(response))
+
+    def test_a_comma_is_only_a_thousands_separator_never_a_decimal_point(self):
+        for typed, stored in (
+            ("1,250.00", "1250.00"),
+            ("1,250", "1250.00"),
+            ("12,345.5", "12345.50"),
+        ):
+            with self.subTest(typed=typed):
+                ProductSize.objects.all().delete()
+
+                self.add(grams="500", fixed_price=typed)
+
+                self.assertEqual([s.fixed_price for s in self.sizes()], [Decimal(stored)])
+
+    def test_a_refused_price_says_to_use_a_decimal_point(self):
+        response = self.add(grams="500", fixed_price="350,50")
+
+        self.assertTrue(any("punto decimal" in message for message in self.said(response)))
 
     def test_a_label_of_more_than_40_characters_is_refused(self):
         self.add(grams="500", label="x" * 41)

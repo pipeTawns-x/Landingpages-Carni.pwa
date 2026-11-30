@@ -32,7 +32,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from django.utils import timezone
 
 from inventory import pricing, sources
-from inventory.models import Promotion, StoreCutSpec
+from inventory.models import Product, Promotion, StoreCutSpec
 from inventory.pricing import CENT, ClosedPrice, PieceVariant, PricingError, StandardPiece
 from ventas import catalog, domain, services, shipping
 from ventas.models import DeliveryZone, ProductSize, ShopSettings, StoreSettings
@@ -155,6 +155,22 @@ def to_grams(weight: object, unit: object) -> int:
     return int(grams)
 
 
+def _session_number(value: object) -> Decimal | None:
+    """The number a session cart holds, or None when it is not one (a corrupt session row).
+
+    The session keeps what the browser once typed, so a bad value must reach the quote as an
+    `invalid_amount` of its own line and never break the page; it is also never quantized when it
+    cannot be (`1e30` overflows the context).
+    """
+    try:
+        number = Decimal(str(value))
+        if number.is_finite():
+            number.quantize(CENT)  # raises for what the cent grid cannot hold, like 1e30
+    except InvalidOperation:
+        return None
+    return number
+
+
 def from_session_line(line: Mapping) -> dict[str, object]:
     """A line of the store's session cart (`{product_id, mode, amount, unit, ...}`) in the shape
     of `close_price`. The session keeps what the customer typed, never a price."""
@@ -164,14 +180,17 @@ def from_session_line(line: Mapping) -> dict[str, object]:
     if mode == "weight":
         return {**base, "weight": amount, "unit": line.get("unit")}
     if mode == "money":
-        money = {**base, "amount": format(Decimal(str(amount)).quantize(CENT), "f")}
+        number = _session_number(amount)
+        # A corrupt value stays text so `close_price` refuses it (invalid_amount) at its line.
+        shown = str(amount) if number is None else format(number.quantize(CENT), "f")
+        money = {**base, "amount": shown}
         if line.get("amount_currency") in CURRENCIES:
             money["amount_currency"] = line["amount_currency"]
         return money
     if mode == "pieces":
         # Never truncate: "2.5" pieces stays text, and `close_price` refuses it (invalid_amount).
-        count = Decimal(str(amount))
-        whole = count.is_finite() and count == count.to_integral_value()
+        count = _session_number(amount)
+        whole = count is not None and count.is_finite() and count == count.to_integral_value()
         pieces = {**base, "quantity": int(count) if whole else str(amount)}
         if line.get("thickness_in") not in (None, ""):
             pieces["thickness_in"] = str(line["thickness_in"])
@@ -459,9 +478,20 @@ def as_store_quote(quote: "OrderQuote") -> services.Quote:
     """The one quote in the shape the cart and counter pages already draw (`services.Quote`)."""
     rate = quote.house_rate
     lines = []
+    list_prices = dict(
+        Product.objects.filter(pk__in={line.product_id for line in quote.lines}).values_list(
+            "pk", "price_per_kg"
+        )
+    )
+    fixed_size_ids = set(
+        ProductSize.objects.filter(
+            pk__in={line.size_id for line in quote.lines if line.size_id is not None},
+            fixed_price__isnull=False,
+        ).values_list("pk", flat=True)
+    )
     for line in quote.lines:
         pieces = line.mode == "pieces"
-        lines_discount = _discount(line)
+        lines_discount = _discount(line, list_prices, fixed_size_ids)
         lines.append(
             services.QuoteLine(
                 product_id=line.product_id,
@@ -486,14 +516,19 @@ def as_store_quote(quote: "OrderQuote") -> services.Quote:
     )
 
 
-def _discount(line: ClosedPrice) -> Decimal:
-    """What a promotion took off a line priced per kilo: (list - promotion) x its weight."""
-    from inventory.models import Product
+def _discount(line: ClosedPrice, list_prices: Mapping, fixed_size_ids: set) -> Decimal:
+    """What a promotion took off a line priced per kilo: (list - promotion) x its weight.
 
+    `list_prices` maps a product id to its list price per kilo and `fixed_size_ids` holds the ids
+    of the sizes with a fixed price; `as_store_quote` reads both once for the whole quote.
+    """
     if line.source in ("fixed_piece", "estimated_cut"):
         return Decimal("0.00")
-    listed = Product.objects.filter(pk=line.product_id).values_list("price_per_kg", flat=True)
-    price = listed.first()
+    if line.source == "standard_size" and line.size_id in fixed_size_ids:
+        # The owner's price for the piece ignores the price per kilo, so a promotion on the kilo
+        # takes nothing off it.
+        return Decimal("0.00")
+    price = list_prices.get(line.product_id)
     if price is None or price <= line.price_per_kg:
         return Decimal("0.00")
     return ((price - line.price_per_kg) * line.weight_kg).quantize(CENT)

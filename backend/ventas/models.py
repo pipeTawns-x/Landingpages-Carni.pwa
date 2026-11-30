@@ -7,13 +7,13 @@ and never writes it: an order is born and changes through the Postgres functions
 refuses it for every mirror.
 
 `ProductSize` and `DeliveryZone` are the two tables of the standard prices (S13, T7a): the sizes
-a product is sold in, and the delivery fee by distance. The owner will edit both from the panel
-(the screen is the second half of T7a and does not exist yet), and the migration
-supabase/migrations/20261124000001 gives the `django` role the right to write them once it is
-applied, which it is not yet. Like every table of `public` they are unmanaged: Django never emits
-DDL for them, except the throwaway SQLite preview (see `preview_seed.ensure_tables`, which refuses
-any other database) and the test runner's in-memory SQLite. The CHECKs below only exist so that
-those SQLite tables refuse what Postgres refuses.
+a product is sold in, and the delivery fee by distance. The owner edits the sizes from the panel
+(`inventory/views_sizes.py`); the screen for the delivery zones does not exist yet. The migration
+supabase/migrations/20261124000001 gives the `django` role the right to write both tables, and
+20261129000001 adds the `label` and `fixed_price` of a size. Like every table of `public` they are
+unmanaged: Django never emits DDL for them, except the throwaway SQLite preview (see
+`preview_seed.ensure_tables`, which refuses any other database) and the test runner's in-memory
+SQLite. The CHECKs below only exist so that those SQLite tables refuse what Postgres refuses.
 """
 
 from decimal import Decimal
@@ -21,8 +21,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, UniqueConstraint
-from django.db.models.functions import Length
-from django.db.models.lookups import LessThanOrEqual
+from django.db.models.functions import Length, Trim
+from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 from django.utils import timezone
 
 from inventory.models import Product, ReadOnlyModel
@@ -149,7 +149,11 @@ class ProductSize(models.Model):
                 name="product_sizes_rounding_step_allowed",
             ),
             CheckConstraint(
-                condition=Q(label__isnull=True) | Q(LessThanOrEqual(Length("label"), 40)),
+                condition=Q(label__isnull=True)
+                | Q(
+                    GreaterThanOrEqual(Length(Trim("label")), 1),
+                    LessThanOrEqual(Length(Trim("label")), 40),
+                ),
                 name="product_sizes_label_length",
             ),
             CheckConstraint(

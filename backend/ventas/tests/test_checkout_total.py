@@ -207,6 +207,86 @@ class ByPieceTests(TotalCase):
         self.assertEqual(quote.lines[0].unit_price, Decimal("120.00"))
         self.assertEqual(quote.total_mxn, Decimal("240.00"))
 
+    def fixed_size(self):
+        return ProductSize.objects.create(
+            product=self.pierna, grams=500, fixed_price=Decimal("120.00")
+        )
+
+    def promote_pierna(self):
+        now = timezone.now()
+        Promotion.objects.create(
+            product=self.pierna,
+            kind="percent",
+            value=Decimal("10"),
+            starts_at=now - timedelta(hours=1),
+            ends_at=now + timedelta(hours=1),
+        )
+
+    def test_a_promotion_takes_nothing_off_a_size_with_a_fixed_price(self):
+        size = self.fixed_size()
+        self.promote_pierna()
+
+        quote = self.quote(
+            [{"product_id": self.pierna.pk, "mode": "pieces", "quantity": 2, "size_id": size.pk}]
+        )
+
+        self.assertEqual(quote.total_mxn, Decimal("240.00"))
+        shown = checkout_total.as_store_quote(quote)
+        self.assertEqual(shown.lines[0].discount_mxn, Decimal("0.00"))
+
+    def test_a_promotion_still_lowers_a_derived_size(self):
+        size = ProductSize.objects.create(product=self.pierna, grams=340)
+        self.promote_pierna()
+
+        quote = self.quote(
+            [{"product_id": self.pierna.pk, "mode": "pieces", "quantity": 2, "size_id": size.pk}]
+        )
+
+        # 340 g at 270/kg is 91.80, to the peso 92.00 (list: 102.00); 30.00/kg x 0.680 kg.
+        self.assertEqual(quote.lines[0].unit_price, Decimal("92.00"))
+        shown = checkout_total.as_store_quote(quote)
+        self.assertEqual(shown.lines[0].discount_mxn, Decimal("20.40"))
+
+    def test_the_store_quote_asks_the_database_the_same_number_of_times_for_any_number_of_lines(
+        self,
+    ):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        sizes = [
+            ProductSize.objects.create(
+                product=self.pierna, grams=grams, fixed_price=Decimal("100.00") + grams
+            )
+            for grams in (300, 400, 500)
+        ]
+
+        def queries(chosen):
+            quote = self.quote(
+                [
+                    {"product_id": self.pierna.pk, "mode": "pieces", "quantity": 1, "size_id": s.pk}
+                    for s in chosen
+                ]
+            )
+            with CaptureQueriesContext(connection) as captured:
+                checkout_total.as_store_quote(quote)
+            return len(captured)
+
+        self.assertEqual(queries(sizes[:1]), queries(sizes))
+
+    def test_a_dollar_order_with_a_fixed_price_size_is_the_fixed_price_over_the_house_rate(self):
+        size = self.fixed_size()
+
+        quote = self.quote(
+            [{"product_id": self.pierna.pk, "mode": "pieces", "quantity": 2, "size_id": size.pk}],
+            currency="USD",
+        )
+
+        # $240.00 MXN at the stub's house rate of 20.0000 is $12.00 USD.
+        self.assertEqual(quote.total_mxn, Decimal("240.00"))
+        shown = checkout_total.as_store_quote(quote)
+        self.assertEqual(shown.total_usd, Decimal("12.00"))
+        self.assertEqual(shown.lines[0].line_total_usd, Decimal("12.00"))
+
     def test_the_size_of_another_product_is_refused(self):
         other = Product.objects.create(
             category=self.store["meat"],
@@ -525,7 +605,7 @@ class SessionLineTests(TestCase):
                 )
                 self.assertEqual(line, {"product_id": 7, "mode": held["mode"], **expected})
 
-    def test_a_money_amount_with_more_than_two_decimals_is_kept_as_text(self):
+    def test_a_money_amount_is_normalised_to_two_decimals(self):
         line = checkout_total.from_session_line(
             {"product_id": 7, "mode": "money", "amount": "200.5", "unit": None}
         )
@@ -542,6 +622,20 @@ class SessionPieceCountTests(TotalCase):
         patcher = mock.patch("ventas.services.get_gateway", return_value=self.gateway)
         patcher.start()
         self.addCleanup(patcher.stop)
+
+    def test_a_corrupt_amount_in_the_session_is_refused_by_the_quote_not_a_server_error(self):
+        # The session is data the browser once typed; a corrupt row must never raise a 500.
+        for mode in ("money", "pieces"):
+            for amount in ("abc", None, "", "1e30", ["1"], {"a": 1}):
+                with self.subTest(mode=mode, amount=amount):
+                    line = checkout_total.from_session_line(
+                        {"product_id": self.pierna.pk, "mode": mode, "amount": amount, "unit": None}
+                    )
+
+                    with self.assertRaises(QuoteRefused) as caught:
+                        self.quote([line])
+
+                    self.assertEqual(caught.exception.code, "invalid_amount")
 
     def hold(self, amount):
         session = self.client.session

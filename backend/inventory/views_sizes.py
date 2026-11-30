@@ -30,8 +30,16 @@ REMOVED = "Tamaño de {grams} g quitado."
 UNAVAILABLE = "No se pudo guardar el tamaño. Intenta de nuevo."
 
 LABEL_MAX = 40
-# 8 digits and two decimals at most: `fixed_price` is numeric(10,2).
-PRICE_TEXT = re.compile(r"\d{1,8}(\.\d{1,2})?")
+# Plain digits, or digits in groups of three with commas: the comma is a thousands separator and
+# never a decimal point ("350,50" must not become 35050). ASCII digits only: `Decimal` also
+# reads Arabic-Indic and full-width ones. Eight digits and two decimals at most:
+# `fixed_price` is numeric(10,2).
+PRICE_TEXT = re.compile(r"([0-9]{1,8}|[0-9]{1,3}(,[0-9]{3})+)(\.[0-9]{1,2})?")
+MAX_PRICE = Decimal("99999999.99")
+PRICE_REFUSED = (
+    "Escribe el precio con punto decimal, por ejemplo 350.50: una cantidad mayor que cero, con "
+    "hasta dos decimales."
+)
 
 ROUNDING_CHOICES = [(str(step), label) for step, label in ROUNDING_STEP_LABELS.items()]
 
@@ -77,14 +85,15 @@ class SizeForm(forms.Form):
 
     def clean_fixed_price(self):
         """The price of one piece with at most two decimals and above zero, or None for none."""
-        text = self.cleaned_data["fixed_price"].strip().replace(",", "")
+        text = self.cleaned_data["fixed_price"].strip()
         if not text:
             return None
-        if not PRICE_TEXT.fullmatch(text) or Decimal(text) <= 0:
-            raise forms.ValidationError(
-                "El precio de la pieza es una cantidad mayor que cero, con hasta dos decimales."
-            )
-        return Decimal(text)
+        if not PRICE_TEXT.fullmatch(text):
+            raise forms.ValidationError(PRICE_REFUSED)
+        price = Decimal(text.replace(",", ""))
+        if price <= 0 or price > MAX_PRICE:
+            raise forms.ValidationError(PRICE_REFUSED)
+        return price
 
 
 def sizes_enabled(product):
