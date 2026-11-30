@@ -4,6 +4,9 @@
 `ventas` changes in them has a test that the old behaviour is the same.
 """
 
+import re
+from pathlib import Path
+
 from django.apps import apps
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase
@@ -57,3 +60,21 @@ class FrameKeepsWorkingTests(TestCase):
         self.assertContains(response, '<link rel="stylesheet" href="/static/panel/panel.css" />')
         self.assertNotContains(response, "ventas.css")
         self.assertContains(response, "Cerrar sesión", count=2)
+
+
+class CounterPageIsProductCodeTests(SimpleTestCase):
+    """The sale at the counter reads as part of the product: no course or LMS wording in it."""
+
+    APP = Path(__file__).parents[1]
+    FILES = (
+        APP / "views" / "mostrador.py",
+        APP / "urls.py",
+        APP / "templates" / "ventas" / "ventas.html",
+        APP / "templates" / "ventas" / "pedido_detalle.html",
+    )
+
+    def test_no_file_of_the_counter_names_a_course_module_or_the_lms(self):
+        pattern = re.compile(r"\b(EBAC|LMS|M1[0-9])\b")
+        for path in self.FILES:
+            with self.subTest(file=path.name):
+                self.assertIsNone(pattern.search(path.read_text(encoding="utf-8")))

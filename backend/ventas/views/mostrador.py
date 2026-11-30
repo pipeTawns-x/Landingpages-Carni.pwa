@@ -1,9 +1,9 @@
 """The sale at the counter of the panel (/panel/ventas/): list, cart, process, order detail.
 
-M16 asks for a `ventas` app whose views list the products, add them to a cart and process the
-order. Here those three steps work on the real catalogue: every number comes from the Postgres
-functions of the store (`ventas.services`), the cart in the session holds only what the staff
-asked for, and an order is born in the database, never written by Django.
+The views list the products, add them to a cart and process the order. Those three steps work
+on the real catalogue: every number comes from the Postgres functions of the store
+(`ventas.services`), the cart in the session holds only what the staff asked for, and an order
+is born in the database, never written by Django.
 
 Every panel route is wrapped in `panel_admin_required` first and then in the check of its HTTP
 method, so a visitor without a panel session is sent to the access bridge whatever the method.
