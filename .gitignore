@@ -94,3 +94,6 @@ docs/brain/videos/transcripts/subs/
 # Clones of the in-memory test database that `manage.py test --parallel` writes on macOS
 # (spawn); config/test_runner.py removes them, a run cut short can leave them.
 backend/default_*.sqlite3
+
+# Playwright MCP snapshots and logs (never committed)
+.playwright-mcp/
