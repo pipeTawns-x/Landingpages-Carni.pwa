@@ -18,6 +18,8 @@
   --shell-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --shell-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --shell-display: 'Fraunces Variable', ui-serif, Georgia, serif; /* literal: the old theme redefines --font-display */
+  --shell-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; /* the logo's face (Encabezado.dc.html) */
+  --shell-gold: #E4D1B0; /* the sand-gold of the subtitle of the logo */
 }
 
 .site-icons {
@@ -60,6 +62,27 @@
 }
 
 .main-header.site-header.is-solid::after {
+  opacity: 1;
+}
+
+/* Over the film a scrim runs from the top edge to a little below the bar, behind the buttons, so
+ * the 8-10 px gold subtitle reads on a bright frame. It is a background only (no layout), clicks
+ * go through it, and it goes (`.is-solid::before`) when the black layer takes over. */
+.main-header.site-header.main-header--over-media::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: -56px;
+  left: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.72) 0%, rgb(0 0 0 / 0.5) 55%, rgb(0 0 0 / 0) 100%);
+  pointer-events: none;
+}
+
+/* No film behind the bar (every page but the landing): it is black from the very first pixel, so
+   it never floats over the content it will scroll past. Over the film it starts clear (#501). */
+.main-header.site-header:not(.main-header--over-media)::after {
   opacity: 1;
 }
 
@@ -134,24 +157,98 @@
 
 .site-header__wordmark {
   display: block;
+  color: var(--shell-ink);
   line-height: 0;
+  text-decoration: none;
 }
 
-.main-header .site-header__logo {
-  height: 40px;
-  width: auto;
+/*
+ * The logo, typeset (Encabezado.dc.html, capture 04): CARNICERÍA in white capitals, spaced, over
+ * EL SEÑOR DE LA MISERICORDIA in gold between two 1 px lines. Text, so it never blurs and weighs
+ * nothing. Under 520 px the bar is only menu, search and cart (capture 04), which leaves ~198 px
+ * for the whole wordmark; from 520 px the five buttons leave ~240 px for the larger one.
+ */
+.site-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--shell-sans);
+  line-height: 1;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.5); /* the gold subtitle stays legible over the film */
   transform-origin: center;
   transition: transform 0.28s var(--shell-ease);
 }
 
-@media (min-width: 992px) {
-  .main-header .site-header__logo {
-    height: 52px;
+.site-wordmark__name {
+  padding-left: 0.2em; /* the spacing after the last letter, so the word sits centred */
+  color: var(--shell-ink);
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: 0.2em;
+}
+
+.site-wordmark__tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 0.12em;
+  color: var(--shell-gold);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.site-wordmark__rule {
+  flex: none;
+  width: 10px;
+  height: 1px;
+  background: currentColor;
+}
+
+@media (min-width: 32.5rem) {
+  .site-wordmark__name {
+    font-size: 17px;
+  }
+
+  .site-wordmark__tag {
+    gap: 7px;
+    padding-left: 0.14em;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+  }
+
+  .site-wordmark__rule {
+    width: 14px;
   }
 }
 
-.site-header.is-compact .site-header__logo {
-  transform: scale(0.78);
+@media (min-width: 62rem) {
+  .site-wordmark {
+    gap: 6px;
+  }
+
+  .site-wordmark__name {
+    padding-left: 0.22em;
+    font-size: 22px;
+    letter-spacing: 0.22em;
+  }
+
+  .site-wordmark__tag {
+    gap: 10px;
+    padding-left: 0.16em;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+
+  .site-wordmark__rule {
+    width: 24px;
+  }
+}
+
+.site-header.is-compact .site-wordmark {
+  transform: scale(0.86);
 }
 
 .site-header__count {
@@ -306,6 +403,17 @@
   transition: opacity 0.2s ease, transform 0.28s var(--shell-ease);
 }
 
+.site-menu__link {
+  /* «Contacto» is a button (it opens the panel): it must read like the links around it. */
+  appearance: none;
+  border: 0;
+  background: none;
+  padding-inline: 0;
+  font-family: var(--shell-display);
+  text-align: left;
+  cursor: pointer;
+}
+
 .site-menu__link:hover,
 .site-menu__link:focus-visible {
   color: var(--shell-accent-text);
@@ -405,11 +513,6 @@
   font-weight: 600;
 }
 
-.site-contact__lead {
-  margin: 0 0 1.5rem;
-  color: var(--shell-muted);
-}
-
 .site-contact__list {
   display: flex;
   flex-direction: column;
@@ -420,32 +523,71 @@
 }
 
 .site-contact__item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
-  min-height: 72px;
+  min-height: 76px;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--shell-line);
   color: var(--shell-ink);
   text-decoration: none;
 }
 
-.site-contact__item span {
-  display: flex;
-  flex-direction: column;
-  color: var(--shell-muted);
-  font-size: 0.875rem;
+.site-contact__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--shell-line);
+  border-radius: 50%;
+  color: var(--shell-ink);
 }
 
-.site-contact__item strong {
+.site-contact__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--shell-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.site-contact__text strong {
   color: var(--shell-ink);
   font-size: 1rem;
   font-weight: 600;
 }
 
+.site-contact__go {
+  width: 18px;
+  height: 18px;
+  color: var(--shell-muted);
+  opacity: 0.55;
+  transition: transform 0.28s var(--shell-ease), opacity 0.2s ease;
+}
+
+.site-contact__item:hover .site-contact__go,
+.site-contact__item:focus-visible .site-contact__go {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.site-contact__item:hover .site-contact__icon,
+.site-contact__item:focus-visible .site-contact__icon {
+  border-color: var(--shell-accent-text);
+  color: var(--shell-accent-text);
+}
+
 .site-contact__item:hover strong,
 .site-contact__item:focus-visible strong {
   color: var(--shell-accent-text);
+}
+
+.site-contact__item:focus-visible {
+  outline: 2px solid var(--shell-accent);
+  outline-offset: -2px;
+  border-radius: 8px;
 }
 
 /*
@@ -695,7 +837,8 @@ html:has(.site-search:popover-open) {
 
 @media (prefers-reduced-motion: reduce) {
   .main-header.site-header::after,
-  .main-header .site-header__logo,
+  .site-wordmark,
+  .site-contact__go,
   .site-header__burger span,
   .site-menu,
   .site-contact,
@@ -857,8 +1000,15 @@ html:has(#site-search:popover-open) #searchBtn {
   vertical-align: -0.25em;
 }
 
-/* A phone: two buttons on the left and three on the right must fit beside the wordmark, every
- * button keeping its 44 px target (390 px: 2 × 132 + 97 + 16 = 377). */
+/* Under 520 px the bar is menu, search, logo and cart (capture 04): Contacto and the account are
+ * entries of the menu, so the whole wordmark, subtitle and both lines, fits. */
+@media (max-width: 32.49rem) {
+  .site-header__wide {
+    display: none;
+  }
+}
+
+/* A phone: the buttons keep their 44 px target and sit tight to the edges. */
 @media (max-width: 29.99rem) {
   .site-header__bar {
     padding-inline: 0.5rem;
@@ -870,9 +1020,5 @@ html:has(#site-search:popover-open) #searchBtn {
 
   .site-header__button {
     padding: 0;
-  }
-
-  .main-header .site-header__logo {
-    height: 28px;
   }
 }

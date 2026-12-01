@@ -5,7 +5,7 @@
  * viewport is set by Emulation.setDeviceMetricsOverride instead.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -85,6 +85,11 @@ export async function openBrave() {
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
       await sleep(400);
+    },
+    /** A PNG of the viewport written to `file` (side-by-side captures of the sections). */
+    async screenshot(file) {
+      const answer = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(file, Buffer.from(answer.result.data, 'base64'));
     },
     async evaluate(expression) {
       const answer = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });

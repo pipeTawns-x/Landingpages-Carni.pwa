@@ -532,10 +532,13 @@ class SharedHeaderTests(TestCase):
             r'aria-label="Cerrar el menú"',
         )
         self.assertIn("site-header__burger--x", menu)
-        links = ("/", "/productos/", "/acceso/", "/#sobre-nosotros", "/#preguntas", "/#contacto")
+        links = ("/", "/productos/", "/acceso/", "/#sobre-nosotros", "/#preguntas")
         for href in links:
             with self.subTest(href=href):
                 self.assertIn(f'href="{href}"', menu)
+        # On phones the header keeps only menu, search and cart, so Contacto opens its panel from
+        # the menu (the panel's «Contáctanos» row leads to /#contacto).
+        self.assertIn('popovertarget="site-contact">Contacto</button>', menu)
         self.assertIn(f'href="/productos/?category={self.store["meat"].pk}"', menu)
         self.assertIn(">Res<", menu)
         self.assertRegex(menu, r'href="/productos/" class="site-menu__link" aria-current="page"')

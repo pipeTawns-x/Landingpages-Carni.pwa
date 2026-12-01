@@ -74,7 +74,10 @@ class LandingTests(TestCase):
     def test_it_lives_at_the_root(self):
         self.assertEqual(self.url, "/")
 
-    def test_the_logo_is_the_light_webp_declared_with_its_real_proportions(self):
+    def test_the_header_wordmark_is_text_and_the_avatar_keeps_the_light_webp(self):
+        # The header carries the rebranding wordmark as typeset text (owner's decision, Engram
+        # #3411): «CARNICERÍA» in white spaced capitals over «EL SEÑOR DE LA MISERICORDIA» in gold
+        # between two rules. The image stays only as the assistant's avatar.
         # logo-user.png is an opaque 1254x363 wordmark of 699 KB, not a square: the three tags
         # said 512x512 (a wrong box that jumps when the image loads) and the favicon link made
         # the browser download the PNG as well. The WebP is the same picture at 428x124.
@@ -82,9 +85,11 @@ class LandingTests(TestCase):
         webp = Path(settings.BASE_DIR).parent / "public/img/recursos_web/logo-user.webp"
 
         self.assertLess(webp.stat().st_size, 40 * 1024)
-        # The header's wordmark and the assistant's avatar (the menu no longer repeats the logo).
-        self.assertEqual(html.count('src="/img/recursos_web/logo-user.webp"'), 2)
-        self.assertEqual(html.count('width="428" height="124"'), 2)
+        self.assertIn('<span class="site-wordmark__name">CARNICERÍA</span>', html)
+        self.assertIn("EL SEÑOR DE LA MISERICORDIA", html)
+        # Only the assistant's avatar uses the image now (the menu no longer repeats the logo).
+        self.assertEqual(html.count('src="/img/recursos_web/logo-user.webp"'), 1)
+        self.assertEqual(html.count('width="428" height="124"'), 1)
         self.assertNotIn('src="/img/recursos_web/logo-user.png"', html)
         self.assertNotIn('rel="icon" href="/img/recursos_web/logo-user.png"', html)
         # Social crawlers do not always read WebP, and og:image is not a page load.

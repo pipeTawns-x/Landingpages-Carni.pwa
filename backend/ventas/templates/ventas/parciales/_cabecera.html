@@ -1,6 +1,8 @@
 {% comment %}
   The one header of every public page, with its full-screen menu and its contact panel.
-  Left: menu and search. Centre: the wordmark, which shrinks when the page scrolls. Right: contact,
+  Left: menu and search (on a phone the bar is only menu, search and cart: Contacto and the
+  account live in the menu). Centre: the wordmark, typeset text (white spaced capitals over the gold
+  subtitle between two lines, no image), which shrinks when the page scrolls. Right: contact,
   account and the cart with its count. Every panel is a native popover opened by `popovertarget`,
   so the header works without any script and with the CSP 'self'; src/ui/site-shell.ts only
   enhances it (the transparent-to-black bar, the live suggestions of the search, focus return).
@@ -24,16 +26,19 @@
 
     <div class="site-header__zone site-header__zone--center">
       <a class="site-header__wordmark" href="{% url 'ventas:landing' %}" aria-label="{{ negocio.nombre }}, inicio">
-        <img width="428" height="124" src="/img/recursos_web/logo-user.webp" alt="" class="main-header__logo site-header__logo" decoding="async">
+        <span class="site-wordmark">
+          <span class="site-wordmark__name">CARNICERÍA</span>
+          <span class="site-wordmark__tag"><span class="site-wordmark__rule" aria-hidden="true"></span>EL SEÑOR DE LA MISERICORDIA<span class="site-wordmark__rule" aria-hidden="true"></span></span>
+        </span>
       </a>
     </div>
 
     <div class="site-header__zone site-header__zone--right">
-      <button class="site-header__button" type="button" id="contactBtn" popovertarget="site-contact" aria-label="Contacto">
+      <button class="site-header__button site-header__wide" type="button" id="contactBtn" popovertarget="site-contact" aria-label="Contacto">
         <svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg>
         <span class="site-header__text">Contacto</span>
       </button>
-      <a class="site-header__button" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
+      <a class="site-header__button site-header__wide" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
         <svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg>
       </a>
       <a class="site-header__button site-header__cart" href="{% url 'ventas:carrito' %}" id="cartBtn" aria-label="Carrito"{% if not sin_bolsa %} aria-controls="bolsa"{% endif %}>
@@ -57,7 +62,8 @@
       <a href="{% url 'ventas:acceso' %}" class="site-menu__link"{% if activo == 'acceso' %} aria-current="page"{% endif %}>Club Misericordia</a>
       <a href="{% url 'ventas:landing' %}#sobre-nosotros" class="site-menu__link">Sobre Nosotros</a>
       <a href="{% url 'ventas:landing' %}#preguntas" class="site-menu__link">Preguntas frecuentes</a>
-      <a href="{% url 'ventas:landing' %}#contacto" class="site-menu__link">Contacto</a>
+      {# On a phone the bar has no Contacto button: this entry opens the same panel. #}
+      <button type="button" class="site-menu__link" popovertarget="site-contact">Contacto</button>
     </nav>
     {% if menu_categorias %}
     <div class="site-menu__aside">
@@ -75,18 +81,16 @@
 
 <div class="site-contact" id="site-contact" popover aria-labelledby="site-contact-title">
   <div class="site-contact__head">
-    <h2 class="site-contact__title" id="site-contact-title">Contáctanos</h2>
+    <h2 class="site-contact__title" id="site-contact-title">Contacto</h2>
     <button type="button" class="site-header__button" popovertarget="site-contact" popovertargetaction="hide" aria-label="Cerrar contacto">
       <svg class="site-icon" aria-hidden="true"><use href="#i-close"></use></svg>
     </button>
   </div>
-  <p class="site-contact__lead">{{ horario.dias }}, de {{ horario.abre }} a {{ horario.cierra }}. {{ horario.cerrado }}.</p>
   <ul class="site-contact__list" role="list">
-    <li><a class="site-contact__item" href="{{ negocio.telefono_href }}"><svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg><span><strong>Teléfono</strong>{{ negocio.telefono }}</span></a></li>
-    <li><a class="site-contact__item" href="mailto:{{ negocio.correo }}"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg><span><strong>Correo</strong>{{ negocio.correo }}</span></a></li>
-    <li><a class="site-contact__item" href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer"><svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg><span><strong>WhatsApp</strong>Escríbenos y te respondemos</span></a></li>
-    <li><a class="site-contact__item" href="{{ negocio.mapa_href }}" target="_blank" rel="noopener noreferrer"><svg class="site-icon" aria-hidden="true"><use href="#i-pin"></use></svg><span><strong>Dirección</strong>{{ negocio.direccion.0 }}, {{ negocio.direccion.1 }}</span></a></li>
-    <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#contacto" data-close-popover><svg class="site-icon" aria-hidden="true"><use href="#i-arrow"></use></svg><span><strong>Contáctanos</strong>Dirección, horario y redes</span></a></li>
-    <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#preguntas" data-close-popover><svg class="site-icon" aria-hidden="true"><use href="#i-question"></use></svg><span><strong>Preguntas frecuentes</strong>Pedido mínimo, entregas y modos de compra</span></a></li>
+    <li><a class="site-contact__item" href="{{ negocio.telefono_href }}"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg></span><span class="site-contact__text"><strong>Teléfono</strong>{{ negocio.telefono }}</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="mailto:{{ negocio.correo }}"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg></span><span class="site-contact__text"><strong>Correo</strong>{{ negocio.correo }}</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg></span><span class="site-contact__text"><strong>WhatsApp</strong>Escríbenos y te respondemos</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#contacto" data-close-popover><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg></span><span class="site-contact__text"><strong>Contáctanos</strong>Horario, ubicación y redes</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#preguntas" data-close-popover><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-question"></use></svg></span><span class="site-contact__text"><strong>Preguntas frecuentes</strong>Pedido mínimo, entregas y modos de compra</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
   </ul>
 </div>

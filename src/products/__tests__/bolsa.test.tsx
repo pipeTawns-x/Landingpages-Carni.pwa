@@ -132,4 +132,35 @@ describe('wireBolsa', () => {
     expect(() => wireBolsa()).not.toThrow();
     expect(click().defaultPrevented).toBe(false);
   });
+  test('a photo that fails to load hides itself and shows the tile with the initial', () => {
+    document.body.innerHTML = PAGE.replace(
+      '</div>\n  </dialog>',
+      '<div class="bolsa__foto" id="foto"><img src="/missing.webp" alt="" width="72" height="72"><span class="bolsa__inicial" aria-hidden="true" hidden>B</span></div></div>\n  </dialog>'
+    );
+    const photo = document.querySelector('#foto') as HTMLElement;
+    const image = photo.querySelector('img') as HTMLImageElement;
+    const tile = photo.querySelector('.bolsa__inicial') as HTMLElement;
+    wireBolsa();
+
+    image.dispatchEvent(new Event('error'));
+
+    expect(image.hidden).toBe(true);
+    expect(tile.hidden).toBe(false);
+  });
+
+  test('a photo that already failed before the drawer was wired is caught when the drawer opens', () => {
+    document.body.innerHTML = PAGE.replace(
+      '</div>\n  </dialog>',
+      '<div class="bolsa__foto"><img src="/missing.webp" alt="" width="72" height="72"><span class="bolsa__inicial" aria-hidden="true" hidden>M</span></div></div>\n  </dialog>'
+    );
+    const image = document.querySelector('.bolsa__foto img') as HTMLImageElement;
+    Object.defineProperty(image, 'complete', { value: true });
+    Object.defineProperty(image, 'naturalWidth', { value: 0 });
+    wireBolsa();
+
+    click();
+
+    expect(image.hidden).toBe(true);
+    expect((document.querySelector('.bolsa__inicial') as HTMLElement).hidden).toBe(false);
+  });
 });

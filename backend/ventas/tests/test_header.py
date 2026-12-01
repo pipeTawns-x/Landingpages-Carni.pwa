@@ -123,15 +123,20 @@ class PanelsTests(HeaderTestCase):
         self.assertRegex(search, r'<form [^>]*action="/productos/" method="get"')
         self.assertRegex(search, r'<input [^>]*type="search" name="q"')
 
-    def test_the_contact_panel_carries_the_phone_whatsapp_address_and_hours(self):
+    def test_the_contact_panel_carries_only_what_the_owner_listed(self):
+        # The owner's list (Engram #3421): phone, e-mail, WhatsApp, «Contáctanos» to the landing's
+        # contact section, and the FAQ. Address and hours live in that section, not in the panel.
         html = self.page()
         panel = html[html.index('id="site-contact"') :]
         panel = panel[: panel.index("</ul>")]
 
         self.assertIn(NEGOCIO["telefono_href"], panel)
+        self.assertIn('href="mailto:', panel)
         self.assertIn(NEGOCIO["whatsapp_href"], panel)
-        self.assertIn(NEGOCIO["direccion"][0], panel)
-        self.assertIn("Lunes a sábado", panel)
+        self.assertRegex(panel, r'href="/?#contacto"')
+        self.assertRegex(panel, r'href="/?#preguntas"')
+        self.assertNotIn(NEGOCIO["direccion"][0], panel)
+        self.assertNotIn("Lunes a sábado", panel)
 
     def test_the_footer_keeps_its_contact_section(self):
         for name in PAGES:

@@ -35,14 +35,14 @@ describe('public pages in Brave', { skip }, () => {
           const fab = document.getElementById('chatToggle')?.getBoundingClientRect();
           return {
             overflow: document.documentElement.scrollWidth > innerWidth,
-            header: ['#menuToggle', '#searchBtn', '#contactBtn', '#cartBtn'].every(inView),
+            header: (innerWidth < 520 ? ['#menuToggle', '#searchBtn', '#cartBtn'] : ['#menuToggle', '#searchBtn', '#contactBtn', '#cartBtn']).every(inView),
             fabGap: fab ? Math.round(innerHeight - fab.bottom) : null,
             lcp: Math.round(window.__lcp),
             cls: window.__cls
           };
         })()`);
         assert.equal(facts.overflow, false, 'no horizontal scroll');
-        assert.equal(facts.header, true, 'menu, search, contact and cart on screen');
+        assert.equal(facts.header, true, 'menu, search, cart (and contact from 520 px) on screen');
         if (facts.fabGap !== null) assert.ok(facts.fabGap < 40, `assistant button in the corner (gap ${facts.fabGap})`);
         assert.ok(facts.lcp < 2500, `LCP ${facts.lcp} ms`);
         assert.ok(facts.cls < 0.1, `CLS ${facts.cls}`);

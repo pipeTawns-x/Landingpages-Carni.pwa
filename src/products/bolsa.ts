@@ -33,6 +33,21 @@ function lightDismissFallback(dialog: HTMLDialogElement): void {
   });
 }
 
+/** A photo that does not load leaves the tile with the product's initial, never an empty square. */
+function showTileWhenPhotoFails(dialog: HTMLDialogElement): () => void {
+  const fallBack = (image: HTMLImageElement): void => {
+    const tile = image.parentElement?.querySelector<HTMLElement>('.bolsa__inicial');
+    if (tile) {
+      image.hidden = true;
+      tile.hidden = false;
+    }
+  };
+  const photos = (): HTMLImageElement[] => [...dialog.querySelectorAll<HTMLImageElement>('.bolsa__foto img')];
+  photos().forEach((image) => image.addEventListener('error', () => fallBack(image)));
+  // A lazy photo may already have failed before this ran: the caller looks again when the drawer opens.
+  return () => photos().forEach((image) => image.complete && image.naturalWidth === 0 && fallBack(image));
+}
+
 const isPlainClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
@@ -47,9 +62,11 @@ export function wireBolsa(): void {
     if (!dialog.open) {
       dialog.showModal();
     }
+    photosCheck();
     trigger.setAttribute('aria-expanded', 'true');
   };
 
+  const photosCheck = showTileWhenPhotoFails(dialog);
   trigger.setAttribute('aria-expanded', 'false');
   trigger.addEventListener('click', (event) => {
     if (!isPlainClick(event)) {
