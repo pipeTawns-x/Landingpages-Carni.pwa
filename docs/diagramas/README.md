@@ -6,11 +6,23 @@ Diagramas interactivos generados con [Archify](https://github.com/tt-a1i/archify
 
 ## Diagramas
 
-| Diagrama | Qué muestra | Interactivo | Imagen | Vectorial |
-|---|---|---|---|---|
-| Arquitectura actual (`architecture`) | La tienda, Supabase y Django tal como existen hoy, con lo planeado, congelado o solo de pruebas señalado, y los patrones de diseño verificados en cada pieza | [`arquitectura.html`](arquitectura.html) | [`arquitectura.png`](exportes/arquitectura.png) | [`arquitectura.svg`](exportes/arquitectura.svg) |
-| Ciclo de la práctica M14 (`workflow`) | `create_test_products`, `bulk_create`, 500 filas, `dumpdata`, fixture, `all().delete()`, 0 filas, `loaddata` y la lista del admin, con las cifras reales de la terminal | [`ciclo-m14.html`](ciclo-m14.html) | [`ciclo-m14.png`](exportes/ciclo-m14.png) | [`ciclo-m14.svg`](exportes/ciclo-m14.svg) |
-| Acceso al panel (`sequence`) | Del inicio de sesión en la tienda a la sesión de Django: lo que existe, el POST pendiente (contrato S4) y la verificación del token con JWKS | [`secuencia-acceso-panel.html`](secuencia-acceso-panel.html) | [`secuencia-acceso-panel.png`](exportes/secuencia-acceso-panel.png) | [`secuencia-acceso-panel.svg`](exportes/secuencia-acceso-panel.svg) |
+Índice de todos los diagramas de la carpeta, ordenado por fecha de creación. Fechas y títulos salen de cada archivo; los diagramas de Archify se regeneran desde su fuente JSON (ver «Cómo regenerarlos»).
+
+| Diagrama | Qué muestra | Tipo | Creado | Último cambio | Fuente |
+|---|---|---|---|---|---|
+| [`arquitectura.html`](arquitectura.html) | La tienda, Supabase y Django tal como existen hoy, con lo planeado, congelado o solo de pruebas señalado, y los patrones de diseño verificados en cada pieza | Arquitectura (`architecture`) | 2026-10-08 | 2026-10-08 | [`fuentes/arquitectura.json`](fuentes/arquitectura.json) |
+| [`ciclo-m14.html`](ciclo-m14.html) | Práctica M14 del curso: `create_test_products`, `bulk_create`, 500 filas, `dumpdata`, fixture, `all().delete()`, 0 filas, `loaddata` y la lista del admin, con las cifras reales de la terminal | Flujo (`workflow`); práctica del curso | 2026-10-08 | 2026-10-08 | [`fuentes/ciclo-m14.json`](fuentes/ciclo-m14.json) |
+| [`secuencia-acceso-panel.html`](secuencia-acceso-panel.html) | Del inicio de sesión en la tienda a la sesión de Django: lo que existe, el POST pendiente (contrato S4) y la verificación del token con JWKS | Secuencia (`sequence`) | 2026-10-08 | 2026-10-08 | [`fuentes/secuencia-acceso-panel.json`](fuentes/secuencia-acceso-panel.json) |
+| [`build-vite-django.html`](build-vite-django.html) | Cómo el build de Vite pasa por el manifest y llega a las plantillas de Django | Flujo (`flow`) | 2026-11-22 | 2026-11-22 | [`build-vite-django.candidate.json`](build-vite-django.candidate.json) |
+| [`t5-acceso.html`](t5-acceso.html) | T5: la página `/acceso/` en Django, solo lo visual; qué vive en la vista, la plantilla, el CSS y el `acceso.js` que no cambia | Arquitectura (componentes) | 2026-11-24 | 2026-11-24 | Sin fuente en la carpeta |
+| [`t7a-precios-er.html`](t7a-precios-er.html) | T7a, precios estándar: de los ajustes del dueño al precio cerrado | ER (según el nombre del archivo) | 2026-11-24 | 2026-11-24 | Sin fuente en la carpeta |
+| [`t7b-inventario-fuente.html`](t7b-inventario-fuente.html) | T7b: inventario por fuente (ER y funciones); migración `20261125000001`, escrita y no aplicada | ER y funciones | 2026-11-25 | 2026-11-25 | Sin fuente en la carpeta |
+| [`tp-vista-previa.html`](tp-vista-previa.html) | TP: vista previa local de Django con el catálogo real y pedidos sintéticos; `seed.sql` es la única fuente de productos, con guardas, invitación a revisión y sesión del panel | No confirmado en el archivo | 2026-11-25 | 2026-11-25 | Sin fuente en la carpeta |
+| [`t7d-panel-inicio.html`](t7d-panel-inicio.html) | T7d, rebanada 1: flujo de una petición a `/panel/` hasta la vista Inicio, solo lectura | Flujo (SVG escrito a mano; no lleva marcas de Archify) | 2026-11-27 | 2026-11-27 | Sin fuente en la carpeta |
+| [`team-graph.html`](team-graph.html) | Equipo de agentes: Claudia y los cinco líderes de capa, la junta de revisión y el verificador | Grafo de equipo (LangGraph solo como método de dibujo) | 2026-11-30 | 2026-11-30 | [`team-graph.candidate.json`](team-graph.candidate.json) |
+| [`team-graph-subagentes.html`](team-graph-subagentes.html) | Equipo de agentes: cada líder de capa con sus subagentes por tecnología y las skills que cargan | Grafo de equipo | 2026-11-30 | 2026-11-30 | [`team-graph-subagentes.candidate.json`](team-graph-subagentes.candidate.json) |
+
+Los diagramas de la tabla con «Sin fuente en la carpeta» no tienen su JSON dentro de `docs/diagramas/`, así que no se regeneran desde aquí. La explicación del equipo de agentes está en [`team-graph.md`](team-graph.md).
 
 Los tres pasaron las cuatro compuertas de `archify finalize` en modo `showcase`: validación del esquema, entrega, revisión estricta del HTML y revisión en un navegador real. Los PNG y los SVG salen del menú **Exportar** del propio visor (PNG sin pérdida y SVG claro), en tema claro.
 
