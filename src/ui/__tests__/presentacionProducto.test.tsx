@@ -36,22 +36,49 @@ function presentaciones(ids: number[]): Presentacion[] {
 }
 
 describe('elegirPresentacion', () => {
-  test('ofertas 40, 41 y 42: la primera con foto propia, las dos de paquete sin imagen', () => {
-    expect(presentaciones([40, 41, 42])).toEqual(['foto', 'tipografica', 'tipografica']);
+  test('ofertas 40, 41 y 42: foto propia, foto vetada y foto de categoría', () => {
+    // 41 sigue con `premium.webp` (vetada). 42 pasó a `comercio-v1/categoria-ofertas.webp`
+    // (commit 934dadf3): una foto de categoría nunca pasa por foto del producto.
+    expect(presentaciones([40, 41, 42])).toEqual(['foto', 'tipografica', 'ilustrativa']);
   });
 
   test('populares 14, 12, 1 y 3: dos fotos propias y dos ilustrativas', () => {
+    // 1 usa `res.webp` (categoría, una vez); 3 usa `diezmillo-ejemplo.webp` (generada).
     expect(presentaciones([14, 12, 1, 3])).toEqual(['foto', 'foto', 'ilustrativa', 'ilustrativa']);
   });
 
-  test('los ocho productos de pollo son tipográficos: su foto está vetada', () => {
+  test('los ocho productos de pollo: solo la foto propia es foto, el resto se rotula', () => {
     const ids = FILAS.filter((f) => f.category_slug === 'pollo').map((f) => f.id);
     expect(ids).toHaveLength(8);
-    expect(presentaciones(ids)).toEqual(Array(8).fill('tipografica'));
+    // 21 usa `pollo-detalle.webp` (propia). 22, 23 y 25-28 son `-ejemplo`. 24 usa `categoria-pollo.webp`.
+    expect(presentaciones(ids)).toEqual(['foto', ...Array(7).fill('ilustrativa')]);
   });
 
-  test('Rib Eye (8) es tipográfico: su foto muestra otro corte', () => {
-    expect(presentaciones([8])).toEqual(['tipografica']);
+  test('Rib Eye (8) es foto: ya usa tomahawk.webp, que PENDIENTES.md describe como ojo de costilla', () => {
+    expect(presentaciones([8])).toEqual(['foto']);
+  });
+
+  test('una foto generada `-ejemplo` nunca es foto: PENDIENTES.md y LFPC art. 32 piden rotularla', () => {
+    const mapa = elegirPresentacion([
+      { id: 1, foto: '/img/products/diezmillo-ejemplo.webp' },
+      { id: 2, foto: '/img/products/diezmillo-ejemplo.webp?v=2' },
+      { id: 3, foto: '/img/products/diezmillo-ejemplo.webp' }
+    ]);
+    expect([mapa.get(1), mapa.get(2), mapa.get(3)]).toEqual(['ilustrativa', 'ilustrativa', 'ilustrativa']);
+  });
+
+  test('una foto propia del producto sigue siendo foto', () => {
+    const mapa = elegirPresentacion([{ id: 1, foto: '/img/products/porterhouse.webp' }]);
+    expect(mapa.get(1)).toBe('foto');
+  });
+
+  test('una foto categoria-* usada una vez es ilustrativa y usada tres veces es tipográfica', () => {
+    const una = elegirPresentacion([{ id: 1, foto: '/img/comercio-v1/categoria-cerdo.webp' }]);
+    expect(una.get(1)).toBe('ilustrativa');
+    const tres = elegirPresentacion(
+      [1, 2, 3].map((id) => ({ id, foto: '/img/comercio-v1/categoria-cerdo.webp' }))
+    );
+    expect([1, 2, 3].map((id) => tres.get(id))).toEqual(['tipografica', 'tipografica', 'tipografica']);
   });
 
   test('sin foto, la presentación es tipográfica', () => {
@@ -60,15 +87,19 @@ describe('elegirPresentacion', () => {
   });
 
   test('una foto de categoría que se repite más de dos veces deja de servir', () => {
-    // Las seis de Carnes rojas comparten `res.webp`: demasiadas para una sola lista.
-    expect(presentaciones([1, 2, 3])).toEqual(['tipografica', 'tipografica', 'tipografica']);
+    // La semilla ya no repite fotos: se prueba con una lista sintética de `res.webp`.
+    const res = (ids: number[]) => ids.map((id) => ({ id, foto: '/img/products/res.webp' }));
+    const tres = elegirPresentacion(res([1, 2, 3]));
+    expect([1, 2, 3].map((id) => tres.get(id))).toEqual(['tipografica', 'tipografica', 'tipografica']);
     // Con dos veces todavía sirve de ilustración.
-    expect(presentaciones([1, 2])).toEqual(['ilustrativa', 'ilustrativa']);
+    const dos = elegirPresentacion(res([1, 2]));
+    expect([1, 2].map((id) => dos.get(id))).toEqual(['ilustrativa', 'ilustrativa']);
   });
 
   test('la decisión se toma sobre la lista visible: la misma foto cambia de presentación', () => {
-    expect(elegirPresentacion(lista([1])).get(1)).toBe('ilustrativa');
-    expect(elegirPresentacion(lista([1, 2, 3])).get(1)).toBe('tipografica');
+    const res = (ids: number[]) => ids.map((id) => ({ id, foto: '/img/products/res.webp' }));
+    expect(elegirPresentacion(res([1])).get(1)).toBe('ilustrativa');
+    expect(elegirPresentacion(res([1, 2, 3])).get(1)).toBe('tipografica');
   });
 
   test('solo cuenta el nombre del archivo: una URL completa o con consulta se reconoce igual', () => {

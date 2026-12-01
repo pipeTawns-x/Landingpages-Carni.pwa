@@ -10,8 +10,9 @@
  * maneras, decidida sobre la lista que de verdad se está pintando:
  *
  *   - `foto`: foto propia del producto.
- *   - `ilustrativa`: foto de la categoría, rotulada "Foto ilustrativa", cuando
- *     aparece una o dos veces en la lista.
+ *   - `ilustrativa`: foto generada de ejemplo (`-ejemplo.webp`) o foto de la
+ *     categoría que aparece una o dos veces en la lista, rotulada "Foto
+ *     ilustrativa".
  *   - `tipografica`: sin imagen, con el ícono de la categoría. Es lo honesto
  *     cuando la foto falta, es de un corte distinto, tiene marca de agua o se
  *     repetiría demasiado.
@@ -49,6 +50,23 @@ export const FOTOS_VETADAS: ReadonlySet<string> = new Set([
   'rib-eye.webp'
 ]);
 
+/**
+ * Una imagen generada nunca pasa por foto del producto (LFPC art. 32;
+ * `public/img/products/PENDIENTES.md`, `docs/design/loop-agentico.md`): se
+ * rotula siempre.
+ */
+function esFotoDeEjemplo(archivo: string): boolean {
+  return archivo.endsWith('-ejemplo.webp');
+}
+
+/**
+ * Foto de categoría: las del conjunto y las ilustraciones de ambiente
+ * `comercio-v1/categoria-*.webp`. Nunca son la foto de un producto a la venta.
+ */
+function esFotoDeCategoria(archivo: string): boolean {
+  return FOTOS_DE_CATEGORIA.has(archivo) || archivo.startsWith('categoria-');
+}
+
 /** Desde cuántas veces en una misma lista una foto de categoría deja de servir. */
 const REPETICIONES_PERMITIDAS = 2;
 
@@ -63,9 +81,10 @@ function nombreDeArchivo(foto: string): string {
  *
  * Reglas, en este orden:
  *   1. Sin foto, o foto vetada: `tipografica`.
- *   2. Foto de categoría: si se repite más de dos veces en la lista,
+ *   2. Foto generada `-ejemplo.webp`: `ilustrativa`, siempre.
+ *   3. Foto de categoría: si se repite más de dos veces en la lista,
  *      `tipografica`; si no, `ilustrativa`.
- *   3. Cualquier otra: `foto` (es propia del producto).
+ *   4. Cualquier otra: `foto` (es propia del producto).
  *
  * Devuelve un mapa por `id`. Quien pinta la lista debe pasar la lista que se ve,
  * no el catálogo entero: la misma foto puede sobrar en una fila y estar bien en
@@ -92,7 +111,9 @@ export function elegirPresentacion(
     const archivo = nombreDeArchivo(foto);
     if (FOTOS_VETADAS.has(archivo)) {
       resultado.set(id, 'tipografica');
-    } else if (FOTOS_DE_CATEGORIA.has(archivo)) {
+    } else if (esFotoDeEjemplo(archivo)) {
+      resultado.set(id, 'ilustrativa');
+    } else if (esFotoDeCategoria(archivo)) {
       resultado.set(id, (veces.get(archivo) ?? 0) > REPETICIONES_PERMITIDAS ? 'tipografica' : 'ilustrativa');
     } else {
       resultado.set(id, 'foto');
