@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Equipo de agentes Carni-mvp: capas y subagentes",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "output": "docs/diagramas/team-graph-subagentes.html"
+  },
+  "lanes": [
+    {
+      "id": "lideres",
+      "label": "Líderes de capa"
+    },
+    {
+      "id": "tecnicos",
+      "label": "Subagentes por tecnología"
+    }
+  ],
+  "groups": [],
+  "nodes": [
+    {
+      "id": "l_front",
+      "lane": "lideres",
+      "col": 0,
+      "type": "frontend",
+      "label": "Diseño y frontend",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_back",
+      "lane": "lideres",
+      "col": 1,
+      "type": "backend",
+      "label": "Backend",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_datos",
+      "lane": "lideres",
+      "col": 2,
+      "type": "database",
+      "label": "Datos",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_sec",
+      "lane": "lideres",
+      "col": 3,
+      "type": "security",
+      "label": "Seguridad",
+      "sublabel": "lead de capa, sin hijo",
+      "width": 157
+    },
+    {
+      "id": "l_meta",
+      "lane": "lideres",
+      "col": 4,
+      "type": "backend",
+      "label": "Metadatos y SEO",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "s_js",
+      "lane": "tecnicos",
+      "col": 0,
+      "type": "frontend",
+      "label": "JavaScript y TypeScript",
+      "sublabel": "web-design-director · sonnet/high",
+      "tag": "carni-frontend-guardrails",
+      "width": 230
+    },
+    {
+      "id": "s_py_dj",
+      "lane": "tecnicos",
+      "col": 1,
+      "type": "backend",
+      "label": "Python y Django",
+      "sublabel": "carni-node-backend-planner · sonnet",
+      "tag": "django-drf · carni-order-flow · carni-node-ebac",
+      "width": 230
+    },
+    {
+      "id": "s_sup",
+      "lane": "tecnicos",
+      "col": 2,
+      "type": "database",
+      "label": "Supabase",
+      "sublabel": "data-architect · sonnet/high",
+      "tag": "supabase-postgres-vesta-style",
+      "width": 198
+    },
+    {
+      "id": "s_json",
+      "lane": "tecnicos",
+      "col": 4,
+      "type": "database",
+      "label": "JSON",
+      "sublabel": "sin fila · modelo pendiente",
+      "width": 191
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-front-js",
+      "from": "l_front",
+      "to": "s_js",
+      "variant": "default"
+    },
+    {
+      "id": "e-back-py-dj",
+      "from": "l_back",
+      "to": "s_py_dj",
+      "variant": "default"
+    },
+    {
+      "id": "e-datos-sup",
+      "from": "l_datos",
+      "to": "s_sup",
+      "variant": "default"
+    },
+    {
+      "id": "e-meta-json",
+      "from": "l_meta",
+      "to": "s_json",
+      "variant": "default"
+    }
+  ]
+}
