@@ -21,6 +21,7 @@ Diagramas interactivos generados con [Archify](https://github.com/tt-a1i/archify
 | [`t7d-panel-inicio.html`](t7d-panel-inicio.html) | T7d, rebanada 1: flujo de una petición a `/panel/` hasta la vista Inicio, solo lectura | Flujo (SVG escrito a mano; no lleva marcas de Archify) | 2026-11-27 | 2026-11-27 | Sin fuente en la carpeta |
 | [`team-graph.html`](team-graph.html) | Equipo de agentes: Claudia y los cinco líderes de capa, la junta de revisión y el verificador | Grafo de equipo (LangGraph solo como método de dibujo) | 2026-11-30 | 2026-11-30 | [`team-graph.candidate.json`](team-graph.candidate.json) |
 | [`team-graph-subagentes.html`](team-graph-subagentes.html) | Equipo de agentes: cada líder de capa con sus subagentes por tecnología y las skills que cargan | Grafo de equipo | 2026-11-30 | 2026-11-30 | [`team-graph-subagentes.candidate.json`](team-graph-subagentes.candidate.json) |
+| [`seccion-0-busqueda-y-resenas.html`](seccion-0-busqueda-y-resenas.html) | Sección 0 del rediseño: la búsqueda de la tienda (popover sin JavaScript, carga diferida, `useBusqueda` y `ventas:buscar`) y el giro de las reseñas, con cada paso en `archivo:línea`. Fuentes: commits `f045a6bd` y `175b111d` | Flujo (`workflow`) | 2026-12-01 | 2026-12-01 | [`seccion-0-busqueda-y-resenas.candidate.json`](seccion-0-busqueda-y-resenas.candidate.json) |
 
 Los diagramas de la tabla con «Sin fuente en la carpeta» no tienen su JSON dentro de `docs/diagramas/`, así que no se regeneran desde aquí. La explicación del equipo de agentes está en [`team-graph.md`](team-graph.md).
 

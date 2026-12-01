@@ -1,0 +1,277 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Sección 0: búsqueda y reseñas de la tienda",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "output": "docs/diagramas/seccion-0-busqueda-y-resenas.html",
+    "repository": {
+      "url": "git@github.com:pipeTawns-x/Landingpages-Carni.pwa.git",
+      "provider": "github",
+      "link_mode": "local-only",
+      "revision": "6ae26ac9a2bf8cd0c985b609a4e43272b6b51466"
+    }
+  },
+  "lanes": [
+    {
+      "id": "sinjs",
+      "label": "Sin JavaScript"
+    },
+    {
+      "id": "conjs",
+      "label": "Con JavaScript"
+    },
+    {
+      "id": "resenas",
+      "label": "Reseñas"
+    }
+  ],
+  "groups": [],
+  "mainPath": [
+    "programar",
+    "lupa",
+    "busqueda",
+    "buscar",
+    "resultados"
+  ],
+  "nodes": [
+    {
+      "id": "popover",
+      "lane": "sinjs",
+      "col": 0,
+      "type": "frontend",
+      "label": "Popover nativo",
+      "sublabel": "#searchBtn lo abre",
+      "tag": "Mejora progresiva",
+      "sources": [
+        { "path": "backend/ventas/templates/ventas/parciales/_buscar.html", "line": 4, "end_line": 5, "label": "popover nativo abierto por #searchBtn" },
+        { "path": "backend/ventas/templates/ventas/parciales/_buscar.html", "line": 10, "label": "div popover con data-search-endpoint" }
+      ]
+    },
+    {
+      "id": "form",
+      "lane": "sinjs",
+      "col": 1,
+      "type": "frontend",
+      "label": "Formulario GET",
+      "sublabel": "GET /productos/?q=",
+      "sources": [
+        { "path": "backend/ventas/templates/ventas/parciales/_buscar.html", "line": 13, "end_line": 16, "label": "form GET con input name=q" },
+        { "path": "backend/ventas/urls.py", "line": 12, "label": "productos/ es catalogo" }
+      ]
+    },
+    {
+      "id": "programar",
+      "lane": "conjs",
+      "col": 0,
+      "type": "frontend",
+      "label": "Carga diferida",
+      "sublabel": "reposo o primer gesto",
+      "tag": "Carga diferida",
+      "sources": [
+        { "path": "src/components/Lupa/programar.ts", "line": 28, "label": "import dinámico de montar-tienda" },
+        { "path": "src/components/Lupa/programar.ts", "line": 34, "end_line": 36, "label": "pointerenter, focus, touchstart" },
+        { "path": "src/components/Lupa/programar.ts", "line": 38, "end_line": 40, "label": "requestIdleCallback" }
+      ]
+    },
+    {
+      "id": "lupa",
+      "lane": "conjs",
+      "col": 1,
+      "type": "frontend",
+      "label": "LupaTienda",
+      "sublabel": "campo y tendencias",
+      "sources": [
+        { "path": "src/components/Lupa/LupaTienda.tsx", "line": 39, "label": "componente LupaTienda" },
+        { "path": "src/components/Lupa/LupaTienda.tsx", "line": 45, "end_line": 47, "label": "useBusqueda con alBuscar propio" }
+      ]
+    },
+    {
+      "id": "busqueda",
+      "lane": "conjs",
+      "col": 2,
+      "type": "frontend",
+      "label": "useBusqueda",
+      "sublabel": "debounce, recientes",
+      "tag": "Strategy (analogía)",
+      "sources": [
+        { "path": "src/components/Lupa/useBusqueda.ts", "line": 11, "label": "DEBOUNCE_MS = 250" },
+        { "path": "src/components/Lupa/useBusqueda.ts", "line": 29, "label": "hook compartido" },
+        { "path": "src/components/Lupa/terminos.ts", "line": 12, "end_line": 13, "label": "carni_busquedas_v1 y máximo 5" }
+      ]
+    },
+    {
+      "id": "buscar",
+      "lane": "conjs",
+      "col": 3,
+      "type": "backend",
+      "label": "ventas:buscar",
+      "sublabel": "JSON de productos",
+      "sources": [
+        { "path": "backend/ventas/urls.py", "line": 15, "label": "ruta buscar/ con nombre buscar" },
+        { "path": "src/components/Lupa/LupaTienda.tsx", "line": 19, "label": "endpoint JSON de la tienda" }
+      ]
+    },
+    {
+      "id": "resultados",
+      "lane": "conjs",
+      "col": 4,
+      "type": "frontend",
+      "label": "Resultados",
+      "sublabel": "lista en el popover",
+      "sources": [
+        { "path": "backend/ventas/templates/ventas/parciales/_buscar.html", "line": 23, "label": "ul data-search-results" }
+      ]
+    },
+    {
+      "id": "cierre",
+      "lane": "conjs",
+      "col": 5,
+      "type": "security",
+      "label": "Cierre",
+      "sublabel": "Esc, X o toque fuera",
+      "sources": [
+        { "path": "src/components/Lupa/programar.ts", "line": 14, "end_line": 16, "label": "listener toggle y foco a #searchBtn" },
+        { "path": "backend/ventas/templates/ventas/parciales/_buscar.html", "line": 17, "label": "botón de cierre popovertarget" }
+      ]
+    },
+    {
+      "id": "server",
+      "lane": "resenas",
+      "col": 0,
+      "type": "frontend",
+      "label": "Montaje",
+      "sublabel": "#resenasReactRoot",
+      "sources": [
+        { "path": "src/landing/server-store.tsx", "line": 28, "end_line": 30, "label": "createRoot en resenasReactRoot" }
+      ]
+    },
+    {
+      "id": "rotacion",
+      "lane": "resenas",
+      "col": 1,
+      "type": "frontend",
+      "label": "Giro cada 6 s",
+      "sublabel": "setInterval",
+      "sources": [
+        { "path": "src/components/Testimonios/Testimonios.tsx", "line": 7, "label": "INTERVALO_MS = 6000" },
+        { "path": "src/components/Testimonios/Testimonios.tsx", "line": 60, "label": "setInterval del giro" }
+      ]
+    },
+    {
+      "id": "pausa",
+      "lane": "resenas",
+      "col": 2,
+      "type": "frontend",
+      "label": "Pausa y foco",
+      "sublabel": "foco: no reanuda",
+      "sources": [
+        { "path": "src/components/Testimonios/Testimonios.tsx", "line": 74, "label": "foco detiene el giro" },
+        { "path": "src/components/Testimonios/Testimonios.tsx", "line": 87, "end_line": 88, "label": "hover pausa y reanuda" },
+        { "path": "src/components/Testimonios/Testimonios.tsx", "line": 161, "end_line": 164, "label": "«Giro detenido» con aria-disabled" }
+      ]
+    },
+    {
+      "id": "aria",
+      "lane": "resenas",
+      "col": 3,
+      "type": "frontend",
+      "label": "aria-live off",
+      "sublabel": "no interrumpe al lector",
+      "sources": [
+        { "path": "src/components/Testimonios/Testimonios.tsx", "line": 107, "label": "aria-live=\"off\" en el escenario" }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-popover-form",
+      "from": "popover",
+      "to": "form",
+      "label": "sin script",
+      "variant": "default"
+    },
+    {
+      "id": "e-programar-lupa",
+      "from": "programar",
+      "to": "lupa",
+      "label": "monta",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-lupa-busqueda",
+      "from": "lupa",
+      "to": "busqueda",
+      "label": "usa el hook",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-busqueda-buscar",
+      "from": "busqueda",
+      "to": "buscar",
+      "label": "fetch con abort",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-buscar-resultados",
+      "from": "buscar",
+      "to": "resultados",
+      "label": "JSON",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "e-lupa-cierre",
+      "from": "lupa",
+      "to": "cierre",
+      "label": "cierra",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "e-server-rotacion",
+      "from": "server",
+      "to": "rotacion",
+      "label": "monta",
+      "variant": "default"
+    },
+    {
+      "id": "e-rotacion-pausa",
+      "from": "rotacion",
+      "to": "pausa",
+      "label": "hover o foco",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "e-rotacion-aria",
+      "from": "rotacion",
+      "to": "aria",
+      "label": "sin anuncios",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Sin script",
+      "items": [
+        "El popover y su formulario GET funcionan sin JavaScript",
+        "La lupa de React solo se monta tras el reposo o el primer gesto"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Límites",
+      "items": [
+        "Las reseñas no reanudan el giro al salir del foco; solo el botón lo reanuda",
+        "Con movimiento reducido no hay giro y el botón dice «Giro detenido»"
+      ]
+    }
+  ]
+}
