@@ -117,7 +117,11 @@ $movimiento: 0.15s ease;
 
   // Trends read as links: plain text, underlined on hover.
   &__termino {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
     padding: 0;
+    text-decoration: none;
     border: 0;
     border-radius: 0;
     background: none;

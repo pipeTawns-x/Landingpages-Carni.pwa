@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SEED_PRODUCTS } from '@src/data/seedProducts';
 import { buscarProductos, reiniciarResultados } from '@src/redux/slices/busquedaSlice';
 import { formatearPrecio } from '@src/lib/formatearPrecio';
 import type { Despacho, EstadoRaiz } from '@src/redux/store';
 import type { Product } from '@src/types/database';
+import { FilasTerminos } from './FilasTerminos';
+import { MIN_TERM_LENGTH } from './terminos';
+import { useBusqueda } from './useBusqueda';
 import './styles.css';
 
 export interface LupaProps {
@@ -21,16 +24,6 @@ export interface LupaProps {
  * Live search goes through the search slice: restricted columns, an escaped `ilike`, at least
  * two letters, at most twelve results and a 250 ms debounce.
  */
-
-const TENDENCIAS = ['arrachera', 'rib eye', 'pollo', 'promos'] as const;
-
-const PALABRAS_ROTATIVAS = ['un corte', 'una promoción'] as const;
-
-const RECIENTES_KEY = 'carni_busquedas_v1';
-const MAX_RECIENTES = 5;
-const DEBOUNCE_MS = 250;
-const CICLO_PLACEHOLDER_MS = 4000;
-const MIN_TERM_LENGTH = 2;
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -60,31 +53,6 @@ function priceUnit(product: Product): string {
     return '/ paquete';
   }
   return '/ kg';
-}
-
-function readRecientes(): string[] {
-  try {
-    const raw = window.localStorage.getItem(RECIENTES_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECIENTES)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeRecientes(terms: string[]): string[] {
-  try {
-    window.localStorage.setItem(RECIENTES_KEY, JSON.stringify(terms));
-  } catch {
-    /* No storage available: recent searches are not critical. */
-  }
-  return terms;
-}
-
-function rememberTerm(term: string): string[] {
-  return writeRecientes([term, ...readRecientes().filter((t) => t !== term)].slice(0, MAX_RECIENTES));
 }
 
 /**
@@ -165,52 +133,42 @@ function Resultados({
 /* ---------------------------------------------------------------- component */
 
 export function Lupa({ onPickProduct }: LupaProps): JSX.Element {
-  const [term, setTerm] = useState<string>('');
   // The three states of a search (results, loading, error) live in the search slice.
   const { resultados: results, cargando: searching, error: errorBusqueda } = useSelector(
     (estado: EstadoRaiz) => estado.busqueda
   );
   const despachar = useDispatch<Despacho>();
-  const [recientes, setRecientes] = useState<string[]>(() => readRecientes());
-  const [palabraIndex, setPalabraIndex] = useState<number>(0);
-
   const inputRef = useRef<HTMLInputElement>(null);
 
-  /* The placeholder rotates between its words every four seconds. */
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setPalabraIndex((index) => (index + 1) % PALABRAS_ROTATIVAS.length);
-    }, CICLO_PLACEHOLDER_MS);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  /* Debounced search, from two letters on: one query per pause, not one per key. */
-  useEffect(() => {
-    const query = term.trim();
-    if (query.length < MIN_TERM_LENGTH) {
+  // Text, placeholder, debounce and recent searches are shared with the Django search.
+  const { term, query, setTerm, recientes, recordar, recordarActual, quitar, placeholder } = useBusqueda({
+    alBuscar: (consulta) => {
+      void despachar(buscarProductos(consulta));
+    },
+    alVaciar: () => {
       despachar(reiniciarResultados());
-      return;
     }
-    const timer = window.setTimeout(() => {
-      void despachar(buscarProductos(query));
-    }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [term, despachar]);
+  });
 
-  const query = term.trim();
   const { fresh, featured } = splitResults(query, results);
   const total = fresh.products.length + featured.products.length;
 
-  const runTerm = useCallback((value: string) => {
-    setTerm(value);
-    setRecientes(rememberTerm(value.trim()));
-    inputRef.current?.focus();
-  }, []);
+  const runTerm = useCallback(
+    (value: string) => {
+      setTerm(value);
+      recordar(value);
+      inputRef.current?.focus();
+    },
+    [setTerm, recordar]
+  );
 
-  const forgetTerm = useCallback((value: string) => {
-    setRecientes(writeRecientes(readRecientes().filter((t) => t !== value)));
-    inputRef.current?.focus();
-  }, []);
+  const forgetTerm = useCallback(
+    (value: string) => {
+      quitar(value);
+      inputRef.current?.focus();
+    },
+    [quitar]
+  );
 
   const handleSubmit = useCallback(
     (event: React.FormEvent<HTMLFormElement>) => {
@@ -226,13 +184,10 @@ export function Lupa({ onPickProduct }: LupaProps): JSX.Element {
   /** Picking a result closes nothing: that is the host's call. */
   const handlePick = useCallback(
     (product: Product) => {
-      const value = term.trim();
-      if (value.length >= MIN_TERM_LENGTH) {
-        setRecientes(rememberTerm(value));
-      }
+      recordarActual();
       onPickProduct(product);
     },
-    [term, onPickProduct]
+    [recordarActual, onPickProduct]
   );
 
   return (
@@ -246,7 +201,7 @@ export function Lupa({ onPickProduct }: LupaProps): JSX.Element {
           autoComplete="off"
           className="lupa__campo"
           onChange={(event) => setTerm(event.target.value)}
-          placeholder={`Búsqueda de ${PALABRAS_ROTATIVAS[palabraIndex]}`}
+          placeholder={placeholder}
           ref={inputRef}
           spellCheck={false}
           type="search"
@@ -272,41 +227,7 @@ export function Lupa({ onPickProduct }: LupaProps): JSX.Element {
           : ''}
       </span>
 
-      <div aria-label="Búsquedas de tendencia" className="lupa__fila" role="group">
-        <span className="lupa__etiqueta">Búsquedas de tendencias</span>
-        <ul className="lupa__terminos">
-          {TENDENCIAS.map((tendencia) => (
-            <li key={tendencia}>
-              <button className="lupa__termino" onClick={() => runTerm(tendencia)} type="button">
-                {tendencia}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {recientes.length > 0 ? (
-        <div aria-label="Búsquedas recientes" className="lupa__fila" role="group">
-          <span className="lupa__etiqueta">Recientes</span>
-          <ul className="lupa__terminos">
-            {recientes.map((reciente) => (
-              <li className="lupa__reciente" key={reciente}>
-                <button className="lupa__termino" onClick={() => runTerm(reciente)} type="button">
-                  {reciente}
-                </button>
-                <button
-                  aria-label={`Quitar «${reciente}» de recientes`}
-                  className="lupa__quitar"
-                  onClick={() => forgetTerm(reciente)}
-                  type="button"
-                >
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <FilasTerminos alQuitar={forgetTerm} alUsar={runTerm} recientes={recientes} />
 
       {query.length >= MIN_TERM_LENGTH && searching && total === 0 ? (
         <p className="lupa__vacio">Buscando «{query}»…</p>

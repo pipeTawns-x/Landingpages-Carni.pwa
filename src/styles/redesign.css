@@ -1698,12 +1698,12 @@
 }
 .resenas__pausa:hover { color: #f2efe9; border-color: rgba(255,255,255,0.3); }
 
-/* Sin movimiento, la sección sigue completa: las siete se apilan una tras otra
-   y se leen todas. No se esconde información, se quita la animación. */
+/* Sin movimiento, sigue siendo UN carrusel: sin giro y sin transición, una reseña
+   a la vez, y las flechas y los puntos la cambian a mano. Nunca siete tarjetas
+   apiladas (Eduardo, 2026-12-01). Las tarjetas inactivas siguen en la misma celda,
+   así que la sección no cambia de alto. */
 @media (prefers-reduced-motion: reduce) {
-  .resenas__escenario { display: grid; gap: 1rem; }
-  .resenas__escenario > * { grid-area: auto; }
-  .resena { opacity: 1; transform: none; transition: none; pointer-events: auto; }
+  .resena { transition: none; transform: none; }
   .resenas__punto::before { transition: none; }
 }
 

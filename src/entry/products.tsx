@@ -15,6 +15,7 @@ import '../../css/styles.css?products';
 import '../../css/components/products-page.css';
 import '../../css/components/site-shell.css?products';
 import '../../css/components/embers.css?products';
+import { programarLupaTienda } from '@src/components/Lupa/programar';
 
 // bootstrap-js.js sets the global `bootstrap` the legacy modules read. js/modules/ui/
 // bootstrap-global.js is not imported here: it also brings Bootstrap's CSS, from a shared chunk
@@ -25,6 +26,8 @@ import '../../css/components/embers.css?products';
 // by the Vite dev server, mounts its React app. Each branch is its own chunk, so the page that
 // does not use it never loads it.
 if (document.body.hasAttribute('data-server-store')) {
+  // The Louis Vuitton search fills the header's search popover once the page is idle.
+  programarLupaTienda();
   void import('@src/products/server-products').then(({ initServerProducts }) => initServerProducts());
 } else {
   void import('@src/products/legacy-products').then(({ mountLegacyCatalog }) => mountLegacyCatalog());

@@ -10,6 +10,7 @@ import '../../css/components/store-motion.css';
 import '../../css/components/site-shell.css';
 import '../../css/components/embers.css';
 import '../../css/pages/landing-sections.css';
+import { programarLupaTienda } from '@src/components/Lupa/programar';
 
 // bootstrap-js.js sets the global `bootstrap` the legacy modules read. js/modules/ui/
 // bootstrap-global.js is not imported here: it also brings Bootstrap's CSS, from a shared chunk
@@ -20,6 +21,8 @@ import '../../css/pages/landing-sections.css';
 // the Vite dev server, mounts its React islands. Each branch is its own chunk, so the page that
 // does not use it never loads it.
 if (document.body.hasAttribute('data-server-store')) {
+  // The Louis Vuitton search fills the header's search popover once the page is idle.
+  programarLupaTienda();
   void import('@src/landing/server-store').then(({ initServerStore }) => initServerStore());
 
   // The scroll choreography is an enhancement of the Django page (the static one has no hooks for

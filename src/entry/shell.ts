@@ -10,7 +10,9 @@ import '../../css/pages/despedida.css?shell';
 import { initEmbers } from '@src/ui/embers';
 import { initSiteShell } from '@src/ui/site-shell';
 import { wireSummaryTotal } from '@src/ui/resumen-total';
+import { programarLupaTienda } from '@src/components/Lupa/programar';
 
 initSiteShell();
 initEmbers();
 wireSummaryTotal();
+programarLupaTienda();

@@ -41,9 +41,9 @@ export function Testimonios(): JSX.Element {
     [total]
   );
 
-  // Somebody who asked their system for less motion gets no rotation at all,
-  // and the section is complete without it: every review is still there, and
-  // the arrows still work.
+  // Somebody who asked their system for less motion gets no rotation and no
+  // animated transition, and it is still ONE carousel: one review on screen,
+  // the arrows and the dots move it by hand. Never seven cards stacked.
   const [quietud, setQuietud] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -75,22 +75,6 @@ export function Testimonios(): JSX.Element {
 
   const alternarPausa = useCallback(() => setDetenidoPorUsuario((v) => !v), []);
 
-  // Without motion the reviews are a row the visitor scrolls (css/pages/landing-sections.css):
-  // the arrows and the dots move the row to the chosen review instead of fading it in. Only a
-  // change of review scrolls: loading the page, or the preference arriving after the first
-  // render, never makes the page jump to the reviews.
-  const pista = useRef<HTMLDivElement>(null);
-  const anterior = useRef(indice);
-  useEffect(() => {
-    if (anterior.current === indice) {
-      return;
-    }
-    anterior.current = indice;
-    if (quietud) {
-      pista.current?.children[indice]?.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'start' });
-    }
-  }, [indice, quietud]);
-
   const detenida = quietud || detenidoPorUsuario;
 
   return (
@@ -120,17 +104,14 @@ export function Testimonios(): JSX.Element {
           interrupted every six seconds by a change nobody asked for. */}
       <div
         className="resenas__escenario"
-        ref={pista}
         aria-live="off"
         aria-atomic="false"
-        tabIndex={quietud ? 0 : undefined}
-        aria-label={quietud ? 'Reseñas: desliza o usa las flechas para ver más' : undefined}
       >
         {RESENAS.map((r, i) => (
           <TestimonioCard
             key={r.autor}
             {...r}
-            activo={quietud || i === indice}
+            activo={i === indice}
             posicion={i + 1}
             total={total}
           />
@@ -171,13 +152,17 @@ export function Testimonios(): JSX.Element {
       </div>
 
       {/* Mandatory for an auto-rotating carousel, and the label has to say what
-          pressing it will do — not what the carousel is doing now. Hidden when
-          the system already asked for stillness: there is nothing to pause. */}
-      {quietud ? null : (
-        <button className="resenas__pausa" type="button" onClick={alternarPausa}>
-          {detenida ? 'Reanudar el giro' : 'Detener el giro'}
-        </button>
-      )}
+          pressing it will do, not what the carousel is doing now. When the system
+          already asked for stillness there is nothing to pause: the button stays
+          in place and says so, so the section never loses its control. */}
+      <button
+        className="resenas__pausa"
+        type="button"
+        aria-disabled={quietud ? 'true' : undefined}
+        onClick={quietud ? undefined : alternarPausa}
+      >
+        {quietud ? 'Giro detenido' : detenida ? 'Reanudar el giro' : 'Detener el giro'}
+      </button>
     </section>
   );
 }

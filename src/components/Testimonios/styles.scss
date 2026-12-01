@@ -1,49 +1,26 @@
-// Testimonios: the reviews carousel. With motion it rotates one review at a time (the stacked
-// grid cell lives in src/styles/redesign.css with the rest of the section). Without motion it
-// stops rotating and stays a carousel, as Eduardo asked ("en carrusel, no apiladas"): one row
-// that snaps card by card at every width, about one card in view on a phone, two on a tablet and
-// three on a desktop. The row takes keyboard focus and the arrows move it (Testimonios.tsx).
+// Testimonios: the reviews carousel. The layout of the section (every review stacked in one grid
+// cell, so the section keeps the height of the longest and never jumps while it rotates) lives in
+// src/styles/redesign.css with the rest of the page. With `prefers-reduced-motion: reduce` it is
+// still ONE carousel, as Eduardo asked on 2026-12-01 ("un solo carrusel", never seven stacked
+// cards): no rotation and no transition, one review on screen, moved by the arrows and the dots.
 // Colors only from the shared @theme tokens. Compiled to the sibling styles.css.
 
-@media (prefers-reduced-motion: reduce) {
-  .resenas__escenario {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(16rem, 82%);
-    gap: 1rem;
-    padding-bottom: 0.5rem;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
+// With the system asking for stillness the pause button has nothing to pause: it stays in place,
+// reads "Giro detenido" and does not look pressable.
+.resenas__pausa[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
 
-    &:focus-visible {
-      outline: 2px solid var(--color-sand);
-      outline-offset: 4px;
-    }
-
-    > * {
-      grid-area: auto;
-    }
-  }
-
-  .resena {
-    padding: 1.75rem 1.5rem;
-    scroll-snap-align: start;
-    text-align: left;
-  }
-
-  .resena__texto {
-    font-size: 1rem;
+  &:hover {
+    border-color: color-mix(in srgb, var(--color-text) 16%, transparent);
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
   }
 }
 
-@media (prefers-reduced-motion: reduce) and (min-width: 768px) {
-  .resenas__escenario {
-    grid-auto-columns: calc((100% - 1rem) / 2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) and (min-width: 992px) {
-  .resenas__escenario {
-    grid-auto-columns: calc((100% - 2rem) / 3);
-  }
+.resenas__flecha:focus-visible,
+.resenas__punto:focus-visible,
+.resenas__pausa:focus-visible,
+.resenas__enlace:focus-visible {
+  outline: 2px solid var(--color-sand);
+  outline-offset: 3px;
 }
