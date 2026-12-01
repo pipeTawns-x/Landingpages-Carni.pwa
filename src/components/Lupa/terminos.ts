@@ -9,7 +9,7 @@ export const TENDENCIAS = ['arrachera', 'rib eye', 'pollo', 'promos'] as const;
 
 export const PALABRAS_ROTATIVAS = ['un corte', 'una promoción'] as const;
 
-export const RECIENTES_KEY = 'carni_busquedas_v1';
+export const RECIENTES_KEY = 'carni_busquedas_v1'; // gitleaks:allow (a localStorage key name, not a credential)
 export const MAX_RECIENTES = 5;
 export const MIN_TERM_LENGTH = 2;
 export const CICLO_PLACEHOLDER_MS = 4000;
