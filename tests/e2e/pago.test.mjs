@@ -90,8 +90,13 @@ const completed = (attempt, amountMinor) => ({
 function guestPath() {
   for (const file of [INVITE_FILE, PREVIEW_LOG]) {
     const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
-    const all = [...text.matchAll(/\/panel\/invitado\/[A-Za-z0-9_-]+\//g)];
-    if (all.length) return all[all.length - 1][0];
+    // The printed link carries scheme and host. The access log repeats only the path of every
+    // request, failed ones with other tokens included, so a bare path counts only in the invite
+    // file: reading it from the log fed a 404 back to the next run.
+    const printed = [...text.matchAll(/https?:\/\/[^\s/]+(\/panel\/invitado\/[A-Za-z0-9_-]+\/)/g)].map((m) => m[1]);
+    const bare = file === INVITE_FILE ? [...text.matchAll(/\/panel\/invitado\/[A-Za-z0-9_-]+\//g)].map((m) => m[0]) : [];
+    const all = printed.length ? printed : bare;
+    if (all.length) return all[all.length - 1];
   }
   return null;
 }
