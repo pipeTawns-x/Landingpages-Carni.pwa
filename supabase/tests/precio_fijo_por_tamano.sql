@@ -52,7 +52,7 @@ SELECT is(t.col('product_sizes', 'fixed_price'), 'numeric(10,2)|NULL|',
 SELECT is(t.col('product_sizes', 'rounding_step'), 'numeric(4,2)|NOT NULL|1.00', 'rounding_step did not change');
 SELECT is((SELECT count(*) FROM public.product_sizes WHERE fixed_price IS NULL AND label IS NULL), 1::bigint,
           'a size created without them has NULL, so its price stays the derived one');
-SELECT unlike(obj_description('public.product_sizes'::regclass, 'pg_class'), '%no se guarda.', 'the table comment no longer says the price is never stored');
+SELECT unalike(obj_description('public.product_sizes'::regclass, 'pg_class'), '%no se guarda.', 'the table comment no longer says the price is never stored');
 SELECT matches(obj_description('public.product_sizes'::regclass, 'pg_class'), 'fixed_price', 'it says the price is the fixed_price when there is one');
 
 -- ================================================================ the stored price is exactly what was written

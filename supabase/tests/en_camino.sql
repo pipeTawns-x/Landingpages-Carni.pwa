@@ -51,12 +51,14 @@ CREATE FUNCTION t.status(p_k text) RETURNS text LANGUAGE sql STABLE AS $$
     SELECT s.status FROM public.orders s WHERE s.id = t.id(p_k)
 $$;
 -- Moves an order as django: '' or the error code.
+-- The order id is read from the temp table before switching role: django has no grant on it.
 CREATE FUNCTION t.mv(p_k text, p_to text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
     v text;
+    v_id uuid := t.id(p_k);
 BEGIN
     PERFORM t.as_django();
-    v := t.code(format('SELECT public.set_order_status(%L, %L, %L)', t.id(p_k), p_to, 'repartidor'));
+    v := t.code(format('SELECT public.set_order_status(%L, %L, %L)', v_id, p_to, 'repartidor'));
     PERFORM t.reset();
     RETURN v;
 END $$;
@@ -144,8 +146,9 @@ SELECT t.fp('p3') AS fp_p3 \gset
 SELECT is(t.mv('p3', 'out_for_delivery'), 'invalid_transition', 'pickup: ready -> out_for_delivery is refused');
 SELECT is(t.status('p3'), 'ready', 'a pickup order is still ready');
 SELECT is(t.fp('p3'), :'fp_p3', 'and nothing changed: not the status, the log, the stock, nor ready_at');
+SELECT t.id('p3') AS id_p3 \gset
 SELECT t.as_django();
-SELECT is(t.msg(format($$SELECT public.set_order_status(%L, 'out_for_delivery', 'x')$$, t.id('p3'))), 'invalid_transition: ready -> out_for_delivery',
+SELECT is(t.msg(format($$SELECT public.set_order_status(%L, 'out_for_delivery', 'x')$$, :'id_p3')), 'invalid_transition: ready -> out_for_delivery',
           'the message names both statuses');
 SELECT t.reset();
 SELECT is((SELECT count(*) FROM public.order_status_log WHERE order_id = t.id('p3')), 0::bigint, 'no log row for a refused move');
@@ -172,7 +175,7 @@ SELECT is(t.fp('o_back'), :'fp_back', 'the refused moves left the order untouche
 -- ================================================================ the whole walk: log and stock
 SELECT t.mk('w1', 'pending', 'delivery');
 SELECT t.mv('w1', 'confirmed') || t.mv('w1', 'preparing') || t.mv('w1', 'ready') AS walk_a \gset
-SELECT is(:'walk_a', '', 'pending -> confirmed -> preparing -> ready: no error');
+SELECT is(:'walk_a'::text, '', 'pending -> confirmed -> preparing -> ready: no error');
 SELECT is((SELECT stock FROM public.products WHERE id = 9581), 9.000::numeric, 'confirming took the kilo: 10 -> 9');
 SELECT is((SELECT ready_at IS NOT NULL FROM public.orders WHERE id = t.id('w1')), true, 'ready_at was set when it became ready');
 SELECT ready_at AS ready_at_w1 FROM public.orders WHERE id = t.id('w1') \gset
@@ -186,7 +189,7 @@ SELECT is((SELECT stock FROM public.products WHERE id = 9581), 9.000::numeric, '
 -- A cancel from "on its way" gives the kilo back, as a cancel from ready does.
 SELECT t.mk('w2', 'pending', 'delivery');
 SELECT t.mv('w2', 'confirmed') || t.mv('w2', 'preparing') || t.mv('w2', 'ready') || t.mv('w2', 'out_for_delivery') AS walk_b \gset
-SELECT is(:'walk_b', '', 'a second delivery order walks to out_for_delivery');
+SELECT is(:'walk_b'::text, '', 'a second delivery order walks to out_for_delivery');
 SELECT is((SELECT stock FROM public.products WHERE id = 9581), 8.000::numeric, 'and holds its kilo: 9 -> 8');
 SELECT is(t.mv('w2', 'cancelled'), '', 'it is cancelled on its way');
 SELECT is((SELECT stock FROM public.products WHERE id = 9581), 9.000::numeric, 'the kilo came back: 8 -> 9');
@@ -197,11 +200,13 @@ SELECT is((SELECT l.from_status || '>' || l.to_status FROM public.order_status_l
 
 -- ================================================================ the admin wrapper
 SELECT t.mk('u1', 'ready', 'delivery'), t.mk('u2', 'ready', 'pickup');
+-- The ids are read before switching role: the admin user has no grant on the temp table.
+SELECT t.id('u1') AS id_u1, t.id('u2') AS id_u2 \gset
 SELECT t.as_user('00000000-0000-0000-0000-0000000000d1');
-SELECT is(t.code(format($$SELECT public.update_order_status(%L, 'out_for_delivery')$$, t.id('u1'))), '', 'an admin puts a delivery order on its way');
-SELECT is(t.code(format($$SELECT public.update_order_status(%L, 'out_for_delivery')$$, t.id('u2'))), 'invalid_transition',
+SELECT is(t.code(format($$SELECT public.update_order_status(%L, 'out_for_delivery')$$, :'id_u1')), '', 'an admin puts a delivery order on its way');
+SELECT is(t.code(format($$SELECT public.update_order_status(%L, 'out_for_delivery')$$, :'id_u2')), 'invalid_transition',
           'but not a pickup order');
-SELECT is(t.code(format($$SELECT public.update_order_status(%L, 'on_the_way')$$, t.id('u1'))), 'Invalid status', 'the wrapper still refuses a made-up status');
+SELECT is(t.code(format($$SELECT public.update_order_status(%L, 'on_the_way')$$, :'id_u1')), 'Invalid status', 'the wrapper still refuses a made-up status');
 SELECT t.reset();
 SELECT is(t.status('u1') || '/' || t.status('u2'), 'out_for_delivery/ready', 'only the delivery order moved');
 
