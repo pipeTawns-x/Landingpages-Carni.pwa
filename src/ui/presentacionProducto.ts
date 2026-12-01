@@ -40,6 +40,7 @@ export const FOTOS_DE_CATEGORIA: ReadonlySet<string> = new Set([
  *   - `merch.webp` y `otrosproductos.webp`: aspecto de imagen generada.
  *   - `frutasverduras.webp`: la categoría no existe en la tienda.
  *   - `rib-eye.webp`: en realidad muestra un T-bone.
+ *   - `pollo-detalle.webp`: recorte de `pollo.webp`, con la misma marca de agua.
  */
 export const FOTOS_VETADAS: ReadonlySet<string> = new Set([
   'pollo.webp',
@@ -47,7 +48,9 @@ export const FOTOS_VETADAS: ReadonlySet<string> = new Set([
   'merch.webp',
   'otrosproductos.webp',
   'frutasverduras.webp',
-  'rib-eye.webp'
+  'rib-eye.webp',
+  // Recorte del collage `pollo.webp`: conserva la marca de agua y los bordes de los paneles.
+  'pollo-detalle.webp'
 ]);
 
 /**

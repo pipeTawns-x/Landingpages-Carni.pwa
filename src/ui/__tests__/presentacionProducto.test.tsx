@@ -47,11 +47,16 @@ describe('elegirPresentacion', () => {
     expect(presentaciones([14, 12, 1, 3])).toEqual(['foto', 'foto', 'ilustrativa', 'ilustrativa']);
   });
 
-  test('los ocho productos de pollo: solo la foto propia es foto, el resto se rotula', () => {
+  test('los ocho productos de pollo: el recorte con marca de agua es tipográfico, el resto se rotula', () => {
     const ids = FILAS.filter((f) => f.category_slug === 'pollo').map((f) => f.id);
     expect(ids).toHaveLength(8);
-    // 21 usa `pollo-detalle.webp` (propia). 22, 23 y 25-28 son `-ejemplo`. 24 usa `categoria-pollo.webp`.
-    expect(presentaciones(ids)).toEqual(['foto', ...Array(7).fill('ilustrativa')]);
+    // 21 usa `pollo-detalle.webp` (vetada). 22, 23 y 25-28 son `-ejemplo`. 24 usa `categoria-pollo.webp`.
+    expect(presentaciones(ids)).toEqual(['tipografica', ...Array(7).fill('ilustrativa')]);
+  });
+
+  test('pollo-detalle.webp es tipográfica: recorte del collage con marca de agua, mismo veto que pollo.webp', () => {
+    const mapa = elegirPresentacion([{ id: 21, foto: '/img/products/pollo-detalle.webp' }]);
+    expect(mapa.get(21)).toBe('tipografica');
   });
 
   test('Rib Eye (8) es foto: ya usa tomahawk.webp, que PENDIENTES.md describe como ojo de costilla', () => {
