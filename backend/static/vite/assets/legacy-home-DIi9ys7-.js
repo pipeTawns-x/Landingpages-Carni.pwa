@@ -1,4 +1,4 @@
-import{j as e,r as d}from"./client-qoJOnyWg.js";import{T as f}from"./Testimonios-BSMRBOfF.js";import{m as _,a as w}from"./montar-D2BapCeM.js";import{a as m,f as x,c as j,m as p,b as v}from"./shared-D7t8Rr5a.js";import{g as N,f as y}from"./Lupa-DklJsAMi.js";const C=N.article`
+import{j as e,r as d}from"./client-qoJOnyWg.js";import{T as f}from"./Testimonios-BSMRBOfF.js";import{m as _,a as w}from"./montar-C4usZAb3.js";import{a as m,f as x,c as j,m as p,b as v}from"./shared-D7t8Rr5a.js";import{g as N,f as y}from"./Lupa-Dt0qpUjR.js";const C=N.article`
   /* El tile entero es un enlace al catalogo, asi que toda su superficie deberia
      decirlo. El markup anterior solo mostraba el cursor sobre el boton. */
   .category-img,

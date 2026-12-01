@@ -3,8 +3,8 @@
     "file": "assets/Lupa-CPrtMgyZ.css",
     "src": "_Lupa-CPrtMgyZ.css"
   },
-  "_Lupa-DklJsAMi.js": {
-    "file": "assets/Lupa-DklJsAMi.js",
+  "_Lupa-Dt0qpUjR.js": {
+    "file": "assets/Lupa-Dt0qpUjR.js",
     "name": "Lupa",
     "imports": [
       "_client-qoJOnyWg.js",
@@ -32,12 +32,12 @@
     "file": "assets/client-qoJOnyWg.js",
     "name": "client"
   },
-  "_montar-D2BapCeM.js": {
-    "file": "assets/montar-D2BapCeM.js",
+  "_montar-C4usZAb3.js": {
+    "file": "assets/montar-C4usZAb3.js",
     "name": "montar",
     "imports": [
       "_client-qoJOnyWg.js",
-      "_Lupa-DklJsAMi.js"
+      "_Lupa-Dt0qpUjR.js"
     ],
     "css": [
       "assets/montar-nQXlS-pN.css"
@@ -151,15 +151,15 @@
     "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2"
   },
   "src/acceso/legacy-acceso.tsx": {
-    "file": "assets/legacy-acceso-CJU7fOUv.js",
+    "file": "assets/legacy-acceso-CL1Z58eb.js",
     "name": "legacy-acceso",
     "src": "src/acceso/legacy-acceso.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
-      "_Lupa-DklJsAMi.js",
+      "_Lupa-Dt0qpUjR.js",
       "_shared-D7t8Rr5a.js",
-      "_montar-D2BapCeM.js"
+      "_montar-C4usZAb3.js"
     ]
   },
   "src/acceso/server-acceso.ts": {
@@ -172,7 +172,7 @@
     ]
   },
   "src/entry/auth.tsx": {
-    "file": "assets/auth-DpBm_Fmo.js",
+    "file": "assets/auth-DN0ktLrT.js",
     "name": "auth",
     "src": "src/entry/auth.tsx",
     "isEntry": true,
@@ -205,7 +205,7 @@
     ]
   },
   "src/entry/home.tsx": {
-    "file": "assets/home-SHUY4mN4.js",
+    "file": "assets/home-DZnAUyMU.js",
     "name": "home",
     "src": "src/entry/home.tsx",
     "isEntry": true,
@@ -227,7 +227,7 @@
     ]
   },
   "src/entry/products.tsx": {
-    "file": "assets/products-CcNR0kMP.js",
+    "file": "assets/products-EOKuuQS0.js",
     "name": "products",
     "src": "src/entry/products.tsx",
     "isEntry": true,
@@ -265,16 +265,16 @@
     "isDynamicEntry": true
   },
   "src/landing/legacy-home.tsx": {
-    "file": "assets/legacy-home-DhnSF6Kr.js",
+    "file": "assets/legacy-home-DIi9ys7-.js",
     "name": "legacy-home",
     "src": "src/landing/legacy-home.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
       "_Testimonios-BSMRBOfF.js",
-      "_montar-D2BapCeM.js",
+      "_montar-C4usZAb3.js",
       "_shared-D7t8Rr5a.js",
-      "_Lupa-DklJsAMi.js"
+      "_Lupa-Dt0qpUjR.js"
     ]
   },
   "src/landing/server-store.tsx": {
@@ -294,14 +294,14 @@
     ]
   },
   "src/products/legacy-products.tsx": {
-    "file": "assets/legacy-products-CQ6UMXIR.js",
+    "file": "assets/legacy-products-Boah2L1u.js",
     "name": "legacy-products",
     "src": "src/products/legacy-products.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
       "_opsz-italic-CfpJ37p8.js",
-      "_Lupa-DklJsAMi.js",
+      "_Lupa-Dt0qpUjR.js",
       "_shared-D7t8Rr5a.js"
     ],
     "css": [
