@@ -1,10 +1,4 @@
-{% comment %}
-  The Contact section at the bottom of the landing (/#contacto), where «Contáctanos» of the header's
-  contact panel lands. Phone, e-mail, WhatsApp, social links, the address with a link to Maps (no
-  embedded map: S19.5, A9) and the opening hours, over its own ember background
-  (`data-embers-local`, drawn by src/ui/embers.ts; a still glow in CSS without script or with
-  reduced motion). The text sits on a solid scrim, so the embers never lower its contrast.
-{% endcomment %}<section id="contacto" class="landing-contact" aria-labelledby="contacto-titulo" data-embers-local>
+<section id="contacto" class="landing-contact" aria-labelledby="contacto-titulo">
   <div class="landing-contact__inner">
     <div class="landing-contact__head">
       <p class="landing-eyebrow">Estamos para servirte</p>
@@ -13,34 +7,34 @@
     </div>
 
     <ul class="landing-contact__grid" role="list">
-      <li class="landing-contact__card" data-rise>
+      <li class="landing-contact__card">
         <svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg>
         <h3>Teléfono</h3>
         <a href="{{ negocio.telefono_href }}">{{ negocio.telefono }}</a>
       </li>
-      <li class="landing-contact__card" data-rise>
+      <li class="landing-contact__card">
         <svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg>
         <h3>WhatsApp</h3>
         <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer">Chatear</a>
       </li>
-      <li class="landing-contact__card" data-rise>
+      <li class="landing-contact__card">
         <svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg>
         <h3>Correo</h3>
         <a href="mailto:{{ negocio.correo }}">{{ negocio.correo }}</a>
       </li>
-      <li class="landing-contact__card" data-rise>
+      <li class="landing-contact__card">
         <svg class="site-icon" aria-hidden="true"><use href="#i-pin"></use></svg>
         <h3>Ubicación</h3>
         <address>{{ negocio.direccion.0 }}<br>{{ negocio.direccion.1 }}</address>
         <a href="{{ negocio.mapa_href }}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
       </li>
-      <li class="landing-contact__card" data-rise>
+      <li class="landing-contact__card">
         <svg class="site-icon" aria-hidden="true"><use href="#i-clock"></use></svg>
         <h3>Horario de Atención</h3>
         <p><strong>{{ horario.dias }}</strong> {{ horario.abre }} - {{ horario.cierra }}</p>
         <p><strong>{{ horario.cerrado }}</strong></p>
       </li>
-      <li class="landing-contact__card" data-rise>
+      <li class="landing-contact__card">
         <svg class="site-icon" aria-hidden="true"><use href="#i-instagram"></use></svg>
         <h3>Redes</h3>
         <p class="landing-contact__social">

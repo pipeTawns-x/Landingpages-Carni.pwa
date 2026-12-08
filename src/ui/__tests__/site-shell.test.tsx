@@ -4,7 +4,7 @@
  * which must be written as text, never as HTML.
  */
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
-import { governSiteHeader, wireSearchSuggestions } from '../site-shell';
+import { governSiteHeader, initSiteShell, wireSearchSuggestions } from '../site-shell';
 import { initEmbers } from '../embers';
 
 const SEARCH = `
@@ -17,6 +17,15 @@ const SEARCH = `
 function frame(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 20));
 }
+
+test('the public shell activates the accessible text roll without replacing navigation links', () => {
+  document.body.innerHTML = '<nav><a class="site-menu__link" href="/productos/">Productos</a></nav>';
+  const link = document.querySelector('a')!;
+  initSiteShell();
+  expect(link.getAttribute('aria-label')).toBe('Productos');
+  expect(link.querySelectorAll('.rodar__letra')).toHaveLength(9);
+  expect(link.getAttribute('href')).toBe('/productos/');
+});
 
 describe('governSiteHeader', () => {
   beforeEach(() => {

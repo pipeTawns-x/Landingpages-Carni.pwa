@@ -14,11 +14,11 @@
 {% endcomment %}{% include "ventas/parciales/_iconos.html" %}<header class="main-header site-header{% if sobre_video %} main-header--over-media{% endif %}" id="mainHeader" data-site-header>
   <nav class="site-header__bar" aria-label="Principal">
     <div class="site-header__zone site-header__zone--left">
-      <button class="site-header__button site-header__menu" type="button" id="menuToggle" popovertarget="site-menu" aria-label="Menú">
+      <button class="site-header__button site-header__menu boton-cobre" type="button" id="menuToggle" popovertarget="site-menu" aria-label="Menú">
         <span class="site-header__burger" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="site-header__text">Menú</span>
       </button>
-      <button class="site-header__button" type="button" id="searchBtn" popovertarget="site-search" aria-label="Buscar productos">
+      <button class="site-header__button boton-cobre" type="button" id="searchBtn" popovertarget="site-search" aria-label="Buscar productos">
         <svg class="site-icon" aria-hidden="true"><use href="#i-search"></use></svg>
         <span class="site-header__text">Buscar</span>
       </button>
@@ -34,14 +34,14 @@
     </div>
 
     <div class="site-header__zone site-header__zone--right">
-      <button class="site-header__button site-header__wide" type="button" id="contactBtn" popovertarget="site-contact" aria-label="Contacto">
+      <button class="site-header__button site-header__wide boton-cobre" type="button" id="contactBtn" popovertarget="site-contact" aria-label="Contacto">
         <svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg>
         <span class="site-header__text">Contacto</span>
       </button>
-      <a class="site-header__button site-header__wide" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
+      <a class="site-header__button site-header__wide boton-cobre" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
         <svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg>
       </a>
-      <a class="site-header__button site-header__cart" href="{% url 'ventas:carrito' %}" id="cartBtn" aria-label="Carrito"{% if not sin_bolsa %} aria-controls="bolsa"{% endif %}>
+      <a class="site-header__button site-header__cart boton-cobre boton-cobre--bolsa" href="{% url 'ventas:carrito' %}" id="cartBtn" aria-label="Carrito"{% if not sin_bolsa %} aria-controls="bolsa"{% endif %}>
         <svg class="site-icon" aria-hidden="true"><use href="#i-cart"></use></svg>
         {% with cantidad=bolsa|length %}{% if cantidad %}<span data-cart-count class="site-header__count main-header__cart-count">{{ cantidad }}</span>{% endif %}{% endwith %}
       </a>
@@ -69,7 +69,7 @@
     <div class="site-menu__aside">
       <p class="site-menu__label">Categorías</p>
       <ul class="site-menu__chips" role="list">
-        {% for categoria in menu_categorias %}<li><a href="{% url 'ventas:catalogo' %}?category={{ categoria.pk }}" class="site-menu__chip">{{ categoria.name }}</a></li>
+        {% for categoria in menu_categorias %}<li><a href="{% url 'ventas:catalogo' %}?category={{ categoria.pk }}" class="site-menu__chip boton-cobre">{{ categoria.name }}</a></li>
         {% endfor %}
       </ul>
       <p class="site-menu__legal"><a href="{% url 'ventas:privacidad' %}">Aviso de privacidad</a></p>
@@ -86,6 +86,7 @@
       <svg class="site-icon" aria-hidden="true"><use href="#i-close"></use></svg>
     </button>
   </div>
+  <p class="site-contact__intro">Estamos para ayudarte con tu próximo pedido.</p>
   <ul class="site-contact__list" role="list">
     <li><a class="site-contact__item" href="{{ negocio.telefono_href }}"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg></span><span class="site-contact__text"><strong>Teléfono</strong>{{ negocio.telefono }}</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
     <li><a class="site-contact__item" href="mailto:{{ negocio.correo }}"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg></span><span class="site-contact__text"><strong>Correo</strong>{{ negocio.correo }}</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
@@ -93,4 +94,8 @@
     <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#contacto" data-close-popover><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg></span><span class="site-contact__text"><strong>Contáctanos</strong>Horario, ubicación y redes</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
     <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#preguntas" data-close-popover><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-question"></use></svg></span><span class="site-contact__text"><strong>Preguntas frecuentes</strong>Pedido mínimo, entregas y modos de compra</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
   </ul>
+  <div class="site-contact__footer">
+    <p class="site-contact__signature">{{ negocio.nombre }}</p>
+    <p>Consulta nuestra ubicación, horarios y redes en «Contáctanos».</p>
+  </div>
 </div>

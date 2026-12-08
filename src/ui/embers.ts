@@ -1,3 +1,4 @@
+import { mountStoreHearth } from './store-hearth';
 /**
  * The black background with embers, fire and smoke of the store and the panel: one module for
  * every page (S19.6, #3439 §1). Markup only opts in:
@@ -227,7 +228,9 @@ function layer(className: string): HTMLCanvasElement {
 /** Paints every ember layer the page asks for. Returns one function that stops them all. */
 export function initEmbers(root: Document = document): () => void {
   const stops: Array<() => void> = [];
-  if (root.body?.hasAttribute('data-embers')) {
+  if (root.body?.hasAttribute('data-store-hearth')) {
+    stops.push(mountStoreHearth(root));
+  } else if (root.body?.hasAttribute('data-embers')) {
     const canvas = layer('embers-layer embers-layer--page');
     root.body.prepend(canvas);
     stops.push(createEmberField(canvas, window, { density: 3 }));

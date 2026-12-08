@@ -1,3 +1,6 @@
+@import url('../../src/components/BotonCobre/styles.css');
+@import url('../../src/components/MenuAnimado/styles.css');
+
 /*
  * The one header of the public pages (ventas/parciales/_cabecera.html, _buscar.html) with its
  * full-screen menu, its contact panel and its search. Imported by the three Django entries after
@@ -38,7 +41,8 @@
 
 /* --- The bar ----------------------------------------------------------------------------- */
 
-.main-header.site-header {
+.main-header.site-header,
+.dark-premium .main-header.site-header {
   position: sticky;
   top: 0;
   z-index: 1035;
@@ -46,6 +50,8 @@
   background: transparent;
   box-shadow: none;
   will-change: auto;
+  font-family: var(--shell-sans);
+  transition: none;
 }
 
 /* The black of the bar is a layer that fades in: opacity only, never a background transition. */
@@ -61,8 +67,15 @@
   pointer-events: none;
 }
 
-.main-header.site-header.is-solid::after {
+.main-header.site-header.is-solid::after,
+.main-header.site-header:focus-within::after {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .main-header.site-header:hover::after {
+    opacity: 1;
+  }
 }
 
 /* Over the film a scrim runs from the top edge to a little below the bar, behind the buttons, so
@@ -198,6 +211,7 @@
   font-weight: 500;
   letter-spacing: 0.12em;
   white-space: nowrap;
+  transition: opacity 0.16s var(--shell-ease), transform 0.16s var(--shell-ease);
 }
 
 .site-wordmark__rule {
@@ -248,7 +262,12 @@
 }
 
 .site-header.is-compact .site-wordmark {
-  transform: scale(0.86);
+  transform: translateY(6px) scale(0.92);
+}
+
+.site-header.is-compact .site-wordmark__tag {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .site-header__count {
@@ -309,6 +328,9 @@
   padding: 0;
   border: 0;
   color: var(--shell-ink);
+  font-family: var(--shell-sans);
+  line-height: 1.5;
+  overscroll-behavior: contain;
   opacity: 0;
   transition:
     opacity 0.3s var(--shell-ease),
@@ -385,20 +407,23 @@
 }
 
 .site-menu__nav {
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
 }
 
 .site-menu__link {
+  min-height: 44px;
   display: inline-block;
   font-family: var(--shell-display);
   padding-block: 0.25rem;
   color: var(--shell-ink);
-  font-size: clamp(2rem, 6vw, 4.25rem);
-  font-weight: 600;
+  font-size: clamp(2.25rem, 6vw, 4.25rem);
+  font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
   text-decoration: none;
   transition: opacity 0.2s ease, transform 0.28s var(--shell-ease);
 }
@@ -417,7 +442,12 @@
 .site-menu__link:hover,
 .site-menu__link:focus-visible {
   color: var(--shell-accent-text);
-  transform: translateX(6px);
+  --rodar-color-hover: var(--shell-gold);
+}
+
+.site-menu__link:focus-visible {
+  outline: 2px solid var(--shell-gold);
+  outline-offset: 4px;
 }
 
 .site-menu__link[aria-current='page'] {
@@ -456,9 +486,16 @@
   transition: opacity 0.2s ease;
 }
 
-.site-menu__chip:hover {
+.site-menu__chip.boton-cobre,
+.site-header__cart.boton-cobre {
+  min-height: 44px;
+  border: none;
   color: var(--shell-ink);
-  opacity: 0.75;
+  background: var(--cobre-superficie);
+}
+
+.site-header__cart.boton-cobre:hover {
+  opacity: 1;
 }
 
 .site-menu__cta {
@@ -478,15 +515,23 @@
 .site-contact {
   position: fixed;
   inset: 0 0 0 auto;
-  width: min(440px, 100vw);
+  width: min(520px, 100vw);
   max-width: none;
   height: 100dvh;
   max-height: none;
   overflow-y: auto;
-  padding: 1.25rem clamp(1.25rem, 4vw, 2rem) 2rem;
+  box-sizing: border-box;
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 4vw, 3rem) max(2rem, env(safe-area-inset-bottom));
   background: var(--shell-panel);
   border-left: 1px solid var(--shell-line);
   transform: translateX(24px);
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-line) var(--shell-panel);
+}
+
+.site-contact:popover-open {
+  display: flex;
 }
 
 @starting-style {
@@ -502,15 +547,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 0.5rem;
+  gap: 1rem;
+  margin-bottom: 2rem;
 }
 
 .site-contact__title {
   margin: 0;
   font-family: var(--shell-display);
   color: var(--shell-ink);
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: clamp(2.5rem, 5vw, 3rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.site-contact__intro {
+  max-width: 30ch;
+  margin: 0 0 2rem;
+  color: var(--shell-muted);
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
 .site-contact__list {
@@ -527,8 +583,8 @@
   grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
-  min-height: 76px;
-  padding: 0.75rem 0;
+  min-height: 84px;
+  padding: 1rem 0;
   border-bottom: 1px solid var(--shell-line);
   color: var(--shell-ink);
   text-decoration: none;
@@ -541,10 +597,11 @@
   height: 44px;
   border: 1px solid var(--shell-line);
   border-radius: 50%;
-  color: var(--shell-ink);
+  color: var(--shell-gold);
 }
 
 .site-contact__text {
+  gap: 0.375rem;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -563,7 +620,7 @@
   width: 18px;
   height: 18px;
   color: var(--shell-muted);
-  opacity: 0.55;
+  opacity: 1;
   transition: transform 0.28s var(--shell-ease), opacity 0.2s ease;
 }
 
@@ -575,19 +632,42 @@
 
 .site-contact__item:hover .site-contact__icon,
 .site-contact__item:focus-visible .site-contact__icon {
-  border-color: var(--shell-accent-text);
-  color: var(--shell-accent-text);
+  color: var(--shell-ink);
 }
 
 .site-contact__item:hover strong,
 .site-contact__item:focus-visible strong {
-  color: var(--shell-accent-text);
+  color: var(--shell-gold);
 }
 
 .site-contact__item:focus-visible {
-  outline: 2px solid var(--shell-accent);
+  outline: 2px solid var(--shell-gold);
   outline-offset: -2px;
-  border-radius: 8px;
+  border-radius: 12px;
+}
+
+.site-contact__footer {
+  margin-top: auto;
+  padding-top: 2.5rem;
+  color: var(--shell-muted);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.site-contact__footer .site-contact__signature {
+  margin: 0 0 0.625rem;
+  color: var(--shell-ink);
+  font: 500 0.875rem/1.5 var(--shell-sans);
+}
+
+.site-contact__footer p,
+.site-contact__footer address {
+  margin: 0;
+  font-style: normal;
+}
+
+@media (max-width: 359px) {
+  .site-contact__item { gap: 0.75rem; }
 }
 
 /*
@@ -838,6 +918,7 @@ html:has(.site-search:popover-open) {
 @media (prefers-reduced-motion: reduce) {
   .main-header.site-header::after,
   .site-wordmark,
+  .site-wordmark__tag,
   .site-contact__go,
   .site-header__burger span,
   .site-menu,
@@ -1014,11 +1095,43 @@ html:has(#site-search:popover-open) #searchBtn {
     padding-inline: 0.5rem;
   }
 
+  /* The copper rings are visible now: a few px between them, or menu and search fuse into one. */
   .site-header__zone {
-    gap: 0;
+    gap: 0.375rem;
   }
 
   .site-header__button {
     padding: 0;
   }
+}
+
+/* Copper buttons inside the shell: the header's base button rules must not flatten the ring. */
+.site-header__button.boton-cobre,
+.site-menu__chip.boton-cobre {
+  background: var(--cobre-superficie);
+  color: var(--shell-ink);
+  opacity: 1;
+}
+
+.site-header__button.boton-cobre:hover,
+.site-menu__chip.boton-cobre:hover {
+  opacity: 1;
+}
+
+/* With a label the pill needs air between the text and the 2 px ring; the icon buttons (account,
+ * bag) stay 44 px circles. The base rule of the bar (0.5rem) would otherwise beat the pill. */
+@media (min-width: 992px) {
+  .site-header__button.boton-cobre:not(.site-header__cart):has(.site-header__text) {
+    padding-inline: 1rem;
+  }
+}
+
+.site-menu__chip.boton-cobre {
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.site-menu__link {
+  --rodar-color-hover: var(--shell-accent-text);
 }

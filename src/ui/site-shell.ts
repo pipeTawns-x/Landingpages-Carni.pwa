@@ -10,6 +10,8 @@
  * No inline style and no inline handler: CSP 'self'.
  */
 
+import { activarMenuAnimado } from '../components/MenuAnimado/activar';
+
 const SCROLL_SOLID = 8;
 const SEARCH_MIN_LENGTH = 2;
 const SEARCH_DELAY_MS = 180;
@@ -164,6 +166,7 @@ export function wireSearchSuggestions(root: Document = document): void {
 }
 
 export function initSiteShell(root: Document = document): void {
+  activarMenuAnimado(root);
   governSiteHeader(root);
   closePanelsOnSamePageLinks(root);
   wireSearchSuggestions(root);
