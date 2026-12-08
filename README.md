@@ -8,43 +8,66 @@
 [![Stack](https://img.shields.io/badge/Stack-Vite%207%20%7C%20React%2018%20%7C%20TypeScript%20%7C%20SCSS%207--1%20%7C%20Supabase-orange)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
 [![PWA](https://img.shields.io/badge/PWA-Ready-green)](manifest.json)
 [![Responsive](https://img.shields.io/badge/Responsive-375%E2%86%92768%E2%86%921440-brightgreen)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
-[![Branch](https://img.shields.io/badge/Branch-pruebas-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/pruebas)
+[![Branch](https://img.shields.io/badge/Branch-frontend-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/frontend)
 
-## 🧪 Estás en `pruebas`, el taller
+## 🎨 Rama `frontend`
 
-Aquí se junta todo antes de salir. Lo de `frontend` y lo de `backend` llega aquí, se prueba junto, y si aguanta, sale a las otras dos ramas:
+Esta rama es el departamento de frontend de Carnicería El Señor de La Misericordia. Aquí se decide cómo se ve, cómo se siente y cómo se carga la tienda pública. El backend (Django y Supabase) tiene su propia rama; aquí solo se consume lo que ese departamento expone.
+
+### Qué es de este departamento
+
+- **Plantillas de la tienda.** Django sirve la tienda, pero el HTML vive en `backend/ventas/templates/ventas/` (`inicio.html`, `productos.html`, `acceso.html`, `pedido_detalle.html`) y en `backend/templates/base.html`. Las piezas compartidas están en `ventas/parciales/`: `_cabecera.html`, `_pie.html`, `_bolsa.html`, `_buscar.html`, `_ficha.html`, entre otras.
+- **Una sola tarjeta de producto.** `backend/ventas/templates/ventas/parciales/_tarjeta_producto.html` es la única tarjeta, tanto en el catálogo como en los similares de la ficha.
+- **Islas de React.** Los puntos de entrada están en `src/entry/` (`home.tsx`, `products.tsx`, `auth.tsx`, `dashboard.tsx`, `shell.ts`) y los compila `vite.django.config.js` hacia `backend/static/vite/`. Django los carga con la etiqueta `{% vite_asset %}` (`backend/ventas/templatetags/vite.py`). Esa salida está versionada, así que Django no necesita Node para correr.
+- **Botón de cobre del header.** `src/components/BotonCobre/`, junto con `MenuAnimado/` y `Lupa/`.
+- **La bolsa.** `src/products/bolsa.ts` es el único archivo del frontend que escribe en el carrito, y siempre envía el token CSRF. Los precios y el total los da el servidor, nunca la pantalla.
+- **Fondo boutique.** `src/boutique/` (imágenes en WebP a 768 y 1440 px, más `scene.js`).
+- **Tailwind v4.** El tema y los tokens están en `src/styles/tailwind.css`, `tokens-globales.css` y `tokens.css`.
+- **SCSS 7-1 heredado.** `css/` (`abstracts`, `base`, `layout`, `pages`, `components`, `themes`, `vendors`) sigue vigente para los estilos globales de las páginas estáticas.
+- **Estilos de componentes.** Cada componente de React lleva su `styles.scss` dentro de `src/components/<Componente>/`, compilado a un `.css` hermano con `npm run css:components`.
+- **PWA.** `manifest.json` y `offline.html` en la raíz, y el service worker en `js/modules/utils/service-worker.js`.
+
+### Mapa de carpetas
 
 ```text
-frontend ─┐
-          ├──► pruebas ──┬──► practicas-ebac   las entregas del curso de EBAC
-backend ──┘              └──► main             el producto, lo que se publica
+backend/ventas/templates/ventas/   plantillas de la tienda y sus parciales
+backend/static/vite/               salida compilada de las islas (versionada)
+backend/static/tienda/             JS y CSS propios de la tienda servidos por Django
+src/entry/                         puntos de entrada de Vite
+src/components/                    componentes de React y sus estilos
+src/products/  src/catalogo/       bolsa, ficha y catálogo
+src/styles/    src/theme/          tokens, Tailwind y tema
+src/boutique/                      fondo boutique
+css/                               SCSS 7-1 heredado
+js/modules/                        JS heredado de las páginas estáticas
+tests/                             pruebas de Jest y de navegador
 ```
 
-Cada rama tiene su propio README y su propio tono: `practicas-ebac` explica como maestro, `frontend` y `backend` hablan como especialistas, y `main` como el equipo que mantiene el producto. Este es el informal, el de trabajo.
+### Cómo se construye y se revisa
 
-### Quién hace qué
+Todo comando `npm` corre dentro de Docker o de `.devcontainer/`, nunca en el equipo anfitrión. Los scripts reales de `package.json`:
 
-El trabajo se reparte como en un equipo de verdad, y cada departamento tiene su agente en `.claude/agents/`:
+- `npm run dev`: servidor de Vite en el puerto 3002.
+- `npm run build`: build de Vite.
+- `npm run build:django`: compila las islas hacia `backend/static/vite/`.
+- `npm run css:components`: compila el SCSS de los componentes.
+- `npm run ts:check`: revisión de tipos con `tsc --noEmit`.
+- `npm test`: Jest; hay pruebas de componentes en `src/components/__tests__/`, pruebas de JS en `tests/` y `js/`, y recorridos de navegador en `tests/e2e/`.
 
-- `carni-orchestrator` reparte las tareas y revisa que todo cierre.
-- `carni-frontend-specialist` se encarga de las plantillas, React, Tailwind y la PWA.
-- `carni-node-backend-planner` ve las APIs, Supabase y el backend.
-- `security-guardian` revisa secretos, sesiones y RLS.
-- `carni-qa` corre las pruebas y la accesibilidad.
-- `carni-docs-curator` cuida que la documentación diga la verdad.
+En CI («Carni CI», `.github/workflows/ci.yml`) el job «Vite build» corre `npm ci`, valida la sintaxis de `app.js`, ejecuta `npm run build` y verifica que existan `dist/admin-customers.html`, `dist/admin-orders.html` y `dist/offline.html`.
 
-Cada tarea grande tiene su bitácora en `odd/tasks/`: qué se pidió, qué no se toca, qué se probó y qué falta.
+### Cómo fluye el trabajo
 
-### Cómo está hoy
+```text
+frontend ──► pruebas ──┬──► practicas-ebac
+                       └──► main
+```
 
-- La tienda pública la sirve Django: portada en `/`, catálogo en `/productos/`, ficha en `/productos/<id>/` y acceso en `/acceso/`. Las rutas viejas `.html` redirigen con 301.
-- Supabase pone la base de datos, el login y RLS. Django pone la lógica de negocio, la bolsa, los pedidos y el panel, todo sobre la misma base.
-- Los precios y el total siempre los calcula el servidor. Ninguna pantalla manda un precio.
-- Detrás de todas las páginas va el fondo «boutique».
-- Las pruebas de Django corren sin tocar tu base: `cd backend && uv run python manage.py test` usa SQLite en memoria y llaves de relleno.
-- El CI («Carni CI») corre ruff, las pruebas de Django, el build de Vite y gitleaks en cada push.
+El trabajo de este departamento nace en `frontend`, se integra con el de `backend` en `pruebas` y desde ahí sale a las demás ramas. Lo ejecuta `carni-frontend-specialist` (`.claude/agents/carni-frontend-specialist.md`), lo coordina `carni-orchestrator`, y `security-guardian` revisa lo que toca sesiones, formularios o datos. No se renombran las rutas ni se mueven plantillas sin revisar antes las referencias en JS, CSS, manifest y service worker.
 
-Si algo de esta lista deja de ser cierto, se corrige aquí mismo, no en otra copia.
+### Decisiones de diseño
+
+Las decisiones vigentes viven en un solo lugar: [`AGENTS.md`](AGENTS.md#decisiones-de-diseño-vigentes-eduardo-actualizado-2026-12-08). Si algo de este README las contradice, manda `AGENTS.md`.
 
 ## Tienda pública: criterios visuales vigentes
 
