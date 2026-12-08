@@ -6,8 +6,9 @@
  * of one page, so it lives in the pages layer (css/pages/), loaded by the Django branch of
  * src/entry/auth.tsx.
  *
- * Narrow: Don Carlos peeks over the top of one white card, on the orange of the first view; only
- * the active form shows. From 64rem: one wide card, the form on one half and Don Carlos' panel on
+ * Narrow: Don Carlos peeks over the top of one white card, from a red block that is the card's own
+ * top; behind both sits the shop's boutique scene (data-boutique), never an orange or sand stage;
+ * only the active form shows. From 64rem: one wide card, the form on one half and Don Carlos' panel on
  * the other, which slides over to the other half when the form changes (480 ms, the curve the
  * mascot README defines). The mode lives in `data-modo` on #acceso, which static/tienda/acceso.js
  * flips; every visual change below is a selector on that attribute, so the script never needs to
@@ -16,21 +17,25 @@
  * The page is complete and still without motion. Every animation is opted into with
  * `prefers-reduced-motion: no-preference`; with `reduce`, the change of form is a plain 180 ms fade
  * (it is marked !important on purpose: css/styles.css shortens every animation to .01 ms there).
- * Colours are the ones of the approved mobile reference (docs/design/referencias/
- * accessweb-mobile-first-2026-11-21.png), scoped to this page until DESIGN.md names them.
+ * Two surfaces carry a shadow and only two: the white card and the red half. Don Carlos, the
+ * fields, the titles and the buttons carry none. Red, white and ink are the colours of the page;
+ * they are scoped to it until DESIGN.md names them.
  */
 
 .acceso-page {
-  --acceso-naranja: #d4561b;
-  --acceso-naranja-profundo: #b3401a;
-  --acceso-arena: #e0c18d;
   --acceso-rojo: #b3261e;
   --acceso-rojo-oscuro: #8f1d17;
   --acceso-tinta: #2a1f1a;
   --acceso-tinta-suave: #5a4f48;
   --acceso-campo: #f1efec;
   --acceso-borde: #6f6862;
-  --acceso-crema: #f2dcc4;
+  --acceso-crema: #fff;
+  /* The two shadows of the page. Strong, because the boutique behind is dark and warm: the white
+     card and the red half must come off it. The tall one is for the red block over a narrow card. */
+  --acceso-sombra-tarjeta: 0 2.25rem 3.5rem -0.75rem rgb(20 5 2 / 0.78), 0 0.375rem 1rem rgb(20 5 2 / 0.42);
+  --acceso-sombra-roja: 0 2.25rem 3.5rem -0.75rem rgb(20 5 2 / 0.78), 0 0.375rem 1rem rgb(20 5 2 / 0.42);
+  --acceso-sombra-roja-alta: 0 -0.5rem 2.75rem rgb(20 5 2 / 0.5);
+  --acceso-hueco: 1.5rem;
   --acceso-curva: cubic-bezier(0.77, 0, 0.175, 1);
   /* The site's stylesheet puts a decorative heading face on `--font-display` (it redefines the
      token after src/styles/tokens.css), so the heading face stays local; `--font-sans` has one
@@ -55,12 +60,15 @@
   translate: 0 0;
 }
 
-/* The scene: orange first view that turns to sand under the card. */
+/* The scene: transparent, the boutique of the page shows through. */
 .acceso {
   position: relative;
   font-family: var(--acceso-sans);
   padding: 11.75rem 1rem 3rem;
-  background: linear-gradient(to bottom, var(--acceso-naranja) 0 14rem, var(--acceso-arena) 14rem);
+  background: transparent;
+  /* The scene can shrink below its content and clips what overflows: the page never scrolls sideways. */
+  min-inline-size: 0;
+  overflow-x: clip;
 }
 
 /* The card is reserved before the forms show (they wait for Supabase to load), so nothing jumps. */
@@ -68,13 +76,13 @@
   position: relative;
   display: block;
   inline-size: 100%;
-  max-inline-size: 26rem;
+  max-inline-size: min(26rem, 100%);
   min-block-size: 22rem;
   margin-inline: auto;
   border-radius: 1.5rem;
   background: #fff;
   color: var(--acceso-tinta);
-  box-shadow: 0 1.25rem 2.5rem rgb(60 24 10 / 0.28);
+  box-shadow: var(--acceso-sombra-tarjeta);
 }
 
 .acceso__ranura noscript {
@@ -94,20 +102,12 @@
   bottom: 100%;
   block-size: 10.75rem;
   overflow: hidden;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--acceso-rojo);
+  box-shadow: var(--acceso-sombra-roja-alta);
   pointer-events: none;
 }
 
-.acceso__mascota::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 1rem;
-  inset-inline: 0;
-  margin-inline: auto;
-  inline-size: 11rem;
-  block-size: 11rem;
-  border-radius: 50%;
-  background: var(--acceso-naranja-profundo);
-}
 
 .acceso__pose {
   position: absolute;
@@ -136,6 +136,7 @@
 /* The root of the sign-in script. Its children join the card's own layout. */
 #acceso {
   display: block;
+  min-inline-size: 0;
 }
 
 #acceso[hidden] {
@@ -146,7 +147,7 @@
   margin: 1rem 1rem 0;
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
-  background: #fbefd9;
+  background: var(--acceso-campo);
   color: var(--acceso-tinta);
   font-size: 0.9375rem;
   line-height: 1.4;
@@ -209,7 +210,6 @@
   border-radius: 999px;
   background: var(--acceso-campo);
   color: var(--acceso-tinta);
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
 .acceso-campo__caja > i {
@@ -303,7 +303,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background-color 150ms ease, scale 120ms ease;
+  transition: scale 120ms ease;
 }
 
 .acceso__enviar:disabled {
@@ -388,19 +388,37 @@
     display: grid;
     place-items: center;
     padding: 4rem 2rem;
-    background:
-      radial-gradient(circle at 12% 88%, rgb(212 86 27 / 0.55) 0 14rem, transparent 14.1rem),
-      linear-gradient(to bottom, var(--acceso-naranja) 0 40%, var(--acceso-arena) 40%);
   }
 
+  /* Two separate surfaces side by side: the white card and the red half, a gap apart, each with
+     its own shadow. The ranura itself is only the grid that holds them: nothing clips, so both
+     shadows reach the boutique. The white card is its ::before, which slides with the red half. */
   .acceso__ranura {
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: auto 1fr;
+    column-gap: var(--acceso-hueco);
     max-inline-size: 66rem;
     min-block-size: 38rem;
-    overflow: hidden;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    isolation: isolate;
+  }
+
+  .acceso__ranura::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: 0 calc(50% + var(--acceso-hueco) / 2);
     border-radius: 1.75rem;
+    background: #fff;
+    box-shadow: var(--acceso-sombra-tarjeta);
+  }
+
+  .acceso__ranura:has(#acceso[data-modo="registro"])::before {
+    translate: calc(100% + var(--acceso-hueco)) 0;
   }
 
   #acceso {
@@ -414,8 +432,12 @@
   .acceso__aviso {
     position: relative;
     z-index: 3;
-    grid-column: 1 / -1;
+    grid-column: 1;
     grid-row: 1;
+  }
+
+  .acceso__ranura:has(#acceso[data-modo="registro"]) .acceso__aviso {
+    grid-column: 2;
   }
 
   .acceso__forma {
@@ -432,25 +454,22 @@
     grid-column: 2;
   }
 
-  /* Don Carlos' half: red with a cream arch, the figure whole and standing on the floor. */
+  /* The red half: flat red, its own shadow, round corners. The illustration is unfiltered. */
   .acceso__mascota {
     inset-block: 0;
-    inset-inline: 50% 0;
+    inset-inline: calc(50% + var(--acceso-hueco) / 2) 0;
     block-size: auto;
-    background:
-      radial-gradient(circle at 50% 66%, var(--acceso-crema) 0 36%, transparent 36.4%),
-      var(--acceso-rojo);
+    border-radius: 1.75rem;
+    background: var(--acceso-rojo);
+    box-shadow: var(--acceso-sombra-roja);
   }
 
-  .acceso__mascota::before {
-    display: none;
-  }
 
   /* 76% of the card's height, but never wider than the half: the stacked sign-up form makes the
      card taller than the pose is wide, and `contain` keeps Don Carlos whole instead of cropped. */
   .acceso__pose,
   .acceso__pose--registro {
-    inset-block: auto 0;
+    inset-block: auto 7%;
     inline-size: 100%;
     block-size: 76%;
     object-fit: contain;
@@ -459,23 +478,24 @@
   }
 
   .acceso__ranura:has(#acceso[data-modo="registro"]) .acceso__mascota {
-    translate: -100% 0;
+    translate: calc(-100% - var(--acceso-hueco)) 0;
   }
 
   .acceso__panel {
     position: absolute;
     inset-block: 0;
-    inset-inline: 50% 0;
+    inset-inline: calc(50% + var(--acceso-hueco) / 2) 0;
     z-index: 2;
     display: grid;
     align-items: end;
     padding: 2.5rem;
-    background: linear-gradient(to top, rgb(110 20 15 / 0.94) 0 22%, transparent 52%);
+    border-radius: 1.75rem;
+    background: transparent;
     color: #fff;
   }
 
   #acceso[data-modo="registro"] > .acceso__panel {
-    translate: -100% 0;
+    translate: calc(-100% - var(--acceso-hueco)) 0;
   }
 
   .acceso__panel > div {
@@ -517,7 +537,6 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease;
   }
 
   .acceso__cambio {
@@ -530,6 +549,14 @@
 @media (min-width: 75rem) {
   .acceso__dos {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The two password fields take a row each: in half a column their floating label ("Contraseña
+   (mínimo 8)") wrapped onto two lines. Name, e-mail and phone keep the two columns. */
+@media (min-width: 75rem) {
+  .acceso__dos > .acceso-campo:nth-child(n + 3) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -572,12 +599,21 @@
   /* Changing form on a narrow screen: the old pose leaves in 130 ms and the new one enters after
      it (130 ms of delay), so two Don Carlos are never on screen together. */
   .acceso__pose {
-    transition: opacity 130ms var(--ease-out-strong), translate 130ms var(--ease-out-strong), visibility 0s linear 130ms;
+    transition: opacity 130ms var(--ease-out-strong), translate 130ms var(--ease-out-strong), visibility 0s linear 130ms, scale 200ms var(--ease-out-strong);
   }
 
   .acceso__ranura:not(:has(#acceso[data-modo="registro"])) .acceso__pose--ingresar,
   .acceso__ranura:has(#acceso[data-modo="registro"]) .acceso__pose--registro {
     transition-delay: 130ms;
+  }
+
+  /* Don Carlos leans in while a field has the focus: scale alone, from his feet, 200 ms. */
+  .acceso__pose {
+    transform-origin: 50% 100%;
+  }
+
+  .acceso__ranura:has(.acceso-campo input:focus-visible) .acceso__pose {
+    scale: 1.03;
   }
 
   #acceso > form {
@@ -592,7 +628,8 @@
     /* The panel slides the full half in 480 ms. The pose and the text change at the instant of top
        speed (229 ms): exactly one is on screen at any moment, never two blended. */
     .acceso__mascota,
-    .acceso__panel {
+    .acceso__panel,
+    .acceso__ranura::before {
       transition: translate 480ms var(--acceso-curva);
     }
 
@@ -600,7 +637,7 @@
     .acceso__ranura:not(:has(#acceso[data-modo="registro"])) .acceso__pose--ingresar,
     .acceso__ranura:has(#acceso[data-modo="registro"]) .acceso__pose--registro,
     .acceso__panel > div {
-      transition: opacity 0s linear 229ms, visibility 0s linear 229ms;
+      transition: opacity 0s linear 229ms, visibility 0s linear 229ms, scale 200ms var(--ease-out-strong);
     }
 
     /* The form that is arriving shows when the panel has cleared the half it takes. */
@@ -626,19 +663,20 @@
   }
 }
 
-/* --- #3439 §6: black stage with embers, fluid switch, floating labels, live checks ---------- */
+/* --- fluid switch, floating labels, live checks --------------------------------------------- */
 
-/* The stage is the page's ember background (src/ui/embers.ts); only the card keeps its colours. */
-.acceso,
-body.acceso-page {
-  background: transparent;
-}
-
+/* The shared boutique scene (static/tienda/boutique/scene.css, loaded after this sheet) restyles
+   the card and the red half with its own, fainter shadow. These rules are one class more specific,
+   so this page's two shadows win without touching the shared file. */
+body.acceso-page[data-boutique] .acceso { background: transparent; }
+body.acceso-page[data-boutique] .acceso .acceso__ranura { background: #fff; box-shadow: var(--acceso-sombra-tarjeta); }
+body.acceso-page[data-boutique] .acceso .acceso__mascota { background: var(--acceso-rojo); box-shadow: var(--acceso-sombra-roja-alta); }
 @media (min-width: 64rem) {
-  .acceso {
-    background: radial-gradient(60% 50% at 50% 100%, rgb(160 42 10 / 0.35), transparent 70%);
-  }
+  body.acceso-page[data-boutique] .acceso .acceso__ranura { background: transparent; box-shadow: none; }
+  body.acceso-page[data-boutique] .acceso .acceso__mascota { box-shadow: var(--acceso-sombra-roja); }
 }
+body.acceso-page[data-boutique] .acceso-guest { background: transparent; }
+body.acceso-page[data-boutique] .acceso-guest a { color: #21130b; }
 
 /* The switch: one pill slides under the word of the current mode (transform only). The space
    above it is padding of #acceso, so it does not collapse through the card's edge. */
@@ -680,7 +718,6 @@ body.acceso-page {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: color 200ms ease;
 }
 
 #acceso:not([data-modo="registro"]) .acceso__switch-opcion[data-switch="ingresar"],
@@ -689,7 +726,7 @@ body.acceso-page {
 }
 
 .acceso__switch-opcion:focus-visible {
-  outline: 3px solid var(--acceso-naranja);
+  outline: 3px solid var(--acceso-rojo);
   outline-offset: 2px;
 }
 
@@ -715,10 +752,12 @@ body.acceso-page {
   block-size: calc(2.75rem + 4px);
   padding-inline: 0.25rem;
   color: var(--acceso-tinta-suave);
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   pointer-events: none;
   transform-origin: left center;
+  /* One line always: in a half column "Teléfono (10 dígitos)" wrapped onto two. */
+  white-space: nowrap;
 }
 
 .acceso-campo:has(input:focus, input:not(:placeholder-shown)) .acceso-campo__etiqueta {
@@ -769,7 +808,7 @@ body.acceso-page {
   }
 
   .acceso-campo__etiqueta {
-    transition: transform 180ms ease, color 180ms ease;
+    transition: transform 180ms ease;
   }
 }
 
@@ -780,4 +819,150 @@ body.acceso-page {
   block-size: 1.25rem;
   flex: none;
   color: var(--acceso-tinta-suave);
+}
+
+.acceso-guest { text-align: center; padding: 1rem; overflow-wrap: anywhere; background: transparent; }
+.acceso-guest a { display: inline-flex; align-items: center; min-height: 44px; color: #462619; text-decoration: underline; }
+
+/* --- L10 unit K: components (references: 21st.dev and cult-ui patterns, rebuilt locally) -------- */
+
+/* Password strength meter (pattern: segmented strength bar of the 21st.dev sign-up forms). Four
+   bars say the level with colour AND with the word beside them, so colour is never the only cue.
+   The bars are painted, not animated: nothing here moves. */
+.acceso-medidor {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 1.25rem;
+  padding-inline: 1rem;
+}
+
+.acceso-medidor__barras {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+}
+
+.acceso-medidor__barras > i {
+  display: block;
+  block-size: 0.375rem;
+  border-radius: 999px;
+  background: #d8d1ca;
+}
+
+.acceso-medidor__texto {
+  min-inline-size: 0;
+  color: var(--acceso-tinta-suave);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.acceso-medidor[data-nivel="1"] .acceso-medidor__barras > i:nth-child(-n + 1),
+.acceso-medidor[data-nivel="2"] .acceso-medidor__barras > i:nth-child(-n + 2) {
+  background: var(--acceso-rojo);
+}
+
+.acceso-medidor[data-nivel="3"] .acceso-medidor__barras > i:nth-child(-n + 3) {
+  background: #b07a00;
+}
+
+.acceso-medidor[data-nivel="4"] .acceso-medidor__barras > i:nth-child(-n + 4) {
+  background: #2f7d4f;
+}
+
+.acceso-medidor[data-nivel="1"] .acceso-medidor__texto,
+.acceso-medidor[data-nivel="2"] .acceso-medidor__texto {
+  color: var(--acceso-rojo-oscuro);
+}
+
+.acceso-medidor[data-nivel="3"] .acceso-medidor__texto {
+  color: #7a5200;
+}
+
+.acceso-medidor[data-nivel="4"] .acceso-medidor__texto {
+  color: #24603d;
+}
+
+/* A field that is right or wrong says it with a mark too: the border colour is not the only cue
+   (WCAG 1.4.1). The mark is decorative (empty alternative text where the engine supports it). */
+.acceso-campo[data-estado="bien"] .acceso-campo__ayuda::before {
+  content: "✓ ";
+  content: "✓ " / "";
+  font-weight: 700;
+}
+
+.acceso-campo[data-estado="mal"] .acceso-campo__ayuda::before {
+  content: "✕ ";
+  content: "✕ " / "";
+  font-weight: 700;
+}
+
+/* Windows high contrast: the sliding pill would vanish with its background colour. The meter needs
+   nothing: its word says the level when the bar colours are overridden. */
+@media (forced-colors: active) {
+  .acceso__switch::before {
+    background: Highlight;
+  }
+}
+
+/* --- L11: the submit button says what it is doing ------------------------------------------------
+   Idle, sending, error. static/tienda/acceso.js disables the button and swaps its text while it
+   works; src/acceso/server-acceso.ts mirrors that into `data-estado`, and these rules only paint
+   it. The pill stays red in every state: the ring and the shake are the extra cue. */
+.acceso__enviar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acceso__enviar[data-estado="enviando"]::after {
+  content: "";
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-start: 0.625rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+
+.acceso__enviar[data-estado="error"] {
+  outline: 3px solid var(--acceso-rojo-oscuro);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes acceso-giro {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  @keyframes acceso-sacudida {
+    20%,
+    60% {
+      translate: -0.375rem 0;
+    }
+
+    40%,
+    80% {
+      translate: 0.375rem 0;
+    }
+  }
+
+  .acceso__enviar[data-estado="enviando"]::after {
+    animation: acceso-giro 800ms linear infinite;
+  }
+
+  .acceso__enviar[data-estado="error"] {
+    animation: acceso-sacudida 320ms var(--ease-out-strong) both;
+  }
+}
+
+@media (forced-colors: active) {
+  .acceso__ranura::before {
+    border: 1px solid CanvasText;
+  }
 }

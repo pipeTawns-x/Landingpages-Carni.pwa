@@ -31,7 +31,8 @@
   {% if configurado %}<script type="module" src="{% static 'tienda/acceso.js' %}"></script>{% endif %}
 </head>
 
-<body class="dark-premium django-store acceso-page" data-server-store data-embers>
+<body class="dark-premium django-store acceso-page" data-server-store data-boutique>
+  <div class="boutique-scene" aria-hidden="true"><canvas width="1440" height="810"></canvas></div>
   <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
   <div class="offline-alert alert alert-warning d-none" role="alert">
     <svg class="site-icon me-2" aria-hidden="true"><use href="#i-wifi-off"></use></svg> Estás en modo offline. Algunas funciones pueden estar limitadas.
@@ -109,6 +110,7 @@
               <div class="acceso-campo">
                 <label class="acceso-campo__etiqueta" for="registro-clave">Contraseña (mínimo 8)</label>
                 <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-lock"></use></svg><input placeholder=" " id="registro-clave" minlength="8" aria-describedby="registro-error registro-clave-ayuda" name="password" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="next" required><button type="button" class="acceso-campo__ojo" data-ver-clave aria-controls="registro-clave" aria-label="Mostrar contraseña"><svg class="site-icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><span class="acceso-campo__ayuda" id="registro-clave-ayuda" data-ayuda aria-live="polite"></span>
+                <div class="acceso-medidor" data-medidor="registro-clave" data-nivel="0"><span class="acceso-medidor__barras" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="acceso-medidor__texto" data-medidor-texto aria-live="polite"></span></div>
               </div>
               <div class="acceso-campo">
                 <label class="acceso-campo__etiqueta" for="registro-clave2">Confirmar contraseña</label>
@@ -138,6 +140,7 @@
       </div>
     </div>
     {% endif %}
+    <nav aria-label="Compra sin registro" class="acceso-guest"><a href="{% url 'ventas:catalogo' %}">Continuar sin cuenta · Ver productos</a></nav>
   </main>
 
   {% include "ventas/parciales/_pie.html" %}

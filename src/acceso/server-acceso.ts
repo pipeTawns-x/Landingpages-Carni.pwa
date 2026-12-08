@@ -4,6 +4,7 @@
 // show-password buttons and the live checks of the fields, so the page can be checked on its own.
 import { initEmbers } from '../ui/embers';
 import { initSiteShell } from '../ui/site-shell';
+import { wireStrengthMeter } from './medidor-clave';
 
 const SHOW = 'Mostrar contraseña';
 const HIDE = 'Ocultar contraseña';
@@ -104,7 +105,51 @@ function wireModeSwitch(): void {
     options.forEach((option) => option.setAttribute('aria-pressed', String(option.dataset.switch === mode)));
   };
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-modo'] });
+  // Segmented control: the arrow keys move between the two options, like a radio group.
+  options.forEach((option, index) => {
+    option.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) {
+        return;
+      }
+      event.preventDefault();
+      const next = options[(index + step + options.length) % options.length];
+      next.click();
+      next.focus();
+    });
+  });
   sync();
+}
+
+/**
+ * The submit button says what the form is doing. static/tienda/acceso.js disables both submit
+ * buttons while it signs in or registers, and writes the error in `[data-error]` before it turns
+ * them back on. This mirrors that into `data-estado` (idle has none, `enviando`, `error`) for the
+ * CSS to paint. It never reads a field value and never blocks or sends anything.
+ */
+function wireSubmitState(): void {
+  document.querySelectorAll<HTMLFormElement>('#acceso form').forEach((form) => {
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const errorBox = form.querySelector<HTMLElement>('[data-error]');
+    if (!button || !errorBox) {
+      return;
+    }
+    new MutationObserver(() => {
+      if (button.disabled) {
+        button.dataset.estado = 'enviando';
+      } else if (errorBox.textContent?.trim()) {
+        button.dataset.estado = 'error';
+      } else {
+        delete button.dataset.estado;
+      }
+    }).observe(button, { attributes: true, attributeFilter: ['disabled'] });
+    // Typing again is the answer to the error: the button goes back to idle.
+    form.addEventListener('input', () => {
+      if (button.dataset.estado === 'error') {
+        delete button.dataset.estado;
+      }
+    });
+  });
 }
 
 export function initServerAcceso(): void {
@@ -113,4 +158,6 @@ export function initServerAcceso(): void {
   wirePasswordToggles();
   wireModeSwitch();
   wireLiveChecks();
+  wireStrengthMeter();
+  wireSubmitState();
 }

@@ -324,6 +324,22 @@ class AccesoPageTests(TestCase):
         self.assertIn(".acceso__ranura", built, "run npm run build:django")
         self.assertLess(built.rindex(".bi-"), built.index(".acceso__ranura"))
 
+    def test_the_sign_up_password_meter_is_heard_once_per_level(self):
+        html = self.page().content.decode()
+        meter = re.search(r'<div class="acceso-medidor"[^>]*>.*?</div>', html, flags=re.DOTALL)
+
+        self.assertIsNotNone(meter)
+        block = meter.group(0)
+        self.assertIn('data-medidor="registro-clave"', block)
+        self.assertEqual(block.count("<i></i>"), 4)
+        self.assertRegex(block, r'data-medidor-texto[^>]*aria-live="polite"')
+        # It sits in the sign-up field, after the live line, and the sign-in form has none.
+        sign_up = re.search(r'<form id="form-registro".*?</form>', html, flags=re.DOTALL).group(0)
+        sign_in = re.search(r'<form id="form-ingresar".*?</form>', html, flags=re.DOTALL).group(0)
+        self.assertIn("acceso-medidor", sign_up)
+        self.assertNotIn("acceso-medidor", sign_in)
+        self.assertIn("wireStrengthMeter", (ROOT / "src/acceso/server-acceso.ts").read_text())
+
 
 class AccesoStylesTests(TestCase):
     """Motion is opt-in: the page is complete and still without it."""
@@ -393,7 +409,8 @@ class AccesoStylesTests(TestCase):
 
         self.assertRegex(
             css,
-            r"\.acceso__pose\s*\{\s*transition:\s*opacity 130ms [^;]*visibility 0s linear 130ms;",
+            r"\.acceso__pose\s*\{\s*transition:\s*opacity 130ms "
+            r"[^;]*visibility 0s linear 130ms[^;]*;",
         )
         self.assertRegex(css, r"acceso__pose--registro\s*\{\s*transition-delay:\s*130ms;")
 
@@ -410,9 +427,19 @@ class AccesoStylesTests(TestCase):
         self.assertRegex(
             css, r"animation:\s*acceso-mascota 480ms var\(--ease-out-strong\) 80ms both"
         )
-        for ms in re.findall(r"animation:\s*[\w-]+ (\d+)ms", css):
+        # The looping spinner of the sending state (acceso-giro) is not an entrance.
+        for ms in re.findall(r"animation:\s*(?!acceso-giro)[\w-]+ (\d+)ms", css):
             self.assertLessEqual(int(ms), 480)
         self.assertIn("--acceso-sans: var(--font-sans);", css)
+
+    # --- L11: the boutique behind the page, never an orange or sand stage ----------------------
+
+    def test_the_stage_is_transparent_and_no_orange_or_sand_is_left(self):
+        css = self.css()
+
+        self.assertRegex(css, r"\.acceso\s*\{[^}]*background:\s*transparent")
+        self.assertNotRegex(css, r"(?i)naranja|arena|#d4561b|#b3401a|#e0c18d")
+        self.assertNotRegex(css, r"linear-gradient\(to bottom, var\(--acceso")
 
 
 def header_of(html):
@@ -594,7 +621,7 @@ class SharedHeaderTests(TestCase):
             with self.subTest(href=href):
                 self.assertIn(f'href="{href}"', footer)
 
-    def test_the_shell_script_and_the_embers_come_from_the_build_entries(self):
+    def test_the_shell_script_and_boutique_come_from_the_build_entries(self):
         html = self.page()
         manifest = json.loads((BUILT / ".vite" / "manifest.json").read_text())
         entry = manifest["src/entry/auth.tsx"]
@@ -607,4 +634,5 @@ class SharedHeaderTests(TestCase):
         self.assertNotIn("header.js", source)
         for url in PUBLIC_PAGES:
             with self.subTest(url=url):
-                self.assertRegex(self.page(url), r"<body [^>]*data-embers")
+                # L11: the access page shares the boutique scene with the shop pages.
+                self.assertRegex(self.page(url), r"<body [^>]*data-boutique")
