@@ -4,7 +4,7 @@ from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 
 from inventory.models import Category
-from ventas import catalog
+from ventas import catalog, checkout_total, domain, services
 from ventas.cart import public_lines
 from ventas.negocio import HORARIO, NEGOCIO
 
@@ -29,8 +29,9 @@ def _amount_of(line):
 def _bag(request):
     """The lines of the public cart with the name of each product, for the cart panel.
 
-    No price: the prices are quoted by the store on the cart page. A product that left the
-    catalogue drops out of the panel (the cart page explains it when the order is placed).
+    No price: the page paints without asking the store. The drawer asks for the prices when it
+    opens (`bag_payload`). A product that left the catalogue drops out of the panel (the cart page
+    explains it when the order is placed). `line` is the line as it was kept, for the editor.
     """
     lines = public_lines(request.session)
     if not lines:
@@ -41,21 +42,49 @@ def _bag(request):
             "product": products[line["product_id"]],
             "amount": _amount_of(line),
             "note": line["note"],
+            "line": line,
         }
         for line in lines
         if line["product_id"] in products
     ]
 
 
-def bag_payload(request):
-    """The cart panel as the JSON of a cart write: the same lines as `bolsa`, no price.
+def _priced(request):
+    """The pickup quote of the whole cart, in pesos: (line totals by product, total).
 
-    A script that adds a line without reloading draws the drawer from this, so what it shows is
-    what the next page would print.
+    It uses the same `checkout_total.quote_order` as the cart page and the charge, but in the
+    default currency and without delivery: the currency and the delivery zone are chosen on the
+    cart page, so the charge can differ from this number. That is why the drawer labels it a
+    subtotal and warns that delivery is added later. If the store refuses a line or cannot be
+    reached, there are no prices (`None`): the drawer then says the store calculates them.
+    """
+    lines = public_lines(request.session)
+    if not lines:
+        return None
+    try:
+        quote = checkout_total.quote_order(
+            [checkout_total.from_session_line(line) for line in lines],
+            currency=domain.DEFAULT_CURRENCY,
+        )
+    except (checkout_total.QuoteRefused, services.GatewayUnavailable):
+        return None
+    totals = {line.product_id: f"{line.total:.2f}" for line in quote.lines}
+    return totals, f"{quote.total_mxn:.2f}"
+
+
+def bag_payload(request, priced=False):
+    """The cart panel as JSON: the same lines as `bolsa`, and with `priced` what the store quotes.
+
+    A script that adds, edits or removes a line draws the drawer from this, so what it shows is
+    what the next page would print. With `priced` each line carries `precio` and the cart `total`
+    (pesos, as text) from the one quote of the server; nothing here is read from the browser.
     """
     lines = _bag(request)
+    quote = _priced(request) if priced and lines else None
+    totals, total = quote if quote else ({}, None)
     return {
         "total_lineas": len(lines),
+        "total": total,
         "lineas": [
             {
                 "producto_id": line["product"].pk,
@@ -64,6 +93,17 @@ def bag_payload(request):
                 "imagen": line["product"].image_src,
                 "cantidad": line["amount"],
                 "nota": line["note"],
+                "precio": totals.get(line["product"].pk),
+                "modo": line["line"]["mode"],
+                "monto": line["line"]["amount"],
+                "unidad": line["line"]["unit"],
+                "grosor": line["line"].get("thickness_in") or None,
+                "modos": [
+                    {"valor": mode, "etiqueta": domain.MODE_LABELS[mode]}
+                    for mode in catalog.sale_modes(line["product"])
+                ],
+                "actualizar": reverse("ventas:tienda_actualizar", args=[line["product"].pk]),
+                "quitar": reverse("ventas:tienda_quitar", args=[line["product"].pk]),
             }
             for line in lines
         ],

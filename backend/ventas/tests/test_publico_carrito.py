@@ -23,6 +23,13 @@ class CartPartialContentTests(base.StoreTestCase):
         self.add("camiseta", mode="pieces", amount="2")
         return squeeze(self.page().content.decode())
 
+    def test_the_page_declares_the_shop_icon_like_the_other_store_pages(self):
+        html = self.full_page()
+
+        self.assertIn(
+            '<link rel="icon" href="/img/recursos_web/logo-user.webp" type="image/webp"', html
+        )
+
     def test_the_section_keeps_its_title_and_the_two_steps(self):
         html = self.full_page()
 

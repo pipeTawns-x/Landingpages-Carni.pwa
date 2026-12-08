@@ -15,6 +15,7 @@
   <meta name="theme-color" content="#0B0B0C" />
   <meta name="color-scheme" content="dark" />
   {% block title %}<title>{{ negocio.nombre }}</title>{% endblock %}
+  <link rel="icon" href="/img/recursos_web/logo-user.webp" type="image/webp" />
   <meta name="description" content="{% block descripcion %}{{ negocio.nombre }}: {{ negocio.lema|lower }}. Cortes de res, cerdo y pollo en San Luis Potosí.{% endblock %}" />
   <link rel="stylesheet" href="{% static 'tienda/tienda.css' %}" />
   {% vite_asset "src/entry/shell.ts" %}

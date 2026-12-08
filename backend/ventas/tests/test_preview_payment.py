@@ -137,6 +137,11 @@ class PreviewRefundTests(PaymentCase):
 
     def setUp(self):
         super().setUp()
+        # Importing the preview URLconf installs a process-wide fake gateway.
+        # Restore the original after this isolated test, including when setup fails.
+        from ventas import services
+
+        self.addCleanup(setattr, services, "_gateway", services._gateway)
         from config.urls_preview import PreviewGateway
 
         mock.patch.stopall()

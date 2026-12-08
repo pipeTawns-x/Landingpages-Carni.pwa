@@ -7,7 +7,7 @@
  * where the browser has no `closedby`.
  */
 import { afterEach, beforeEach, describe, expect, test } from '@jest/globals';
-import { wireBolsa } from '../bolsa';
+import { dibujar, dibujarLinea, paso, pesos, siguiente, wireBolsa, type BolsaLinea } from '../bolsa';
 
 const PAGE = `
   <a href="/carrito/" id="cartBtn" aria-controls="bolsa" aria-label="Carrito">Carrito</a>
@@ -74,11 +74,11 @@ describe('wireBolsa', () => {
     return Promise.resolve().then(() => expect(document.activeElement).toBe(trigger()));
   });
 
-  test('arriving at #bolsa opens the drawer, so a removal that comes back here keeps it open', () => {
+  test('arriving at #bolsa never opens the drawer without an explicit action', () => {
     window.location.hash = '#bolsa';
     wireBolsa();
 
-    expect(drawer().open).toBe(true);
+    expect(drawer().open).toBe(false);
   });
 
   test('without #bolsa the drawer stays closed on arrival', () => {
@@ -162,5 +162,76 @@ describe('wireBolsa', () => {
 
     expect(image.hidden).toBe(true);
     expect((document.querySelector('.bolsa__inicial') as HTMLElement).hidden).toBe(false);
+  });
+});
+
+const LINEA: BolsaLinea = {
+  producto_id: 7,
+  nombre: 'Bistec',
+  url: '/productos/7/',
+  imagen: '/img/bistec.webp',
+  cantidad: '2 kg',
+  nota: 'Sin grasa',
+  precio: '400.00',
+  modo: 'weight',
+  monto: '2',
+  unidad: 'kg',
+  actualizar: '/carrito/actualizar/7/',
+  quitar: '/carrito/quitar/7/',
+};
+
+describe('the drawer draws what the server quotes', () => {
+  test('money is only formatted, never calculated: the text of the server comes out as pesos', () => {
+    expect(pesos('400.00')).toMatch(/400\.00/);
+    expect(pesos(null)).toBeNull();
+    expect(pesos('abc')).toBeNull();
+  });
+
+  test('a line shows photo, name, how it was asked, the line total, a stepper and a remove button', () => {
+    const item = dibujarLinea(LINEA);
+
+    expect(item.querySelector('img')?.getAttribute('src')).toBe('/img/bistec.webp');
+    expect(item.querySelector('.bolsa__nombre')?.textContent).toBe('Bistec');
+    expect(item.querySelector('.bolsa__cantidad')?.textContent).toBe('2 kg');
+    expect(item.querySelector('[data-precio]')?.textContent).toMatch(/400\.00/);
+    expect(item.querySelectorAll('[data-paso]')).toHaveLength(2);
+    expect(item.querySelector('[data-quitar]')?.getAttribute('aria-label')).toBe('Quitar Bistec del pedido');
+  });
+
+  test('without a price the line says the store calculates it, and the data is never parsed as HTML', () => {
+    const item = dibujarLinea({ ...LINEA, precio: null, nombre: '<b>Bistec</b>' });
+
+    expect(item.querySelector('[data-precio]')?.textContent).toBe('Lo calcula la carnicería');
+    expect(item.querySelector('b')).toBeNull();
+  });
+
+  test('the steps follow how the line was asked, and the amount never goes to zero or float noise', () => {
+    expect(paso(LINEA)).toBe(0.5);
+    expect(paso({ ...LINEA, unidad: 'g' })).toBe(250);
+    expect(paso({ ...LINEA, modo: 'money' })).toBe(50);
+    expect(paso({ ...LINEA, modo: 'pieces' })).toBe(1);
+    expect(siguiente({ ...LINEA, monto: '0.1' }, 1)).toBe('0.6');
+    expect(siguiente({ ...LINEA, monto: '0.5' }, -1)).toBeNull();
+  });
+
+  test('painting the cart sets the total, the counts and swaps the footer for the empty state', () => {
+    document.body.innerHTML = `<span data-cart-count>1</span><dialog id="bolsa">
+      <p data-bolsa-cuenta></p><div class="bolsa__cuerpo"><ul data-bolsa-lineas></ul><div data-bolsa-vacio hidden></div></div>
+      <dd data-bolsa-pedido></dd><dd data-bolsa-total></dd>
+      <div data-bolsa-con></div><div data-bolsa-sin hidden></div></dialog>`;
+    const dialog = document.getElementById('bolsa') as HTMLDialogElement;
+    const map = new Map<string, BolsaLinea>();
+
+    dibujar(dialog, { total_lineas: 1, total: '400.00', lineas: [LINEA] }, map);
+    expect(dialog.querySelector('[data-bolsa-total]')?.textContent).toMatch(/400\.00/);
+    expect(dialog.querySelector('[data-bolsa-cuenta]')?.textContent).toBe('1 producto');
+    expect(map.get('7')).toBe(LINEA);
+
+    dibujar(dialog, { total_lineas: 0, total: null, lineas: [] }, map);
+    expect((dialog.querySelector('[data-bolsa-vacio]') as HTMLElement).hidden).toBe(false);
+    expect((dialog.querySelector('[data-bolsa-con]') as HTMLElement).hidden).toBe(true);
+    expect((dialog.querySelector('[data-bolsa-sin]') as HTMLElement).hidden).toBe(false);
+    expect(dialog.querySelector('[data-bolsa-cuenta]')?.textContent).toBe('Sin productos');
+    expect((document.querySelector('[data-cart-count]') as HTMLElement).hidden).toBe(true);
   });
 });

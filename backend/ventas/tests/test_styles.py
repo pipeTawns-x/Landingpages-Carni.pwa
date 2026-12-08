@@ -51,8 +51,10 @@ class SalesStylesTests(SimpleTestCase):
 
         for template in PANEL_TEMPLATES:
             with self.subTest(template=template.name):
-                missing = classes_missing_from(css, template.read_text(encoding="utf-8"))
-                self.assertEqual(missing, [])
+                markup = template.read_text(encoding="utf-8")
+                declared = re.findall(r"{% static '(panel/[a-z-]+\.css)' %}", markup)
+                loaded = css + "".join(read_static(path) for path in declared)
+                self.assertEqual(classes_missing_from(loaded, markup), [])
 
     def test_the_steps_of_the_bars_are_classes_of_the_stylesheet(self):
         css = read_static(PANEL_CSS)
@@ -73,17 +75,26 @@ STORE_TEMPLATES = sorted(
     if path.name not in VITE_STYLED_STORE_TEMPLATES
 )
 STORE_CSS = "tienda/tienda.css"
+# Sheets that a store page links on its own, next to the store stylesheet: carrito.html links
+# tienda/carrito.css in `head_extra`, and its partial _carrito.html renders inside that page.
+PAGE_CSS = {
+    "carrito.html": ("tienda/carrito.css",),
+    "_carrito.html": ("tienda/carrito.css",),
+}
 
 
 class StoreStylesTests(SimpleTestCase):
     """The store pages compile their own stylesheet: a class it does not define draws nothing."""
 
     def test_every_class_of_every_store_template_is_defined_in_the_store_stylesheet(self):
-        css = read_static(STORE_CSS)
+        store_css = read_static(STORE_CSS)
         self.assertGreaterEqual(len(STORE_TEMPLATES), 10)
 
         for template in STORE_TEMPLATES:
             with self.subTest(template=template.name):
+                css = "\n".join(
+                    [store_css, *(read_static(sheet) for sheet in PAGE_CSS.get(template.name, ()))]
+                )
                 missing = classes_missing_from(css, template.read_text(encoding="utf-8"))
                 # `bento-{{ tile.slot }}` leaves `bento-` once the template tag is dropped.
                 self.assertEqual([name for name in missing if not name.endswith("-")], [])

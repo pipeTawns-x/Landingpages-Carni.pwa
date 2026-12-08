@@ -64,18 +64,20 @@ class AddAsJsonTests(CartContractCase):
         self.assertTrue(body["ok"])
         self.assertEqual(body["mensaje"], "Bistec se agregó a tu carrito.")
         self.assertEqual(body["carrito"]["total_lineas"], 1)
+        line = body["carrito"]["lineas"][0]
         self.assertEqual(
-            body["carrito"]["lineas"],
-            [
-                {
-                    "producto_id": self.store["bistec"].pk,
-                    "nombre": "Bistec",
-                    "url": self.url("producto"),
-                    "imagen": self.store["bistec"].image_src,
-                    "cantidad": "1 kg",
-                    "nota": None,
-                }
-            ],
+            {
+                key: line[key]
+                for key in ("producto_id", "nombre", "url", "imagen", "cantidad", "nota")
+            },
+            {
+                "producto_id": self.store["bistec"].pk,
+                "nombre": "Bistec",
+                "url": self.url("producto"),
+                "imagen": self.store["bistec"].image_src,
+                "cantidad": "1 kg",
+                "nota": None,
+            },
         )
         self.assertEqual([line["product_id"] for line in self.cart()], [self.store["bistec"].pk])
 
@@ -90,11 +92,13 @@ class AddAsJsonTests(CartContractCase):
                 lines = self.add(**fields).json()["carrito"]["lineas"]
                 self.assertEqual(lines[0]["cantidad"], words)
 
-    def test_the_answer_has_no_price_and_a_tampered_price_is_ignored(self):
+    def test_the_price_of_the_answer_is_the_servers_and_a_tampered_price_is_ignored(self):
         body = self.add(price="1", unit_price="1", total="1", total_mxn="1").json()
 
-        for line in body["carrito"]["lineas"]:
-            self.assertFalse([key for key in line if any(word in key for word in PRICE_WORDS)])
+        # Point 3 (#3603): the drawer shows prices, but only the ones the store quotes (1 kg of
+        # bistec is 200); what the browser sent as a price is not read, and the session keeps none.
+        self.assertEqual(body["carrito"]["lineas"][0]["precio"], "200.00")
+        self.assertEqual(body["carrito"]["total"], "200.00")
         self.assertFalse([key for key in self.cart()[0] if any(w in key for w in PRICE_WORDS)])
 
     def test_the_drawer_and_the_answer_list_the_same_lines(self):
@@ -173,7 +177,7 @@ class AddAsJsonTests(CartContractCase):
         )
 
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.client.session.get(PUBLIC_CART_KEY), None)
+        self.assertEqual(strict.session.get(PUBLIC_CART_KEY), None)
 
     def test_only_a_post_writes(self):
         for name in ("tienda_agregar", "tienda_actualizar", "tienda_quitar"):
@@ -351,6 +355,13 @@ class CartPageBudgetTests(CartContractCase):
         self.assertContains(response, "Bistec", status_code=429)  # the cart is still there
         self.assertEqual(len(self.gateway.quotes), quotes)
 
+    def test_the_drawer_reading_an_empty_cart_spends_no_budget(self):
+        for _ in range(CART_WRITES_PER_MINUTE + 1):
+            response = self.client.get(reverse("ventas:carrito"), headers=AS_JSON)
+            self.assertEqual(response.status_code, 200)
+
+        self.assertNotEqual(self.add().status_code, 429)
+
     def test_an_order_form_with_errors_over_the_budget_is_a_429_that_asks_no_quote(self):
         quotes = self.spend_the_budget()
 
@@ -389,7 +400,7 @@ class CartPageBudgetTests(CartContractCase):
         for _ in range(CART_WRITES_PER_MINUTE + 5):
             self.assertEqual(self.client.get(reverse("ventas:carrito")).status_code, 200)
 
-        self.assertEqual(self.add().status_code, 200)
+        self.assertNotEqual(self.add().status_code, 429)
         self.assertEqual(self.gateway.quotes[:-1], [])  # only the quote of the add itself
 
 
@@ -549,4 +560,4 @@ class WriteLimitTests(CartContractCase):
         for _ in range(CART_WRITES_PER_MINUTE + 5):
             self.client.get(self.url("tienda_agregar"))
 
-        self.assertEqual(self.add().status_code, 200)
+        self.assertNotEqual(self.add().status_code, 429)

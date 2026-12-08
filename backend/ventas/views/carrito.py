@@ -198,7 +198,7 @@ def _answer(request, status, text, target, level=None):
     """
     if wants_json(request):
         if status == 200:
-            body = {"ok": True, "mensaje": text, "carrito": bag_payload(request)}
+            body = {"ok": True, "mensaje": text, "carrito": bag_payload(request, priced=True)}
         else:
             body = {"ok": False, "error": text}
         return JsonResponse(body, status=status)
@@ -340,6 +340,12 @@ def resumen(request):
 
 @require_safe
 def carrito(request):
+    if wants_json(request):
+        # The drawer reads the cart (and what the store quotes for it) without leaving the page.
+        # An empty cart asks the store nothing, so it spends no write budget (as the HTML page).
+        if public_lines(request) and _over_the_limit(request):
+            return JsonResponse({"error": domain.TOO_MANY_REQUESTS_MESSAGE}, status=429)
+        return JsonResponse(bag_payload(request, priced=True))
     currency = chosen_currency(request, request.GET.get("currency"))
     return _cart_page(request, _cart_context(request, currency))
 

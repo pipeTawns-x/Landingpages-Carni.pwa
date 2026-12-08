@@ -15,8 +15,8 @@
   <h1 id="carrito-title" class="mt-3 font-display text-seccion font-normal">Tu carrito</h1>
 
   {% if not rows %}
-  <p class="mt-10 text-lead text-text-muted">Tu carrito está vacío.</p>
-  <a href="{% url 'ventas:catalogo' %}" class="mt-4 inline-flex min-h-11 items-center text-ui text-sand underline underline-offset-4">Ver los productos</a>
+  <div class="carrito-vacio"><img src="/img/comercio-v1/vacio-carrito-800.webp" alt="" width="800" height="448" loading="lazy" decoding="async"><div><p class="carrito-vacio__titulo">Tu carrito está vacío.</p><p>Elige un corte y agrega la cantidad que necesitas.</p>
+  <a href="{% url 'ventas:catalogo' %}" class="mt-4 inline-flex min-h-11 items-center text-ui text-sand underline underline-offset-4">Ver los productos <span aria-hidden="true">→</span></a></div></div>
   {% else %}
   <div class="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-16">
     <div>
@@ -39,7 +39,7 @@
 
           <div class="col-start-2 flex flex-wrap items-start gap-x-6">
             {% if row.product %}
-            <details class="w-full sm:w-auto sm:flex-1">
+            <details id="editar-{{ row.line.product_id }}" class="w-full sm:w-auto sm:flex-1">
               <summary class="inline-flex min-h-11 cursor-pointer items-center text-ui text-sand underline underline-offset-4">Cambiar cantidad</summary>
               <form method="post" action="{% url 'ventas:tienda_actualizar' row.line.product_id %}" class="mt-3 grid max-w-xl gap-3 sm:grid-cols-2">
                 {% csrf_token %}
@@ -80,8 +80,9 @@
       </ul>
     </div>
 
-    <aside aria-labelledby="resumen-titulo" class="mt-12 rounded-card border border-border bg-surface-1 p-6 lg:sticky lg:top-24 lg:mt-0">
+    <aside aria-labelledby="resumen-titulo" data-ticket class="mt-12 rounded-card border border-border bg-surface-1 p-6 lg:sticky lg:top-24 lg:mt-0">
       <h2 id="resumen-titulo" class="text-meta tracking-[0.16em] text-text-muted">TOTAL</h2>
+      <p class="mt-1 text-meta text-text-muted">{{ rows|length }} {% if rows|length == 1 %}producto{% else %}productos{% endif %} en tu pedido</p>
       {% if quote %}
       <p class="mt-3 font-display text-seccion tabular-nums text-sand">${{ quote.total_mxn }} <span class="text-ui text-text-muted">MXN</span></p>
       {% if quote.total_usd is not None %}<p class="text-ui tabular-nums text-text-muted">US${{ quote.total_usd }} USD</p>{% endif %}
@@ -97,8 +98,9 @@
         </label>
         <button type="submit" class="min-h-11 rounded-pill border border-border-control px-5 text-ui text-text transition-colors duration-150 hover:border-sand hover:text-sand">Cotizar</button>
       </form>
-      <p class="mt-5 text-meta text-text-muted">Los precios los calcula la carnicería con el precio del día. En el siguiente paso dejas tus datos y pagas con tarjeta.</p>
-      <div class="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:border-border max-lg:bg-bg/95 max-lg:px-5 max-lg:py-3 max-lg:backdrop-blur-md lg:mt-6">
+      <p class="mt-5 text-meta text-text-muted">El envío se calcula al elegir tu zona. En el resumen puedes elegir recoger en tienda o recibir a domicilio y revisar el total antes de pagar.</p>
+      <div class="carrito-acciones max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:border-border max-lg:bg-bg/95 max-lg:px-5 max-lg:py-3 max-lg:backdrop-blur-md lg:mt-6">
+        {% if quote %}<p class="carrito-acciones__importe">Productos <strong>${{ quote.total_mxn }} MXN</strong></p>{% endif %}
         {% if blocked %}
         <p class="text-meta text-text-muted">Corrige los productos marcados para continuar.</p>
         {% else %}
