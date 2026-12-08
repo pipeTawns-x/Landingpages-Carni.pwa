@@ -30,7 +30,7 @@ El trabajo se reparte como en un equipo de verdad, y cada departamento tiene su 
 - `carni-frontend-specialist` se encarga de las plantillas, React, Tailwind y la PWA.
 - `carni-node-backend-planner` ve las APIs, Supabase y el backend.
 - `security-guardian` revisa secretos, sesiones y RLS.
-- `carni-qa` corre las pruebas y la accesibilidad.
+- `guardian-de-datos` escribe las migraciones SQL y las políticas RLS, sin aplicarlas a la base.
 - `carni-docs-curator` cuida que la documentación diga la verdad.
 
 Cada tarea grande tiene su bitácora en `odd/tasks/`: qué se pidió, qué no se toca, qué se probó y qué falta.
