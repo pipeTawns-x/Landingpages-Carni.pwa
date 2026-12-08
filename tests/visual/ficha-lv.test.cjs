@@ -95,14 +95,31 @@ test('no text-shadow, no blur and no plate behind the text of the panel', () => 
   }
 });
 
-test('the configuration panel keeps a translucent beige surface; the photo column has none', () => {
-  const column = find('.django-store .ficha__columna');
-  assert.ok(column, 'no `.django-store .ficha__columna` rule');
-  const bg = decl(column.body, 'background') || '';
-  assert.match(bg, /^rgb\(247 241 231 \/ 0?\.[5-9]\d*\)$/, `the panel surface is translucent beige, got: ${bg}`);
-  for (const rule of all.filter((r) => /\.ficha__(lienzo|foto)$/.test(r.selector))) {
-    assert.match(decl(rule.body, 'background') || 'transparent', /^transparent$/, `${rule.selector} paints a surface`);
+// Eduardo, 2026-12-08 (after L11): «quítale ese fondo horrible blanco. Y vuelve al fondo beige»,
+// «solamente en la parte de configuración del producto. En las imágenes se mantenga así como está».
+// The beige he liked is the translucent gradient over the boutique (transparent behind the photos,
+// beige behind the configurator); an opaque cream plate on the right half reads as white.
+test('the configuration side shows the beige gradient over the boutique, with no cream plate on top', () => {
+  for (const rule of all.filter((r) => /\.ficha__(columna|lienzo|foto|relacionados|similares)$/.test(r.selector))) {
+    const bg = decl(rule.body, 'background') || decl(rule.body, 'background-color') || 'transparent';
+    assert.match(bg, /^(none|transparent)$/, `${rule.selector} paints a plate over the beige gradient: ${bg}`);
   }
+  const scene = read('css/components/boutique-scene.css');
+  assert.match(
+    scene,
+    /:has\(\.ficha\) \.boutique-scene::after \{background:linear-gradient\(90deg,transparent,rgba\(255,238,213,\.68\) 55%,rgba\(255,238,213,\.73\)\)\}/,
+    'the beige gradient behind the configurator is gone',
+  );
+});
+
+test('the breadcrumb before the footer reads over the boutique: pills with light text', () => {
+  const link = find('.django-store .ficha__migas a');
+  assert.ok(link, 'no `.django-store .ficha__migas a` rule');
+  assert.match(decl(link.body, 'background') || '', /^rgb\(23 17 13 \/ 0?\.\d+\)$/, 'the links need a dark pill');
+  assert.match(decl(link.body, 'border-radius') || '', /^999px$/);
+  assert.match(decl(link.body, 'color') || '', /^#fff8ee$/);
+  const nav = find('.django-store .ficha__migas');
+  assert.match(decl(nav.body, 'font-size') || '', /^0?\.9375rem$/, 'the trail is too small to read');
 });
 
 test('desktop: two equal halves, stronger than the 360 px column of search-sheet.css', () => {

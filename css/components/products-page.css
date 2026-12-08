@@ -509,10 +509,9 @@ ul.product-list {
   border-radius: 0;
 }
 
-/* The panel: a narrow column centred in the right half, on the translucent beige Eduardo asked to keep
-   (L11): the boutique shows through it. Only the configuration side has a surface; the photo
-   column and the similar cuts have none. */
-.django-store .ficha__columna { background: rgb(247 241 231 / 0.86); }
+/* The panel: a narrow column centred in the right half. It paints nothing: the beige behind it is
+   the translucent gradient over the boutique (boutique-scene.css, `:has(.ficha)`), transparent
+   behind the photos and beige behind the configurator, the one Eduardo asked to keep. */
 .django-store .ficha__cuerpo { width: min(100% - 2.5rem, 360px); margin-inline: auto; padding: 2rem 0 3rem; }
 .django-store .ficha__id { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 0.35rem; }
 .django-store .ficha__marca { margin: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tenue); }
@@ -773,11 +772,29 @@ ul.product-list {
   margin: 0;
   padding: 2rem clamp(1.25rem, 4vw, 3.75rem);
   border-top: 1px solid var(--linea);
-  font-size: 0.8125rem;
+  font-size: 0.9375rem;
   color: var(--tinta);
 }
-.django-store .ficha__migas a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); text-decoration: underline; text-underline-offset: 4px; }
-.django-store .ficha__migas-sep { opacity: 1; color: var(--tenue); }
+/* Over the boutique the trail needs its own ground: dark pills like the header, light text. */
+.django-store .ficha__migas a,
+.django-store .ficha__migas [aria-current="page"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 999px;
+  font-weight: 500;
+}
+.django-store .ficha__migas a {
+  background: rgb(23 17 13 / 0.72);
+  border-radius: 999px;
+  color: #fff8ee;
+  text-decoration: none;
+}
+.django-store .ficha__migas a:hover { background: rgb(23 17 13 / 0.92); }
+.django-store .ficha__migas a:focus-visible { outline: 2px solid #fff8ee; outline-offset: 2px; }
+.django-store .ficha__migas [aria-current="page"] { background: rgb(247 241 231 / 0.92); color: var(--tinta); font-weight: 600; }
+.django-store .ficha__migas-sep { opacity: 1; color: #fff8ee; }
 
 /* A phone: the photos swipe sideways (one snap per photo) before the order form. */
 @media (max-width: 899.98px) {
