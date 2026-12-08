@@ -665,7 +665,7 @@
 
 /* --- fluid switch, floating labels, live checks --------------------------------------------- */
 
-/* The shared boutique scene (static/tienda/boutique/scene.css, loaded after this sheet) restyles
+/* The shared boutique scene (css/components/boutique-scene.css, loaded after this sheet) restyles
    the card and the red half with its own, fainter shadow. These rules are one class more specific,
    so this page's two shadows win without touching the shared file. */
 body.acceso-page[data-boutique] .acceso { background: transparent; }

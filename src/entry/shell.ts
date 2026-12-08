@@ -13,7 +13,7 @@ import { initSiteShell } from '@src/ui/site-shell';
 import { wireSummaryTotal } from '@src/ui/resumen-total';
 import { programarLupaTienda } from '@src/components/Lupa/programar';
 
-import '../../backend/static/tienda/search-discovery.css';
+import '../../css/components/search-discovery.css';
 
 initSiteShell();
 initEmbers();

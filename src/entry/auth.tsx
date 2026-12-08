@@ -17,9 +17,9 @@ import '../../css/components/search-sheet.css?acceso';
 import '../../css/components/embers.css?acceso';
 import { programarLupaTienda } from '@src/components/Lupa/programar';
 
-import '../../backend/static/tienda/search-discovery.css';
-import '../../backend/static/tienda/boutique/scene.css';
-import '../../backend/static/tienda/boutique/scene.js';
+import '../../css/components/search-discovery.css';
+import '../../css/components/boutique-scene.css';
+import '../boutique/scene.js';
 
 // Two pages share this entry. The Django page (backend/ventas/templates/ventas/acceso.html) paints
 // its own forms and only needs behaviour (the sign-in logic is static/tienda/acceso.js, loaded by

@@ -4,8 +4,9 @@ import { LupaTienda } from './LupaTienda';
 /**
  * Fills the search popover of the Django pages (`parciales/_buscar.html`, the element marked
  * `data-store-search`) with the Louis Vuitton search. The popover, the `#searchBtn` that opens it,
- * Escape and the tap outside are the browser's; the markup that was there (a GET form) stays as
- * the fallback until this replaces it, and replaces it with the same form, enhanced.
+ * Escape and the tap outside are the browser's. The server markup (a GET form) is the fallback
+ * for a page whose script never loads: once this runs, it swaps that form for the React search
+ * at once, keeping only the discovery block (`[data-search-discovery]`) under it.
  */
 export function montarLupaTienda(): void {
   const panel = document.querySelector<HTMLElement>('[data-store-search]');
@@ -29,8 +30,9 @@ export function montarLupaTienda(): void {
 
   const anfitrion = document.createElement('div');
   anfitrion.className = 'site-search__host';
-  panel.replaceChildren(anfitrion);
-  createRoot(anfitrion).render(<LupaTienda accion={accion} alCerrar={cerrar} endpoint={endpoint} inicial={inicial} />);
+  const discovery = panel.querySelector<HTMLElement>('[data-search-discovery]');
+  panel.replaceChildren(anfitrion, ...(discovery ? [discovery] : []));
+  createRoot(anfitrion).render(<LupaTienda hasCollections={Boolean(discovery)} accion={accion} alCerrar={cerrar} endpoint={endpoint} inicial={inicial} />);
 
   const enfocar = (): void => {
     const nuevo = panel.querySelector<HTMLInputElement>('input[name="q"]');

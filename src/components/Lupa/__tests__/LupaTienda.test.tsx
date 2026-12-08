@@ -1,5 +1,5 @@
 /**
- * The Louis Vuitton search of the Django pages (#544): trending terms, recent searches in
+ * The Louis Vuitton search of the Django pages (#564): trending terms, recent searches in
  * `carni_busquedas_v1` (at most five), live suggestions from the store's own endpoint, links to
  * Django routes, and the three ways out (the X, Escape, a tap outside, the last one native).
  */
@@ -53,6 +53,7 @@ describe('LupaTienda', () => {
     expect(form.getAttribute('method')).toBe('get');
     expect(form.getAttribute('role')).toBe('search');
     expect(field().type).toBe('search');
+    expect(host.querySelector('a.site-search__catalogo')?.getAttribute('href')).toBe('/productos/');
     expect(host.textContent).toContain('Búsquedas de tendencias');
     const hrefs = Array.from(popin().querySelectorAll<HTMLAnchorElement>('a.lupa__termino')).map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(['/productos/?q=arrachera', '/productos/?q=rib%20eye', '/productos/?q=pollo', '/productos/?q=promos']);
@@ -145,4 +146,11 @@ describe('LupaTienda', () => {
     act(() => jest.advanceTimersByTime(1000));
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+test('the brand and close control sit outside the icon-free search field', () => {
+  mount();
+  expect(host.querySelector('form svg')).toBeNull();
+  expect(host.querySelector('form [data-search-close]')).toBeNull();
+  expect(host.querySelector('.site-search__brand')?.textContent).toContain('EL SEÑOR DE LA MISERICORDIA');
 });

@@ -156,7 +156,7 @@ test('the photographic boutique stays visible outside the access card', () => {
 
 test('the mascot sits directly on the red surface in both modes, without an arch or a foreground shade', () => {
   const css = strip(read('css/pages/acceso-page.css'));
-  const scene = strip(read('backend/static/tienda/boutique/scene.css'));
+  const scene = strip(read('css/components/boutique-scene.css'));
   assert.ok(!css.includes('.acceso__mascota::before'));
   assert.match(scene, /\.acceso__mascota\s*\{background:var\(--acceso-rojo\)/);
   assert.match(scene, /\.acceso__ranura\s*\{background:linear-gradient\(135deg,#fff/);

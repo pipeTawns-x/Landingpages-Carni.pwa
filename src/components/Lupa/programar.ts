@@ -1,3 +1,4 @@
+import { mountFavorite } from './favorites';
 /**
  * When the Louis Vuitton search gets its code. Nothing here is React: this file is all the
  * entries load up front. The search is an enhancement of a popover that already works, so it is
@@ -6,13 +7,31 @@
  * first paint, and a failed load leaves the plain search form in place.
  */
 export function programarLupaTienda(): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-store-favorite]').forEach(mountFavorite);
   const disparador = document.getElementById('searchBtn');
   if (!disparador || !document.querySelector('[data-store-search]')) {
     return;
   }
   /* Whatever closes the popover (Escape, the X, a tap outside), the visitor lands back on the magnifier. */
-  document.querySelector<HTMLElement>('[data-store-search]')?.addEventListener('toggle', (evento) => {
+  const panel = document.querySelector<HTMLElement>('[data-store-search]')!;
+  const blocked: HTMLElement[] = [];
+  panel.addEventListener('toggle', (evento) => {
+    if ((evento as ToggleEvent).newState === 'open') {
+      panel.setAttribute('aria-modal', 'true');
+      let node: HTMLElement | null = panel;
+      while (node && node !== document.body) {
+        for (const sibling of Array.from(node.parentElement?.children ?? [])) {
+          if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+            sibling.inert = true;
+            blocked.push(sibling);
+          }
+        }
+        node = node.parentElement;
+      }
+    }
     if ((evento as ToggleEvent).newState === 'closed') {
+      blocked.splice(0).forEach(element => { element.inert = false; });
+      panel.removeAttribute('aria-modal');
       disparador.focus();
     }
   });

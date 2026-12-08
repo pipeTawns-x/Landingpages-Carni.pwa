@@ -1,22 +1,15 @@
-{% comment %}
-  The search of the header, as Louis Vuitton does it (Eduardo, #544): a pill field, 40 rem wide,
-  that drops UNDER the bar; below it a popin of suggestions («Búsquedas de tendencias») capped at
-  min(70vh, 36rem); and the page still visible, dimmed, behind. It is a native popover opened by
-  #searchBtn (Escape and a tap outside close it for free), and its form is a plain GET to the
-  catalogue (`?q=`), so all of this works without script. With script, src/components/Lupa
-  (montar-tienda.tsx) replaces the contents of this popover with the same form, enhanced: recent
-  searches in carni_busquedas_v1 (at most five) and live suggestions from ventas:buscar (JSON of
-  the active products whose name matches). Texts are written as text, never as HTML.
-{% endcomment %}<div class="site-search" id="site-search" popover aria-labelledby="store-search-title" data-store-search data-search-endpoint="{% url 'ventas:buscar' %}">
+{% load escaparate static %}
+<div class="site-search" id="site-search" popover role="dialog" aria-labelledby="store-search-title" data-store-search data-search-endpoint="{% url 'ventas:buscar' %}">
   <div class="site-search__panel">
     <h2 class="visually-hidden" id="store-search-title">Buscar cortes y productos</h2>
-    <form class="site-search__form" action="{% url 'ventas:catalogo' %}" method="get" role="search">
-      <button class="site-search__submit" type="submit" aria-label="Buscar"><svg class="site-icon" aria-hidden="true"><use href="#i-search"></use></svg></button>
-      <label class="visually-hidden" for="store-search-input">Buscar productos</label>
-      <input class="site-search__input" id="store-search-input" type="search" name="q" value="{{ query }}" placeholder="Búsqueda de un corte, una promoción" autocomplete="off" maxlength="80" autofocus aria-controls="store-search-results">
+    <div class="site-search__brand">CARNICERÍA<small>EL SEÑOR DE LA MISERICORDIA</small></div>
       <button type="button" class="site-search__close" popovertarget="site-search" popovertargetaction="hide" aria-label="Cerrar búsqueda" data-search-close>
         <svg class="site-icon" aria-hidden="true"><use href="#i-close"></use></svg>
       </button>
+    <form class="site-search__form" action="{% url 'ventas:catalogo' %}" method="get" role="search">
+      <label class="visually-hidden" for="store-search-input">Buscar productos</label>
+      <input class="site-search__input" id="store-search-input" type="search" name="q" value="{{ query }}" placeholder="Búsqueda de un corte, una promoción" autocomplete="off" maxlength="80" autofocus aria-controls="store-search-results">
+
     </form>
     <div class="site-search__popin" data-lupa-popin>
       <p class="site-search__hint" data-search-status aria-live="polite"></p>
@@ -30,6 +23,25 @@
           <li><a href="{% url 'ventas:catalogo' %}?q=promos">promos</a></li>
         </ul>
       </div>
+      <a class="site-search__catalogo" href="{% url 'ventas:catalogo' %}">Ver todo el catálogo <span aria-hidden="true">→</span></a>
     </div>
+  </div>
+
+  <div class="search-discovery" data-search-discovery>
+    <nav aria-label="Explorar categorías" class="search-discovery__rail">
+      {% for category in menu_categorias|slice:":4" %}<a href="{% url 'ventas:catalogo' %}?category={{ category.pk }}">{{ category.name }}</a>{% endfor %}
+      <a href="{% url 'ventas:catalogo' %}">Ver más <span aria-hidden="true">→</span></a>
+    </nav>
+    {% search_collections as collections %}
+    {% for heading, items in collections %}
+    <section aria-label="{{ heading }}"><h3>{{ heading }}</h3>
+      <ul class="search-discovery__grid">
+      {% for item in items %}<li>
+        <a href="{% url 'ventas:producto' item.pk %}"><span class="search-discovery__photo">{% if item.image_src %}<img src="{{ item.image_src }}" alt="" loading="lazy" decoding="async" width="220" height="250">{% endif %}</span>
+        <strong>{{ item.name }}</strong>{% if item.description %}<span class="search-description">{{ item.description }}</span>{% endif %}<small>${{ item.price_per_kg|floatformat:2 }} / {{ item.unit_label }}</small></a>
+        <button type="button" class="store-heart" data-store-favorite="{% url 'ventas:producto' item.pk %}" aria-label="Favorito: {{ item.name }}" aria-pressed="false">♥</button>
+      </li>{% empty %}<li class="search-discovery__empty">No hay productos disponibles en esta selección. <a href="{% url 'ventas:catalogo' %}">Explorar el catálogo</a></li>{% endfor %}
+      </ul>
+    </section>{% endfor %}
   </div>
 </div>

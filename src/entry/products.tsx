@@ -21,9 +21,9 @@ import '../../css/components/hero-hearth.css?products';
 import { programarLupaTienda } from '@src/components/Lupa/programar';
 import '@src/products/ficha-lv';
 
-import '../../backend/static/tienda/search-discovery.css';
-import '../../backend/static/tienda/boutique/scene.css';
-import '../../backend/static/tienda/boutique/scene.js';
+import '../../css/components/search-discovery.css';
+import '../../css/components/boutique-scene.css';
+import '../boutique/scene.js';
 
 // bootstrap-js.js sets the global `bootstrap` the legacy modules read. js/modules/ui/
 // bootstrap-global.js is not imported here: it also brings Bootstrap's CSS, from a shared chunk
