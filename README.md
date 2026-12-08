@@ -8,43 +8,65 @@
 [![Stack](https://img.shields.io/badge/Stack-Vite%207%20%7C%20React%2018%20%7C%20TypeScript%20%7C%20SCSS%207--1%20%7C%20Supabase-orange)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
 [![PWA](https://img.shields.io/badge/PWA-Ready-green)](manifest.json)
 [![Responsive](https://img.shields.io/badge/Responsive-375%E2%86%92768%E2%86%921440-brightgreen)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
-[![Branch](https://img.shields.io/badge/Branch-pruebas-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/pruebas)
+[![Branch](https://img.shields.io/badge/Branch-backend-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/backend)
 
-## 🧪 Estás en `pruebas`, el taller
+## 🛠️ Rama `backend`
 
-Aquí se junta todo antes de salir. Lo de `frontend` y lo de `backend` llega aquí, se prueba junto, y si aguanta, sale a las otras dos ramas:
+Esta rama es el departamento de backend de Carni-mvp. Aquí vive el Django 5.2 de `backend/`: la lógica de negocio, el panel protegido y la API de la tienda. Todo lo que aquí se aprueba pasa a `pruebas` para probarse junto con el frontend.
 
-```text
-frontend ─┐
-          ├──► pruebas ──┬──► practicas-ebac   las entregas del curso de EBAC
-backend ──┘              └──► main             el producto, lo que se publica
+### Supabase y Django: quién hace qué
+
+- **Supabase** es dueño de la base de datos Postgres, del login (Supabase Auth) y de RLS. Sus tablas del esquema `public` se definen en `supabase/migrations/`.
+- **Django** agrega la lógica de negocio, el panel de administración protegido en el servidor y la API, sobre esa misma base. No reemplaza a Supabase.
+- Las tablas propias de Django viven en el esquema `django` (`search_path=django,public`, en `backend/config/settings.py`). Las tablas de `public` se mapean con `managed = False`, así que Django las usa pero nunca cambia su estructura.
+- Los precios, cotizaciones y totales los calculan funciones de Postgres; Django solo las llama desde `backend/ventas/services.py`.
+
+La razón del reparto: la base y sus reglas de acceso quedan en un solo lugar, versionado como SQL, y Django no puede saltarse esas reglas ni duplicarlas.
+
+### Apps de Django
+
+- `backend/config/`: configuración del proyecto (settings, settings de pruebas, URLs, middleware, lectura del entorno).
+- `backend/inventory/`: inventario, existencias, cortes, piezas y reglas de precio por modo de venta.
+- `backend/panel/`: el panel de administración, el acceso con la sesión de Supabase, las invitaciones de revisión y las métricas.
+- `backend/ventas/`: la tienda pública (catálogo, bolsa, pedido), el cobro con tarjeta (`ventas/payments/`) y la venta en mostrador.
+
+### Reglas de seguridad que el código aplica
+
+- Las vistas del panel pasan por `panel_admin_required` (`backend/panel/access.py`): sin sesión de administrador redirigen al acceso, y una sesión que ya no califica se cierra.
+- Toda escritura se valida en el servidor; el frontend nunca es la única barrera.
+- Los precios y totales nunca se aceptan del cliente: se piden a Postgres con `quote_cart` y compañía en `backend/ventas/services.py`.
+- Excepción documentada, la tienda pública: la bolsa y el pedido de invitado escriben sin cuenta. Lo compensan el token CSRF, la validación en el servidor, el tope de pedidos pendientes por teléfono (la base responde `too_many_pending`) y el límite de intentos (`backend/ventas/throttle.py`, usado en `backend/ventas/views/carrito.py`).
+- Excepción documentada, el traspaso de sesión: `panel.views.sesion` no lleva token CSRF. Lo compensan la lista `PANEL_ALLOWED_ORIGINS` y el token de acceso de Supabase, que se verifica en el servidor.
+- Django nunca guarda contraseñas de clientes: los usuarios viven en Supabase Auth.
+- Los secretos no se escriben en el código: se leen del entorno y nunca se imprimen ni se copian.
+
+### Cómo se trabaja
+
+Todo se corre desde `backend/`:
+
+```bash
+uv sync --frozen
+uv run ruff check .
+uv run ruff format --check .
+uv run python manage.py test
 ```
 
-Cada rama tiene su propio README y su propio tono: `practicas-ebac` explica como maestro, `frontend` y `backend` hablan como especialistas, y `main` como el equipo que mantiene el producto. Este es el informal, el de trabajo.
+- Las dependencias se manejan con `uv` (`backend/pyproject.toml` y `backend/uv.lock`).
+- `manage.py test` usa `config/settings_test.py`: SQLite en memoria y llaves de relleno, así que no toca ninguna base real.
+- La configuración se lee del entorno. En local vive en `backend/.env`, que es privado y no se copia ni se sube a git. Si falta una variable obligatoria, el arranque falla con un mensaje claro (`ImproperlyConfigured`).
+- No se corre `migrate` si el esquema `django` y su rol de Postgres no existen. Los cambios a `public` se escriben como migración SQL en `supabase/migrations/` y una persona los revisa antes de aplicarse.
+- El CI corre el mismo trío en el job «Django (ruff + tests)» de `.github/workflows/ci.yml`.
 
-### Quién hace qué
+### Cómo fluye el trabajo
 
-El trabajo se reparte como en un equipo de verdad, y cada departamento tiene su agente en `.claude/agents/`:
+`backend` → `pruebas` → `practicas-ebac` y `main`. Nada salta de rama: lo de aquí se integra primero en `pruebas`, y desde ahí sale hacia las entregas o hacia el producto.
 
-- `carni-orchestrator` reparte las tareas y revisa que todo cierre.
-- `carni-frontend-specialist` se encarga de las plantillas, React, Tailwind y la PWA.
-- `carni-node-backend-planner` ve las APIs, Supabase y el backend.
-- `security-guardian` revisa secretos, sesiones y RLS.
-- `carni-qa` corre las pruebas y la accesibilidad.
-- `carni-docs-curator` cuida que la documentación diga la verdad.
+Los agentes de este departamento:
 
-Cada tarea grande tiene su bitácora en `odd/tasks/`: qué se pidió, qué no se toca, qué se probó y qué falta.
-
-### Cómo está hoy
-
-- La tienda pública la sirve Django: portada en `/`, catálogo en `/productos/`, ficha en `/productos/<id>/` y acceso en `/acceso/`. Las rutas viejas `.html` redirigen con 301.
-- Supabase pone la base de datos, el login y RLS. Django pone la lógica de negocio, la bolsa, los pedidos y el panel, todo sobre la misma base.
-- Los precios y el total siempre los calcula el servidor. Ninguna pantalla manda un precio.
-- Detrás de todas las páginas va el fondo «boutique».
-- Las pruebas de Django corren sin tocar tu base: `cd backend && uv run python manage.py test` usa SQLite en memoria y llaves de relleno.
-- El CI («Carni CI») corre ruff, las pruebas de Django, el build de Vite y gitleaks en cada push.
-
-Si algo de esta lista deja de ser cierto, se corrige aquí mismo, no en otra copia.
+- `carni-node-backend-planner` aterriza el backend, las APIs y la integración con Supabase.
+- `security-guardian` revisa secretos, sesiones, autenticación y RLS.
+- `data-architect` (agente global) diseña esquema, llaves, RLS e índices y entrega el plan de migración. El SQL lo escribe `guardian-de-datos`, que no aplica nada a la base.
+- `carni-orchestrator` coordina y reparte el trabajo entre ellos.
 
 ## Tienda pública: criterios visuales vigentes
 
