@@ -267,3 +267,97 @@ class QuoteCurrencyTests(ProductTestCase):
         self.assertIn('name="currency" value="MXN"', html)
         self.assertIn('name="currency" value="USD"', html)
         self.assertIn("data-moneda", html)
+
+
+class EditorialSheetTests(ProductTestCase):
+    def test_gallery_uses_distinct_real_images_and_sku(self):
+        product = self.store["bistec"]
+        product.image_url = "/img/bistec.webp"
+        product.metadata = {
+            "sku": "CAR-42",
+            "galeria": [product.image_url, "/img/corte.webp", "/img/corte.webp"],
+        }
+        product.save()
+        html = self.html()
+        self.assertIn("CAR-42", html)
+        # Two distinct photos: the first repeats to fill the three frames (temporary, L11).
+        self.assertEqual(html.count('class="ficha__foto"'), 3)
+        self.assertIn("data-store-favorite", html)
+        self.assertIn(">Agregar a la bolsa</button>", html)
+
+
+class LouisVuittonSheetTests(ProductTestCase):
+    """The sheet in the Louis Vuitton layout: the photos of the cut down the left column, the
+    configurator on the right, the similar cuts after. Three slots reuse existing assets."""
+
+    def with_gallery(self, *extra):
+        product = self.store["bistec"]
+        product.image_url = "/img/bistec.webp"
+        product.metadata = {"sku": "CAR-42", "galeria": list(extra)}
+        product.save()
+        return product
+
+    def test_the_canvas_declares_how_many_photos_it_holds(self):
+        self.with_gallery("/img/bistec-parrilla.webp", "/img/bistec-plato.webp")
+        html = self.html()
+        self.assertIn('class="ficha__lienzo" data-fotos="3"', html)
+        self.assertEqual(html.count('class="ficha__foto"'), 3)
+
+    def test_a_product_with_one_photo_reuses_the_same_url_for_three_slots(self):
+        self.with_gallery()
+        html = self.html()
+        self.assertIn('data-fotos="3"', html)
+        self.assertEqual(
+            re.findall(r'class="ficha__foto" src="([^"]+)"', html), ["/img/bistec.webp"] * 3
+        )
+        self.assertEqual(html.count('class="ficha__foto" src="/img/bistec.webp" alt=""'), 2)
+
+    def test_each_photo_of_a_series_has_its_own_alt_text(self):
+        product = self.with_gallery("/img/bistec-parrilla.webp", "/img/bistec-plato.webp")
+        html = self.html()
+        alts = re.findall(r'<img class="ficha__foto" src="[^"]+" alt="([^"]*)"', html)
+        self.assertEqual(len(alts), 3)
+        self.assertEqual(len(set(alts)), 3, alts)
+        self.assertTrue(all(product.name in alt for alt in alts))
+        self.assertIn("foto 2 de 3", alts[1])
+
+    def test_a_single_photo_keeps_the_plain_name_as_alt(self):
+        product = self.with_gallery()
+        html = self.html()
+        self.assertIn(f'alt="{product.name}" width="1000"', html)
+
+    def test_the_first_photo_loads_first_and_the_rest_wait(self):
+        self.with_gallery("/img/bistec-parrilla.webp", "/img/bistec-plato.webp")
+        tags = re.findall(r'<img class="ficha__foto"[^>]*>', self.html())
+        self.assertIn('fetchpriority="high"', tags[0])
+        self.assertNotIn('loading="lazy"', tags[0])
+        for tag in tags[1:]:
+            self.assertIn('loading="lazy"', tag)
+            self.assertNotIn("fetchpriority", tag)
+        for tag in tags:
+            self.assertIn('width="1000" height="1000"', tag)
+
+    def test_similar_cuts_are_at_most_four_of_the_same_category_and_not_this_one(self):
+        html = self.html()
+        block = html.split('class="ficha__relacionados"')[1].split("</section>")[0]
+        self.assertLessEqual(
+            block.count('class="tw-card-shell tw-card-shell--medium producto-card"'), 4
+        )
+        self.assertGreaterEqual(
+            block.count('class="tw-card-shell tw-card-shell--medium producto-card"'), 1
+        )
+        self.assertNotIn(f'data-product-id="{self.store["bistec"].pk}"', block)
+
+    def test_the_sheet_brings_no_inline_style_the_csp_would_refuse(self):
+        html = self.html()
+        sheet = html.split('<section class="ficha"')[1].split("</main>")[0]
+        self.assertNotIn(' style="', sheet)
+
+    def test_the_quote_and_the_cart_form_stay_as_they_were(self):
+        html = self.html()
+        self.assertIn("data-configurador", html)
+        self.assertIn(
+            f'data-cotizar="{reverse("ventas:producto_cotizar", args=[self.store["bistec"].pk])}"',
+            html,
+        )
+        self.assertIn(reverse("ventas:tienda_agregar", args=[self.store["bistec"].pk]), html)

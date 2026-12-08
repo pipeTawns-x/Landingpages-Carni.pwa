@@ -324,21 +324,21 @@ ul.product-list {
 @media (prefers-reduced-motion: no-preference) {
   .bolsa {
     transform: translateX(100%);
-    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.3s allow-discrete, display 0.3s allow-discrete;
+    transition: transform var(--bolsa-time, 196ms) cubic-bezier(0.32,0.72,0,1), overlay var(--bolsa-time, 196ms) allow-discrete, display var(--bolsa-time, 196ms) allow-discrete;
   }
-  .bolsa[open] { transform: none; }
+  .bolsa[open] { --bolsa-time: 280ms; transform: none; }
   .bolsa::backdrop {
     opacity: 0;
-    transition: opacity 0.3s ease, overlay 0.3s allow-discrete, display 0.3s allow-discrete;
+    transition: opacity 196ms ease, overlay 196ms allow-discrete, display 196ms allow-discrete;
   }
-  .bolsa[open]::backdrop { opacity: 1; }
+  .bolsa[open]::backdrop { opacity: 1; transition-duration: 280ms; }
   @starting-style {
     .bolsa[open] { transform: translateX(100%); }
     .bolsa[open]::backdrop { opacity: 0; }
   }
   @media (max-width: 40rem) {
     .bolsa { transform: translateY(100%); }
-    .bolsa[open] { transform: none; }
+    .bolsa[open] { --bolsa-time: 280ms; transform: none; }
     @starting-style {
       .bolsa[open] { transform: translateY(100%); }
     }
@@ -351,6 +351,14 @@ ul.product-list {
   .bolsa__secundario:active,
   .bolsa__quitar:active,
   .bolsa__cerrar:active { transform: scale(0.97); }
+  /* The product sheet (L10): the slim bar slides down under the header; the pill gives under the finger. */
+  .django-store .ficha__barra {
+    transform: translateY(-0.75rem);
+    transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.2s ease;
+  }
+  .django-store .ficha__barra[data-visible] { transform: none; }
+  .django-store .ficha .ficha__boton { transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1); }
+  .django-store .ficha .ficha__boton:active { transform: scale(0.98); }
 }
 
 /* The «segundo lote» notice of the sheet: a warning, never a block (src/products/configurador.ts). */
@@ -429,3 +437,389 @@ ul.product-list {
   color: var(--carni-sand, #e4d1b0);
 }
 .django-store .tw-card-shell__enlace:hover { background: rgba(228, 209, 176, 0.12); border-color: var(--carni-sand, #e4d1b0); }
+
+.bolsa__editar { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+.bolsa__cabeza { touch-action: pan-x; }
+.django-store .producto-card .tw-card-shell__enlace {
+  display: inline-grid; place-items: center; flex: 0 0 44px; width: 44px; min-height: 44px;
+  border-radius: 50%; padding: 0; font-size: 1.5rem; background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 280ms; }
+}
+
+/* Moving the hover target itself makes the bottom edge repeatedly lose and regain hover. */
+.django-store .producto-card,
+.django-store .producto-card:hover {
+  transform: none;
+}
+
+/* ── The sheet, Louis Vuitton anatomy (Eduardo L10, 2026-12-08; Engram #564, #3688) ─────────────
+ * Read from the screenshots of la.louisvuitton.com (gala-slingback-pump): the left half is a stack
+ * of photos, full-bleed under the header, each about one viewport tall on a calm neutral surface;
+ * the right half is ONE plain surface with a narrow column (360 px) that sticks while the photos
+ * run: SKU and heart, a light name, a small price, quiet chips, hairline rows, one black pill, grey
+ * service text, a truncated description and rows with «+». A slim bar repeats the button under the
+ * header once the panel is gone; four similar cuts per row, edge to edge; the breadcrumb; the footer.
+ * Carni keeps its header, footer, fonts (Fraunces for the name, Geist for the rest) and palette:
+ * warm ivory replaces LV's white, ink replaces black, red stays for «Pagar».
+ * The surface is ONE property: set `--ficha-surface` to change it everywhere (if Eduardo prefers
+ * the boutique scene behind, the ink needs its own ground again).
+ * The photos are 150-770 px wide today, and a
+ * `cover` crop stretched them into a blur;
+ * `contain` shows the whole cut uncropped (small sources still look soft until estudio-visual
+ * delivers shots of 1200 px or more). Native layout only (grid, sticky, dvh, :has, details):
+ * modern-web-guidance `state-aware-sticky-headers`, `scroll-position-aware-elements`,
+ * `search-hidden-content`. Motion: transform and opacity only, never for reduced motion.
+ */
+.django-store .products-main-layout:has(> .ficha) { padding-block: 0; }
+.django-store:has(.ficha[data-ficha]) .store-footer { margin-top: 0; }
+
+.django-store .ficha {
+  --ficha-surface: #f7f1e7;
+  --ficha-foto-surface: #ece4d8;
+  --tinta: #17110d;
+  --tenue: #5e5249;
+  --control: #8a7d71;
+  --linea: rgb(23 17 13 / 0.14);
+  --crema: #17110d;
+  --acento: #17110d;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--tinta);
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  overflow-x: clip;
+  min-width: 0;
+}
+.django-store .ficha :is(.ficha__columna, .ficha__cuerpo, .ficha__formulario, .ficha__campos, .ficha__campo, .ficha__lienzo) { min-width: 0; }
+
+/* The photos: the image itself is the cell (no wrapper), its padding the air around the cut. */
+.django-store .ficha__lienzo { display: grid; gap: 0; margin: 0; min-width: 0; }
+.django-store .ficha__foto {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  padding: clamp(1.5rem, 9%, 5rem);
+  object-fit: contain;
+  background: transparent;
+  border-radius: 0;
+}
+
+/* The panel: a narrow column centred in the right half, on the translucent beige Eduardo asked to keep
+   (L11): the boutique shows through it. Only the configuration side has a surface; the photo
+   column and the similar cuts have none. */
+.django-store .ficha__columna { background: rgb(247 241 231 / 0.86); }
+.django-store .ficha__cuerpo { width: min(100% - 2.5rem, 360px); margin-inline: auto; padding: 2rem 0 3rem; }
+.django-store .ficha__id { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 0.35rem; }
+.django-store .ficha__marca { margin: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tenue); }
+.django-store .ficha .ficha__corazon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -12px -12px -12px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: 0;
+  background: transparent;
+  color: var(--tinta);
+  cursor: pointer;
+}
+.django-store .ficha .ficha__corazon[hidden] { display: none; }
+.django-store .ficha .ficha__corazon[aria-pressed="true"] { color: #ac2929; background: transparent; outline: 0; }
+.django-store .ficha .ficha__corazon[aria-pressed="true"] path { fill: currentColor; }
+.django-store .ficha .ficha__corazon:focus-visible { outline: 2px solid var(--tinta); outline-offset: -2px; }
+.django-store .ficha__titulo {
+  margin: 0 0 0.35rem;
+  font-family: 'Fraunces Variable', ui-serif, Georgia, serif;
+  font-size: 1.375rem;
+  font-weight: 350;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: var(--tinta);
+}
+.django-store .ficha__precio { margin: 0 0 0.25rem; font-size: 0.9375rem; font-weight: 400; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.django-store .ficha__unidad { font-size: inherit; color: var(--tinta); }
+.django-store .ficha__libra { display: block; margin-top: 0.1rem; font-size: 0.8125rem; color: var(--tenue); }
+.django-store .ficha__stock { margin: 0 0 1.75rem; }
+.django-store .ficha .ficha__existencias { padding: 0; border: 0; border-radius: 0; background: none; color: var(--tenue); font-size: 0.8125rem; font-weight: 500; }
+.django-store .ficha .ficha__existencias--out { color: #ac2929; }
+
+/* The ways to order, the currency and the units: quiet chips; the chosen one is an ink ring. */
+.django-store .ficha__pregunta { margin: 0 0 0.6rem; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--tinta); }
+.django-store .ficha__modos { display: flex; flex-wrap: wrap; gap: 0.5rem; max-width: 100%; min-width: 0; margin: 0 0 0.75rem; padding: 0; border: 0; }
+.django-store .ficha__modo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--control);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tinta);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.django-store .ficha__modo:hover { border-color: var(--tinta); }
+.django-store .ficha__modo:has(input:checked) {
+  background: transparent;
+  border-color: var(--tinta);
+  box-shadow: inset 0 0 0 1px var(--tinta);
+  color: var(--tinta);
+  font-weight: 600;
+}
+.django-store .ficha__modo:has(input:focus-visible) { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.django-store .ficha__modo--chico { min-width: 44px; padding-inline: 0.85rem; }
+.django-store .ficha__unidades { display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+
+/* How much: one row between two hairlines, the number on a line of ink. */
+.django-store .ficha__campos { display: grid; gap: 1rem; margin: 0.25rem 0 0; }
+.django-store .ficha__campo { display: grid; gap: 0.4rem; }
+.django-store .ficha__campo--cantidad { padding-block: 0.9rem; border-block: 1px solid var(--linea); }
+.django-store .ficha__etiqueta { font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--tinta); }
+.django-store .ficha__fila { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; max-width: 100%; }
+.django-store .ficha__campo :is(input[type="number"], textarea) {
+  flex: 1 1 6rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+  border: 0;
+  border-bottom: 1px solid var(--control);
+  border-radius: 0;
+  background: transparent;
+  color: var(--tinta);
+  font-size: 1rem;
+}
+.django-store .ficha__campo :is(input[type="number"], textarea)::placeholder { color: var(--tenue); opacity: 0.8; }
+.django-store .ficha__campo :is(input, textarea):focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.django-store .ficha__campo input[type="range"] { accent-color: var(--tinta); }
+.django-store .ficha__escala { font-size: 0.75rem; color: var(--tenue); }
+.django-store .ficha__nota { margin: 0; font-size: 0.8125rem; line-height: 1.6; color: var(--tenue); }
+.django-store .ficha__guia {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tinta);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* The live subtotal: a plain line, no box. */
+.django-store .ficha__resumen { margin: 1rem 0 0; padding: 0; border: 0; background: transparent; }
+.django-store .ficha__resumen-linea { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.django-store .ficha__resumen-linea span { font-size: 0.8125rem; letter-spacing: 0; text-transform: none; color: var(--tinta); }
+.django-store .ficha__resumen-linea strong { min-height: 1.2em; font-size: 1rem; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.django-store .ficha__resumen-detalle { margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--tenue); }
+
+/* The «segundo lote» notice reads in ink too (its own rule paints cream on a dark page). */
+.django-store .ficha__aviso { margin-top: 1rem; border-color: var(--linea); border-radius: 4px; background: none; }
+.django-store .ficha__aviso-texto,
+.django-store .ficha__aviso-whatsapp { color: var(--tinta); }
+.django-store .ficha__aviso-nota { color: var(--tenue); }
+
+/* Rows that unfold: a hairline under each, a «+» that turns into «×». */
+.django-store .ficha__acordeon { border: 0; border-bottom: 1px solid var(--linea); }
+.django-store .ficha__formulario .ficha__acordeon { margin-top: 1rem; border-top: 1px solid var(--linea); }
+.django-store .ficha__filas { margin-top: 1.5rem; border-top: 1px solid var(--linea); }
+.django-store .ficha__acordeon-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 52px;
+  padding: 0;
+  list-style: none;
+  cursor: pointer;
+  color: var(--tinta);
+}
+.django-store .ficha__acordeon-fila::-webkit-details-marker { display: none; }
+.django-store .ficha__acordeon-fila .ficha__etiqueta { font-size: 0.875rem; font-weight: 400; }
+.django-store .ficha__acordeon-fila::after {
+  content: "+";
+  width: auto;
+  height: auto;
+  margin-left: auto;
+  border: 0;
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1;
+  transform: none;
+}
+.django-store .ficha__acordeon[open] > .ficha__acordeon-fila::after { content: "\2212"; transform: none; }
+.django-store .ficha__acordeon-fila:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.django-store .ficha__campo--plegado { padding: 0 0 1rem; }
+.django-store .ficha .ficha__acordeon textarea { width: 100%; padding: 0.6rem 0.75rem; border: 1px solid var(--control); border-radius: 4px; }
+.django-store .ficha__filas a { color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ONE primary action: the black pill of the reference, in ink. Red stays for «Pagar». */
+.django-store .ficha .ficha__boton {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 1.25rem 0 0;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--ficha-surface);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.django-store .ficha .ficha__boton:hover { background: #2e241d; filter: none; }
+.django-store .ficha .ficha__boton:focus-visible { outline: 2px solid var(--tinta); outline-offset: 3px; }
+
+/* Service text, then the description cut at three lines with «Leer más» (a native <details>). */
+.django-store .ficha__servicio { display: grid; gap: 0.75rem; margin: 1.75rem 0 0; font-size: 0.8125rem; line-height: 1.6; color: var(--tenue); }
+.django-store .ficha__servicio p { margin: 0; }
+.django-store .ficha__servicio a { color: var(--tinta); text-decoration: underline; text-underline-offset: 3px; }
+.django-store .ficha__texto { margin: 2rem 0 0; }
+.django-store .ficha__descripcion { margin: 0; font-size: 0.8125rem; line-height: 1.65; color: var(--tenue); }
+.django-store .ficha__texto:has(.ficha__leer:not([open])) .ficha__descripcion {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.django-store .ficha__leer summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--tinta);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.django-store .ficha__leer summary::-webkit-details-marker { display: none; }
+.django-store .ficha__leer-menos,
+.django-store .ficha__leer[open] .ficha__leer-mas { display: none; }
+.django-store .ficha__leer[open] .ficha__leer-menos { display: inline; }
+
+/* The slim bar under the header: transparent, inert and click-through until src/products/ficha-lv.ts
+   calls it (its slide lives in the motion block near the top of this file). */
+.django-store .ficha__barra {
+  position: fixed;
+  top: var(--header-height, 72px);
+  inset-inline: 0;
+  z-index: 1030;
+  border-bottom: 1px solid var(--linea);
+  background: var(--ficha-surface);
+  box-shadow: 0 8px 24px rgb(23 17 13 / 0.08);
+  opacity: 0;
+  pointer-events: none;
+}
+.django-store .ficha__barra[data-visible] { opacity: 1; pointer-events: auto; }
+.django-store .ficha__barra-dentro { display: flex; align-items: center; gap: 1rem; padding: 0.5rem clamp(1rem, 3vw, 2rem); }
+.django-store .ficha__barra-foto { flex: none; width: 56px; height: 56px; padding: 4px; object-fit: contain; background: var(--ficha-foto-surface); }
+.django-store .ficha__barra-texto { display: grid; min-width: 0; margin: 0; font-size: 0.875rem; color: var(--tinta); }
+.django-store .ficha__barra-nombre { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.django-store .ficha__barra-precio { font-size: 0.8125rem; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.django-store .ficha__barra-boton {
+  flex: none;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--ficha-surface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.django-store .ficha__barra-boton:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+
+/* The similar cuts: the exact catalogue card (_tarjeta_producto.html) on the bare boutique, no
+   surface; the catalogue's own grid on a phone, four per row on a desktop. */
+.django-store .ficha__relacionados { min-width: 0; margin: 0; padding: 3.5rem 0 0; }
+.django-store .ficha__relacionados h2 {
+  margin: 0 0 1.25rem;
+  padding-inline: clamp(1.25rem, 4vw, 3.75rem);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tinta);
+}
+.django-store .ficha__similares { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1.5rem; background: transparent; margin: 0; padding: 0 clamp(1rem, 4vw, 3.75rem); list-style: none; }
+
+/* The breadcrumb closes the sheet, before the footer. */
+.django-store .ficha__migas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.6rem;
+  margin: 0;
+  padding: 2rem clamp(1.25rem, 4vw, 3.75rem);
+  border-top: 1px solid var(--linea);
+  font-size: 0.8125rem;
+  color: var(--tinta);
+}
+.django-store .ficha__migas a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta); text-decoration: underline; text-underline-offset: 4px; }
+.django-store .ficha__migas-sep { opacity: 1; color: var(--tenue); }
+
+/* A phone: the photos swipe sideways (one snap per photo) before the order form. */
+@media (max-width: 899.98px) {
+  .django-store .ficha__lienzo {
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .django-store .ficha__foto { scroll-snap-align: start; }
+}
+
+/* A desktop: two equal halves. `[data-ficha]` outranks the 360 px column that search-sheet.css
+   (loaded after this file) gives `.django-store .ficha`. The photo column sets the height; the panel
+   sticks under the header and, when it is taller than the window, ficha-lv.ts lifts its `top` so it
+   stops with its foot on screen. No inner scroller: the page scrolls, never the panel. */
+@media (min-width: 900px) {
+  .django-store .ficha[data-ficha] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "foto cuerpo" "mas mas" "migas migas";
+    column-gap: 0;
+    align-items: start;
+    max-width: none;
+    padding: 0;
+  }
+  .django-store .ficha__lienzo { grid-area: foto; align-self: stretch; background: transparent; }
+  .django-store .ficha__foto { height: calc(100dvh - var(--header-height, 72px)); min-height: 30rem; aspect-ratio: auto; }
+  /* One photo and a taller panel: the photo waits under the header while the panel scrolls past,
+     so the left half never shows an empty strip. With a gallery the photos simply stack. */
+  .django-store .ficha__foto:only-child { position: sticky; top: var(--header-height, 72px); }
+  .django-store .ficha__columna { grid-area: cuerpo; align-self: stretch; height: auto; }
+  .django-store .ficha__cuerpo {
+    position: sticky;
+    top: var(--ficha-pegado, calc(var(--header-height, 72px) + 2rem));
+    max-height: none;
+    overflow: visible;
+    padding: 4rem 0;
+  }
+  .django-store .ficha__relacionados { grid-area: mas; }
+  .django-store .ficha__migas { grid-area: migas; }
+  .django-store .ficha__similares { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

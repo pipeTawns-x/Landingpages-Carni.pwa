@@ -1,4 +1,4 @@
-{% load vite %}<!DOCTYPE html>
+{% load vite static %}<!DOCTYPE html>
 {% comment %}
   The store's real products.html, painted by Django (ventas:catalogo at /productos/, and the sheet
   of one product at /productos/<id>/). Same design, same sections: the header, the breadcrumb, the
@@ -30,7 +30,8 @@
   {% vite_asset "src/entry/products.tsx" %}
 </head>
 
-<body class="dark-premium django-store" data-server-store data-embers>
+<body class="dark-premium django-store" data-server-store data-boutique>
+  <div class="boutique-scene" aria-hidden="true"><canvas width="1440" height="810"></canvas></div>
   <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
   <div class="offline-alert alert alert-warning d-none" role="alert">
     <svg class="site-icon me-2" aria-hidden="true"><use href="#i-wifi-off"></use></svg> Estás en modo offline. Algunas funciones pueden estar limitadas.

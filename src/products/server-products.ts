@@ -2,6 +2,7 @@ import { initEmbers } from '../ui/embers';
 import { initSiteShell } from '../ui/site-shell';
 import { wireBolsa } from './bolsa';
 import { wireCarril } from './carril';
+import { wireMoreProducts } from './ver-mas';
 import { wireConfigurador } from './configurador';
 
 /**
@@ -20,5 +21,6 @@ export function initServerProducts(): void {
   initEmbers();
   wireBolsa();
   wireCarril();
+  wireMoreProducts();
   wireConfigurador();
 }

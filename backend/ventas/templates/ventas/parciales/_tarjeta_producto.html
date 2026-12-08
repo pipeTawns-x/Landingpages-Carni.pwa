@@ -7,7 +7,7 @@
   $200 reads as $200 and $189.50 never turns into $190. Pass `producto` and, for the card that
   paints first, `destacada`: its photo is the LCP candidate (high priority, never lazy); every
   other photo is lazy. The box is declared (800x600) so nothing moves when a photo arrives.
-{% endcomment %}<li class="tw-card-shell tw-card-shell--medium producto-card" data-categoria="{{ producto.category.slug }}">
+{% endcomment %}<li class="tw-card-shell tw-card-shell--medium producto-card" data-categoria="{{ producto.category.slug }}" data-product-id="{{ producto.pk }}">
   <div class="tw-card-shell__image-wrap">
     {% if producto.image_src %}<img class="tw-card-shell__image" src="{{ producto.image_src }}" alt="{{ producto.name }}" width="800" height="600" decoding="async"{% if destacada %} fetchpriority="high"{% else %} loading="lazy"{% endif %}>{% endif %}
     {% include "ventas/parciales/_existencias.html" %}
@@ -21,7 +21,7 @@
         <span class="tw-card-shell__unit">/ {{ producto.unit_label }}</span>
         {% if producto.unit_label == "kg" %}<span class="tw-card-shell__price-alt">${{ producto.price_per_lb|floatformat:"-2" }} / lb</span>{% endif %}
       </div>
-      <a class="tw-button tw-button--ghost tw-card-shell__enlace" href="{% url 'ventas:producto' producto.pk %}" aria-label="Configurar y agregar {{ producto.name }}">Agregar</a>
+      <a class="tw-button tw-button--ghost tw-card-shell__enlace" href="{% url 'ventas:producto' producto.pk %}" aria-label="Configurar y agregar {{ producto.name }}"><span aria-hidden="true">+</span></a>
     </div>
   </div>
 </li>

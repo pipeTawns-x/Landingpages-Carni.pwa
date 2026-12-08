@@ -60,18 +60,16 @@ class StoreCase(TestCase):
 
 class LandingCardsTests(StoreCase):
     def cards(self):
-        # Seven slides' worth of dearer cuts first: the four cheapest of these are the cards.
-        for number in range(11):
+        # Three premium slides first; the next four products appear as cards.
+        for number in range(8):
             landing.make_product(self.pollo, f"Pieza {number:02d}", f"{50 + number}.00")
         Product.objects.filter(name="Pieza 04").update(stock=Decimal("8.000"))
         Product.objects.filter(name="Pieza 03").update(stock=Decimal("1.000"))
         Product.objects.filter(name="Pieza 02").update(stock=Decimal("0"))
         html = self.get(reverse("ventas:landing"))
+        cards = re.findall(r'<li class="showcase-card"[^>]*>.*?</li>', html)
         return {
-            name: re.search(
-                rf'<li class="showcase-card".*?showcase-card__name">{name}</h3>.*?</li>', html
-            ).group(0)
-            for name in ("Pieza 04", "Pieza 03", "Pieza 02")
+            re.search(r'showcase-card__name">([^<]+)</h3>', card).group(1): card for card in cards
         }
 
     def test_each_card_of_the_landing_says_how_much_is_left(self):

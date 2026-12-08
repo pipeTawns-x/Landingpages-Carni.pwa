@@ -323,7 +323,7 @@ class HeaderAndMenuTests(ProductsPageCase):
 
         self.assertRegex(
             html,
-            r'<div class="site-search" id="site-search" popover '
+            r'<div class="site-search" id="site-search" popover role="dialog" '
             r'aria-labelledby="store-search-title" data-store-search',
         )
         self.assertRegex(html, r'<form [^>]*action="/productos/" method="get" role="search">')
@@ -343,14 +343,16 @@ class CartDrawerTests(ProductsPageCase):
 
         self.assertRegex(html, r'<dialog class="bolsa" id="bolsa" aria-labelledby="bolsa-titulo"')
         self.assertIn('id="bolsa-titulo"', html)
-        self.assertNotIn('role="dialog"', html, "a native modal dialog already is one")
+        self.assertNotRegex(
+            html, r'<dialog\b[^>]*\brole="dialog"', "the native cart dialog needs no redundant role"
+        )
 
     def test_without_script_the_cart_button_is_a_link_to_the_cart_page(self):
         html = self.catalogue_page()
 
         self.assertRegex(
             html,
-            r'<a class="site-header__button site-header__cart" '
+            r'<a class="site-header__button site-header__cart boton-cobre boton-cobre--bolsa" '
             r'href="/carrito/" id="cartBtn" aria-label="Carrito"',
         )
         self.assertIn('aria-controls="bolsa"', html)

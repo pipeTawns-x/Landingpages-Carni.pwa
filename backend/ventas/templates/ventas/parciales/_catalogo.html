@@ -30,15 +30,15 @@
     </div>
 
     {% if page_obj %}
-    <ul class="product-list" role="list" aria-label="Productos">
+    <ul class="product-list" role="list" aria-label="Productos" id="catalogo-lista" data-product-grid data-total="{{ page_obj.paginator.count }}">
       {% for producto in page_obj %}{% include "ventas/parciales/_tarjeta_producto.html" with destacada=forloop.first %}{% endfor %}
     </ul>
 
+    <p class="text-center" role="status" data-product-status>{% if page_obj.paginator.num_pages > 1 %}Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}{% endif %}</p>
     {% if page_obj.paginator.num_pages > 1 %}
     <nav class="productos-paginas" aria-label="Páginas del catálogo">
       {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&amp;q={{ query|urlencode }}&amp;category={{ selected_category }}" rel="prev">Anterior</a>{% else %}<span></span>{% endif %}
-      <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&amp;q={{ query|urlencode }}&amp;category={{ selected_category }}" rel="next">Siguiente</a>{% else %}<span></span>{% endif %}
+      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&amp;q={{ query|urlencode }}&amp;category={{ selected_category }}" rel="next" aria-controls="catalogo-lista" data-more-products>Ver más</a>{% endif %}
     </nav>
     {% endif %}
     {% else %}

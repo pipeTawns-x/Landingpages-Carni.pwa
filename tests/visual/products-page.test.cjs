@@ -104,10 +104,16 @@ test('touch targets of the drawer, the rail and the pagination are at least 44px
   }
 });
 
-test('the scripts of the page keep no second cart and send nothing that would need a token', () => {
+test('the scripts of the page keep no second cart; only bolsa.ts may write, and only with the CSRF token', () => {
+  const WRITE = /method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i;
   for (const { name, text } of sources()) {
     assert.doesNotMatch(text, /localStorage|sessionStorage/, `${name} must not keep a copy of the cart`);
-    assert.doesNotMatch(text, /method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i, `${name} sends a write without a token`);
+    if (name === 'bolsa.ts') {
+      assert.match(text, /'X-CSRFToken'/, 'bolsa.ts writes without sending the CSRF header');
+      assert.match(text, /\[data-csrf\]/, 'bolsa.ts must read the token the template renders');
+    } else {
+      assert.doesNotMatch(text, WRITE, `${name} sends a write without a token`);
+    }
     assert.doesNotMatch(text, /innerHTML|insertAdjacentHTML|document\.write/, `${name} writes markup from a string`);
     assert.doesNotMatch(text, /supabase/i, `${name} must not talk to Supabase from the browser`);
     assert.doesNotMatch(text, /https?:\/\//, `${name} must not reach for another origin`);

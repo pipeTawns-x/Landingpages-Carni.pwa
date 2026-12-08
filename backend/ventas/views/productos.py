@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_safe
 
+from inventory.models import store_image_url
 from ventas import catalog, checkout_total, domain, services, throttle
 from ventas.forms import CartLineForm
 from ventas.views.carrito import line_data
@@ -72,9 +73,21 @@ def _thickness(product):
 def producto(request, pk):
     """The page of a product with its configuration (ventas:producto, /productos/<id>/)."""
     product = get_object_or_404(catalog.active_products(), pk=pk)
+    metadata = product.metadata if isinstance(product.metadata, dict) else {}
+    extra = metadata.get("galeria", [])
+    photos = [product.image_src]
+    if isinstance(extra, list):
+        photos.extend(store_image_url(item) for item in extra if isinstance(item, str))
+    available_photos = list(dict.fromkeys(photo for photo in photos if photo))[:3]
+    # TEMPORARY: until real shots exist, a cut with fewer than three photos repeats its first one
+    # to fill the three-frame layout (Eduardo L11). No image is generated and no angle is invented.
+    gallery = available_photos + available_photos[:1] * (3 - len(available_photos))
     modes = dict(modes_of(product))
     context = {
         "product": product,
+        "photos": gallery,
+        "distinct_photo_count": len(available_photos),
+        "sku": metadata.get("sku") or f"CR-{product.pk}",
         "modes": [(mode, modes[mode]) for mode in MODE_ORDER if mode in modes],
         "currency": chosen_currency(request),
         "currencies": list(domain.CURRENCY_LABELS.items()),
@@ -149,11 +162,14 @@ def buscar(request):
     if throttle.too_many(request, "buscar", SEARCHES_PER_MINUTE):
         return JsonResponse({"resultados": [], "error": "Demasiadas búsquedas."}, status=429)
     query = catalog.clean_query(request.GET.get("q", "")).strip()
-    if len(query) < SEARCH_MIN_LENGTH:
+    if not query and request.GET.get("seccion") == "nuevo":
+        products = catalog.active_products().order_by("-created_at", "-pk")
+    elif len(query) < SEARCH_MIN_LENGTH:
         return JsonResponse({"resultados": []})
-    products, _ = catalog.filtered(
-        catalog.active_products(), query[: catalog.SEARCH_MAX_LENGTH], ""
-    )
+    else:
+        products, _ = catalog.filtered(
+            catalog.active_products(), query[: catalog.SEARCH_MAX_LENGTH], ""
+        )
     return JsonResponse(
         {
             "resultados": [
