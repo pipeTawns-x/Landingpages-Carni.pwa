@@ -148,6 +148,27 @@ Se requiere aprobacion explicita antes de:
 - La direccion visual objetivo es maximalismo mexicano equilibrado.
 - El dashboard debe sentirse operativo, no generico.
 - El rediseño puede evolucionar a bento grid si mantiene claridad comercial.
+
+### Decisiones de diseño vigentes (Eduardo, actualizado 2026-12-08)
+
+Esta lista manda sobre cualquier doc anterior. Si algo la contradice, se corrige aqui y en Engram (`carni-mvp/decisiones-diseno-vigentes`), nunca se agrega otra seccion.
+
+- Webs principales: portada (`index`), productos (catalogo y ficha), acceso y bolsa/carrito. El panel no es web principal: no se toca ni se abre sin pedido explicito.
+- Fondo: la boutique (`data-boutique`) va detras de todas las webs principales, acceso incluido. Nada de fondos naranja o amarillo.
+- Header: Menu, Buscar, Contacto, cuenta y bolsa llevan el mismo anillo de cobre (`BotonCobre`, referencia liquid-metal-button de 21st.dev). Las entradas del menu usan el text roll (referencia animated-menu de 21st.dev). El efecto del header nunca se quita.
+- Tarjeta de producto: un solo estilo, `ventas/parciales/_tarjeta_producto.html`, en el catalogo y en los similares de la ficha («La card de los productos debe de ser idéntica a la de la web products, así como cuando te la pedí de la lupa»). Las sugerencias que la lupa muestra al teclear son una lista compacta de filas (foto, nombre, precio), no tarjetas; si deben pasar a esta tarjeta esta pendiente de Eduardo.
+- Ficha (referencia Louis Vuitton):
+  - panel de configuracion con superficie beige translucida;
+  - columna de fotos sin superficie, para que se vea la boutique;
+  - tres fotos apiladas, repitiendo la misma foto hasta que existan tomas reales;
+  - un boton negro «Agregar a la bolsa»; el rojo lleno solo va en «Pagar».
+- Acceso:
+  - solo la tarjeta blanca y la mitad roja llevan sombra, para despegarse del fondo;
+  - la mitad roja es toda roja, sin arco;
+  - Don Carlos, campos, titulos y botones van sin sombra.
+- Bolsa: precios y total los da el servidor. Solo `src/products/bolsa.ts` escribe en el carrito, y siempre con el token CSRF.
+- Imagenes: no se generan fotos de producto sin aprobacion de Eduardo, por el costo. Faltan tomas reales de 1200 px o mas.
+- Coordinacion: un solo orquestador por worktree a la vez, sea Claude o Codex. Quien llega lee Engram, `git log` y `git diff` antes de escribir, y deja sus decisiones en esta lista.
 - Tailwind v4 ya esta adoptado en las paginas migradas y en el panel de Django; Astro y Alpine siguen siendo objetivos de evolucion.
 
 ## Seguridad

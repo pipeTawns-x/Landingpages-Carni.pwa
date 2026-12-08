@@ -11,6 +11,10 @@
 [![Branch](https://img.shields.io/badge/Branch-main-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/main)
 
 
+## Tienda pública: criterios visuales vigentes
+
+Viven en una sola lista: [AGENTS.md, «Decisiones de diseño vigentes»](AGENTS.md#decisiones-de-diseño-vigentes-eduardo-actualizado-2026-12-08). Si algo cambia, se corrige ahí y en Engram (`carni-mvp/decisiones-diseno-vigentes`), nunca en una copia aparte.
+
 ## Práctica m29 · React III — dónde se cumple cada requisito
 
 Esta práctica no es un ejercicio aparte: **está construida dentro del producto
@@ -874,3 +878,7 @@ MIT License.
 **Branch activo**: `main`
 **Última actualización**: Abril 2026
 **Versión**: v3.2
+
+## Revisión de las cuatro grabaciones · 2026-12-01
+
+[Hallazgos por video y regla de evidencia para Chato y Claudia](docs/design/referencias/catalogo-recursos.md#revisión-de-las-cuatro-grabaciones--2026-12-01). Son referencias de diseño; no acreditan que se haya implementado la interfaz.

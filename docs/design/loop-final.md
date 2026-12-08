@@ -1,5 +1,7 @@
 Loop final de diseño, versión 2.1. Son tres pasadas. Hoy ejecutas solo la PASADA 1; las siguientes llegan con un mensaje corto: "Sigue con la PASADA N".
 
+> Nota de vigencia (2026-12-08): la propuesta del arco en acceso es histórica. Para la implementación actual prevalecen los [criterios de la tienda pública](../../README.md#tienda-pública-criterios-visuales-vigentes-8-de-diciembre-de-2026): mascota sobre rojo sin arco y boutique visible.
+
 CÓMO TRABAJAR
 - Trabaja ítem por ítem, sin preguntarme.
 - Al cerrar cada ítem, anótalo en la Bitácora del Índice con:

@@ -1,5 +1,7 @@
 Rediseño completo, versión final. Trabaja sin preguntarme, un punto a la vez, y verifica cada punto antes de seguir.
 
+> Nota de vigencia (2026-12-08): la propuesta del arco en acceso es histórica. Para la implementación actual prevalecen los [criterios de la tienda pública](../../README.md#tienda-pública-criterios-visuales-vigentes-8-de-diciembre-de-2026): mascota sobre rojo sin arco y boutique visible.
+
 PASO 0 · VERIFICACIÓN PREVIA (antes de tocar nada)
 1. Confirma que en el proyecto están los archivos que subió Eduardo (uploads/):
    - video-portada-carne.mp4, video-portada-carne-poster.jpg y video-portada-carne-cuadro-claro.jpg;
