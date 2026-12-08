@@ -36,11 +36,11 @@ CATEGORY_PRESENTATION = {
 FALLBACK_PRESENTATION = ("shop", "Productos de la carnicería")
 FALLBACK_PHOTO = "/img/products/otrosproductos.webp"
 
-# The showcase of src/components/Showcase/Showcase.tsx: a carousel of six cuts and four cards under
-# it. Only the categories sold by weight qualify, because the cards print "/ kg": merch carries a
-# price per piece in the same column and `ofertas` are whole packages.
+# The showcase of src/components/Showcase/Showcase.tsx: a carousel of three cuts and four cards
+# under it. Only the categories sold by weight qualify, because the cards print "/ kg": merch
+# carries a price per piece in the same column and `ofertas` are whole packages.
 SELLABLE_BY_WEIGHT = frozenset({"cortes-especiales", "carnes-rojas", "cerdo", "pollo"})
-SLIDE_COUNT = 6
+SLIDE_COUNT = 3
 CARD_COUNT = 4
 
 # The three questions the business can answer today. Two more of the design (weight policy and

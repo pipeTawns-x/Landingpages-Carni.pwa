@@ -246,12 +246,12 @@ class LandingTests(TestCase):
             with self.subTest(name=name):
                 self.assertIn(f'class="showcase__slide-title">{name}</h3>', html)
         self.assertIn("Para la parrilla", html)
-        card = Product.objects.get(name="Pieza 3")
+        card = Product.objects.get(name="Pieza 6")
         self.assertIn(f'<a class="showcase-card__link" href="/productos/{card.pk}/">', html)
-        # The seventh dearest cut is the first card, with its price per kilo.
-        self.assertIn('class="showcase-card__name">Pieza 3</h3>', html)
+        # The fourth dearest cut is the first card, with its price per kilo.
+        self.assertIn('class="showcase-card__name">Pieza 6</h3>', html)
         self.assertIn(
-            '<p class="showcase-card__price">$53.00<span class="showcase-card__unit"> / kg</span>',
+            '<p class="showcase-card__price">$56.00<span class="showcase-card__unit"> / kg</span>',
             html,
         )
 
@@ -259,7 +259,7 @@ class LandingTests(TestCase):
         html = self.html()
 
         self.assertRegex(
-            html, r'<button type="button" class="showcase__pause" data-showcase-pause hidden>'
+            html, r'<button type="button" class="showcase__pause" data-showcase-pause[^>]* hidden>'
         )
         self.assertIn("Pausar carrusel", html)
 
@@ -270,14 +270,14 @@ class LandingTests(TestCase):
         self.assertLess(html.index("Bistec"), html.index("Molida"))
         self.assertNotIn("Camiseta", html)
 
-    def test_the_showcase_holds_six_slides_and_four_cards_at_most(self):
+    def test_the_showcase_holds_three_slides_and_four_cards_at_most(self):
         red = self.categories["carnes-rojas"]
         for number in range(12):
             make_product(red, f"Extra {number:02d}", f"{10 + number}.00")
 
         html = self.html()
 
-        self.assertEqual(html.count('class="carousel-item'), 6)
+        self.assertEqual(html.count('class="carousel-item'), 3)
         self.assertEqual(html.count('class="showcase-card"'), 4)
 
     def test_without_products_the_showcase_does_not_open_an_empty_carousel(self):
@@ -340,6 +340,19 @@ class LandingTests(TestCase):
 
         self.assertRegex(self.html(), r'main-header__cart-count">1</span>')
 
+    def test_the_bag_button_and_the_menu_categories_are_copper_buttons(self):
+        html = self.html()
+        menu = html[html.index('id="site-menu"') : html.index('id="site-contact"')]
+
+        self.assertRegex(
+            html,
+            r'<a class="site-header__button site-header__cart boton-cobre[^"]*" '
+            r'href="/carrito/" id="cartBtn"',
+        )
+        self.assertIn('aria-label="Carrito"', html)
+        self.assertRegex(menu, r'class="site-menu__chip boton-cobre"')
+        self.assertEqual(menu.count('class="site-menu__link"'), 6)
+
     def test_a_post_is_refused(self):
         self.assertEqual(self.client.post(self.url).status_code, 405)
 
@@ -366,8 +379,9 @@ class LandingLayoutTests(TestCase):
                 'id="showcase-title"',
                 "data-promo-image",
                 'id="sobre-nosotros"',
-                'id="preguntas"',
                 'id="contacto"',
+                'id="preguntas"',
+                'id="resenasReactRoot"',
                 "<footer",
             )
         ]
@@ -394,7 +408,7 @@ class LandingLayoutTests(TestCase):
         # 2026-11-27); «Sobre nosotros» shows Don Carlos, not a second crop of the same photo.
         html = self.html()
         figure = html[html.index("data-promo-image") : html.index("</figure>")]
-        about = html[html.index('id="sobre-nosotros"') : html.index('id="preguntas"')]
+        about = html.split('id="sobre-nosotros"', 1)[1].split("</section>", 1)[0]
 
         alt = re.search(r'alt="([^"]*)"', figure).group(1)
         caption = re.search(r"<figcaption>(.*?)</figcaption>", figure).group(1)
@@ -449,13 +463,13 @@ class LandingLayoutTests(TestCase):
 
     def test_the_faq_sits_on_black_tiles(self):
         html = self.html()
-        faq = html[html.index('id="preguntas"') : html.index('id="contacto"')]
+        faq = html[html.index('id="preguntas"') : html.index('id="resenasReactRoot"')]
 
         self.assertEqual(faq.count('<details class="faq-tile"'), 3)
 
     def test_about_keeps_the_motto_and_who_we_are(self):
         html = self.html()
-        about = html[html.index('id="sobre-nosotros"') : html.index('id="preguntas"')]
+        about = html.split('id="sobre-nosotros"', 1)[1].split("</section>", 1)[0]
 
         self.assertIn(NEGOCIO["lema"], about)
         self.assertIn("Quiénes Somos", about)
@@ -464,7 +478,7 @@ class LandingLayoutTests(TestCase):
         html = self.html()
         contact = html[html.index('id="contacto"') : html.index("<footer")]
 
-        self.assertIn("data-embers-local", contact)
+        self.assertNotIn("data-embers-local", contact)
         for href in (
             NEGOCIO["telefono_href"],
             NEGOCIO["whatsapp_href"],

@@ -87,62 +87,56 @@ describe('public pages in Brave', { skip }, () => {
 
   // ---- Section 0 (2026-12-01): the reviews carousel and the Louis Vuitton search ---------------
 
-  /** What the visitor sees of the reviews: how many carousels, how many cards are visible. */
   const reviewsFacts = `(() => {
-    const root = document.getElementById('resenasReactRoot');
-    const stage = root?.querySelector('.resenas__escenario');
-    const pause = root?.querySelector('.resenas__pausa');
-    const box = pause?.getBoundingClientRect();
-    const cards = [...(root?.querySelectorAll('.resena') ?? [])];
-    const visible = cards.filter((card) => {
-      const style = getComputedStyle(card);
-      return style.opacity !== '0' && style.visibility !== 'hidden' && card.getAttribute('aria-hidden') !== 'true';
-    });
-    const link = root?.querySelector('a[href*="google.com/maps"]');
+    const section = document.querySelector('#resenasReactRoot .review-wall');
+    const lanes = [...section.querySelectorAll('[data-review-lane]')];
+    const cards = [...section.querySelectorAll('ul:not([aria-hidden]) blockquote')];
+    const tracks = lanes.map(lane => getComputedStyle(lane.querySelector('.review-wall__track')));
     return {
-      carousels: document.querySelectorAll('[aria-roledescription="carrusel"]').length,
-      cards: cards.length,
-      visible: visible.length,
-      visibleText: visible[0]?.textContent ?? '',
-      pause: Boolean(box) && box.width > 0 && box.height > 0,
-      live: stage?.getAttribute('aria-live') ?? null,
-      transition: cards[0] ? getComputedStyle(cards[0]).transitionDuration : null,
-      rating: /4[.,]7/.test(root?.textContent ?? '') && /61/.test(root?.textContent ?? ''),
-      profile: Boolean(link),
-      hygiene: /piso|embols|levant/i.test(root?.textContent ?? '')
+      lanes: lanes.length, cards: cards.length, unique: new Set(cards.map(el => el.textContent)).size,
+      copies: section.querySelectorAll('ul[aria-hidden="true"]').length,
+      live: section.querySelector('.review-wall__lanes').getAttribute('aria-live'),
+      control: section.querySelector('button').getBoundingClientRect().height,
+      paused: section.querySelector('button').getAttribute('aria-pressed'),
+      disabled: section.querySelector('button').disabled,
+      rating: /4[.,]7/.test(section.textContent) && /61/.test(section.textContent),
+      profile: !!section.querySelector('a[href*="google.com/maps"]'),
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+      accessible: lanes.every(lane => lane.tabIndex === 0 && getComputedStyle(lane).overflowX === 'auto'),
+      transforms: tracks.map(track => track.transform),
+      animation: tracks.map(track => track.animationName),
+      directions: tracks.map(track => track.animationDirection),
+      hygiene: /piso|embols|levant/i.test(section.textContent)
     };
   })()`;
-
+  const showReviews = () => brave.evaluate("document.querySelector('[data-review-lane]').scrollIntoView({block:'center',behavior:'instant'})");
   for (const reduce of [false, true]) {
     for (const size of SIZES) {
-      test(`la landing tiene un solo carrusel con botón de pausa (${size.name}${reduce ? ', reduced motion' : ''})`, async () => {
+      test(`reviews ribbons at ${size.name} (reduced motion: ${reduce})`, async () => {
         await brave.visit(`${BASE}/`, { ...size, reduce });
+        await showReviews();
+        await brave.move(0, 0);
         const facts = await brave.evaluate(reviewsFacts);
-        assert.equal(facts.carousels, 1, 'one carousel, not a stack');
-        assert.ok(facts.cards >= 7, `the real reviews are there (${facts.cards})`);
-        assert.equal(facts.visible, 1, `ONE review on screen, never seven stacked cards (${facts.visible})`);
-        assert.equal(facts.pause, true, 'a visible pause button');
-        assert.equal(facts.live, 'off', 'aria-live off');
-        assert.equal(facts.rating, true, '4.7 and 61 stay visible');
-        assert.equal(facts.profile, true, 'link to the Google profile');
-        assert.equal(facts.hygiene, false, 'the hygiene review never appears');
-        // The site's reduced-motion reset leaves 0.00001 s, which is no transition at all.
-        if (reduce) assert.ok(parseFloat(facts.transition) < 0.001, `no animated transition under reduced motion (${facts.transition})`);
+        assert.equal(facts.lanes, 2);
+        assert.ok(facts.cards >= 7);
+        assert.equal(facts.unique, facts.cards);
+        assert.equal(facts.copies, reduce ? 0 : 2);
+        assert.ok(facts.control >= 44);
+        assert.equal(facts.live, 'off');
+        assert.ok(facts.rating && facts.profile && !facts.hygiene && !facts.horizontalOverflow);
+        assert.equal(facts.disabled, reduce);
+        if (reduce) {
+          assert.equal(facts.accessible, true);
+          assert.deepEqual(facts.animation, ['none', 'none']);
+        } else {
+          assert.deepEqual(facts.directions, ['normal', 'reverse']);
+          await new Promise(resolve => setTimeout(resolve, 320));
+          const later = await brave.evaluate(reviewsFacts);
+          for (let i = 0; i < 2; i++) assert.notEqual(later.transforms[i], facts.transforms[i]);
+        }
       });
     }
   }
-
-  test('the reviews rotate every 6 s, and not at all under reduced motion', async () => {
-    await brave.visit(`${BASE}/`, { width: 1440, height: 900 });
-    const before = (await brave.evaluate(reviewsFacts)).visibleText;
-    await new Promise((resolve) => setTimeout(resolve, 6800));
-    assert.notEqual((await brave.evaluate(reviewsFacts)).visibleText, before, 'it rotated');
-
-    await brave.visit(`${BASE}/`, { width: 1440, height: 900, reduce: true });
-    const still = (await brave.evaluate(reviewsFacts)).visibleText;
-    await new Promise((resolve) => setTimeout(resolve, 6800));
-    assert.equal((await brave.evaluate(reviewsFacts)).visibleText, still, 'it did not rotate');
-  });
 
   const searchFacts = `(() => {
     const panel = document.getElementById('site-search');
@@ -305,34 +299,23 @@ describe('public pages in Brave', { skip }, () => {
     assert.equal(await active(), 'searchBtn');
   });
 
-  test('the reviews: real hover pauses, leaving resumes, keyboard focus stops without resuming', async () => {
-    const reviews = () => brave.evaluate(reviewsFacts).then((f) => f.visibleText);
-    const toReviews = () => brave.evaluate(`(() => { const r = document.querySelector('.resenas__escenario'); window.scrollTo({ top: r.getBoundingClientRect().top + scrollY - 200, behavior: 'instant' }); })()`);
-
+  test('review ribbons pause on hover, respect deliberate pause and focus, and restart on request', async () => {
     await brave.visit(`${BASE}/`, { width: 1440, height: 900 });
-    await toReviews();
-    await wait(300);
-    const card = await center('.resenas__escenario');
+    await showReviews();
+    const card = await center('[data-review-lane]');
     await brave.move(card.x, card.y);
-    const held = await reviews();
-    await wait(7200);
-    assert.equal(await reviews(), held, 'hover pauses: same review after 7 s');
-    await brave.move(5, 5);
-    // Leaving starts a new 6 s interval instead of continuing the old cycle; 9 s leaves room for
-    // a busy headless browser (7.2 s failed once).
-    await wait(9000);
-    assert.notEqual(await reviews(), held, 'leaving the carousel resumes the rotation');
-
-    await brave.visit(`${BASE}/`, { width: 1440, height: 900 });
-    await toReviews();
-    await wait(300);
-    await brave.evaluate(`document.querySelector('.resenas__flecha').focus()`);
-    const stopped = await reviews();
-    await wait(7200);
-    assert.equal(await reviews(), stopped, 'focus stops the rotation');
-    await brave.evaluate(`document.activeElement.blur()`);
-    await wait(7200);
-    assert.equal(await reviews(), stopped, 'blur does not resume it');
-    assert.equal(await brave.evaluate(`document.querySelector('.resenas__pausa').textContent`), 'Reanudar el giro');
+    await wait(100);
+    const held = await brave.evaluate(reviewsFacts);
+    await wait(320);
+    assert.deepEqual((await brave.evaluate(reviewsFacts)).transforms, held.transforms);
+    await brave.move(0, 0);
+    await wait(320);
+    assert.notDeepEqual((await brave.evaluate(reviewsFacts)).transforms, held.transforms);
+    await brave.evaluate("document.querySelector('.review-wall__heading a').focus()");
+    await brave.evaluate("document.activeElement.blur()");
+    assert.equal((await brave.evaluate(reviewsFacts)).paused, 'true');
+    assert.equal((await brave.evaluate(reviewsFacts)).accessible, true);
+    await brave.evaluate("document.querySelector('.review-wall__pause').click()");
+    assert.equal((await brave.evaluate(reviewsFacts)).copies, 2);
   });
 });

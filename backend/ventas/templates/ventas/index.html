@@ -1,4 +1,4 @@
-{% load vite %}<!DOCTYPE html>
+{% load vite static %}<!DOCTYPE html>
 {% comment %}
   The store's real index.html, painted by Django at "/" (ventas.views.landing). Same design, same
   texts, same sections. Two things differ from the static file, both on purpose:
@@ -48,7 +48,8 @@
   {% vite_asset "src/entry/home.tsx" %}
 </head>
 
-<body class="dark-premium django-landing" data-server-store data-embers>
+<body class="dark-premium django-landing" data-server-store data-boutique>
+  <div class="boutique-scene" aria-hidden="true"><canvas width="1440" height="810"></canvas></div>
   <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
   <!-- Alerta Offline -->
   <div class="offline-alert alert alert-warning d-none" role="alert">
@@ -90,13 +91,6 @@
       <button type="button" class="home-hero-video__toggle" data-hero-playback hidden>Pausar video</button>
     </section>
 
-    <!-- Cinta cinética: dos líneas que corren en sentidos opuestos con el scroll (landing-motion.ts).
-         Es decoración repetida, no texto de la página: va oculta a los lectores de pantalla. -->
-    <div class="landing-kinetic" aria-hidden="true">
-      <p data-kinetic-line="1">{% for _ in "1234" %}{{ negocio.lema }} · {% endfor %}</p>
-      <p data-kinetic-line="-1">{% for _ in "1234" %}San Luis Potosí · {{ negocio.nombre }} · {% endfor %}</p>
-    </div>
-
     <!-- SECCIÓN 2: CATEGORÍAS — las activas de la base, en su orden. -->
     <section id="bento" class="landing-detail-1 categories-section py-5">
       <div class="container-fluid px-2 px-md-3 px-lg-5 home-shell">
@@ -132,38 +126,49 @@
     <div id="showcaseReactRoot" data-server-rendered>
       {% if diapositivas %}
       <section class="showcase" aria-labelledby="showcase-title">
-        <div id="showcaseCarousel" class="carousel slide showcase__carousel" data-bs-ride="carousel"
-          data-bs-interval="5000" data-bs-pause="hover" data-bs-touch="true">
+        <div id="showcaseCarousel" class="carousel slide showcase__carousel showcase__circular" data-bs-ride="carousel"
+          data-bs-interval="5000" data-bs-pause="false" data-bs-touch="true" aria-roledescription="carrusel" aria-label="Cortes de la vitrina" aria-live="off">
           <div class="carousel-indicators">
             {% for producto in diapositivas %}<button type="button" data-bs-target="#showcaseCarousel" data-bs-slide-to="{{ forloop.counter0 }}"{% if forloop.first %} class="active" aria-current="true"{% endif %} aria-label="Ir a {{ producto.name }}"></button>
             {% endfor %}
           </div>
+          <div class="showcase__deck" aria-hidden="true">
+            {% for producto in diapositivas %}
+            <img class="showcase__deck-photo" data-cut-photo data-position="{% if forloop.first %}front{% elif forloop.counter == 2 %}next{% else %}previous{% endif %}" src="{{ producto.image_src }}" alt="" width="720" height="780" loading="lazy" decoding="async" draggable="false">
+            {% endfor %}
+          </div>
           <div class="carousel-inner">
             {% for producto in diapositivas %}
-            <div class="carousel-item{% if forloop.first %} active{% endif %}">
-              <img src="{{ producto.image_src }}" class="showcase__slide-img" alt="{{ producto.name }}" width="1600" height="900" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}" decoding="async">
+            <div class="carousel-item{% if forloop.first %} active{% endif %}" role="group" aria-roledescription="diapositiva" aria-label="{{ forloop.counter }} de {{ diapositivas|length }}" aria-hidden="{% if forloop.first %}false{% else %}true{% endif %}">
               <div class="carousel-caption showcase__caption">
+                <p class="showcase__edition" aria-label="Corte {{ forloop.counter }} de {{ diapositivas|length }}">
+                  <span>{{ forloop.counter|stringformat:"02d" }}</span>
+                  <span class="showcase__edition-total" aria-hidden="true">/ {{ diapositivas|length|stringformat:"02d" }}</span>
+                </p>
                 <h3 class="showcase__slide-title">{{ producto.name }}</h3>
+                <p class="showcase__slide-price">${{ producto.price_per_kg }}<span class="showcase__slide-unit">/ kg</span></p>
                 <p class="showcase__slide-desc">{{ producto.description|default:"" }}</p>
-                <a class="btn showcase__slide-cta" href="/productos/">Ver el catálogo</a>
+                <a class="btn showcase__slide-cta" href="{% url 'ventas:producto' producto.pk %}">Conocer el corte <span aria-hidden="true">&rarr;</span></a>
               </div>
             </div>
             {% endfor %}
           </div>
-          <button class="carousel-control-prev showcase__control" type="button" data-bs-target="#showcaseCarousel" data-bs-slide="prev" aria-label="Corte anterior">
+          <button class="carousel-control-prev showcase__control" type="button" data-bs-target="#showcaseCarousel" data-showcase-step="prev" aria-label="Corte anterior">
             <span class="carousel-control-prev-icon" aria-hidden="true"></span>
           </button>
-          <button class="carousel-control-next showcase__control" type="button" data-bs-target="#showcaseCarousel" data-bs-slide="next" aria-label="Corte siguiente">
+          <button class="carousel-control-next showcase__control" type="button" data-bs-target="#showcaseCarousel" data-showcase-step="next" aria-label="Corte siguiente">
             <span class="carousel-control-next-icon" aria-hidden="true"></span>
           </button>
         </div>
 
+        <div class="showcase__playback" aria-live="off">
+          <span class="showcase__timer" aria-hidden="true"><span data-showcase-progress></span></span>
+          <span class="showcase__countdown" data-showcase-countdown hidden>Cambio en 5 s</span>
+          <button type="button" class="showcase__pause" data-showcase-pause aria-controls="showcaseCarousel" aria-pressed="false" hidden>Pausar carrusel</button>
+        </div>
         <div class="showcase__head">
           <p class="showcase__eyebrow">De la vitrina</p>
           <h2 class="showcase__title" id="showcase-title">Lo que se lleva la gente</h2>
-          <!-- El carrusel gira solo cada 5 s: la persona debe poder detenerlo (WCAG 2.2.2). Solo el
-               script lo muestra, porque sin script el carrusel no gira. -->
-          <button type="button" class="showcase__pause" data-showcase-pause hidden>Pausar carrusel</button>
         </div>
 
         <ul class="showcase__cards">
@@ -218,11 +223,6 @@
       </ul>
     </section>
     {% endif %}
-    <!-- Reseñas reales del perfil de Google del negocio. Van justo antes de "Sobre Nosotros":
-         primero habla el cliente, después la carnicería. Sus textos viven en src/data/resenas.ts
-         y las monta src/landing/server-store.tsx. -->
-    <div id="resenasReactRoot"></div>
-
     <!-- SECCIÓN 4: SOBRE NOSOTROS. La ubicación y el horario viven ahora en Contacto, al final. -->
     <section id="sobre-nosotros" class="landing-about" aria-labelledby="sobre-nosotros-titulo">
       <div class="landing-about__media" data-rise>
@@ -245,6 +245,8 @@
       </div>
     </section>
 
+    {% include "ventas/parciales/_contacto.html" %}
+
     <!-- SECCIÓN 5: PREGUNTAS FRECUENTES sobre mosaicos negros (S19.5). Los menús y los pies de las
          demás páginas enlazan aquí (/#preguntas). -->
     <section id="preguntas" class="landing-faq-tiles" aria-labelledby="preguntas-titulo">
@@ -255,7 +257,7 @@
       </div>
     </section>
 
-    {% include "ventas/parciales/_contacto.html" %}
+    <div id="resenasReactRoot"></div>
   </main>
 
   {% include "ventas/parciales/_pie.html" %}

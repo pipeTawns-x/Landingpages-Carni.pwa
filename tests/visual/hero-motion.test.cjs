@@ -70,7 +70,7 @@ test('the Django branch lets the visitor pause the rotating showcase and respect
 
   assert.match(store, /data-showcase-pause/);
   assert.match(store, /prefers-reduced-motion: reduce[\s\S]*addEventListener\('change'/);
-  assert.match(store, /ride: paused\(\) \? false : 'carousel'/, 'a paused carousel must not restart on mouse leave');
+  assert.match(store, /ride: false/, 'a paused carousel must not restart on mouse leave');
 });
 
 test('the Django pages drive the one header with the same module, the static landing keeps its own', () => {
@@ -110,4 +110,17 @@ test('the home entry loads the motion after the page and survives its failure', 
   const entry = read('src/entry/home.tsx');
 
   assert.match(entry, /import\('@src\/landing\/landing-motion'\)[\s\S]*initLandingMotion[\s\S]*catch/);
+});
+
+test('the boutique follows the scroll independently of the hero film', () => {
+  const html = read('backend/ventas/templates/ventas/index.html');
+  assert.doesNotMatch(html, /class="hero-hearth"|data-store-hearth/);
+  const engine = read('src/boutique/scene.js');
+  for (const token of ['#bento', 'drawImage', 'prefers-reduced-motion: reduce', 'visibilitychange', 'clipPath']) assert.ok(engine.includes(token));
+});
+test('public pages share a still boutique photo without requiring canvas', () => {
+  for(const page of ['index','productos','acceso']){
+    assert.match(read('backend/ventas/templates/ventas/'+page+'.html'), /<body[^>]+data-boutique/);
+  }
+  assert.match(read('css/components/boutique-scene.css'), /url\("\.\.\/\.\.\/src\/boutique\/1-1440.webp"\)/);
 });

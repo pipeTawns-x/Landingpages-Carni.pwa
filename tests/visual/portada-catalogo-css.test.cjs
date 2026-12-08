@@ -92,3 +92,8 @@ test('the card action is an outline, never a red fill (loop-final 2.3: 0 red fil
   assert.match(action, /min-height:\s*44px/);
   assert.doesNotMatch(action, /gradient|var\(--carni-red|#dc2626|#b91c1c/i);
 });
+
+test('the hit area of a Django catalog card stays still under the pointer', () => {
+  const css = fs.readFileSync(path.resolve(__dirname, '../../css/components/products-page.css'), 'utf8');
+  assert.match(css, /\.django-store \.producto-card:hover\s*\{[^}]*transform:\s*none/);
+});

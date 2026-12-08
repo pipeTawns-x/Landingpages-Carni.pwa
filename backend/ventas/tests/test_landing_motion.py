@@ -9,7 +9,6 @@ import re
 from django.test import TestCase
 
 from inventory.models import Category
-from ventas.negocio import NEGOCIO
 
 
 class MotionDeliveryTests(TestCase):
@@ -54,22 +53,17 @@ class MotionHooksTests(TestCase):
             self.html, r"<div class=\"home-hero-video__frame\" data-hero-frame>\s*<video"
         )
 
-    def test_the_kinetic_strip_has_two_lines_that_slide_in_opposite_directions(self):
-        strip = re.search(r'<div class="landing-kinetic"[^>]*>(.*?)</div>', self.html, re.DOTALL)
-
-        self.assertIsNotNone(strip)
-        self.assertIn('aria-hidden="true"', strip.group(0))
-        self.assertIn('<p data-kinetic-line="1">', strip.group(1))
-        self.assertIn('<p data-kinetic-line="-1">', strip.group(1))
-        self.assertIn(NEGOCIO["lema"], strip.group(1))
+    def test_hero_leads_directly_to_categories_without_a_text_ticker(self):
+        self.assertNotIn('class="landing-kinetic"', self.html)
+        self.assertLess(self.html.index("data-hero-frame"), self.html.index('id="bento"'))
 
     def test_each_active_category_tile_is_a_hook_for_the_wipe(self):
         self.assertEqual(self.html.count("data-bento-tile"), 3)
 
     def test_the_cards_and_the_questions_are_hooks_for_the_rise(self):
         # The one image between the showcase and the offers, the photo of «Sobre nosotros», the
-        # three FAQ tiles and the six cards of the Contact section (#3439 §4).
-        self.assertEqual(self.html.count("data-rise"), 11)
+        # three FAQ tiles. Contact stays still.
+        self.assertEqual(self.html.count("data-rise"), 5)
 
     def test_the_markup_hides_nothing_before_the_script_runs(self):
         self.assertNotRegex(self.html, r"<[^>]+\bhidden\b[^>]*data-(rise|bento-tile|kinetic)")

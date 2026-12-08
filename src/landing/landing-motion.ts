@@ -34,7 +34,7 @@ function all<T extends Element>(scope: ParentNode, selector: string): T[] {
 /** Titles rise word by word. Hidden only by this tween, so no script means a readable title. */
 function riseTitles(scope: HTMLElement): void {
   all<HTMLElement>(scope, TITLES)
-    .filter((title) => !title.closest(REACT_ROOT))
+    .filter((title) => !title.closest(REACT_ROOT) && !title.closest("#contacto"))
     .forEach((title) => {
       const split = SplitText.create(title, { type: 'words' });
       gsap.from(split.words, {

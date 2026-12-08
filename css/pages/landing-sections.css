@@ -8,6 +8,341 @@
  * Imported by src/entry/home.tsx only. Text always sits on an opaque surface (AA over embers).
  */
 
+/* The existing product showcase: image first, a solid reading panel, then title and cards. */
+#showcaseReactRoot .showcase__carousel {
+  border-block: 1px solid #3F3F46;
+  border-radius: 0;
+  background: #151517;
+}
+
+#showcaseCarousel .carousel-inner {
+  height: auto;
+}
+
+#showcaseCarousel .carousel-item {
+  height: auto;
+  transition: transform 280ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#showcaseCarousel .carousel-item.active,
+#showcaseCarousel .carousel-item-next,
+#showcaseCarousel .carousel-item-prev {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #151517;
+}
+
+#showcaseReactRoot .showcase__slide-img {
+  height: clamp(240px, 65vw, 420px);
+  min-height: 0;
+  max-height: none;
+  object-fit: cover;
+}
+
+#showcaseReactRoot .showcase__caption.carousel-caption {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 360px;
+  padding: 1.75rem 1.5rem 4.5rem;
+  text-align: left;
+  background: #151517;
+}
+
+#showcaseReactRoot .showcase__slide-title {
+  font-family: 'Fraunces Variable', Georgia, serif;
+  margin: 1.25rem 0 0;
+  font-size: clamp(2.25rem, 4.2vw, 4rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+#showcaseReactRoot .showcase__edition {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #3F3F46;
+  color: #F05252;
+  font-size: 2rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+#showcaseReactRoot .showcase__edition-total {
+  color: #A8A29B;
+  font-size: 0.875rem;
+}
+
+#showcaseReactRoot .showcase__slide-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  color: #E4D1B0;
+  font-size: clamp(1.5rem, 2.5vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+#showcaseReactRoot .showcase__slide-unit {
+  color: #A8A29B;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+#showcaseReactRoot .showcase__slide-desc {
+  min-height: 3em;
+  margin-block: 1rem 1.5rem;
+  color: #A8A29B;
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+}
+
+#showcaseReactRoot .showcase__slide-cta {
+  gap: 1rem;
+  min-height: 48px;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid #E4D1B0;
+  border-radius: 999px;
+  background: transparent;
+  color: #E4D1B0;
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#showcaseReactRoot .showcase__slide-cta:hover {
+  background: #232326;
+  color: #F5F3EF;
+}
+
+#showcaseReactRoot .showcase__control {
+  display: flex;
+  top: 104px;
+  bottom: auto;
+  width: 48px;
+  height: 48px;
+  margin-inline: 0.5rem;
+  border: 1px solid #71717A;
+  border-radius: 50%;
+  background: #151517;
+  opacity: 1;
+}
+
+#showcaseReactRoot .showcase__control span {
+  width: 24px;
+  height: 24px;
+  background-color: transparent;
+  background-size: 70%;
+}
+
+#showcaseCarousel .carousel-indicators {
+  left: 0;
+  right: 0;
+  width: auto;
+  margin: 0 1.5rem 0.75rem;
+  padding: 0;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+#showcaseCarousel .carousel-indicators button {
+  width: 36px;
+  min-height: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  border-top: 20px solid transparent;
+  border-bottom: 20px solid transparent;
+  background-color: #E4D1B0;
+}
+
+#showcaseReactRoot .showcase__playback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  max-width: 1360px;
+  margin: 1rem auto 0;
+  color: #A8A29B;
+}
+
+.showcase__timer {
+  flex: 1 1 60px;
+  height: 2px;
+  overflow: hidden;
+  background: #3F3F46;
+}
+
+.showcase__timer span {
+  display: block;
+  height: 100%;
+  background: #E4D1B0;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.showcase__countdown {
+  min-width: 100px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#showcaseReactRoot .showcase__pause {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+#showcaseReactRoot :is(button, a):focus-visible {
+  outline: 2px solid #E4D1B0;
+  outline-offset: 3px;
+}
+
+@media (min-width: 900px) {
+  #showcaseCarousel .carousel-item.active,
+  #showcaseCarousel .carousel-item-next,
+  #showcaseCarousel .carousel-item-prev {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+    min-height: 560px;
+  }
+
+  #showcaseReactRoot .showcase__slide-img {
+    height: 100%;
+    min-height: 560px;
+    max-height: 680px;
+  }
+
+  #showcaseReactRoot .showcase__caption.carousel-caption {
+    padding: 2.5rem clamp(2rem, 3.5vw, 3.5rem) 5rem;
+    border-left: 1px solid #3F3F46;
+  }
+
+  #showcaseReactRoot .showcase__control {
+    top: calc(50% - 24px);
+  }
+
+  #showcaseCarousel .carousel-indicators {
+    left: calc(8 / 13 * 100%);
+    margin-left: clamp(2rem, 3.5vw, 3.5rem);
+    margin-bottom: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #showcaseCarousel .carousel-item,
+  #showcaseReactRoot .showcase__slide-cta {
+    transition: none;
+  }
+}
+
+/* The merchandise deck has one photograph per cut; the cards orbit the active cut,
+   while Bootstrap keeps the description, arrows, timer and swipe on the same index. */
+#showcaseCarousel.showcase__circular {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: clamp(1.25rem, 4vw, 4.5rem);
+  gap: 1.25rem;
+}
+
+.showcase__deck {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  perspective: 1000px;
+  min-width: 0;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 42rem;
+  padding-block: clamp(1rem, 4vw, 3rem);
+}
+
+.showcase__deck-photo {
+  grid-area: 1 / 1;
+  width: 68%;
+  height: auto;
+  aspect-ratio: 1 / 1.08;
+  object-fit: cover;
+  border-radius: clamp(12px, 1.6vw, 24px);
+  border: 1px solid #554e47;
+  box-shadow: 0 10px 24px #08080966;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(.2,.76,.2,1), opacity 280ms ease;
+}
+
+.showcase__deck-photo[data-position="front"] {
+  z-index: 3;
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+.showcase__deck-photo[data-position="previous"] {
+  z-index: 1;
+  transform: translate3d(-30%, -8%, 0) rotateY(16deg) rotate(-5deg) scale(.84);
+  opacity: .72;
+}
+
+.showcase__deck-photo[data-position="next"] {
+  z-index: 2;
+  transform: translate3d(30%, -8%, 0) rotateY(-16deg) rotate(5deg) scale(.84);
+  opacity: .78;
+}
+
+#showcaseCarousel.showcase__circular .carousel-item {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#showcaseCarousel.showcase__circular .showcase__caption {
+  min-height: 0;
+  border: 0;
+  padding: 0 0 1rem;
+}
+
+#showcaseCarousel.showcase__circular .carousel-indicators {
+  position: static;
+  grid-column: 1;
+  grid-row: 3;
+  margin: 0;
+  width: auto;
+  justify-self: start;
+  padding: 0;
+}
+
+#showcaseCarousel.showcase__circular .showcase__control {
+  position: static;
+  grid-column: 1;
+  grid-row: 3;
+  justify-self: end;
+  margin: 0;
+}
+
+#showcaseCarousel.showcase__circular .carousel-control-prev {
+  margin-inline-end: 3.5rem;
+}
+
+@media (min-width: 900px) {
+  #showcaseCarousel.showcase__circular {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 0 clamp(2rem, 5vw, 5rem);
+  }
+  .showcase__deck { grid-row: 1 / 3; }
+  #showcaseCarousel.showcase__circular .carousel-inner { grid-column: 2; grid-row: 1; }
+  #showcaseCarousel.showcase__circular .showcase__control,
+  #showcaseCarousel.showcase__circular .carousel-indicators { grid-column: 2; grid-row: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showcase__deck-photo { transition: none; }
+}
+
 .landing-eyebrow {
   margin: 0 0 0.5rem;
   color: #E4D1B0;
@@ -379,4 +714,13 @@
   max-height: 560px;
   margin-inline: auto;
   object-fit: contain;
+}
+
+.landing-contact__photo { width: 100%; height: clamp(10rem, 22vw, 20rem); object-fit: cover; margin-block: 1.5rem; }
+.django-landing .home-hero-video__title { font-size: clamp(56px, 7vw, 112px); }
+@media (min-width: 48rem) {
+  .django-landing .home-hero-video { min-height: 82svh; }
+}
+@media (max-width: 47.99rem) {
+  .django-landing .home-hero-video__media { object-fit: contain; }
 }

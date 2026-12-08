@@ -1,8 +1,18 @@
 /*
- * The goodbye page (backend/ventas/templates/ventas/tienda/despedida.html): Don Carlos in the
- * doorway of the shop and the metal shutter coming down over him, in CSS only. The shutter moves
- * with transform alone (composited, no layout); the page then leaves by a meta refresh. With
- * reduced motion the shutter stands down from the first frame and nothing moves.
+ * The goodbye page (backend/ventas/templates/ventas/tienda/despedida.html): Don Carlos steps out
+ * of the shop and closes it behind him, in CSS only. Six steps, one after the other, none longer
+ * than 320 ms (point 9 of Eduardo's prompt, Engram #3603: only the access page has 480 ms):
+ *
+ *   0.10 s  320 ms  Don Carlos steps out of the doorway
+ *   0.50 s  320 ms  the metal shutter comes down
+ *   0.82 s  200 ms  it drops the last stretch and slams
+ *   1.02 s  160 ms  it settles
+ *   1.18 s  240 ms  the sign over the door goes out
+ *   1.50 s  320 ms  Don Carlos waves goodbye
+ *
+ * Everything moves with transform or opacity (composited, no layout). The page then leaves by a
+ * meta refresh. With reduced motion nothing moves: the shutter is down, the sign is lit and Don
+ * Carlos stands still, from the first frame.
  */
 .despedida {
   min-height: 100dvh;
@@ -51,9 +61,10 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   text-wrap: balance;
+  animation: despedida-letrero-apaga 240ms ease-out 1.18s forwards;
 }
 
-/* Don Carlos stands in front of the door: the shutter closes the shop behind him. */
+/* Don Carlos stands in front of the door: he steps out and the shutter closes the shop behind him. */
 .despedida__carlos {
   position: absolute;
   right: -12%;
@@ -62,6 +73,10 @@
   width: 68%;
   height: auto;
   filter: drop-shadow(0 18px 24px rgb(0 0 0 / 0.55));
+  transform-origin: 50% 100%;
+  animation:
+    despedida-carlos-sale 320ms cubic-bezier(0.23, 1, 0.32, 1) 0.1s both,
+    despedida-carlos-adios 320ms ease-in-out 1.5s forwards;
 }
 
 /* The doorway clips the shutter while it is still rolled up above the door. */
@@ -82,24 +97,79 @@
     repeating-linear-gradient(to bottom, #8d8d93 0 10px, #6e6e74 10px 12px, #a2a2a8 12px 14px);
   box-shadow: inset 0 -2px 0 #000;
   transform: translateY(-100%);
-  animation: despedida-cortina 2.6s cubic-bezier(0.65, 0, 0.35, 1) 0.8s forwards;
+  animation:
+    despedida-cortina 320ms cubic-bezier(0.4, 0, 0.6, 1) 0.5s forwards,
+    despedida-cortina-cae 200ms cubic-bezier(0.5, 0, 0.9, 0.5) 0.82s forwards,
+    despedida-cortina-asienta 160ms ease-out 1.02s forwards;
 }
 
+/* Don Carlos steps out of the doorway, to the spot in front of the door where he closes it. */
+@keyframes despedida-carlos-sale {
+  from {
+    transform: translateX(-38%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* The shutter, in three steps: it comes down, it drops the last stretch, it settles. */
 @keyframes despedida-cortina {
-  0% {
+  from {
     transform: translateY(-100%);
   }
 
-  70% {
-    transform: translateY(-4%);
+  to {
+    transform: translateY(-14%);
+  }
+}
+
+@keyframes despedida-cortina-cae {
+  from {
+    transform: translateY(-14%);
   }
 
-  82% {
-    transform: translateY(-9%);
+  to {
+    transform: translateY(0);
   }
+}
 
+@keyframes despedida-cortina-asienta {
+  0%,
   100% {
     transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-1.5%);
+  }
+}
+
+/* The shop is closed: its sign dims. */
+@keyframes despedida-letrero-apaga {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* Don Carlos tips his hat to the person leaving. */
+@keyframes despedida-carlos-adios {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  35% {
+    transform: rotate(-4deg);
+  }
+
+  70% {
+    transform: rotate(3deg);
   }
 }
 
@@ -148,5 +218,13 @@
   .despedida__cortina {
     animation: none;
     transform: none;
+  }
+
+  .despedida__carlos {
+    animation: none;
+  }
+
+  .despedida__letrero {
+    animation: none;
   }
 }

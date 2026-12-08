@@ -35,8 +35,10 @@ test('Lupa carries no course text, no dead query and no history comments', () =>
   assert.doesNotMatch(source, /Pr[aá]ctica|enunciado|\(D6\)|`D6`|RESULT_SELECT|Antes era|Antes esta/);
 });
 
-test('the reviews dots are plain buttons with a name and aria-current, not a tablist', () => {
+test('the two review ribbons share an explicit pause with no slide selectors', () => {
   const source = read('src/components/Testimonios/Testimonios.tsx');
-  assert.doesNotMatch(source, /role="tablist"|role="tab"/);
-  assert.match(source, /aria-current=/);
+  assert.doesNotMatch(source, /role="tablist"|role="tab"|aria-roledescription="carrusel"/);
+  assert.match(source, /aria-pressed=/);
+  assert.match(source, /aria-live="off"/);
+  assert.match(source, /data-review-lane=/);
 });
