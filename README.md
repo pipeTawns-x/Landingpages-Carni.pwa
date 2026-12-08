@@ -8,8 +8,43 @@
 [![Stack](https://img.shields.io/badge/Stack-Vite%207%20%7C%20React%2018%20%7C%20TypeScript%20%7C%20SCSS%207--1%20%7C%20Supabase-orange)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
 [![PWA](https://img.shields.io/badge/PWA-Ready-green)](manifest.json)
 [![Responsive](https://img.shields.io/badge/Responsive-375%E2%86%92768%E2%86%921440-brightgreen)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
-[![Branch](https://img.shields.io/badge/Branch-main-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/main)
+[![Branch](https://img.shields.io/badge/Branch-pruebas-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/pruebas)
 
+## 🧪 Estás en `pruebas`, el taller
+
+Aquí se junta todo antes de salir. Lo de `frontend` y lo de `backend` llega aquí, se prueba junto, y si aguanta, sale a las otras dos ramas:
+
+```text
+frontend ─┐
+          ├──► pruebas ──┬──► practicas-ebac   las entregas del curso de EBAC
+backend ──┘              └──► main             el producto, lo que se publica
+```
+
+Cada rama tiene su propio README y su propio tono: `practicas-ebac` explica como maestro, `frontend` y `backend` hablan como especialistas, y `main` como el equipo que mantiene el producto. Este es el informal, el de trabajo.
+
+### Quién hace qué
+
+El trabajo se reparte como en un equipo de verdad, y cada departamento tiene su agente en `.claude/agents/`:
+
+- `carni-orchestrator` reparte las tareas y revisa que todo cierre.
+- `carni-frontend-specialist` se encarga de las plantillas, React, Tailwind y la PWA.
+- `carni-node-backend-planner` ve las APIs, Supabase y el backend.
+- `security-guardian` revisa secretos, sesiones y RLS.
+- `carni-qa` corre las pruebas y la accesibilidad.
+- `carni-docs-curator` cuida que la documentación diga la verdad.
+
+Cada tarea grande tiene su bitácora en `odd/tasks/`: qué se pidió, qué no se toca, qué se probó y qué falta.
+
+### Cómo está hoy
+
+- La tienda pública la sirve Django: portada en `/`, catálogo en `/productos/`, ficha en `/productos/<id>/` y acceso en `/acceso/`. Las rutas viejas `.html` redirigen con 301.
+- Supabase pone la base de datos, el login y RLS. Django pone la lógica de negocio, la bolsa, los pedidos y el panel, todo sobre la misma base.
+- Los precios y el total siempre los calcula el servidor. Ninguna pantalla manda un precio.
+- Detrás de todas las páginas va el fondo «boutique».
+- Las pruebas de Django corren sin tocar tu base: `cd backend && uv run python manage.py test` usa SQLite en memoria y llaves de relleno.
+- El CI («Carni CI») corre ruff, las pruebas de Django, el build de Vite y gitleaks en cada push.
+
+Si algo de esta lista deja de ser cierto, se corrige aquí mismo, no en otra copia.
 
 ## Tienda pública: criterios visuales vigentes
 
