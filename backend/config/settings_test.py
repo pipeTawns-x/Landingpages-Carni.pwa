@@ -34,6 +34,17 @@ os.environ["REVIEW_INVITES_ENABLED"] = ""
 # The deployment settings start unset, for the same reason.
 os.environ["DJANGO_BEHIND_PROXY"] = ""
 os.environ["DJANGO_CSRF_TRUSTED_ORIGINS"] = ""
+# The regular settings also require the signing key and the Postgres
+# connection. Without them, `manage.py test` stops before the first test on a
+# machine with no backend/.env, such as the CI runner. The key is random on
+# every run, like the JWT secret above. The connection values are only
+# placeholders: DATABASES is replaced with SQLite below, so nothing connects.
+os.environ["DJANGO_SECRET_KEY"] = secrets.token_urlsafe(50)
+os.environ["POSTGRES_DB"] = "unused_in_tests"
+os.environ["POSTGRES_USER"] = "unused_in_tests"
+os.environ["POSTGRES_PASSWORD"] = "unused_in_tests"
+os.environ["POSTGRES_HOST"] = "localhost"
+os.environ["POSTGRES_PORT"] = "5432"
 
 from .settings import *  # noqa: E402, F403
 
