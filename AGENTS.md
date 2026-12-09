@@ -79,6 +79,11 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - La landing real conserva Bootstrap 5 (npm, sin CDN) mientras se migra en el lugar; Tailwind v4 es el destino del panel y de los componentes nuevos (`src/ui`, `src/catalogo`, `src/asistente` y las plantillas del panel en `backend/templates/`), con un unico `@theme` compartido; el `styles.scss` co-locado aplica solo a `src/components/`.
 - `backend/assets/tienda.css` y su salida `backend/static/tienda/tienda.css` se borran en T8 de `odd/tasks/rediseno-moderno.md`; no se les agregan estilos nuevos.
 
+### Idioma del codigo
+
+- El repo usa español e ingles en comentarios, identificadores y textos de interfaz. Los dos son la convencion aceptada del proyecto; la revision de codigo no marca el idioma como falla.
+- Cada archivo conserva el idioma que ya usan sus comentarios. Un archivo nuevo puede ir en cualquiera de los dos.
+
 - Variables publicas del frontend solo con prefijo `VITE_*`.
 - El contrato local de entorno es `.env`; no agregar archivos espejo de entorno ni duplicados documentales.
 - No hardcodear secrets en codigo fuente.

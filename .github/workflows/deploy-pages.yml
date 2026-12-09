@@ -1,15 +1,14 @@
-# GitHub Pages deployment — the showcase copy of the site.
+# GitHub Pages deployment — the showcase copy of the store.
 #
 # This repository publishes to two independent destinations:
 #
-#   Netlify  https://carniwebpwa.netlify.app/            production, served from the domain root
-#   Pages    https://pipetawns-x.github.io/Landingpages-Carni.pwa/   showcase and EBAC delivery
+#   Netlify  https://carniwebpwa.netlify.app/                       served from the domain root
+#   Pages    https://pipetawns-x.github.io/Landingpages-Carni.pwa/  served from the repository path
 #
-# They differ in exactly one thing: the path the site is served from. Netlify
-# keeps `npm run build` untouched, so the base stays `/`. Pages needs
-# `/Landingpages-Carni.pwa/`, and that is passed here as a build argument
-# instead of being hardcoded in vite.config.js — a fixed `base` there would
-# break Netlify.
+# The store is Django, and neither host runs a server, so both publish the same static copy of
+# the store pages, built by backend/scripts/export_static_site.sh from the preview catalogue
+# (supabase/seed.sql on SQLite; no Supabase, no secret). They differ in one argument: the path the
+# copy is served from. The steps and checks of a deploy are in docs/despliegue.md.
 name: Deploy to GitHub Pages
 
 on:
@@ -38,29 +37,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Pinned to the same version netlify.toml declares, so the two
-      # destinations cannot drift apart on the toolchain.
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
         with:
-          node-version: "20.19.0"
-          cache: npm
+          enable-cache: true
 
-      - name: Install dependencies
-        run: npm ci
-
-      # Without these the app throws "Supabase configuration missing" on boot
-      # and the catalogue never renders.
-      - name: Build for GitHub Pages
-        run: npm run build -- --base=/Landingpages-Carni.pwa/
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - name: Export the store as a static site
+        run: bash backend/scripts/export_static_site.sh /Landingpages-Carni.pwa/ "${{ runner.temp }}/site"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: ${{ runner.temp }}/site
 
   deploy:
     name: Deploy
