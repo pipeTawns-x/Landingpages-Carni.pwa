@@ -1,5 +1,9 @@
+# La tienda es Django y Netlify no corre servidor: publica la copia estatica de las paginas de la
+# tienda, la misma que GitHub Pages, hecha por backend/scripts/export_static_site.sh con el catalogo
+# del preview (supabase/seed.sql en SQLite; sin Supabase ni secretos). Solo cambia la base: "/" aqui.
+# Pasos y comprobaciones de cada despliegue: docs/despliegue.md.
 [build]
-  command = "npm run build"
+  command = "bash backend/scripts/export_static_site.sh / dist"
   publish = "dist"
   functions = "functions"
   edge_functions = "edge-functions"
@@ -14,13 +18,8 @@
 # de Netlify (y en .env para local). No van aqui: netlify.toml pisa los valores
 # del panel, y las plantillas que habia incrustaban una URL falsa en el bundle.
 
-# Respaldo SPA: sin `force`, Netlify sirve primero los archivos que existen
-# (/assets/*, *.html) y solo reescribe a index.html las rutas inexistentes.
-# Con force=true devolvia index.html hasta para los JS/CSS y rompia toda la app.
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Sin respaldo SPA: la copia tiene una carpeta por pagina, y una ruta que no existe debe responder
+# el 404.html de la copia, no la portada.
 
 [[headers]]
   for = "/*"
@@ -43,7 +42,7 @@
     """
 
 [[headers]]
-  for = "/assets/*"
+  for = "/static/vite/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 

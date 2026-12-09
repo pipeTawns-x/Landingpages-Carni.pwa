@@ -34,12 +34,13 @@ Base: `pruebas` 99ec75bc. Pruebas: Django (`manage.py test`, SQLite en memoria) 
 
 | ID | Tarea | Ruta | Estado | Commit |
 |---|---|---|---|---|
-| T1 | Arreglar el CI: `settings_test.py` define la llave y el Postgres de relleno | inline | hecho, falta ver el CI en GitHub | |
-| T2 | README de `pruebas` en tono informal | inline | pendiente | |
-| T3 | Fusionar `pruebas` en `practicas-ebac`, más la sección educativa de M16 y el mensaje del LMS | inline | pendiente | |
-| T4 | `frontend` al día, más el README del especialista de frontend | delegada (carni-frontend-specialist), en paralelo con T5 | pendiente | |
-| T5 | `backend` al día, más el README del especialista de backend | delegada (carni-node-backend-planner), en paralelo con T4 | pendiente | |
-| T6 | `main` y GitHub Pages | espera la decisión de Eduardo | bloqueada | |
+| T1 | Arreglar el CI: `settings_test.py` define la llave y el Postgres de relleno | inline | hecho; CI verde, run 48188505212 | d1bf4a0b |
+| T2 | README de `pruebas` en tono informal | inline | hecho | 312eafc8 y el ajuste de agentes |
+| T3 | Fusionar `pruebas` en `practicas-ebac`, más la sección educativa de M16 y el mensaje del LMS | merge inline; README delegado a carni-docs-curator (Haiku), en paralelo con T6 | en curso | |
+| T4 | `frontend` al día, más el README del especialista de frontend | delegada (carni-frontend-specialist, Sonnet), en paralelo con T5 | hecho; avance rápido en GitHub | 7deab3a3 |
+| T5 | `backend` al día, más el README del especialista de backend | delegada (carni-node-backend-planner, Sonnet), en paralelo con T4 | hecho; avance rápido en GitHub | 4eff2f80 |
+| T6 | `main`: merge, más README de producto y auditoría de menciones al curso | merge inline; README delegado a carni-docs-curator (Haiku) | preparado en una copia aparte, sin subir | |
+| T7 | GitHub Pages con la versión nueva: hace falta una copia estática de las páginas de Django | pendiente; se sube a `main` solo cuando esté lista | pendiente | |
 
 ## Comprobaciones
 
