@@ -1,10 +1,13 @@
 {% extends "panel/base.html" %}
+{% load static %}
 {% comment %}
   Products, create and edit (/panel/productos/nuevo/ and /panel/productos/<id>/editar/). It is
   kit/productos/form.html as the redesign delivered it (pruebas 2d7cf5d3, sync point S3), applied
-  over the light template of the M13. Fieldsets stand in for tabs, and there is no JavaScript.
+  over the light template of the M13. Fieldsets stand in for tabs. The only script is static/panel/foto.js, which
+  uploads a photo from the browser with the admin's own Supabase session and writes its address in image_url.
 
-  Context of the view: product_form, spec_form, is_update and, when editing, product. The controls
+  Context of the view: product_form, spec_form, is_update, photo_upload (public values for the
+  upload, None until the product is saved) and, when editing, product. The controls
   are drawn by Django with the classes that inventory/forms.py gives each widget, inside the
   wrappers of the design (the "$" and the unit are text over the padding of the control, and the
   arrow of a select is an icon). A form without action posts to the page it is on.
@@ -64,39 +67,50 @@
     <fieldset class="min-w-0 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
       <legend class="float-left mb-4 w-full p-0 font-sans text-ui font-semibold">Precio y cantidad</legend>
       <div class="clear-both grid gap-5 lg:grid-cols-3">
-        <div class="flex flex-col gap-2">
-          <label for="{{ product_form.price_per_kg.id_for_label }}" class="text-ui font-semibold">Precio por kg<span class="font-normal text-text-muted"> · obligatorio</span></label>
-          <div class="relative">
-            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-muted">$</span>
-            {{ product_form.price_per_kg }}
+        <div data-price-control class="flex flex-col gap-3 lg:col-span-2">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <label for="{{ product_form.price_per_kg.id_for_label }}" class="text-ui font-semibold">Precio<span class="font-normal text-text-muted"> · obligatorio</span></label>
+              <div class="relative">
+                <span aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-muted">$</span>
+                {{ product_form.price_per_kg }}
+              </div>
+              {% include "inventory/_field_error.html" with field=product_form.price_per_kg %}
+            </div>
+            <div class="flex flex-col gap-2">
+              <label for="{{ product_form.price_unit.id_for_label }}" class="text-ui font-semibold">Por</label>
+              <div class="relative">
+                {{ product_form.price_unit }}
+                <svg class="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+              {% include "inventory/_field_error.html" with field=product_form.price_unit %}
+            </div>
           </div>
-          {% include "inventory/_field_error.html" with field=product_form.price_per_kg %}
-          <p id="help-price_per_kg" class="text-meta text-text-muted">En un paquete, es el precio del paquete.</p>
+          <p id="help-price_per_kg" class="text-meta text-text-muted">Mayor que cero. Es lo que ve el cliente en la tienda; en una pieza o un paquete, es el precio de esa pieza o paquete.</p>
+          <p id="help-price_unit" hidden>Por kilo, por pieza o por paquete.</p>
+          <p id="help-price_per_lb" hidden>No se edita: se calcula del precio por kilo guardado.</p>
+          <span id="lb-etiqueta" class="text-ui font-semibold">Precio guardado, en otras unidades</span>
+          <p data-price-equivalents class="flex min-h-12 items-center rounded-control border border-border bg-surface-2 px-4 text-lead text-text-muted tabular-nums lg:text-ui">{% if is_update and product.price_unit == "kg" %}<span>${{ product.price_equivalents.kg|floatformat:"2g" }} por kg · ${{ product.price_equivalents.lb|floatformat:"2g" }} por libra · ${{ product.price_equivalents.g100|floatformat:"2g" }} por 100 g{% if piece_price and not sizes %} · <span data-piece-price>Cada pieza: ${{ piece_price|floatformat:"2g" }}{% if piece_weight_kg %} ({{ piece_weight_kg|floatformat:"-3" }} kg × precio por kg){% endif %}</span>{% endif %}</span>{% elif is_update %}<span>${{ product.price_per_kg|floatformat:"2g" }} {{ product.get_price_unit_display|lower }}</span>{% else %}Se calcula al guardar{% endif %}</p>
+          <details class="text-meta text-text-muted">
+            <summary class="inline-flex min-h-11 cursor-pointer items-center underline decoration-border-control underline-offset-4 hover:decoration-sand">Escribir el precio por libra o por 100 g</summary>
+            <div class="flex flex-col gap-2 pb-2">
+              <label for="{{ product_form.price_entry_unit.id_for_label }}" class="text-ui font-semibold">Unidad en la que lo escribes</label>
+              <div class="relative">
+                {{ product_form.price_entry_unit }}
+                <svg class="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+              </div>
+              {% include "inventory/_field_error.html" with field=product_form.price_entry_unit %}
+              <p id="help-price_entry_unit">Solo cuenta si el precio es por kilo: se guarda siempre por kilo, convertido al guardar.</p>
+            </div>
+          </details>
         </div>
-        <div class="flex flex-col gap-2">
-          <span id="lb-etiqueta" class="text-ui font-semibold">Precio por libra</span>
-          <p class="flex h-12 items-center rounded-control border border-border bg-surface-2 px-4 text-lead text-text-muted tabular-nums lg:text-ui">{% if is_update %}<span>${{ product.price_per_lb|floatformat:"2g" }}</span>{% else %}Se calcula al guardar{% endif %}</p>
-          <p id="help-price_per_lb" class="text-meta text-text-muted">No se edita: se calcula del precio por kg (× 0.4536) al guardar.</p>
-        </div>
+        <!-- /price-control -->
         <div class="flex flex-col gap-2">
           <label for="{{ product_form.min_quantity_kg.id_for_label }}" class="text-ui font-semibold">Cantidad mínima<span class="font-normal text-text-muted"> · obligatorio</span></label>
           <div class="relative">
             {{ product_form.min_quantity_kg }}
             <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">kg</span>
           </div>
-          {% include "inventory/_field_error.html" with field=product_form.min_quantity_kg %}
-          <p id="help-min_quantity_kg" class="text-meta text-text-muted">Lo menos que un cliente puede pedir. 0.250 es un cuarto de kilo.</p>
-        </div>
-        {% if is_update %}
-        <div class="flex flex-col gap-2 lg:col-span-3">
-          <label for="id_confirm" class="relative flex min-h-12 items-start gap-3 rounded-control border border-border-control bg-surface-2 px-4 py-3">
-            <input type="checkbox" name="confirm" id="id_confirm" value="1"{% if request.POST.confirm == "1" %} checked{% endif %} aria-describedby="help-confirm" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-control focus-visible:outline-none" />
-            <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-control border border-border-control bg-surface-2 text-white transition-[background-color,border-color] duration-160 motion-reduce:transition-none peer-checked:border-red peer-checked:bg-red peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sand *:opacity-0 peer-checked:*:opacity-100"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 9.5 17 19 7.5" /></svg></span>
-            <span class="text-ui font-semibold">Confirmar cambio de precio o cantidad mínima</span>
-          </label>
-          <p id="help-confirm" class="text-meta text-text-muted">Márcala si vas a cambiar el precio por kg o la cantidad mínima. Si no la marcas, el panel te muestra el antes y el después para que lo confirmes antes de guardar.</p>
-        </div>
-        {% endif %}
       </div>
     </fieldset>
 
@@ -107,6 +121,7 @@
           <label for="{{ product_form.stock.id_for_label }}" class="text-ui font-semibold">Existencia<span class="font-normal text-text-muted"> · obligatorio</span></label>
           <div class="relative">
             {{ product_form.stock }}
+            {{ product_form.stock_seen }}
           </div>
           {% include "inventory/_field_error.html" with field=product_form.stock %}
           <p id="help-stock" class="text-meta text-text-muted">Piezas o kilos disponibles. La tienda no muestra el número.</p>
@@ -122,16 +137,41 @@
           <p class="text-meta text-text-muted">Si lo desactivas, deja de verse en la tienda.</p>
         </div>
         <div class="flex flex-col gap-2 lg:col-span-2">
+          <span class="text-ui font-semibold">Foto del producto</span>
+          {% if product_form.instance.image_src %}
+          <img src="{{ product_form.instance.image_src }}" alt="Foto actual de {{ product_form.instance.name|default:'este producto' }}" class="h-32 rounded-control border border-border object-cover" loading="lazy" data-foto-vista />
+          {% endif %}
+          {% if photo_upload %}
+          <div id="foto-producto" class="flex flex-col gap-2" data-supabase-url="{{ photo_upload.supabase_url }}" data-supabase-key="{{ photo_upload.supabase_key }}" data-supabase-js="{% static 'tienda/vendor/supabase-js.mjs' %}" data-bucket="{{ photo_upload.bucket }}" data-producto="{{ photo_upload.product_id }}" data-max-bytes="{{ photo_upload.max_bytes }}" data-destino="{{ product_form.image_url.id_for_label }}" hidden>
+            <label for="foto-archivo" class="text-meta text-text-muted">Elige una foto nueva</label>
+            <input type="file" id="foto-archivo" class="w-full text-ui" accept="{{ photo_upload.accept }}" aria-describedby="help-photo foto-estado" />
+            <progress class="w-full" max="100" value="0" data-foto-progreso hidden></progress>
+            <p id="foto-estado" class="text-ui text-text" role="status" aria-live="polite" data-foto-estado></p>
+          </div>
+          <p id="help-photo" class="text-meta text-text-muted">JPG, PNG, WebP o AVIF de hasta 5 MB. Se sube con tu sesión de administrador y su dirección queda en «Imagen (ruta)»; guarda el producto para conservarla.</p>
+          <noscript><p class="text-meta text-text-muted">Sin JavaScript no se puede subir la foto desde aquí. Escribe la ruta de una imagen de la tienda en «Imagen (ruta)».</p></noscript>
+          <script type="module" src="{% static 'panel/foto.js' %}"></script>
+          {% elif is_update %}
+          <p id="help-photo" class="text-meta text-text-muted">La subida de fotos no está configurada en este sitio (falta la llave publicable de Supabase). Puedes escribir una ruta de la tienda en «Imagen (ruta)».</p>
+          {% else %}
+          <p id="help-photo" class="text-meta text-text-muted">Guarda el producto para poder subir su foto.</p>
+          {% endif %}
+        </div>
+        <div class="flex flex-col gap-2 lg:col-span-2">
           <label for="{{ product_form.image_url.id_for_label }}" class="text-ui font-semibold">Imagen (ruta)</label>
           {{ product_form.image_url }}
           {% include "inventory/_field_error.html" with field=product_form.image_url %}
-          <p id="help-image_url" class="text-meta text-text-muted">Ruta de la imagen en la tienda, por ejemplo /img/products/tomahawk.webp.</p>
+          <p id="help-image_url" class="text-meta text-text-muted">Ruta de la imagen en la tienda, por ejemplo /img/products/tomahawk.webp, o la dirección de la foto que subiste aquí.</p>
         </div>
       </div>
     </fieldset>
 
     <fieldset class="min-w-0 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
       <legend class="float-left mb-4 w-full p-0 font-sans text-ui font-semibold">Especificación de corte (opcional)</legend>
+      <div class="clear-both mb-5 flex flex-col gap-1">
+        <label for="{{ spec_form.sells_by_piece.id_for_label }}" class="inline-flex min-h-11 items-center gap-3 text-ui font-semibold">{{ spec_form.sells_by_piece }}Se vende por pieza</label>
+        <p class="text-meta text-text-muted">Actívalo solo si este corte se vende por pieza. Pide el peso promedio de una pieza; el grosor mínimo, máximo y por defecto definen el control del grosor en la tienda.</p>
+      </div>
       <p class="clear-both mb-4 text-meta text-text-muted">Déjala en blanco si no aplica. Si llenas algún campo, se guarda junto con el producto.</p>
       <div class="clear-both grid gap-5 lg:grid-cols-3">
         <div class="flex flex-col gap-2">
@@ -141,7 +181,7 @@
             <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">kg</span>
           </div>
           {% include "inventory/_field_error.html" with field=spec_form.avg_piece_weight_kg %}
-          <p id="help-avg_piece_weight_kg" class="text-meta text-text-muted">Con este dato la tienda puede ofrecer pedir por pieza.</p>
+          <p id="help-avg_piece_weight_kg" class="text-meta text-text-muted">Lo necesita la tienda para calcular los kilos de un pedido por piezas.</p>
         </div>
         <div class="flex flex-col gap-2">
           <label for="{{ spec_form.thickness_min_in.id_for_label }}" class="text-ui font-semibold">Grosor mínimo (in)</label>
@@ -188,6 +228,16 @@
       </div>
     </fieldset>
 
+    {% if is_update %}
+    <div class="flex flex-col gap-2">
+          <label for="id_confirm" class="relative flex min-h-12 items-start gap-3 rounded-control border border-border-control bg-surface-2 px-4 py-3">
+            <input type="checkbox" name="confirm" id="id_confirm" value="1"{% if request.POST.confirm == "1" %} checked{% endif %} aria-describedby="help-confirm" class="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-control focus-visible:outline-none" />
+            <span aria-hidden="true" class="grid size-8 shrink-0 place-items-center rounded-control border border-border-control bg-surface-2 text-white transition-[background-color,border-color] duration-160 motion-reduce:transition-none peer-checked:border-red peer-checked:bg-red peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sand *:opacity-0 peer-checked:*:opacity-100"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5 9.5 17 19 7.5" /></svg></span>
+            <span class="text-ui font-semibold">Confirmar cambio de precio o cantidad mínima</span>
+          </label>
+          <p id="help-confirm" class="text-meta text-text-muted">Márcala si vas a cambiar el precio por kg o la cantidad mínima. Si no la marcas, el panel te muestra el antes y el después para que lo confirmes antes de guardar.</p>
+    </div>
+    {% endif %}
     <div class="flex flex-col gap-3 sm:flex-row">
       <button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Guardar cambios</button>
       {% if is_update %}
@@ -197,5 +247,92 @@
       {% endif %}
     </div>
   </form>
+  {# Sizes (S13): every action is a form of its own, so the block sits after the product's form. #}
+  <section aria-labelledby="tamanos-titulo" data-sizes class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <div class="flex flex-col gap-1">
+      <h2 id="tamanos-titulo" class="font-sans text-ui font-semibold">Tamaños y precios por pieza</h2>
+      <p class="text-meta text-text-muted">Una pieza de tal gramaje cuesta tanto. Escribe el peso y el precio de la pieza. Si dejas el precio en blanco, se calcula con el precio por kilo del producto y cambia cuando cambias ese precio.</p>
+    </div>
+    {% if not is_update %}
+    <p class="text-meta text-text-muted">Guarda el producto para agregarle tamaños.</p>
+    {% elif not sizes_enabled %}
+    <p class="text-meta text-text-muted">Activa «Se vende por pieza» y escribe el peso de una pieza, en «Especificación de corte», para darle tamaños. Solo aplica a un producto con precio por kilo.</p>
+    {% else %}
+    {% if sizes %}
+    <ul role="list" class="flex flex-col gap-3">
+      {% for size in sizes %}
+      <li data-size="{{ size.id }}" data-size-grams="{{ size.grams }}" class="flex flex-col gap-3 rounded-control border border-border bg-surface-2 p-3 lg:p-6">
+        <p class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span class="text-lead font-semibold tabular-nums">{% if size.label %}{{ size.label }} · {% endif %}{{ size.grams }} g</span>
+          {% if size.price is not None %}<span class="text-lead font-semibold tabular-nums">${{ size.price|floatformat:"2g" }}</span>{% else %}<span class="text-meta text-text-muted">sin precio por kilo</span>{% endif %}
+        </p>
+        <p class="flex flex-wrap items-center gap-2 text-meta text-text-muted">
+          {% if size.price_is_fixed %}<span class="inline-flex h-6 items-center rounded-control border border-sand px-2 font-semibold text-sand">precio fijo</span>{% else %}<span class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2">calculado del precio por kg</span>{% endif %}
+          {% if not size.is_active %}<span class="inline-flex h-6 items-center rounded-control border border-border-control px-2">inactivo</span><span>No se ve en la tienda.</span>{% endif %}
+        </p>
+        <form method="post" action="{{ size.update_url }}" class="grid gap-3 sm:grid-cols-2">
+          {% csrf_token %}
+          <div class="flex flex-col gap-2">
+            <label for="size-{{ size.id }}-grams" class="text-ui font-semibold">Gramos</label>
+            <input type="number" id="size-{{ size.id }}-grams" name="grams" value="{{ size.grams }}" min="1" max="50000" step="1" inputmode="numeric" required class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui pl-4 pr-4 tabular-nums" />
+          </div>
+          <div class="flex flex-col gap-2">
+            <label for="size-{{ size.id }}-label" class="text-ui font-semibold">Nombre<span class="font-normal text-text-muted"> · opcional</span></label>
+            <input type="text" id="size-{{ size.id }}-label" name="label" value="{{ size.label|default:'' }}" maxlength="40" autocomplete="off" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui px-4" />
+          </div>
+          <div class="flex flex-col gap-2">
+            <label for="size-{{ size.id }}-price" class="text-ui font-semibold">Precio de la pieza<span class="font-normal text-text-muted"> · opcional</span></label>
+            <div class="relative">
+              <span aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-muted">$</span>
+              <input type="text" id="size-{{ size.id }}-price" name="fixed_price" value="{% if size.fixed_price is not None %}{{ size.fixed_price }}{% endif %}" inputmode="decimal" autocomplete="off" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui pl-8 pr-4 tabular-nums" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-2">
+            <label for="size-{{ size.id }}-step" class="text-ui font-semibold">Redondeo (solo si no escribes precio)</label>
+            <div class="relative">
+              <select id="size-{{ size.id }}-step" name="rounding_step" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui appearance-none pr-11 pl-4">{% for value, label in size_rounding_choices %}<option value="{{ value }}"{% if value == size.rounding_step|stringformat:"s" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+              <svg class="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+            </div>
+          </div>
+          <button type="submit" aria-label="Guardar el tamaño de {{ size.grams }} g" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-sand px-6 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">Guardar</button>
+        </form>
+        <form method="post" action="{{ size.delete_url }}">
+          {% csrf_token %}
+          <button type="submit" aria-label="Quitar el tamaño de {{ size.grams }} g" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-danger px-6 text-ui font-semibold text-red-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">Quitar</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-meta text-text-muted">Todavía no hay tamaños. Agrega el primero, por ejemplo 340 g a $350.00.</p>
+    {% endif %}
+    <form method="post" action="{{ size_add_url }}" class="grid gap-3 rounded-control border border-dashed border-border-control p-3 sm:grid-cols-2 lg:p-6">
+      {% csrf_token %}
+      <div class="flex flex-col gap-2">
+            <label for="size-new-grams" class="text-ui font-semibold">Gramos de la pieza</label>
+            <input type="number" id="size-new-grams" name="grams" min="1" max="50000" step="1" inputmode="numeric" required placeholder="340" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui pl-4 pr-4 tabular-nums" />
+          </div>
+          <div class="flex flex-col gap-2">
+            <label for="size-new-label" class="text-ui font-semibold">Nombre<span class="font-normal text-text-muted"> · opcional</span></label>
+            <input type="text" id="size-new-label" name="label" value="" maxlength="40" autocomplete="off" placeholder="Chico" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui px-4" />
+          </div>
+          <div class="flex flex-col gap-2">
+            <label for="size-new-price" class="text-ui font-semibold">Precio de la pieza<span class="font-normal text-text-muted"> · opcional</span></label>
+            <div class="relative">
+              <span aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-muted">$</span>
+              <input type="text" id="size-new-price" name="fixed_price" value="" inputmode="decimal" autocomplete="off" placeholder="350.00" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui pl-8 pr-4 tabular-nums" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-2">
+            <label for="size-new-step" class="text-ui font-semibold">Redondeo (solo si no escribes precio)</label>
+            <div class="relative">
+              <select id="size-new-step" name="rounding_step" class="h-12 w-full rounded-control border border-border-control bg-surface-1 text-lead text-text lg:text-ui appearance-none pr-11 pl-4">{% for value, label in size_rounding_choices %}<option value="{{ value }}"{% if value == "1.00" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+              <svg class="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+            </div>
+          </div>
+      <button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Agregar tamaño</button>
+    </form>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

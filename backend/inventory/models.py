@@ -2,68 +2,116 @@
 
 `Category` and `Product` are unmanaged mirrors of the Supabase-owned tables
 `public.categories` and `public.products` (Django must never emit DDL for
-them). `OrderItem` and `Favorite` mirror `public.order_items` and
-`public.favorites` the same way, but read-only: the panel only counts the rows
-that point at a product. `CutSpec` is the only Django-managed table in this app
-and lives in the `django` schema, linked to `Product` without a DB-level
+them). `Promotion`, `ProductCost` and `StoreCutSpec` mirror
+`public.product_promotions`, `public.product_costs` and
+`public.product_cut_specs` the same way. `OrderItem` and `Favorite` mirror
+`public.order_items` and `public.favorites` read-only: the panel only counts the
+rows that point at a product. `CutSpec` is the only Django-managed table in this
+app and lives in the `django` schema, linked to `Product` without a DB-level
 foreign key (`db_constraint=False`) so Django cannot alter a Supabase-owned
 table.
 """
 
+import json
 from decimal import ROUND_HALF_UP, Decimal
 from typing import NoReturn
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import CheckConstraint, F, Q
 
-# 1 lb weighs 0.4536 kg, so price-per-lb is price-per-kg scaled by this factor.
-KG_TO_LB_PRICE_FACTOR = Decimal("0.4536")
+# 1 lb is exactly 0.45359237 kg: the one pound factor of the store. The SQL quote converts pounds
+# to kilos with it, so the price per pound shown is the price per pound charged. The price the
+# admin types per pound or per 100 g is converted to a price per kilo (the only one the store
+# keeps) with these, rounded half up to cents.
+POUND_IN_KG = Decimal("0.45359237")
+CENTS = Decimal("0.01")
 
 
 def price_per_lb_for(price_per_kg: Decimal) -> Decimal:
-    """Convert a price per kg to a price per lb, rounded half up to cents."""
-    return (price_per_kg * KG_TO_LB_PRICE_FACTOR).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    """Convert a price per kg to a price per lb (`POUND_IN_KG`), rounded half up to cents."""
+    return (price_per_kg * POUND_IN_KG).quantize(CENTS, rounding=ROUND_HALF_UP)
 
 
-# What a product's price is for. `price_per_kg` holds the price per kilo of most products, but a
-# "Paquete ..." is priced per package and the merchandise and miscellaneous categories per piece.
-# PROVISIONAL: Eduardo has not confirmed the unit of Merch and Otros, and a `unit` column on
-# `products` (backlog) would make this rule unnecessary. The rule is here and nowhere else.
-PACKAGE_PREFIX = "Paquete "
-PER_KILO_MARK = "por kilo"
-PIECE_CATEGORY_SLUGS = frozenset({"merch", "otros"})
+def price_per_kg_from(price: Decimal, unit: str) -> Decimal:
+    """Convert a price typed per kilo ("kg"), per pound ("lb") or per 100 g ("g100") to per kilo."""
+    if unit == "kg":
+        converted = price
+    elif unit == "lb":
+        converted = price / POUND_IN_KG
+    elif unit == "g100":
+        converted = price * 10
+    else:
+        raise ValueError(f"Unknown price entry unit: {unit!r}")
+    return converted.quantize(CENTS, rounding=ROUND_HALF_UP)
 
 
-def unit_label_for(name: str, category_slug: str) -> str:
-    """Say what the price of a product is for: "paquete", "pieza" or "kg".
+def price_equivalents(price_per_kg: Decimal) -> dict[str, Decimal]:
+    """The same price per kilo, per pound and per 100 g, rounded half up to cents."""
+    return {
+        "kg": price_per_kg.quantize(CENTS, rounding=ROUND_HALF_UP),
+        "lb": (price_per_kg * POUND_IN_KG).quantize(CENTS, rounding=ROUND_HALF_UP),
+        "g100": (price_per_kg / 10).quantize(CENTS, rounding=ROUND_HALF_UP),
+    }
 
-    A name that starts with "Paquete " is a package, unless it says "por kilo": the carnitas
-    package is sold by weight. That is the rule of `unidadDe` in the store
-    (src/ui/presentacionProducto.ts). The Merch and Otros categories are sold by the piece, and
-    everything else by the kilo.
+
+class TextArrayField(models.Field):
+    """A `text[]` column (`products.sale_modes`) that also works on the SQLite of the tests.
+
+    PostgreSQL gets and gives a real list. Any other backend keeps the list as JSON text: the
+    tests run on SQLite, where `config.test_runner.UnmanagedModelsTestRunner` creates the
+    unmanaged tables. An `ArrayField` would not do, because it is PostgreSQL only.
     """
-    if name.startswith(PACKAGE_PREFIX) and PER_KILO_MARK not in name.lower():
-        return "paquete"
-    if category_slug in PIECE_CATEGORY_SLUGS:
-        return "pieza"
-    return "kg"
+
+    def db_type(self, connection):
+        return "text[]" if connection.vendor == "postgresql" else "text"
+
+    def from_db_value(self, value, expression, connection):
+        if isinstance(value, str):
+            return json.loads(value)
+        return value
+
+    def to_python(self, value):
+        return json.loads(value) if isinstance(value, str) else value
+
+    def get_db_prep_value(self, value, connection, prepared=False):
+        if value is None:
+            return None
+        if connection.vendor == "postgresql":
+            return list(value)
+        return json.dumps(list(value))
+
+
+def default_sale_modes() -> list[str]:
+    """The default of `products.sale_modes` in the table: money and weight."""
+    return ["money", "weight"]
 
 
 def store_image_url(image_url: str | None) -> str:
-    """Return the address the panel can load a product picture from, or "" when it has none.
+    """Return the address a page can load a product picture from, or "" when it has none.
 
-    `image_url` is a path of the store (`/img/products/tomahawk.webp`) and Django does not serve
-    those files, so it is joined to STORE_ORIGIN. An absolute http(s) address is kept as it is.
-    Anything else (`javascript:`, `data:`...) is not a picture the panel will point an <img> at.
+    Django is the store: it serves the store's public/ folder at the root (WHITENOISE_ROOT), so a
+    path such as `/img/products/tomahawk.webp` is a path of this same site and is returned as a
+    root-relative path. An absolute http(s) address is kept as it is. Anything else
+    (`javascript:`, `data:`, a protocol-relative `//host`, a path that climbs with `..`) is not a
+    picture a page will point an <img> at. Browsers read a backslash as a slash and drop tabs and
+    newlines inside an address, so a path with any of them (`/\\evil.com`, `img\\..\\x`) is
+    refused too. So is a path with `%`: the browser decodes `%2e%2e`, `%2f` or `%5c` before it
+    resolves the path, and no picture of the store needs one (uploads are http(s) addresses).
     """
     if not image_url or not image_url.strip():
         return ""
-    address = urljoin(f"{settings.STORE_ORIGIN}/", image_url.strip())
-    return address if urlsplit(address).scheme in {"http", "https"} else ""
+    address = image_url.strip()
+    scheme = urlsplit(address).scheme
+    if scheme in {"http", "https"}:
+        return address
+    if any(char in "\\%" or ord(char) < 32 or ord(char) == 127 for char in address):
+        return ""
+    if scheme or address.startswith("//") or ".." in address.split("/"):
+        return ""
+    return "/" + address.lstrip("/")
 
 
 class Category(models.Model):
@@ -122,8 +170,13 @@ class Product(models.Model):
     image_url = models.TextField(  # noqa: DJ001
         null=True, blank=True, verbose_name="URL de imagen"
     )
-    stock = models.IntegerField(
-        default=0, validators=[MinValueValidator(0)], verbose_name="inventario"
+    # numeric(10,3) in the store since comercio-v1 A1: kilos with grams, or whole pieces.
+    stock = models.DecimalField(
+        max_digits=10,
+        decimal_places=3,
+        default=0,
+        validators=[MinValueValidator(Decimal("0"))],
+        verbose_name="inventario",
     )
     is_active = models.BooleanField(default=True, verbose_name="activo")
     created_at = models.DateTimeField(auto_now_add=True, null=True, verbose_name="creado el")
@@ -134,6 +187,42 @@ class Product(models.Model):
         default=0,
         validators=[MinValueValidator(Decimal("0"))],
         verbose_name="cantidad mínima (kg)",
+    )
+
+    class PriceUnit(models.TextChoices):
+        """What `price_per_kg` is the price of. The values are those of the table's CHECK."""
+
+        KG = "kg", "Por kilo"
+        PIECE = "piece", "Por pieza"
+        PACKAGE = "package", "Por paquete"
+
+    price_unit = models.TextField(
+        choices=PriceUnit.choices,
+        default=PriceUnit.KG,
+        verbose_name="unidad del precio",
+    )
+    # Not editable: the table ties them to `price_unit` with CHECKs, and `save()` keeps them in
+    # step. They are mirrored so that the one UPDATE that changes the unit also changes them.
+    stock_unit = models.TextField(default="kg", editable=False)
+    sale_modes = TextArrayField(default=default_sale_modes, editable=False)
+    # Whether a sale takes this product's own stock (`products.track_stock`, false by default in
+    # 20261113000001). A product that does not track stock never falls short; it may still take
+    # its kilos from `source_product`.
+    track_stock = models.BooleanField(default=False, verbose_name="controla stock")
+    # 20261128000003: "sin stock hasta nuevo aviso" or "disponible a partir de HH:MM". Written by
+    # `set_product_availability` (inventory.availability); `available_from` only with that state.
+    availability = models.TextField(default="available", editable=False)
+    available_from = models.DateTimeField(null=True, blank=True, editable=False)
+    # The source this product's sales take their kilos from (S14.2, `inventario-por-fuente.md`).
+    # One level deep: the table refuses a product that is its own source.
+    source_product = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="sellables",
+        db_column="source_product_id",
+        verbose_name="fuente",
     )
 
     class Meta:
@@ -147,14 +236,40 @@ class Product(models.Model):
         return self.name
 
     def save(self, *args: object, **kwargs: object) -> None:
-        """Keep price_per_lb consistent with price_per_kg on every save."""
+        """Keep price_per_lb, stock_unit and sale_modes consistent on every save.
+
+        The table refuses a product priced per piece or package unless it is counted in pieces
+        and sold only in pieces (supabase/migrations/20261113000001, lines 107-110), so the same
+        rule that migration applied to the old rows applies here: a unit other than kg means
+        stock_unit "piece" and sale_modes ["pieces"]. Going back to kg undoes only that state.
+        """
         self.price_per_lb = price_per_lb_for(self.price_per_kg)
+        if self.price_unit != self.PriceUnit.KG:
+            self.stock_unit = "piece"
+            self.sale_modes = ["pieces"]
+        elif self.stock_unit == "piece" or self.sale_modes == ["pieces"]:
+            self.stock_unit = "kg"
+            self.sale_modes = default_sale_modes()
         super().save(*args, **kwargs)
 
     @property
+    def stock_display(self) -> str:
+        """The stock without trailing zeros: 80 and 7.5, not 80.000 and 7.500."""
+        return format(Decimal(self.stock).normalize(), "f")
+
+    @property
     def unit_label(self) -> str:
-        """The unit the price is for ("kg", "pieza" or "paquete"); see `unit_label_for`."""
-        return unit_label_for(self.name, self.category.slug)
+        """The unit the price is for, read from `price_unit`: "kg", "pieza" or "paquete"."""
+        return {"piece": "pieza", "package": "paquete"}.get(self.price_unit, "kg")
+
+    @property
+    def price_equivalents(self) -> dict[str, Decimal]:
+        """The saved price per kilo, per pound and per 100 g (see `price_equivalents`).
+
+        The pound is the stored `price_per_lb`, the one the store shows, so that the panel and the
+        shop never differ by a cent; it is derived with `POUND_IN_KG`.
+        """
+        return {**price_equivalents(self.price_per_kg), "lb": self.price_per_lb}
 
     @property
     def image_src(self) -> str:
@@ -375,3 +490,111 @@ class CutSpec(models.Model):
 
         if errors:
             raise ValidationError(errors)
+
+
+class Promotion(models.Model):
+    """A discount on one product for a window of time. Owned by Supabase (`product_promotions`).
+
+    The `django` role has full access to the table. Postgres refuses two active windows of the
+    same product that overlap (an exclusion constraint); the panel checks it first to explain why.
+    `quote_cart` applies the price: a promotion counts while `starts_at <= now() < ends_at`.
+    """
+
+    class Kind(models.TextChoices):
+        PERCENT = "percent", "Porcentaje"
+        AMOUNT_OFF = "amount_off", "Monto menos"
+        FIXED_PRICE = "fixed_price", "Precio fijo"
+
+    product = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="promotions", db_column="product_id"
+    )
+    kind = models.TextField(choices=Kind.choices)
+    value = models.DecimalField(max_digits=12, decimal_places=2)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "product_promotions"
+        verbose_name = "descuento"
+        verbose_name_plural = "descuentos"
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} {self.value} · {self.product_id}"
+
+    def price_for(self, base: Decimal) -> Decimal:
+        """The price `quote_cart` charges with this promotion, for display in the panel.
+
+        Same rule as the SQL: percent rounds to cents, a fixed price never goes above the list
+        price, and nothing goes below one cent.
+        """
+        if self.kind == self.Kind.PERCENT:
+            price = (base * (1 - self.value / 100)).quantize(CENTS, rounding=ROUND_HALF_UP)
+        elif self.kind == self.Kind.AMOUNT_OFF:
+            price = base - self.value
+        else:
+            price = min(self.value, base)
+        return max(price, Decimal("0.01"))
+
+
+class ProductCost(models.Model):
+    """The private cost of a product (`product_costs`, owned by Supabase; never shown in the store).
+
+    `register_purchase` writes the cost per kilo bought; the panel writes the yield of the cut,
+    the share of each kilo bought that can be sold. The `django` role may insert and update it.
+    """
+
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="cost",
+        db_column="product_id",
+    )
+    cost_per_kg = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
+    cost_per_piece = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
+    yield_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("100"))
+    updated_at = models.DateTimeField(auto_now=True)
+    # Nullable text mirrors a real Supabase column; not our schema to redesign.
+    updated_by = models.TextField(null=True, blank=True)  # noqa: DJ001
+
+    class Meta:
+        managed = False
+        db_table = "product_costs"
+        verbose_name = "costo de producto"
+        verbose_name_plural = "costos de producto"
+
+    def __str__(self) -> str:
+        return f"cost of {self.product_id}"
+
+
+class StoreCutSpec(models.Model):
+    """The store's copy of a cut spec (`public.product_cut_specs`, owned by Supabase).
+
+    `quote_cart` reads the weight of a piece from here, not from `CutSpec` (Django's own table,
+    which the product form edits). `inventory.services.sync_store_spec` keeps the two equal.
+    """
+
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="store_spec",
+        db_column="product_id",
+    )
+    avg_piece_weight_kg = models.DecimalField(max_digits=6, decimal_places=3, null=True)
+    thickness_min_in = models.DecimalField(max_digits=4, decimal_places=2, null=True)
+    thickness_max_in = models.DecimalField(max_digits=4, decimal_places=2, null=True)
+    thickness_default_in = models.DecimalField(max_digits=4, decimal_places=2, null=True)
+    # How far a piece may weigh from the standard and still count as one: "100 g ±5 g" (S14.6).
+    piece_tolerance_kg = models.DecimalField(max_digits=6, decimal_places=3, null=True)
+
+    class Meta:
+        managed = False
+        db_table = "product_cut_specs"
+        verbose_name = "especificación de corte de la tienda"
+        verbose_name_plural = "especificaciones de corte de la tienda"
+
+    def __str__(self) -> str:
+        return f"store spec of {self.product_id}"

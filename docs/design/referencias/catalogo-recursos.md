@@ -71,3 +71,18 @@ Truly server-rendered-friendly: **FlyonUI** (explicit plain-HTML support) and **
 - **FlyonUI Figma live-preview link** — client-rendered app shell, unreadable without a Figma login.
 - **entire studios / Uber Refero styles** — well-made but off-tone for a warm butcher-shop brand.
 - **MotionSites** — sells prompts, not assets; relevant only if Carni starts generating disposable AI-built pages.
+
+## Revisión de las cuatro grabaciones · 2026-12-01
+
+**Regla para Chato y Claudia.** Declarar qué se vio, qué se escuchó y qué no se pudo verificar antes de proponer o integrar. Una muestra visual no es una transcripción; una referencia abierta no equivale a código recuperado ni a aprobación del diseño. Si falla un agente, comunicar la salida real y no marcar su trabajo como entregado.
+
+Muestreo independiente: ocho fotogramas distribuidos por cada MP4; contrastado con Engram #3609. No se verificó la narración. No atribuir a la grabación lo que Eduardo aclaró después por escrito.
+
+| Fuente | Evidencia visual | Aplicación propuesta, no implementada |
+| --- | --- | --- |
+| video1.mp4 | 1:11 y 2:08: referencia de tienda y ficha; 1:40 y 2:37: vuelta al sitio Carni. | Separar Contacto de búsqueda. Para la lupa compartida, usar la referencia Figma documentada en Engram #564, no reconstruirla desde #544. |
+| vide2.mp4 | 0:12: superficie roja bajo panel oscuro; 1:25–2:37: galería de componentes. | Las brasas premium son una petición explícita en chat: probar profundidad, luz y humo sin tapar texto. El tono rojo por sí solo no demuestra la dirección. |
+| video3.mp4 | 0:11 y 0:59: reseña con fotos superpuestas, texto y dos controles circulares. | Comparar reseñas reales con [Circular Testimonials, ficha del autor](https://preview.21st.dev/%40maxim.bort.devel/components/circular-testimonials); conservar lectura móvil, foco y control manual. |
+| vide31ra parte .mp4 | 1:05: tarjeta roja de Carni; 1:24–1:42: paneles con gráficas; 2:01: vista de calendario. | Comparar densidad, jerarquía y legibilidad en panel y Agenda. No adoptar un tema de vidrio por haber aparecido en la galería. |
+
+La identidad exacta de las demás demos, el código fuente y su licencia se verifican por separado. No se copió ni integró código de terceros. La comparación visual final requiere la referencia y la vista real, al mismo ancho y en el mismo estado.

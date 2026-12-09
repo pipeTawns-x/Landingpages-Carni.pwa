@@ -1,0 +1,187 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  The home of the panel (/panel/, panel:inicio; T7d slice 1, S15.9), drawn by
+  ventas.views.tablero.home. In this order: the four tiles of panel_kpis() (shape D4), the trends
+  (the days of this week and the last eight weeks), the money and the shelves (margin per product
+  and low stock), then what sells and the latest orders. Every number comes from the server; the
+  day bars are classes from 0 to 10 of the best value and the weekly chart is an SVG, so the page
+  needs no script and no inline style. Context: metrics and recent, inicio (panel.metrics, or
+  None when the database failed) and chart (the viewBox of the weekly SVG).
+{% endcomment %}
+{% block title %}<title>Inicio · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Inicio{% endblock %}
+{% block accion %}<a class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" href="{% url 'ventas:nueva' %}">Nueva venta</a>{% endblock %}
+{% block contenido %}
+<div class="flex min-w-0 flex-col gap-4 lg:gap-6">
+  {% if payment_alerts %}
+  {% comment %}
+    Charges without an order (CheckoutMismatch, from `backend`): the customer paid and no order
+    was born. The money is what was really charged (`amount`, Decimal, server-side); the
+    payment intent lets the staff find the charge in Stripe and refund it there.
+  {% endcomment %}
+  <section role="alert" aria-labelledby="cobros-titulo" class="flex flex-col gap-3 rounded-card border border-danger bg-surface-2 p-4 lg:p-6">
+    <h2 id="cobros-titulo" class="font-display text-titulo text-red-text">Cobros sin pedido</h2>
+    <p class="text-meta text-text-muted">Estos clientes pagaron y su pedido no se creó. Revisa cada cobro en Stripe y reembólsalo o registra el pedido.</p>
+    <ul role="list" class="flex flex-col divide-y divide-border">
+      {% for alert in payment_alerts %}
+      <li class="flex flex-col gap-1 py-2">
+        <p class="flex flex-wrap items-baseline justify-between gap-2"><span class="font-semibold">{{ alert.reason_label }}</span><span class="text-meta tabular-nums text-text-muted">{{ alert.created_at|date:"d/m H:i" }}</span></p>
+        <p class="text-ui tabular-nums">Cobrado: <strong>${{ alert.amount|floatformat:"2" }} {{ alert.currency|upper }}</strong></p>
+        <p class="text-meta text-text-muted">{{ alert.customer_name|default:"Sin nombre" }}{% if alert.customer_phone %} · {{ alert.customer_phone }}{% endif %}</p>
+        <p class="break-all text-meta text-text-muted">Pago {{ alert.payment_intent_id }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if metrics %}
+  <ul role="list" class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+      <span class="text-meta text-text-muted">Ventas de hoy</span>
+      <span class="font-display text-titulo tabular-nums">${{ metrics.ventas_hoy.total }}</span>
+      <span class="text-meta text-text-muted">{{ metrics.ventas_hoy.pedidos }} pedido{{ metrics.ventas_hoy.pedidos|pluralize }}</span>
+    </li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+      <span class="text-meta text-text-muted">Por preparar</span>
+      <span class="font-display text-titulo tabular-nums">{{ metrics.pendientes }}</span>
+      <a class="font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'orders:board' %}">Ver pedidos</a>
+    </li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+      <span class="text-meta text-text-muted">Ticket promedio</span>
+      <span class="font-display text-titulo tabular-nums">${{ metrics.ticket }}</span>
+      <span class="text-meta text-text-muted">Últimos 30 días</span>
+    </li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+      <span class="text-meta text-text-muted">Margen</span>
+      {% if metrics.margen %}
+      <span class="font-display text-titulo tabular-nums">${{ metrics.margen.monto }}</span>
+      <span class="text-meta text-text-muted">{{ metrics.margen.pct }} % de lo vendido con costo</span>
+      {% else %}
+      <span class="font-display text-titulo tabular-nums">—</span>
+      <span class="text-meta text-text-muted">Sin costos registrados</span>
+      {% endif %}
+    </li>
+  </ul>
+  {% else %}
+  <p class="rounded-control border border-danger bg-surface-2 p-4 text-ui text-text">No se pudieron cargar las métricas. Revisa la conexión con la base de datos e inténtalo de nuevo.</p>
+  {% endif %}
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+    {% if metrics %}
+    <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="semana-titulo">
+      <h2 id="semana-titulo" class="font-display text-titulo">Esta semana por día</h2>
+      <ol role="list" class="grid grid-cols-7 gap-2">
+        {% for day in metrics.semana %}
+        <li class="flex min-w-0 flex-col items-center gap-2">
+          <span class="max-w-full truncate text-meta text-text-muted tabular-nums">${{ day.total }}</span>
+          <span class="flex h-32 w-full items-end rounded-control bg-surface-2">{% include "ventas/_step_h.html" with step=day.bar_step|stringformat:"d" %}</span>
+          <span class="text-meta capitalize text-text-muted" title="{{ day.dia }}">{{ day.label }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
+    {% if inicio %}
+    {% include "panel/parciales/inicio_semanas.html" %}
+    {% endif %}
+  </div>
+
+  {% if inicio %}
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+    {% include "panel/parciales/inicio_margen.html" %}
+    {% include "panel/parciales/inicio_stock.html" %}
+    {% comment %}
+      Reserved for T7b (backend-datos): the shrinkage % and the stock per source go here as two
+      more sections of this grid once their data exists. Nothing is drawn for them before that.
+    {% endcomment %}
+  </div>
+  {% else %}
+  <p class="rounded-control border border-danger bg-surface-2 p-4 text-ui text-text">No se pudieron cargar las tendencias ni el stock. Revisa la conexión con la base de datos e inténtalo de nuevo.</p>
+  {% endif %}
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+    {% if metrics %}
+    <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="top-titulo">
+      <h2 id="top-titulo" class="font-display text-titulo">Lo que más se vende</h2>
+      {% if metrics.top5 %}
+      <ol role="list" class="flex flex-col gap-3">
+        {% for row in metrics.top5 %}
+        <li class="flex flex-col gap-1.5">
+          <div class="flex items-start justify-between gap-3">
+            <span class="min-w-0 font-semibold text-text">{{ row.producto }}</span>
+            <span class="font-semibold tabular-nums">${{ row.ingreso }}</span>
+          </div>
+          <span class="block h-2 w-full rounded-pill bg-surface-2">{% include "ventas/_step_w.html" with step=row.width_step|stringformat:"d" %}</span>
+          <span class="text-meta text-text-muted">{{ row.kg }} kg</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Aún no hay ventas en los últimos 30 días.</p>
+      {% endif %}
+    </section>
+
+    {% comment %}
+      The products that sell the least. panel_kpis() has no bottom list yet (`metrics.bottom5`);
+      until it does, the card draws example rows and says so, so nobody reads them as sales.
+    {% endcomment %}
+    <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="menos-titulo"{% if not metrics.bottom5 %} data-example="true"{% endif %}>
+      <div class="flex items-start justify-between gap-3">
+        <h2 id="menos-titulo" class="font-display text-titulo">Lo que menos se vende</h2>
+        {% if not metrics.bottom5 %}<span class="inline-flex h-6 shrink-0 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Ejemplo</span>{% endif %}
+      </div>
+      {% if metrics.bottom5 %}
+      <ol role="list" class="flex flex-col divide-y divide-border">
+        {% for row in metrics.bottom5 %}
+        <li class="flex items-baseline justify-between gap-3 py-2">
+          <span class="min-w-0 font-semibold text-text">{{ row.producto }}</span>
+          <span class="shrink-0 text-meta text-text-muted tabular-nums">{{ row.kg }} kg · <span class="font-semibold text-text">${{ row.ingreso }}</span></span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <ol role="list" class="flex flex-col divide-y divide-border text-text-muted">
+        <li class="flex items-baseline justify-between gap-3 py-2"><span class="min-w-0">Lengua de res</span><span class="shrink-0 text-meta tabular-nums">0.8 kg · $152.00</span></li>
+        <li class="flex items-baseline justify-between gap-3 py-2"><span class="min-w-0">Chamorro</span><span class="shrink-0 text-meta tabular-nums">1.2 kg · $138.00</span></li>
+        <li class="flex items-baseline justify-between gap-3 py-2"><span class="min-w-0">Hígado</span><span class="shrink-0 text-meta tabular-nums">1.5 kg · $97.50</span></li>
+      </ol>
+      <p class="text-meta text-text-muted">Datos de ejemplo: esta lista se llenará con las ventas reales de los últimos 30 días.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 lg:gap-6">
+
+    <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="recientes-titulo">
+      <div class="flex items-start justify-between gap-3">
+        <h2 id="recientes-titulo" class="font-display text-titulo">Pedidos recientes</h2>
+        <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'orders:board' %}">Tablero de pedidos</a>
+      </div>
+      {% if recent %}
+      <ul role="list" class="flex flex-col gap-3">
+        {% for order in recent %}{% if order.status != "pending" and order.status != "cancelled" %}
+        <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-3">
+          <div class="flex items-start justify-between gap-3">
+            <a class="min-w-0 font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }} · {{ order.short_id }}</a>
+            <span class="font-semibold tabular-nums">${{ order.total_mxn }}</span>
+          </div>
+          <p class="text-meta text-text-muted"><span class="inline-flex h-6 items-center rounded-control border border-border bg-surface-2 px-2 text-meta font-semibold">{% if order.status == "paid" or order.status == "confirmed" %}Pagado{% else %}{{ order.status_label }}{% endif %}</span> {{ order.channel_label }} · {{ order.created_at|date:"d/m H:i" }}</p>
+        </li>
+        {% endif %}{% endfor %}
+      </ul>
+      {% else %}
+      <p class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Todavía no hay pedidos. Registra uno desde Nueva venta.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <nav class="flex flex-wrap gap-2" aria-label="Accesos rápidos">
+    <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'ventas:nueva' %}">Nueva venta</a>
+    <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'orders:board' %}">Pedidos</a>
+    <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'inventory:list' %}">Productos y precios</a>
+    <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'ventas:catalogo' %}">Catálogo público</a>
+  </nav>
+</div>
+{% endblock %}

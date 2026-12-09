@@ -1,0 +1,56 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  Descuentos (/panel/descuentos/, panel:descuentos). A POST form with Django's CSRF token creates
+  a discount (action "create"); each active row has a POST button that switches it off (action
+  "off"). Dates are whole days and the last one counts complete. Context of the view: form and
+  rows (promo, state, first_day, last_day, list_price, price, unit).
+{% endcomment %}
+{% block title %}<title>Descuentos · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Descuentos{% endblock %}
+{% block contenido %}
+<div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6">
+  <section aria-labelledby="nuevo-titulo" class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-5 lg:p-8">
+    <h2 id="nuevo-titulo" class="font-display text-titulo font-medium">Nuevo descuento</h2>
+    <p class="text-meta text-text-muted">La tienda cobra el precio con descuento desde las 00:00 del primer día hasta el final del último. Un producto no puede tener dos descuentos activos en las mismas fechas.</p>
+    <form method="post" action="{% url 'panel:descuentos' %}" novalidate class="flex flex-col gap-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create" />
+      {% if form.non_field_errors %}<p role="alert" class="text-ui font-semibold text-red-text">{{ form.non_field_errors.0 }}</p>{% endif %}
+      {% for field in form %}
+      <div class="flex flex-col gap-2">
+        <label for="{{ field.id_for_label }}" class="text-ui font-semibold">{{ field.label }}<span class="font-normal text-text-muted"> · obligatorio</span></label>
+        {{ field }}
+        {% include "inventory/_field_error.html" with field=field %}
+        {% if field.help_text %}<p class="text-meta text-text-muted">{{ field.help_text }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="flex"><button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Guardar descuento</button></div>
+    </form>
+  </section>
+
+  <section aria-labelledby="lista-titulo" class="flex flex-col gap-4 rounded-card border border-border bg-surface-1 p-5 lg:p-8">
+    <h2 id="lista-titulo" class="font-display text-titulo font-medium">Descuentos</h2>
+    {% if rows %}
+    {% regroup rows|dictsort:"state" by state as groups %}
+    <ul role="list" aria-label="Resumen" class="flex flex-wrap gap-2">
+      {% for g in groups %}{% if g.grouper == "Vigente" %}<li class="inline-flex h-8 items-center rounded-pill border border-sand px-3 text-meta font-semibold text-sand tabular-nums">{{ g.list|length }} vigente{{ g.list|length|pluralize }}</li>{% endif %}{% endfor %}
+      {% for g in groups %}{% if g.grouper == "Programado" %}<li class="inline-flex h-8 items-center rounded-pill border border-border px-3 text-meta text-text tabular-nums">{{ g.list|length }} programado{{ g.list|length|pluralize }}</li>{% endif %}{% endfor %}
+      {% for g in groups %}{% if g.grouper == "Terminado" or g.grouper == "Desactivado" %}<li class="inline-flex h-8 items-center rounded-pill border border-border px-3 text-meta text-text-muted tabular-nums">{{ g.list|length }} {{ g.grouper|lower }}{{ g.list|length|pluralize }}</li>{% endif %}{% endfor %}
+    </ul>
+    <ul role="list" class="flex flex-col divide-y divide-border">
+      {% for g in groups %}{% if g.grouper == "Vigente" %}{% for row in g.list %}{% include "panel/parciales/descuento_fila.html" %}{% endfor %}{% endif %}{% endfor %}
+      {% for g in groups %}{% if g.grouper == "Programado" %}{% for row in g.list %}{% include "panel/parciales/descuento_fila.html" %}{% endfor %}{% endif %}{% endfor %}
+      {% for g in groups %}{% if g.grouper == "Terminado" or g.grouper == "Desactivado" %}{% for row in g.list %}{% include "panel/parciales/descuento_fila.html" %}{% endfor %}{% endif %}{% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-ui text-text-muted">Todavía no hay descuentos.</p>
+    <div data-example="true" class="flex flex-col gap-1 rounded-control border border-dashed border-border p-4 text-text-muted">
+      <p class="flex items-center gap-2 text-ui font-semibold">Arrachera <span class="inline-flex items-center rounded-pill border border-sand px-2 text-meta text-sand">Ejemplo</span></p>
+      <p class="text-meta tabular-nums">10 % · del 01/12 al 07/12</p>
+      <p class="text-ui tabular-nums"><s>$449.00</s> → <strong>$404.10</strong><span class="text-meta"> / kg</span></p>
+      <p class="text-meta">Así se verá un descuento cuando lo guardes.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

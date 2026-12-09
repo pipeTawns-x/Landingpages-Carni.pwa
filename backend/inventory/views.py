@@ -11,17 +11,91 @@ every one is wrapped in `panel_admin_required`: only an admin whose session a
 Supabase handoff opened gets in, not just any Django user.
 """
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from inventory import services
+from inventory import pricing, services, storage, views_sizes
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import Category, CutSpec, Product
-from panel.access import panel_admin_required
+from inventory.sources import InventoryError
+from panel.access import PANEL_SESSION_KEY, panel_admin_required
+from ventas import services as ventas_services
+from ventas.views.acceso import publishable_key
 
 PRODUCTS_PER_PAGE = 20
+
+
+def _photo_upload(product):
+    """What the browser needs to upload a photo of a saved product with the admin's session.
+
+    Only public values: the project URL, the publishable key and the bucket. A product that is
+    not saved yet has no folder in the bucket, and a site without the publishable key cannot
+    sign the upload: both get nothing.
+    """
+    key = publishable_key()
+    if product is None or product.pk is None or not key:
+        return None
+    return {
+        "supabase_url": settings.SUPABASE_URL,
+        "supabase_key": key,
+        "bucket": storage.BUCKET,
+        "accept": storage.ACCEPT,
+        "max_bytes": storage.MAX_BYTES,
+        "product_id": product.pk,
+    }
+
+
+STOCK_CHANGED = (
+    "La existencia cambió mientras editabas (por ejemplo, una venta) y ya no alcanza para ese "
+    "número. Recarga la página, revisa la existencia y guarda de nuevo. No se guardó nada."
+)
+STOCK_REFUSED = "No se pudo cambiar la existencia: {detail}. No se guardó nada."
+
+
+def _stock_refusal(error):
+    """The message for a stock change the ledger refused; the whole save was rolled back."""
+    if error.code == "insufficient_stock":
+        return STOCK_CHANGED
+    if error.code == "invalid_amount":
+        return STOCK_REFUSED.format(detail="un producto por pieza se cuenta en piezas enteras")
+    return STOCK_REFUSED.format(detail=error.code)
+
+
+def _piece_context(product, spec):
+    """What the form shows about the piece of a kilo product that is also sold by the piece.
+
+    The price of a piece is not stored: it is the weight of a piece times the price per kilo
+    (`pricing.piece_price`). Both are None unless the product is priced per kilo, sells by pieces
+    and its spec gives a weight, so the page can leave the line out.
+    """
+    weight = getattr(spec, "avg_piece_weight_kg", None)
+    if (
+        product is None
+        or product.price_unit != Product.PriceUnit.KG
+        or "pieces" not in (product.sale_modes or [])
+        or not weight
+        or weight <= 0
+    ):
+        return {"piece_weight_kg": None, "piece_price": None}
+    return {
+        "piece_weight_kg": weight,
+        "piece_price": pricing.piece_price(product, weight),
+    }
+
+
+def _render_form(request, product_form, spec_form, product=None):
+    context = {
+        "product_form": product_form,
+        "spec_form": spec_form,
+        "is_update": product is not None,
+    }
+    if product is not None:
+        context["product"] = product
+    context["photo_upload"] = _photo_upload(product)
+    return render(request, "inventory/product_form.html", context)
 
 
 @panel_admin_required
@@ -79,9 +153,15 @@ def product_create(request):
         spec_form = CutSpecForm(request.POST)
 
         if product_form.is_valid() and spec_form.is_valid():
-            product = services.save_product(product_form, spec_form)
-            messages.success(request, f'Producto "{product.name}" creado correctamente.')
-            return redirect("inventory:detail", product_id=product.id)
+            try:
+                product = services.save_product(
+                    product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+                )
+            except (InventoryError, ventas_services.GatewayError) as error:
+                product_form.add_error("stock", _stock_refusal(error))
+            else:
+                messages.success(request, f'Producto "{product.name}" creado correctamente.')
+                return redirect("inventory:detail", product_id=product.id)
     else:
         product_form = ProductForm()
         spec_form = CutSpecForm()
@@ -90,6 +170,9 @@ def product_create(request):
         "product_form": product_form,
         "spec_form": spec_form,
         "is_update": False,
+        "photo_upload": None,
+        **_piece_context(None, None),
+        **views_sizes.sizes_context(None),
     }
     return render(request, "inventory/product_form.html", context)
 
@@ -115,6 +198,7 @@ def product_update(request, product_id):
     # values would already be the new ones.
     old_price_per_kg = product.price_per_kg
     old_min_quantity_kg = product.min_quantity_kg
+    old_price_unit = product.price_unit
 
     if request.method == "POST":
         product_form = ProductForm(request.POST, instance=product)
@@ -126,6 +210,8 @@ def product_update(request, product_id):
                 new_price_per_kg=product_form.cleaned_data["price_per_kg"],
                 old_min_quantity_kg=old_min_quantity_kg,
                 new_min_quantity_kg=product_form.cleaned_data["min_quantity_kg"],
+                old_price_unit=old_price_unit,
+                new_price_unit=product_form.instance.price_unit,
             )
 
             if change.needs_confirmation and request.POST.get("confirm") != "1":
@@ -138,6 +224,9 @@ def product_update(request, product_id):
                     "product": product,
                     "price_changed": change.price_changed,
                     "min_quantity_changed": change.min_quantity_changed,
+                    "unit_changed": change.unit_changed,
+                    "old_unit_label": Product.PriceUnit(change.old_price_unit).label,
+                    "new_unit_label": Product.PriceUnit(change.new_price_unit).label,
                     "old_price_per_kg": change.old_price_per_kg,
                     "new_price_per_kg": change.new_price_per_kg,
                     "old_min_quantity_kg": change.old_min_quantity_kg,
@@ -146,9 +235,15 @@ def product_update(request, product_id):
                 }
                 return render(request, "inventory/product_confirm_price_change.html", context)
 
-            product = services.save_product(product_form, spec_form)
-            messages.success(request, f'Producto "{product.name}" actualizado correctamente.')
-            return redirect("inventory:detail", product_id=product.id)
+            try:
+                product = services.save_product(
+                    product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+                )
+            except (InventoryError, ventas_services.GatewayError) as error:
+                product_form.add_error("stock", _stock_refusal(error))
+            else:
+                messages.success(request, f'Producto "{product.name}" actualizado correctamente.')
+                return redirect("inventory:detail", product_id=product.id)
     else:
         product_form = ProductForm(instance=product)
         spec_form = CutSpecForm(instance=spec)
@@ -158,6 +253,9 @@ def product_update(request, product_id):
         "spec_form": spec_form,
         "is_update": True,
         "product": product,
+        "photo_upload": _photo_upload(product),
+        **_piece_context(product, spec),
+        **views_sizes.sizes_context(product),
     }
     return render(request, "inventory/product_form.html", context)
 

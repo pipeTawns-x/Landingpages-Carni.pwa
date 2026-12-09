@@ -1,0 +1,115 @@
+/* The drawer "Tu pedido" as a butcher's ticket: line items with the cut, how it was asked, the
+   price the STORE quotes and a - / + to change it; a total under a perforated edge; one strong
+   main action. Loaded after css/components/products-page.css (which owns the dialog, the sheet on a
+   phone and the slide), so every rule here is scoped with `.bolsa` to win without !important.
+   Palette: the page's own (#151517 ink, #e4d1b0 sand, #dc2626 red). Motion: opacity and transform
+   only, and only for someone who has not asked for less. */
+
+.bolsa [hidden] { display: none !important; }
+
+.bolsa .bolsa__lineas { gap: 0; }
+.bolsa .bolsa__linea {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 0.9rem 0;
+  border: 0;
+  border-bottom: 1px dashed rgb(228 209 176 / 0.22);
+  border-radius: 0;
+  background: transparent;
+}
+.bolsa .bolsa__linea:last-child { border-bottom: 0; }
+.bolsa .bolsa__foto { border: 1px solid rgb(228 209 176 / 0.18); }
+.bolsa .bolsa__detalle { display: grid; gap: 0.2rem; justify-items: start; }
+.bolsa .bolsa__cantidad { margin: 0; color: rgb(245 243 239 / 0.72); font-size: 0.85rem; }
+.bolsa .bolsa__detalle:has(.bolsa__paso) .bolsa__cantidad { display: none; }
+.bolsa .bolsa__precio {
+  margin: 0;
+  font-family: 'Fraunces Variable', ui-serif, Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e4d1b0;
+}
+.bolsa .bolsa__precio--pendiente { font-family: inherit; font-size: 0.8rem; font-weight: 400; color: rgb(245 243 239 / 0.6); }
+
+.bolsa .bolsa__paso {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.35rem;
+  border: 1px solid rgb(228 209 176 / 0.3);
+  border-radius: 999px;
+}
+.bolsa .bolsa__mas {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e4d1b0;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.bolsa .bolsa__mas:hover:not(:disabled) { background: rgb(228 209 176 / 0.12); }
+.bolsa .bolsa__mas:disabled { opacity: 0.35; cursor: not-allowed; }
+.bolsa .bolsa__paso-valor { min-width: 4.2rem; text-align: center; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.bolsa .bolsa__editar { font-size: 0.8rem; }
+.bolsa .bolsa__quitar { min-width: 44px; min-height: 44px; }
+
+.bolsa .bolsa__mas:focus-visible,
+.bolsa .bolsa__editar:focus-visible { outline: 2px solid #f05252; outline-offset: 2px; }
+
+.bolsa [aria-busy] .bolsa__lineas { opacity: 0.55; pointer-events: none; }
+
+.bolsa .bolsa__estado {
+  margin: 0;
+  padding: 0 1.25rem;
+  min-height: 0;
+  font-size: 0.8rem;
+  color: rgb(245 243 239 / 0.78);
+}
+.bolsa .bolsa__estado:not(:empty) { padding-top: 0.5rem; }
+
+/* The summary hangs under a perforated edge, like the tear line of a ticket. */
+.bolsa .bolsa__pie { position: relative; }
+.bolsa .bolsa__pie::before {
+  content: '';
+  position: absolute;
+  inset: 0 1.25rem auto;
+  height: 0;
+  border-top: 2px dotted rgb(228 209 176 / 0.35);
+}
+.bolsa .bolsa__pie > div { display: grid; gap: 0.5rem; }
+.bolsa .bolsa__resumen { border: 0; padding: 0.25rem 0 0; margin: 0; }
+.bolsa .bolsa__fila--total { border-top: 0; padding-top: 0.25rem; align-items: baseline; }
+.bolsa .bolsa__fila--total dd {
+  font-family: 'Fraunces Variable', ui-serif, Georgia, serif;
+  font-size: 1.6rem;
+  color: #e4d1b0;
+}
+.bolsa .bolsa__principal--tenue { background: transparent; border: 1px solid rgb(228 209 176 / 0.45); color: #e4d1b0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bolsa .bolsa__linea { animation: bolsa-entra 220ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+  .bolsa .bolsa__linea:nth-child(2) { animation-delay: 40ms; }
+  .bolsa .bolsa__linea:nth-child(3) { animation-delay: 80ms; }
+  .bolsa .bolsa__mas { transition: transform 120ms ease, background-color 120ms ease; }
+  .bolsa .bolsa__mas:active:not(:disabled) { transform: scale(0.92); }
+}
+@keyframes bolsa-entra { from { opacity: 0; transform: translateY(6px); } }
+
+@media (max-width: 40rem) {
+  .bolsa .bolsa__linea { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 0.7rem; }
+  .bolsa .bolsa__foto { width: 56px; height: 56px; }
+  .bolsa .bolsa__pie::before { inset-inline: 0.9rem; }
+}
+
+.bolsa .bolsa__vacio-foto {
+  width: min(100%, 20rem);
+  height: clamp(5rem, 15svh, 9rem);
+  object-fit: cover;
+  border-radius: .75rem;
+  border: 1px solid rgb(228 209 176 / .24);
+}

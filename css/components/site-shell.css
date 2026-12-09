@@ -1,0 +1,1137 @@
+@import url('../../src/components/BotonCobre/styles.css');
+@import url('../../src/components/MenuAnimado/styles.css');
+
+/*
+ * The one header of the public pages (ventas/parciales/_cabecera.html, _buscar.html) with its
+ * full-screen menu, its contact panel and its search. Imported by the three Django entries after
+ * css/styles.css, so these rules win over the older `.main-header` ones at equal specificity.
+ * Motion: transform and opacity only, and none with prefers-reduced-motion. No inline style is
+ * needed anywhere (CSP style-src 'self').
+ */
+
+:root {
+  /* DESIGN.md tokens (src/styles/tokens.css): one red accent; motion under 300 ms. */
+  --shell-ink: #F5F3EF;
+  --shell-muted: #A8A29B;
+  --shell-black: #0B0B0C;
+  --shell-panel: #151517;
+  --shell-line: #3F3F46;
+  --shell-accent: #DC2626;
+  --shell-accent-text: #F05252;
+  --shell-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --shell-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --shell-display: 'Fraunces Variable', ui-serif, Georgia, serif; /* literal: the old theme redefines --font-display */
+  --shell-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; /* the logo's face (Encabezado.dc.html) */
+  --shell-gold: #E4D1B0; /* the sand-gold of the subtitle of the logo */
+}
+
+.site-icons {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.site-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: currentColor;
+}
+
+/* --- The bar ----------------------------------------------------------------------------- */
+
+.main-header.site-header,
+.dark-premium .main-header.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1035;
+  color: var(--shell-ink);
+  background: transparent;
+  box-shadow: none;
+  will-change: auto;
+  font-family: var(--shell-sans);
+  transition: none;
+}
+
+/* The black of the bar is a layer that fades in: opacity only, never a background transition. */
+.main-header.site-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(11 11 12 / 0.94);
+  border-bottom: 1px solid var(--shell-line);
+  opacity: 0;
+  transition: opacity 0.28s var(--shell-ease);
+  pointer-events: none;
+}
+
+.main-header.site-header.is-solid::after,
+.main-header.site-header:focus-within::after {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .main-header.site-header:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Over the film a scrim runs from the top edge to a little below the bar, behind the buttons, so
+ * the 8-10 px gold subtitle reads on a bright frame. It is a background only (no layout), clicks
+ * go through it, and it goes (`.is-solid::before`) when the black layer takes over. */
+.main-header.site-header.main-header--over-media::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: -56px;
+  left: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.72) 0%, rgb(0 0 0 / 0.5) 55%, rgb(0 0 0 / 0) 100%);
+  pointer-events: none;
+}
+
+/* No film behind the bar (every page but the landing): it is black from the very first pixel, so
+   it never floats over the content it will scroll past. Over the film it starts clear (#501). */
+.main-header.site-header:not(.main-header--over-media)::after {
+  opacity: 1;
+}
+
+.main-header.site-header.is-solid::before {
+  opacity: 0;
+}
+
+.site-header__bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--header-height, 56px);
+  padding-inline: clamp(0.5rem, 3vw, 2.5rem);
+}
+
+.site-header__zone {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.125rem, 1vw, 0.75rem);
+  min-width: 0;
+}
+
+.site-header__zone--right {
+  justify-content: flex-end;
+}
+
+.site-header__zone--center {
+  justify-content: center;
+}
+
+.site-header__button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.site-header__button:hover {
+  color: var(--shell-ink);
+  opacity: 0.78;
+}
+
+.site-header__button:focus-visible {
+  outline: 2px solid var(--shell-accent);
+  outline-offset: 2px;
+}
+
+.site-header__text {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .site-header__text {
+    display: inline;
+  }
+}
+
+.site-header__wordmark {
+  display: block;
+  color: var(--shell-ink);
+  line-height: 0;
+  text-decoration: none;
+}
+
+/*
+ * The logo, typeset (Encabezado.dc.html, capture 04): CARNICERÍA in white capitals, spaced, over
+ * EL SEÑOR DE LA MISERICORDIA in gold between two 1 px lines. Text, so it never blurs and weighs
+ * nothing. Under 520 px the bar is only menu, search and cart (capture 04), which leaves ~198 px
+ * for the whole wordmark; from 520 px the five buttons leave ~240 px for the larger one.
+ */
+.site-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--shell-sans);
+  line-height: 1;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.5); /* the gold subtitle stays legible over the film */
+  transform-origin: center;
+  transition: transform 0.28s var(--shell-ease);
+}
+
+.site-wordmark__name {
+  padding-left: 0.2em; /* the spacing after the last letter, so the word sits centred */
+  color: var(--shell-ink);
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: 0.2em;
+}
+
+.site-wordmark__tag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 0.12em;
+  color: var(--shell-gold);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  transition: opacity 0.16s var(--shell-ease), transform 0.16s var(--shell-ease);
+}
+
+.site-wordmark__rule {
+  flex: none;
+  width: 10px;
+  height: 1px;
+  background: currentColor;
+}
+
+@media (min-width: 32.5rem) {
+  .site-wordmark__name {
+    font-size: 17px;
+  }
+
+  .site-wordmark__tag {
+    gap: 7px;
+    padding-left: 0.14em;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+  }
+
+  .site-wordmark__rule {
+    width: 14px;
+  }
+}
+
+@media (min-width: 62rem) {
+  .site-wordmark {
+    gap: 6px;
+  }
+
+  .site-wordmark__name {
+    padding-left: 0.22em;
+    font-size: 22px;
+    letter-spacing: 0.22em;
+  }
+
+  .site-wordmark__tag {
+    gap: 10px;
+    padding-left: 0.16em;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+
+  .site-wordmark__rule {
+    width: 24px;
+  }
+}
+
+.site-header.is-compact .site-wordmark {
+  transform: translateY(6px) scale(0.92);
+}
+
+.site-header.is-compact .site-wordmark__tag {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.site-header__count {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--shell-accent);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+/* The three lines of the menu button, and the ✕ they become inside the open menu. */
+.site-header__burger {
+  position: relative;
+  display: inline-block;
+  width: 20px;
+  height: 14px;
+}
+
+.site-header__burger span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform 0.28s var(--shell-ease), opacity 0.2s ease;
+}
+
+.site-header__burger span:nth-child(1) { top: 0; }
+.site-header__burger span:nth-child(2) { top: 6px; }
+.site-header__burger span:nth-child(3) { top: 12px; }
+
+.site-header__burger--x span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.site-header__burger--x span:nth-child(2) { opacity: 0; }
+.site-header__burger--x span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+
+@starting-style {
+  .site-menu:popover-open .site-header__burger--x span:nth-child(1),
+  .site-menu:popover-open .site-header__burger--x span:nth-child(3) { transform: none; }
+  .site-menu:popover-open .site-header__burger--x span:nth-child(2) { opacity: 1; }
+}
+
+/* --- Panels (native popovers) -------------------------------------------------------------- */
+
+.site-menu,
+.site-contact,
+.site-search {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--shell-ink);
+  font-family: var(--shell-sans);
+  line-height: 1.5;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--shell-ease),
+    transform 0.28s var(--shell-drawer),
+    overlay 0.28s allow-discrete,
+    display 0.28s allow-discrete;
+}
+
+.site-menu:popover-open,
+.site-contact:popover-open,
+.site-search:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+.site-menu::backdrop,
+.site-contact::backdrop,
+.site-search::backdrop {
+  opacity: 0;
+  transition: opacity 0.3s ease, overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+}
+
+.site-menu:popover-open::backdrop,
+.site-contact:popover-open::backdrop,
+.site-search:popover-open::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .site-menu:popover-open,
+  .site-contact:popover-open,
+  .site-search:popover-open { opacity: 0; }
+  .site-menu:popover-open::backdrop,
+  .site-contact:popover-open::backdrop,
+  .site-search:popover-open::backdrop { opacity: 0; }
+}
+
+/* The full-screen menu. */
+.site-menu {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow-y: auto;
+  background: var(--shell-black);
+  transform: translateY(-12px);
+}
+
+@starting-style {
+  .site-menu:popover-open { transform: translateY(-12px); }
+}
+
+.site-menu__close {
+  position: absolute;
+  top: calc((var(--header-height, 56px) - 44px) / 2);
+  left: clamp(0.5rem, 3vw, 2.5rem);
+}
+
+.site-menu__inner {
+  display: grid;
+  gap: 2.5rem;
+  min-height: 100%;
+  padding: calc(var(--header-height, 56px) + 2rem) clamp(1.25rem, 6vw, 6rem) 3rem;
+  align-content: center;
+}
+
+@media (min-width: 992px) {
+  .site-menu__inner {
+    grid-template-columns: 1.4fr 1fr;
+    align-items: end;
+  }
+}
+
+.site-menu__nav {
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.site-menu__link {
+  min-height: 44px;
+  display: inline-block;
+  font-family: var(--shell-display);
+  padding-block: 0.25rem;
+  color: var(--shell-ink);
+  font-size: clamp(2.25rem, 6vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: opacity 0.2s ease, transform 0.28s var(--shell-ease);
+}
+
+.site-menu__link {
+  /* «Contacto» is a button (it opens the panel): it must read like the links around it. */
+  appearance: none;
+  border: 0;
+  background: none;
+  padding-inline: 0;
+  font-family: var(--shell-display);
+  text-align: left;
+  cursor: pointer;
+}
+
+.site-menu__link:hover,
+.site-menu__link:focus-visible {
+  color: var(--shell-accent-text);
+  --rodar-color-hover: var(--shell-gold);
+}
+
+.site-menu__link:focus-visible {
+  outline: 2px solid var(--shell-gold);
+  outline-offset: 4px;
+}
+
+.site-menu__link[aria-current='page'] {
+  color: var(--shell-accent-text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+
+.site-menu__label {
+  margin: 0 0 0.75rem;
+  color: var(--shell-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.site-menu__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.site-menu__chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 1rem;
+  border: 1px solid var(--shell-line);
+  border-radius: 999px;
+  color: var(--shell-ink);
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+
+.site-menu__chip.boton-cobre,
+.site-header__cart.boton-cobre {
+  min-height: 44px;
+  border: none;
+  color: var(--shell-ink);
+  background: var(--cobre-superficie);
+}
+
+.site-header__cart.boton-cobre:hover {
+  opacity: 1;
+}
+
+.site-menu__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  background: var(--shell-accent);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The contact panel, from the right as Louis Vuitton's. */
+.site-contact {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(520px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 4vw, 3rem) max(2rem, env(safe-area-inset-bottom));
+  background: var(--shell-panel);
+  border-left: 1px solid var(--shell-line);
+  transform: translateX(24px);
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-line) var(--shell-panel);
+}
+
+.site-contact:popover-open {
+  display: flex;
+}
+
+@starting-style {
+  .site-contact:popover-open { transform: translateX(24px); }
+}
+
+.site-contact::backdrop,
+.site-menu::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.site-contact__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.site-contact__title {
+  margin: 0;
+  font-family: var(--shell-display);
+  color: var(--shell-ink);
+  font-size: clamp(2.5rem, 5vw, 3rem);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.site-contact__intro {
+  max-width: 30ch;
+  margin: 0 0 2rem;
+  color: var(--shell-muted);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.site-contact__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--shell-line);
+}
+
+.site-contact__item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-height: 84px;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--shell-line);
+  color: var(--shell-ink);
+  text-decoration: none;
+}
+
+.site-contact__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--shell-line);
+  border-radius: 50%;
+  color: var(--shell-gold);
+}
+
+.site-contact__text {
+  gap: 0.375rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--shell-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.site-contact__text strong {
+  color: var(--shell-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.site-contact__go {
+  width: 18px;
+  height: 18px;
+  color: var(--shell-muted);
+  opacity: 1;
+  transition: transform 0.28s var(--shell-ease), opacity 0.2s ease;
+}
+
+.site-contact__item:hover .site-contact__go,
+.site-contact__item:focus-visible .site-contact__go {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+.site-contact__item:hover .site-contact__icon,
+.site-contact__item:focus-visible .site-contact__icon {
+  color: var(--shell-ink);
+}
+
+.site-contact__item:hover strong,
+.site-contact__item:focus-visible strong {
+  color: var(--shell-gold);
+}
+
+.site-contact__item:focus-visible {
+  outline: 2px solid var(--shell-gold);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+
+.site-contact__footer {
+  margin-top: auto;
+  padding-top: 2.5rem;
+  color: var(--shell-muted);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+}
+
+.site-contact__footer .site-contact__signature {
+  margin: 0 0 0.625rem;
+  color: var(--shell-ink);
+  font: 500 0.875rem/1.5 var(--shell-sans);
+}
+
+.site-contact__footer p,
+.site-contact__footer address {
+  margin: 0;
+  font-style: normal;
+}
+
+@media (max-width: 359px) {
+  .site-contact__item { gap: 0.75rem; }
+}
+
+/*
+ * The search, as Louis Vuitton does it (#544): a 40 rem pill that drops UNDER the bar, a popin of
+ * suggestions below it capped at min(70vh, 36rem), and the page visible, dimmed, behind. The
+ * popover is only as wide as its content, so a tap beside it lands on the backdrop and closes it.
+ */
+.site-search {
+  position: fixed;
+  inset: var(--header-height, 56px) 0 auto 0;
+  width: min(60rem, calc(100% - 2rem));
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  transform: translateY(-8px);
+}
+
+@starting-style {
+  .site-search:popover-open { transform: translateY(-8px); }
+}
+
+/* The bar stays clear; everything under it is dimmed. */
+.site-search::backdrop {
+  background: linear-gradient(
+    to bottom,
+    transparent var(--header-height, 56px),
+    rgba(0, 0, 0, 0.55) var(--header-height, 56px)
+  );
+}
+
+.site-search__panel {
+  padding: 0.75rem 0 1rem;
+}
+
+.site-search__form {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: min(40rem, 100%);
+  margin: 0 auto;
+  padding: 0.25rem 0.5rem 0.25rem 0.375rem;
+  border: 1px solid var(--shell-line);
+  border-radius: 999px;
+  background: var(--shell-panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.site-search__form:focus-within {
+  border-color: var(--shell-ink);
+}
+
+.site-search__submit,
+.site-search__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--shell-ink);
+  cursor: pointer;
+}
+
+.site-search__submit:hover,
+.site-search__close:hover {
+  background: rgba(244, 239, 233, 0.08);
+}
+
+.site-search__submit:focus-visible,
+.site-search__close:focus-visible,
+.site-search__clear:focus-visible {
+  outline: 2px solid var(--shell-accent);
+  outline-offset: 2px;
+}
+
+.site-search__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--shell-ink);
+  font-size: 1rem;
+}
+
+.site-search__input::placeholder {
+  color: var(--shell-muted);
+}
+
+.site-search__input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* The pill shows the focus (its border); the field inside it draws no second box. */
+.site-search__form .site-search__input,
+.site-search__form .site-search__input:focus,
+.site-search__form .site-search__input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.site-search__clear {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.625rem;
+  border: 0;
+  background: transparent;
+  color: var(--shell-muted);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.site-search__clear:hover {
+  color: var(--shell-ink);
+}
+
+/* The suggestions popin: never taller than min(70vh, 36rem), so the dimmed page always shows below. */
+.site-search__popin {
+  max-height: min(70vh, 36rem);
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--shell-panel);
+  border: 1px solid var(--shell-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+
+.site-search__hint:empty,
+.site-search__results:empty {
+  display: none;
+}
+
+.site-search__hint {
+  margin: 0.5rem 0 0;
+  color: var(--shell-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* «Búsquedas de tendencias»: a label and plain-text links, centred, not chips. */
+.site-search__row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 1.1rem 0 0.2rem;
+}
+
+.site-search__label {
+  color: var(--shell-accent-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.site-search__trends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-search__trends a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--shell-ink);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.site-search__trends a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-search__results {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 768px) {
+  .site-search__results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.site-search__result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.5rem;
+  border-radius: 12px;
+  color: var(--shell-ink);
+  text-decoration: none;
+}
+
+.site-search__result:has(> img) {
+  grid-template-columns: 56px 1fr auto;
+}
+
+.site-search__result:hover,
+.site-search__result:focus-visible {
+  background: rgba(244, 239, 233, 0.06);
+  color: var(--shell-ink);
+}
+
+.site-search__result img {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.site-search__name {
+  font-weight: 600;
+}
+
+.site-search__price {
+  color: var(--shell-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* An open full-screen panel keeps the page behind it from scrolling. */
+html:has(.site-menu:popover-open),
+html:has(.site-search:popover-open) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-header.site-header::after,
+  .site-wordmark,
+  .site-wordmark__tag,
+  .site-contact__go,
+  .site-header__burger span,
+  .site-menu,
+  .site-contact,
+  .site-search,
+  .site-menu__link {
+    transition: none;
+  }
+
+  .site-menu,
+  .site-contact,
+  .site-search {
+    transform: none;
+  }
+}
+
+/* Pages without Bootstrap (the shell entry) still hide the search's heading and label. */
+.site-search .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- The footer (parciales/_pie.html), the same with or without Bootstrap ------------------ */
+
+.main-footer.store-footer {
+  position: relative;
+  padding: clamp(2.5rem, 6vw, 4rem) 0 1.5rem;
+  border-top: 1px solid var(--shell-line);
+  background: rgb(11 11 12 / 0.96);
+  color: var(--shell-muted);
+}
+
+.site-footer {
+  max-width: 1344px;
+  margin: 0 auto;
+  padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+.site-footer__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.main-footer .store-footer__title {
+  margin: 0 0 1rem;
+  color: var(--shell-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.main-footer .store-footer__text {
+  margin: 0 0 0.75rem;
+  color: var(--shell-muted);
+  font-style: normal;
+}
+
+.main-footer .store-footer__list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.main-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--shell-ink);
+  text-decoration: none;
+}
+
+.main-footer a:hover,
+.main-footer a:focus-visible {
+  color: var(--shell-accent-text);
+}
+
+.site-footer__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.site-footer__line .site-icon {
+  margin-top: 0.125rem;
+  color: var(--shell-accent);
+}
+
+.site-footer__social {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+}
+
+.main-footer .store-footer__social {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--shell-line);
+  border-radius: 999px;
+}
+
+.main-footer .store-footer__bottom {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--shell-line);
+  font-size: 0.8125rem;
+}
+
+.main-footer .store-footer__bottom p {
+  margin: 0;
+}
+
+/* The links of the menu's aside that are not chips. */
+.site-menu__legal {
+  margin: 0 0 1rem;
+}
+
+.site-menu__legal a {
+  color: var(--shell-muted);
+  font-size: 0.875rem;
+}
+
+/* One search affordance at a time (DESIGN G1.2): the header's button hides while the field is open. */
+html:has(#site-search:popover-open) #searchBtn {
+  /* opacity, not visibility: a hidden button cannot take focus back when the panel closes. */
+  opacity: 0;
+  pointer-events: none;
+}
+
+.site-menu__link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The assistant's widget stacks from the bottom: its closed drawer is only `visibility: hidden`,
+ * so in a top-down column it would lift the button ~560 px over the page. Reversed, the button
+ * stays in the corner and the drawer opens above it; the markup keeps the button first for focus.
+ */
+.chat-widget {
+  flex-direction: column-reverse;
+}
+
+/* Sprite icons inside the older widgets (assistant, cart drawer, offline notice). */
+.chat-widget .site-icon,
+.bolsa .site-icon,
+.offline-alert .site-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  vertical-align: -0.25em;
+}
+
+/* Under 520 px the bar is menu, search, logo and cart (capture 04): Contacto and the account are
+ * entries of the menu, so the whole wordmark, subtitle and both lines, fits. */
+@media (max-width: 32.49rem) {
+  .site-header__wide {
+    display: none;
+  }
+}
+
+/* A phone: the buttons keep their 44 px target and sit tight to the edges. */
+@media (max-width: 29.99rem) {
+  .site-header__bar {
+    padding-inline: 0.5rem;
+  }
+
+  /* The copper rings are visible now: a few px between them, or menu and search fuse into one. */
+  .site-header__zone {
+    gap: 0.375rem;
+  }
+
+  .site-header__button {
+    padding: 0;
+  }
+}
+
+/* Copper buttons inside the shell: the header's base button rules must not flatten the ring. */
+.site-header__button.boton-cobre,
+.site-menu__chip.boton-cobre {
+  background: var(--cobre-superficie);
+  color: var(--shell-ink);
+  opacity: 1;
+}
+
+.site-header__button.boton-cobre:hover,
+.site-menu__chip.boton-cobre:hover {
+  opacity: 1;
+}
+
+/* With a label the pill needs air between the text and the 2 px ring; the icon buttons (account,
+ * bag) stay 44 px circles. The base rule of the bar (0.5rem) would otherwise beat the pill. */
+@media (min-width: 992px) {
+  .site-header__button.boton-cobre:not(.site-header__cart):has(.site-header__text) {
+    padding-inline: 1rem;
+  }
+}
+
+.site-menu__chip.boton-cobre {
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.site-menu__link {
+  --rodar-color-hover: var(--shell-accent-text);
+}

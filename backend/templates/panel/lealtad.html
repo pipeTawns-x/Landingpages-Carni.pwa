@@ -1,0 +1,127 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  Lealtad (/panel/lealtad/, panel:lealtad). Levels, rules, percentage and the value of the point in MXN.
+  The view belongs to `backend`; until the context carries real data the page draws example
+  cards marked data-example="true" and "Ejemplo", never the in-development page.
+{% endcomment %}
+{% block title %}<title>Lealtad · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Lealtad{% endblock %}
+{% block contenido %}
+{% if loyalty %}
+{% url 'panel:lealtad_ajustes' as ajustes_url %}{% url 'panel:lealtad_nivel' as nivel_url %}{% url 'panel:lealtad_nivel_borrar' as borrar_url %}{% url 'panel:lealtad_puntos' as puntos_url %}
+<div class="flex min-w-0 flex-col gap-4 lg:gap-6">
+  {% if not loyalty.settings.is_active %}<p role="status" class="rounded-control border border-sand bg-surface-2 p-4 text-ui"><strong class="text-sand">Programa apagado.</strong> Los clientes no suman puntos hasta que lo actives en Reglas.</p>{% endif %}
+  <ul role="list" aria-label="Resumen" class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-red bg-surface-1 p-4"><span class="text-meta text-text-muted">Clientes con puntos</span><span class="font-display text-titulo tabular-nums">{{ loyalty.stats.customers }}</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="text-meta text-text-muted">Puntos vigentes</span><span class="font-display text-titulo tabular-nums">{{ loyalty.stats.points_total }}</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="text-meta text-text-muted">Valor del punto</span><span class="font-display text-titulo tabular-nums">${{ loyalty.settings.point_value_mxn }} MXN</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="text-meta text-text-muted">Compra mínima</span><span class="font-display text-titulo tabular-nums">${{ loyalty.settings.min_order_mxn }} MXN</span></li>
+  </ul>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+    <section aria-labelledby="niveles-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <h2 id="niveles-titulo" class="font-display text-titulo">Niveles</h2>
+      {% if loyalty.tiers %}
+      <table class="w-full border-collapse text-left text-ui">
+        <caption class="sr-only">Niveles de lealtad, del menor al mayor</caption>
+        <thead class="text-meta text-text-muted"><tr><th scope="col" class="py-2 pr-3 font-semibold">Nivel</th><th scope="col" class="py-2 pr-3 font-semibold">Desde</th><th scope="col" class="py-2 pr-3 text-right font-semibold">% de lo comprado en puntos</th><th scope="col" class="py-2"><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody class="divide-y divide-border">
+          {% for tier in loyalty.tiers %}<tr><th scope="row" class="py-2 pr-3 font-semibold">{{ tier.name }}</th><td class="py-2 pr-3 tabular-nums">${{ tier.min_spend_mxn }} MXN</td><td class="py-2 pr-3 text-right tabular-nums">{{ tier.earn_pct }} %</td><td class="py-2 text-right"><form data-form="lealtad_nivel_borrar" method="post" action="{{ borrar_url }}">{% csrf_token %}<input type="hidden" name="id" value="{{ tier.id }}"><button type="submit"{% if not borrar_url %} disabled{% endif %} class="inline-flex min-h-11 items-center px-2 text-meta font-semibold text-red-text underline underline-offset-4 disabled:opacity-60" aria-label="Borrar nivel {{ tier.name }}">Borrar</button></form></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="text-ui text-text-muted">Aún no hay niveles.</p>{% endif %}
+      <form data-form="lealtad_nivel" method="post" action="{{ nivel_url }}" class="flex flex-col gap-3 border-t border-border pt-3">
+        {% csrf_token %}
+        <fieldset class="flex flex-col gap-3"{% if not nivel_url %} disabled{% endif %}>
+          <legend class="mb-2 font-semibold">Nuevo nivel</legend>
+          <input type="hidden" name="id" value="">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Nombre<input name="name" type="text" maxlength="40" required class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+            <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Desde (MXN)<input name="min_spend_mxn" type="text" inputmode="decimal" required class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+            <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">% en puntos<input name="earn_pct" type="text" inputmode="decimal" required class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+          </div>
+          <button type="submit" class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Guardar nivel</button>
+          {% if not nivel_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+        </fieldset>
+      </form>
+    </section>
+    <section aria-labelledby="reglas-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <h2 id="reglas-titulo" class="font-display text-titulo">Reglas</h2>
+      <form data-form="lealtad_ajustes" method="post" action="{{ ajustes_url }}" class="flex flex-col gap-3">
+        {% csrf_token %}
+        <fieldset class="flex flex-col gap-3"{% if not ajustes_url %} disabled{% endif %}>
+          <legend class="sr-only">Reglas del programa</legend>
+          <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Valor del punto (MXN)<input name="point_value_mxn" type="text" inputmode="decimal" required value="{{ loyalty.settings.point_value_mxn }}" class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+          <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Compra mínima para sumar (MXN)<input name="min_order_mxn" type="text" inputmode="decimal" required value="{{ loyalty.settings.min_order_mxn }}" class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+          <label class="flex min-h-11 items-center gap-3 text-ui"><input name="is_active" type="checkbox" value="1"{% if loyalty.settings.is_active %} checked{% endif %} class="size-5 accent-red"> Programa activo</label>
+          <button type="submit" class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Guardar reglas</button>
+          {% if not ajustes_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+        </fieldset>
+      </form>
+    </section>
+  </div>
+  <section aria-labelledby="clientes-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <h2 id="clientes-titulo" class="font-display text-titulo">Clientes con más puntos</h2>
+    {% if loyalty.customers %}
+    <div class="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0" tabindex="0" aria-labelledby="clientes-titulo">
+      <table class="w-full min-w-[32rem] border-collapse text-left text-ui">
+        <caption class="sr-only">Clientes con más puntos, de mayor a menor</caption>
+        <thead class="text-meta text-text-muted"><tr><th scope="col" class="py-2 pr-3 font-semibold">Cliente</th><th scope="col" class="py-2 pr-3 font-semibold">Nivel</th><th scope="col" class="py-2 pr-3 text-right font-semibold">Comprado</th><th scope="col" class="py-2 text-right font-semibold">Puntos</th></tr></thead>
+        <tbody class="divide-y divide-border">
+          {% for c in loyalty.customers %}<tr><th scope="row" class="py-2 pr-3 font-semibold">{{ c.full_name|default:"Sin nombre" }}</th><td class="py-2 pr-3">{{ c.tier_name|default:"—" }}</td><td class="py-2 pr-3 text-right tabular-nums">${{ c.lifetime_spend_mxn }}</td><td class="py-2 text-right font-semibold tabular-nums">{{ c.points }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="text-ui text-text-muted">Aún ningún cliente tiene puntos.</p>{% endif %}
+    <form data-form="lealtad_puntos" method="post" action="{{ puntos_url }}" class="flex flex-col gap-3 border-t border-border pt-3">
+      {% csrf_token %}
+      <fieldset class="flex flex-col gap-3"{% if not puntos_url %} disabled{% endif %}>
+        <legend class="mb-2 font-semibold">Ajustar puntos</legend>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Cliente<select name="user_id" required class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">{% for c in loyalty.customers %}<option value="{{ c.user_id }}">{{ c.full_name|default:"Sin nombre" }}</option>{% endfor %}</select></label>
+          <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Puntos (negativo = canje)<input name="points" type="text" inputmode="numeric" required class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+          <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Nota (obligatoria)<input name="note" type="text" maxlength="200" required class="min-h-11 w-full min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60"></label>
+        </div>
+        <button type="submit" class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Ajustar</button>
+        {% if not puntos_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+  </section>
+</div>
+{% else %}
+<div class="flex min-w-0 flex-col gap-4 lg:gap-6" data-example="true">
+  <ul role="list" aria-label="Resumen de ejemplo" class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-red bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Clientes con puntos</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">128</span><span class="text-meta text-text-muted">Ejemplo</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Puntos emitidos (30 días)</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">4,320</span><span class="text-meta text-text-muted">Ejemplo</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Valor del punto</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">$0.10 MXN</span><span class="text-meta text-text-muted">1 punto = 10 centavos</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Canjes (30 días)</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">17</span><span class="text-meta text-text-muted">Ejemplo</span></li>
+  </ul>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+  <section aria-labelledby="niveles-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <div class="flex items-start justify-between gap-3"><h2 id="niveles-titulo" class="font-display text-titulo">Niveles</h2><span class="inline-flex h-6 shrink-0 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Ejemplo</span></div>
+    <table class="w-full border-collapse text-left text-ui">
+      <caption class="sr-only">Niveles de lealtad de ejemplo</caption>
+      <thead class="text-meta text-text-muted"><tr><th scope="col" class="py-2 pr-3 font-semibold">Nivel</th><th scope="col" class="py-2 pr-3 font-semibold">Desde</th><th scope="col" class="py-2 text-right font-semibold">% de lo comprado en puntos</th></tr></thead>
+      <tbody class="divide-y divide-border">
+        <tr><th scope="row" class="py-2 pr-3 font-semibold">Bronce</th><td class="py-2 pr-3 tabular-nums">$0 MXN</td><td class="py-2 text-right tabular-nums">1 %</td></tr>
+        <tr><th scope="row" class="py-2 pr-3 font-semibold">Plata</th><td class="py-2 pr-3 tabular-nums">$3,000 MXN</td><td class="py-2 text-right tabular-nums">2 %</td></tr>
+        <tr><th scope="row" class="py-2 pr-3 font-semibold">Oro</th><td class="py-2 pr-3 tabular-nums">$8,000 MXN</td><td class="py-2 text-right tabular-nums">3 %</td></tr>
+      </tbody>
+    </table>
+    <p class="text-meta text-text-muted">Datos de ejemplo: compras acumuladas en 12 meses; los niveles reales se configuran aquí cuando la tabla de lealtad exista.</p>
+  </section>
+  <section aria-labelledby="reglas-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <div class="flex items-start justify-between gap-3"><h2 id="reglas-titulo" class="font-display text-titulo">Reglas</h2><span class="inline-flex h-6 shrink-0 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Ejemplo</span></div>
+    <ul role="list" class="flex flex-col divide-y divide-border text-ui">
+      <li class="py-2">Cada compra pagada suma el % de lo comprado de su nivel.</li>
+      <li class="py-2">Valor del punto: $0.10 MXN al canjear.</li>
+      <li class="py-2">Los puntos caducan a los 12 meses.</li>
+      <li class="py-2">Un pedido reembolsado descuenta sus puntos.</li>
+    </ul>
+    <p class="text-meta text-text-muted">Datos de ejemplo: reglas propuestas, no activas.</p>
+  </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

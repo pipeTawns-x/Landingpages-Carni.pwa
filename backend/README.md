@@ -43,13 +43,16 @@ uv run python -c "from django.core.management.utils import get_random_secret_key
 | `SUPABASE_URL` | URL of the Supabase project (`http://127.0.0.1:54321` locally). `<SUPABASE_URL>/auth/v1` is the issuer a panel token must carry. Required. |
 | `SUPABASE_JWKS_URL` | Where the project publishes its signing keys, `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, locally and in production. When it is set, tokens are checked against those keys and `SUPABASE_JWT_SECRET` is ignored. The local Supabase CLI (v2.84) signs user tokens with ES256 and publishes the key there, so local needs it too. |
 | `SUPABASE_JWT_SECRET` | Shared HS256 secret, for a Supabase project that still signs with it; `supabase status -o env` prints it as `JWT_SECRET`. Used only when `SUPABASE_JWKS_URL` is empty: a real local token is refused with `algorithm` in that mode. One of the two is required. |
-| `STORE_ORIGIN` | Origin of the store (`http://localhost:3002` locally). The panel sends people there to sign in and after signing out. Required. |
-| `PANEL_ALLOWED_ORIGINS` | Comma-separated origins that may post a token to `/panel/sesion/` (`http://localhost:3002` locally). Required. |
+| `SUPABASE_PUBLISHABLE_KEY` | The publishable (anon) key of the project, which the browser needs to sign in at `/acceso/`. It is public by design; never put a secret or service-role key here (the page refuses one by its shape). The panel's photo upload uses it too. Optional at startup: without it `/acceso/` answers 503 and the product form says photo upload is not configured. Django holds no service-role key at all; `config/test_no_master_key.py` fails if its name comes back. Locally, `supabase status` prints it. |
+| `STORE_ORIGIN` | Origin of the store's static files (`http://localhost:3002` locally); `store_image_url()` joins product photos to it. The sign-in is no longer there: it is `/acceso/`, a page of Django (`STORE_LOGIN_URL`). Required. |
+| `PANEL_ALLOWED_ORIGINS` | Comma-separated origins that may post a token to `/panel/sesion/` (the origin of this site, `http://localhost:8000` locally: the sign-in page is served by Django, so the token comes from the same origin). Required. |
 | `PANEL_TOKEN_MAX_AGE_SECONDS` | The oldest a token may be, counted from when Supabase issued it, when it is handed over (`300` is five minutes). Required. |
 | `DJANGO_COOKIE_SECURE` | `True`/`False`. Marks the session and CSRF cookies `Secure`. Optional: on whenever `DJANGO_DEBUG` is off. |
 | `DJANGO_COOKIE_HTTPONLY` | `True`/`False`. Hides the session cookie from JavaScript. Optional: `True`. |
 | `DJANGO_COOKIE_SAMESITE` | `Lax` or `None` (which needs `Secure`). Optional: `Lax`. `Strict` is refused because it would break the panel handoff. |
 | `DJANGO_BEHIND_PROXY` | `True`/`False`. Trust the `X-Forwarded-Proto` header that a proxy sets (`SECURE_PROXY_SSL_HEADER`). Optional: off. Turn it on only behind a proxy that ends TLS, such as Render: see "Despliegue del entorno de revisión (demo)". |
+| `CHECKOUT_THROTTLE_LIMIT` | Order attempts allowed per client IP and per session in the window, on the public checkout (`POST /carrito/pedido/`). Optional: `5`. The counter lives in Django's cache, which is per process unless `CACHES` points at a shared backend. |
+| `CHECKOUT_THROTTLE_WINDOW_SECONDS` | The window of the throttle above, in seconds. Optional: `3600`. Behind a proxy (`DJANGO_BEHIND_PROXY`) the client IP is the last `X-Forwarded-For` entry, the one the proxy added. |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated origins, besides the host itself, that may post a form (`CSRF_TRUSTED_ORIGINS`). Optional: none. |
 | `REVIEW_INVITES_ENABLED` | `True`/`False`. Turns on the review invite links (`/panel/invitado/<token>/`), which open the panel without signing in at the store. Optional: off, and every request to the route answers 404, whatever its method. Only for a deployment with fake data: see "Enlaces de invitado para revisión". |
 
@@ -72,6 +75,59 @@ scripts/build_panel_css.sh --check   # the panel stylesheet is up to date (needs
 
 `manage.py test` runs on an in-memory SQLite database (see "Tests" below). The
 panel stylesheet is built by a script, not by `manage.py`: see "Panel stylesheet".
+
+## Local preview with synthetic data
+
+The preview serves the real pages of the store and the panel on the real catalogue and made-up
+orders, to look at them in a browser without any account. From the repository root:
+
+```bash
+PYTHON=backend/.venv/bin/python backend/scripts/preview.sh
+```
+
+The script runs `manage.py preview_seed`, prints a review invite for the synthetic admin with
+`manage.py issue_review_invite`, and runs `manage.py runserver 127.0.0.1:8000`, all with
+`--settings=config.settings_preview`, in the foreground (Ctrl+C stops it). `CARNI_PREVIEW_PORT`
+picks another port. Open the printed `/panel/invitado/...` link: its page only shows a button,
+and pressing it (a POST with CSRF) opens the panel, the same way a reviewer enters the demo (see
+"Enlaces de invitado para revisión"). The secret key is new on every start, so after a reload of
+`runserver` the session ends: open the link again while it lasts (one day).
+
+What keeps it local:
+
+- The barrier is `runserver` bound to `127.0.0.1` plus `LoopbackOnlyMiddleware`
+  (`config/urls_preview.py`), the first middleware, which answers 404 to any request whose
+  `REMOTE_ADDR` is not `127.0.0.1` or `::1`. `ALLOWED_HOSTS` (`127.0.0.1`, `localhost`) is not a
+  barrier: it only checks the `Host` header, which the client writes.
+- It never touches Supabase or Render. The settings refuse to load where `RENDER` is set, never
+  read `backend/.env` (`PYTHON_DOTENV_DISABLED`), and replace every Supabase value with a fake
+  one (`http://supabase.test`, no service role key). The secret key is random and never comes
+  from the shell.
+- The database is a SQLite file outside the repository, by default
+  `$TMPDIR/carni-preview/preview.sqlite3`; `CARNI_PREVIEW_DB` picks another absolute path, and
+  one inside the repository is refused. Its directory is created `0o700`, and one that belongs
+  to another user or that others can read is refused. Delete the file to start over.
+- The session and CSRF cookies have names of their own (`carni_preview_sessionid`,
+  `carni_preview_csrftoken`), so the preview does not overwrite those of another Django on
+  `127.0.0.1`. The store origin is the preview itself (`http://127.0.0.1:8000`).
+- `preview_seed` refuses to run without the preview settings or on a database that is not SQLite.
+- The Postgres functions of the store (quotes, metrics, lots, exchange rate) are answered by
+  `PreviewGateway`, the double of `ventas/tests/support.py`, fed from the preview database.
+
+The products and categories are the ones of `supabase/seed.sql`, with the ids it gives them,
+read by `panel/preview_catalog.py` (one source of products; `inventory/fixtures/categories.json`
+must say the same). Each row of seed.sql says what its price is for (`unidad`: kg, piece or
+package); kilo products are sold by money and weight, the rest by pieces. No discount, standard
+size or piece weight is seeded.
+Only the customers and their orders are invented, and their lines name real products at their
+real price; the people and phone numbers are invented (`+52 444 000 ...`). The purchases of
+`/panel/compras/` are made up by `PreviewGateway` from the kilo products (cost at 60 % of the
+price); there are no open lots, because seed.sql has neither lots nor piece weights.
+
+`preview_seed` can run again at any time: every row has a fixed key, so the counts stay the same.
+A database that holds a product seed.sql does not have (one seeded by an older preview) is
+refused: delete the file and run again. When seed.sql changes shape, or writes the catalogue
+outside its two INSERTs (an UPDATE, a second INSERT), the reader refuses it instead of guessing.
 
 ## Inventory panel
 
@@ -187,22 +243,57 @@ Behaviour worth knowing before touching it:
 | Forms | `inventory/forms.py` (`ProductForm`, `CutSpecForm`) |
 | Search and protection | `Q` filter in `product_list`; `panel_admin_required` on the five views (it replaced `login_required` and `LOGIN_URL` when the views moved under `/panel/productos/`) |
 
-### EBAC practice M14 — Django Models & Admin
+## Product photos (Supabase Storage)
 
-The assigned practice (500 bulk-created products, fixture, admin) lives in the
-course-only app `ecommerce/`: see [`ecommerce/README.md`](ecommerce/README.md).
-Its adaptation to the store is the paginated product list and the test suite
-described in "Tests".
+The product form (`/panel/productos/<id>/editar/`) uploads a photo from the admin's browser, with
+the admin's own Supabase session (`static/panel/foto.js`). Django never touches Storage and holds
+no key that could:
 
-### EBAC practice M15 — Django Class-based Views
+- The browser checks the type (JPEG, PNG, WebP, AVIF) and the size (5 MB), shows the progress and
+  says what went wrong (session expired, no permission, type, size, network). It puts the object at
+  `<product id>/<random>.<ext>` in the public bucket `product-images` and writes its public address
+  in "Imagen (ruta)".
+- The Storage policy is the real barrier: only an admin (`public.is_admin()`, `profiles.role =
+  'admin'`) may insert or delete, only under a product's folder, only those types and up to 5 MB
+  (`supabase/migrations/20261127000001_product_images_admin_upload.sql`; its pgTAP test is
+  `supabase/tests/product_images_admin_upload.sql`).
+- Django only checks the address when the form is saved (CSRF and `panel_admin_required`, like any
+  field): an object of THIS product in this project's bucket, or a path of the store that
+  `store_image_url()` accepts (`inventory/storage.py`). A new product has no folder yet, so it is
+  saved first and gets its photo afterwards. An address that did not change is not checked again.
+- The address is a normal field, so it travels through the price-confirmation page too.
 
-`ProtectedListView`, a `ListView` behind `LoginRequiredMixin`, lists the sample
-products of the signed-in user at `/my-products/`. It lives in the same course-only
-app, `ecommerce/`: see the "Práctica M15" section of
-[`ecommerce/README.md`](ecommerce/README.md). An anonymous visitor goes to
-`LOGIN_URL`, which is the panel's access bridge (`panel:acceso`), so Django never asks
-for a password. The bridge ignores the `?next=` that Django adds, and the view
-requires a login but not the admin role.
+The migrations apply only to the demo project `carni-demo` (Eduardo runs them, `--dry-run` first).
+Their pgTAP tests need the `storage` schema of the Supabase stack, so `supabase/tests/correr.sh`
+does not run them.
+
+## Guest orders of the public store (`create_order_web`)
+
+The public checkout saves its orders with channel `web` through the database function
+`public.create_order_web` (migration `supabase/migrations/20261117000002_create_order_web.sql`):
+`SECURITY DEFINER`, fixed `search_path`, `EXECUTE` for `django` only, same quotes and totals as
+`create_order_staff`, name and phone required, no user. The same phone cannot hold 3 or more
+pending orders (`too_many_pending`, compared by digits). The migration also relaxes the CHECK
+`orders_web_requires_user`: a `web` order may have no `user_id` when it has a phone. Orders placed
+by signed-in customers with `create_order_v2` are unchanged.
+
+Until the migration is applied, the store keeps working: when the database answers that
+`create_order_web` does not exist, `_place_order` saves the order as `whatsapp` through
+`create_order_staff` (the old behaviour) and logs a warning in `ventas.checkout`. Eduardo applies it
+locally (it is not applied to the remote project):
+
+```bash
+supabase migration up --local
+```
+
+Its SQL test is `supabase/tests/create_order_web.sql` (it needs the helpers of
+`supabase/tests/ayudas.sql`; `correr.sh` only globs `comercio_v1_*.sql`, so it does not run it).
+The DOWN block at the end of the migration moves any guest `web` order to `whatsapp` before it
+restores the old CHECK; it deletes nothing.
+
+Anonymous checkout is also throttled in Django: `CHECKOUT_THROTTLE_LIMIT` attempts per client IP
+and per session every `CHECKOUT_THROTTLE_WINDOW_SECONDS`; the attempt over the limit answers 429
+with a Spanish message and creates no order.
 
 ## Panel session handoff
 
@@ -253,8 +344,11 @@ Behaviour worth knowing before touching it:
   of the `panel` app.
 - `panel:salir` is the one panel route that is not behind the decorator, so that
   an admin whose role was just revoked can still sign out. It ends the Django
-  session only: the Supabase one lives in the store's browser storage, so the
-  store has to sign out of Supabase as well.
+  session and redirects to `/acceso/?salir=1`. That page (`static/tienda/acceso.js`)
+  consumes the signal and signs out of Supabase before the forms are usable.
+  Protected panel views, access redirects and logout responses send `Cache-Control:
+  no-store, private` through Django's `never_cache` decorator. This prevents HTTP
+  cache reuse; browser back/forward restoration still needs browser acceptance.
 - The view is `csrf_exempt` because the form that posts to it lives on the
   store, another origin, which cannot read Django's CSRF token. The origin
   allow-list and the token itself stand in for it.
@@ -278,8 +372,43 @@ Behaviour worth knowing before touching it:
 - Local values for `backend/.env`: `SUPABASE_URL=http://127.0.0.1:54321`,
   `SUPABASE_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json`,
   `STORE_ORIGIN=http://localhost:3002`,
-  `PANEL_ALLOWED_ORIGINS=http://localhost:3002` and
+  `PANEL_ALLOWED_ORIGINS=http://localhost:8000` (the site's own origin) and
   `PANEL_TOKEN_MAX_AGE_SECONDS=300`.
+
+## Sign-in page (`/acceso/`)
+
+`accessweb.html` moved into Django: `ventas:acceso` (`ventas/views/acceso.py`,
+`ventas/templates/ventas/tienda/acceso.html`), inside the store frame. The old address answers
+301 to `/acceso/` and keeps the query (`?salir=1`).
+
+- **One page, two forms** (Iniciar sesión / Crear cuenta) and the slide between them. The state is
+  `data-modo` on `#acceso`; the animation is Tailwind variants, so the script only flips an
+  attribute. Don Carlos (`/img/recursos_web/carniLogin.png`, `carniRegistro.png`) fades into the
+  card with a mask. Without JavaScript the block stays `hidden` and a `<noscript>` message says
+  that JavaScript is needed.
+- **Supabase Auth runs in the browser** (`static/tienda/acceso.js`, one external ES module, no
+  inline script or style). The page hands it only public values as `data-*` attributes:
+  `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Without the key the page answers 503.
+- **supabase-js is vendored**, not loaded from a CDN: `static/tienda/vendor/supabase-js.mjs` is
+  `createClient` bundled with esbuild 0.27.7 from `@supabase/supabase-js@2.103.0` (the version in
+  `package-lock.json`, MIT), built inside Docker with `--ignore-scripts`. To rebuild it, run in the
+  `.devcontainer` image: `npm install --ignore-scripts @supabase/supabase-js@2.103.0 esbuild@0.27.7`,
+  an entry file with `export { createClient } from "@supabase/supabase-js";` and
+  `esbuild entry.mjs --bundle --format=esm --minify --target=es2020 --platform=browser --legal-comments=none`.
+- **After signing in**, an admin (`profiles.role = 'admin'`) gets the panel: the script refreshes
+  the session and POSTs the access token to `/panel/sesion/` (same origin, so the origin must be on
+  `PANEL_ALLOWED_ORIGINS`), then goes to `/panel/`. Anyone else goes to `/productos/`. With
+  `?admin=true` a non-admin is signed out and refused.
+- **Signing out**: `POST /panel/salir/` ends the Django session and redirects to `/acceso/?salir=1`;
+  the page closes the Supabase session of the browser and removes the parameter from the address.
+  Protected panel pages are `never_cache`, so Back after signing out asks the server again and is
+  sent to `/acceso/`.
+- `STORE_LOGIN_URL` is `/acceso/` (a path, not `STORE_ORIGIN` + `/accessweb.html`).
+- Left out of the static page, on purpose: the Google / Facebook / Twitter buttons (no provider is
+  configured), "Recuérdame" and "¿Olvidaste tu contraseña?" (dead links), and the delivery-address
+  block and the "verify" buttons of the sign-up (they only showed an alert and sent nothing).
+- The page uses new Tailwind classes: after changing the template run
+  `backend/scripts/build_panel_css.sh` and commit `static/tienda/tienda.css`.
 
 ## Enlaces de invitado para revisión
 
@@ -382,8 +511,8 @@ Desde `backend/`, en el entorno donde corre el panel y con `REVIEW_INVITES_ENABL
 
 ```bash
 uv run python manage.py issue_review_invite \
-  --supabase-user <uuid> --label "Profesora M15" --days 7 \
-  --max-uses 5 --landing /my-products/ --base-url https://carni-demo.onrender.com
+  --supabase-user <uuid> --label "Revisión del panel" --days 7 \
+  --max-uses 5 --landing /panel/ --base-url https://carni-demo.onrender.com
 ```
 
 | Opción | Qué hace |
@@ -411,11 +540,6 @@ ahí, porque un formulario no puede mostrar el enlace una sola vez.
   daño es el vencimiento, la revocación y el límite de usos.
 - Quien reenvía el enlace da acceso: es una llave al portador.
 - No hay límite de intentos por IP. Con 256 bits de token no hace falta.
-- `/my-products/` (práctica M15) solo pide haber iniciado sesión, y la sesión de una
-  invitación lo cumple, sea o no administrador el usuario. Como esa vista no pasa por
-  `panel_admin_required`, una sesión cuya invitación ya se revocó o venció sigue entrando ahí
-  hasta que toque una página del panel, que es la petición que la cierra.
-
 ## Despliegue del entorno de revisión (demo)
 
 El demo es este backend desplegado en un servicio web **gratuito de Render** (`render.yaml`
@@ -465,7 +589,8 @@ ellas: se cambian en la pestaña Environment del servicio.
 | `SUPABASE_URL` | La URL del proyecto, `https://<project_ref>.supabase.co`. |
 | `SUPABASE_JWKS_URL` | `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. |
 | `STORE_ORIGIN` | El origen de la tienda del demo, donde un administrador inicia sesión. |
-| `PANEL_ALLOWED_ORIGINS` | Ese mismo origen. |
+| `SUPABASE_PUBLISHABLE_KEY` | La llave publicable (anon) del proyecto, la que el navegador usa en `/acceso/`. Es pública; nunca la service key. Hay que agregarla a `render.yaml` como `sync: false` si se quiere acceso en el demo. |
+| `PANEL_ALLOWED_ORIGINS` | El origen del propio servicio (`https://<servicio>.onrender.com`): el acceso ya lo sirve Django, así que el token sale del mismo origen. |
 
 No están en `render.yaml`, y casi nunca hacen falta: `DJANGO_CSRF_TRUSTED_ORIGINS` (otro
 dominio que publique formularios, o el origen https del servicio si el proxy no manda
@@ -544,7 +669,7 @@ a desplegar el demo. Los comandos:
    con una caché que no vence porque el hash cambia con el contenido; no hace falta otro
    servidor. `staticfiles/` no se versiona.
 3. `migrate` **por etiqueta, una app a la vez**: `contenttypes`, `auth`, `admin`, `sessions`,
-   `inventory`, `ecommerce` y `panel`, nunca un `migrate` sin etiqueta. Django es dueño de
+   `inventory` y `panel`, nunca un `migrate` sin etiqueta. Django es dueño de
    unas pocas tablas de la base compartida y la regla del proyecto es nombrar lo que se
    migra. Una prueba compara esa lista con las apps que tienen migraciones, para que una
    app nueva no se quede fuera. `migrate` corre antes el chequeo `config.E001`: si el

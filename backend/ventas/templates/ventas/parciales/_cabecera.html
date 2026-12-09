@@ -1,0 +1,101 @@
+{% comment %}
+  The one header of every public page, with its full-screen menu and its contact panel.
+  Left: menu and search (on a phone the bar is only menu, search and cart: Contacto and the
+  account live in the menu). Centre: the wordmark, typeset text (white spaced capitals over the gold
+  subtitle between two lines, no image), which shrinks when the page scrolls. Right: contact,
+  account and the cart with its count. Every panel is a native popover opened by `popovertarget`,
+  so the header works without any script and with the CSP 'self'; src/ui/site-shell.ts only
+  enhances it (the transparent-to-black bar, the live suggestions of the search, focus return).
+  Parameters:
+  - `activo` ("inicio", "productos", "acceso") marks the page in the menu;
+  - `sin_bolsa` on a page without the cart drawer (#bolsa), so the cart stays a plain link;
+  - `sobre_video` on the landing only, where the bar floats over the film.
+  The search panel is _buscar.html; it is included by every page next to this partial.
+{% endcomment %}{% include "ventas/parciales/_iconos.html" %}<header class="main-header site-header{% if sobre_video %} main-header--over-media{% endif %}" id="mainHeader" data-site-header>
+  <nav class="site-header__bar" aria-label="Principal">
+    <div class="site-header__zone site-header__zone--left">
+      <button class="site-header__button site-header__menu boton-cobre" type="button" id="menuToggle" popovertarget="site-menu" aria-label="Menú">
+        <span class="site-header__burger" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="site-header__text">Menú</span>
+      </button>
+      <button class="site-header__button boton-cobre" type="button" id="searchBtn" popovertarget="site-search" aria-label="Buscar productos">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <span class="site-header__text">Buscar</span>
+      </button>
+    </div>
+
+    <div class="site-header__zone site-header__zone--center">
+      <a class="site-header__wordmark" href="{% url 'ventas:landing' %}" aria-label="{{ negocio.nombre }}, inicio">
+        <span class="site-wordmark">
+          <span class="site-wordmark__name">CARNICERÍA</span>
+          <span class="site-wordmark__tag"><span class="site-wordmark__rule" aria-hidden="true"></span>EL SEÑOR DE LA MISERICORDIA<span class="site-wordmark__rule" aria-hidden="true"></span></span>
+        </span>
+      </a>
+    </div>
+
+    <div class="site-header__zone site-header__zone--right">
+      <button class="site-header__button site-header__wide boton-cobre" type="button" id="contactBtn" popovertarget="site-contact" aria-label="Contacto">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg>
+        <span class="site-header__text">Contacto</span>
+      </button>
+      <a class="site-header__button site-header__wide boton-cobre" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg>
+      </a>
+      <a class="site-header__button site-header__cart boton-cobre boton-cobre--bolsa" href="{% url 'ventas:carrito' %}" id="cartBtn" aria-label="Carrito"{% if not sin_bolsa %} aria-controls="bolsa"{% endif %}>
+        <svg class="site-icon" aria-hidden="true"><use href="#i-cart"></use></svg>
+        {% with cantidad=bolsa|length %}{% if cantidad %}<span data-cart-count class="site-header__count main-header__cart-count">{{ cantidad }}</span>{% endif %}{% endwith %}
+      </a>
+    </div>
+  </nav>
+</header>
+
+<div class="site-menu" id="site-menu" popover aria-label="Menú">
+  {# Sits exactly over #menuToggle: the three lines turn into the ✕ when the menu opens. #}
+  <button class="site-header__button site-header__menu site-menu__close" type="button" popovertarget="site-menu" popovertargetaction="hide" aria-label="Cerrar el menú">
+    <span class="site-header__burger site-header__burger--x" aria-hidden="true"><span></span><span></span><span></span></span>
+    <span class="site-header__text">Cerrar</span>
+  </button>
+  <div class="site-menu__inner">
+    <nav class="site-menu__nav" aria-label="Secciones">
+      <a href="{% url 'ventas:landing' %}" class="site-menu__link"{% if activo == 'inicio' %} aria-current="page"{% endif %}>Inicio</a>
+      <a href="{% url 'ventas:catalogo' %}" class="site-menu__link"{% if activo == 'productos' %} aria-current="page"{% endif %}>Productos</a>
+      <a href="{% url 'ventas:acceso' %}" class="site-menu__link"{% if activo == 'acceso' %} aria-current="page"{% endif %}>Club Misericordia</a>
+      <a href="{% url 'ventas:landing' %}#sobre-nosotros" class="site-menu__link">Sobre Nosotros</a>
+      <a href="{% url 'ventas:landing' %}#preguntas" class="site-menu__link">Preguntas frecuentes</a>
+      {# On a phone the bar has no Contacto button: this entry opens the same panel. #}
+      <button type="button" class="site-menu__link" popovertarget="site-contact">Contacto</button>
+    </nav>
+    {% if menu_categorias %}
+    <div class="site-menu__aside">
+      <p class="site-menu__label">Categorías</p>
+      <ul class="site-menu__chips" role="list">
+        {% for categoria in menu_categorias %}<li><a href="{% url 'ventas:catalogo' %}?category={{ categoria.pk }}" class="site-menu__chip boton-cobre">{{ categoria.name }}</a></li>
+        {% endfor %}
+      </ul>
+      <p class="site-menu__legal"><a href="{% url 'ventas:privacidad' %}">Aviso de privacidad</a></p>
+      <a class="site-menu__cta" href="{% url 'ventas:carrito' %}"><svg class="site-icon" aria-hidden="true"><use href="#i-cart"></use></svg>Mi carrito</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="site-contact" id="site-contact" popover aria-labelledby="site-contact-title">
+  <div class="site-contact__head">
+    <h2 class="site-contact__title" id="site-contact-title">Contacto</h2>
+    <button type="button" class="site-header__button" popovertarget="site-contact" popovertargetaction="hide" aria-label="Cerrar contacto">
+      <svg class="site-icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+  </div>
+  <p class="site-contact__intro">Estamos para ayudarte con tu próximo pedido.</p>
+  <ul class="site-contact__list" role="list">
+    <li><a class="site-contact__item" href="{{ negocio.telefono_href }}"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg></span><span class="site-contact__text"><strong>Teléfono</strong>{{ negocio.telefono }}</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="mailto:{{ negocio.correo }}"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg></span><span class="site-contact__text"><strong>Correo</strong>{{ negocio.correo }}</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer"><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg></span><span class="site-contact__text"><strong>WhatsApp</strong>Escríbenos y te respondemos</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#contacto" data-close-popover><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg></span><span class="site-contact__text"><strong>Contáctanos</strong>Horario, ubicación y redes</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+    <li><a class="site-contact__item" href="{% url 'ventas:landing' %}#preguntas" data-close-popover><span class="site-contact__icon"><svg class="site-icon" aria-hidden="true"><use href="#i-question"></use></svg></span><span class="site-contact__text"><strong>Preguntas frecuentes</strong>Pedido mínimo, entregas y modos de compra</span><svg class="site-icon site-contact__go" aria-hidden="true"><use href="#i-arrow"></use></svg></a></li>
+  </ul>
+  <div class="site-contact__footer">
+    <p class="site-contact__signature">{{ negocio.nombre }}</p>
+    <p>Consulta nuestra ubicación, horarios y redes en «Contáctanos».</p>
+  </div>
+</div>

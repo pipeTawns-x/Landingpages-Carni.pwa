@@ -11,8 +11,9 @@ from typing import NamedTuple
 
 from django.db import IntegrityError, transaction
 
+from inventory import stock
 from inventory.forms import CutSpecForm, ProductForm
-from inventory.models import Favorite, OrderItem, Product
+from inventory.models import CutSpec, Favorite, OrderItem, Product, StoreCutSpec
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,10 @@ class PriceChange:
     new_price_per_kg: Decimal
     old_min_quantity_kg: Decimal
     new_min_quantity_kg: Decimal
+    # The unit the price is for: kilo, piece or package. The same number means another price
+    # when the unit changes, so a new unit is confirmed like a new price.
+    old_price_unit: str = ""
+    new_price_unit: str = ""
 
     @property
     def price_changed(self) -> bool:
@@ -39,8 +44,12 @@ class PriceChange:
         return self.new_min_quantity_kg != self.old_min_quantity_kg
 
     @property
+    def unit_changed(self) -> bool:
+        return self.new_price_unit != self.old_price_unit
+
+    @property
     def needs_confirmation(self) -> bool:
-        return self.price_changed or self.min_quantity_changed
+        return self.price_changed or self.min_quantity_changed or self.unit_changed
 
 
 class ProductReferences(NamedTuple):
@@ -112,22 +121,95 @@ def delete_or_deactivate(product: Product) -> DeleteOutcome:
     return DeleteOutcome(deactivated=False, favorites_removed=references.favorites)
 
 
-def _spec_form_has_data(spec_form: CutSpecForm) -> bool:
-    """Return True if the staff member filled in at least one spec field."""
-    return any(value not in (None, "", []) for value in spec_form.cleaned_data.values())
+FORM_STOCK_REASON = "Edición del producto en el panel"
 
 
-def save_product(product_form: ProductForm, spec_form: CutSpecForm) -> Product:
+def save_product(
+    product_form: ProductForm, spec_form: CutSpecForm, staff_ref: str | None = None
+) -> Product:
     """Save a validated product form and, when it applies, its cut spec.
 
     The spec table stays clean: a spec is stored only if it already exists or
     if staff filled in at least one of its fields. A zero counts as filled in.
-    """
-    product = product_form.save()
-    spec = spec_form.save(commit=False)
+    The photo is not handled here: the browser uploads it and the form only keeps its address.
 
-    if spec.pk or _spec_form_has_data(spec_form):
-        spec.product = product
-        spec.save()
+    The stock is never written by the form itself. What the admin typed is applied as the
+    difference from the stock the form showed (`stock_seen`), through `inventory.stock`, which
+    locks the row and writes the `stock_movements` row. A sale made while the form was open is
+    kept; a removal larger than what is left raises `InventoryError` and nothing is saved.
+    """
+    with transaction.atomic():
+        product = product_form.save(commit=False)
+        wanted = Decimal(product.stock)
+        if product.pk is None:
+            seen = Decimal("0")
+            product.stock = seen
+            product.save()
+        else:
+            locked = Product.objects.select_for_update().filter(pk=product.pk)
+            current = locked.values_list("stock", flat=True).get()
+            seen = product_form.cleaned_data.get("stock_seen")
+            seen = Decimal(current) if seen is None else seen
+            product.stock = current
+            product.save(update_fields=_FIELDS_BUT_STOCK)
+        spec = spec_form.save(commit=False)
+
+        if spec.pk or spec_form.has_spec_data():
+            spec.product = product
+            spec.save()
+        sync_store_spec(product, by_piece=spec_form.cleaned_data.get("sells_by_piece", False))
+
+        delta = (wanted - seen).quantize(stock.MILLI)
+        if delta:
+            outcome = stock.change_stock(
+                product.pk,
+                "add" if delta > 0 else "remove",
+                format(abs(delta), "f"),
+                FORM_STOCK_REASON,
+                staff_ref or "panel",
+            )
+            product.stock = outcome.stocks[product.pk]
 
     return product
+
+
+_FIELDS_BUT_STOCK = [
+    field.name
+    for field in Product._meta.concrete_fields
+    if not field.primary_key and field.name != "stock"
+]
+
+
+def _weight_or_none(value):
+    """A weight of zero means "no weight", as in the store's table."""
+    return value if value else None
+
+
+def sync_store_spec(product: Product, by_piece: bool | None = None) -> None:
+    """Copy the cut spec of `product` to the store and set how the store may sell it.
+
+    `quote_cart` reads `product_cut_specs` and accepts "pieces" only when `sale_modes` lists it.
+    A product priced per kilo sells by pieces when the owner said so (`by_piece`, the switch of
+    the product form; None keeps what it was) and a piece has a weight; one priced per piece or
+    package always sells by pieces (`Product.save` keeps that). Without a spec, nothing is copied.
+    """
+    spec = CutSpec.objects.filter(product=product).first()
+    if spec is not None:
+        StoreCutSpec.objects.update_or_create(
+            product=product,
+            defaults={
+                "avg_piece_weight_kg": _weight_or_none(spec.avg_piece_weight_kg),
+                "thickness_min_in": _weight_or_none(spec.thickness_min_in),
+                "thickness_max_in": _weight_or_none(spec.thickness_max_in),
+                "thickness_default_in": _weight_or_none(spec.thickness_default_in),
+            },
+        )
+    if product.price_unit != Product.PriceUnit.KG:
+        return
+    if by_piece is None:
+        by_piece = "pieces" in (product.sale_modes or [])
+    has_weight = spec is not None and bool(spec.avg_piece_weight_kg)
+    modes = ["money", "weight", "pieces"] if by_piece and has_weight else ["money", "weight"]
+    if product.sale_modes != modes:
+        product.sale_modes = modes
+        product.save(update_fields=["sale_modes"])

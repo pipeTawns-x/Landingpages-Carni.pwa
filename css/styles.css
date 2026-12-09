@@ -3396,6 +3396,26 @@ a.badge:hover, a.badge:focus {
   scrollbar-width: thin;
   scrollbar-color: #DC2626 transparent;
 }
+
+.ficha__stock {
+  margin: 0 0 1.25rem;
+}
+
+.ficha__existencias {
+  display: inline-block;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(228, 209, 176, 0.28);
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.82);
+  color: #f5f5f5;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ficha__existencias--out {
+  border-color: rgba(220, 38, 38, 0.5);
+  background: rgba(120, 20, 20, 0.9);
+}
 .categorias-menu .nav-scroll::-webkit-scrollbar {
   height: 4px;
 }
@@ -4429,6 +4449,7 @@ body.header-collapsed .categorias-menu {
 }
 
 .showcase-card__frame {
+  position: relative;
   overflow: hidden;
   aspect-ratio: 4/3;
 }

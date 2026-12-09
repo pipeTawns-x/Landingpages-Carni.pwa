@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconoBuscar, IconoMenu, IconoPedido } from './iconos';
 import { Logotipo } from './Logotipo';
+import { RUTA_INICIO } from './rutas';
 
 export interface EncabezadoProps {
   /** True solo en la landing: el encabezado nace transparente sobre el video. */
@@ -9,10 +10,11 @@ export interface EncabezadoProps {
   cuenta: number;
   menuAbierto: boolean;
   carritoAbierto: boolean;
+  buscarAbierto: boolean;
   alAbrirMenu: () => void;
   alAbrirCarrito: () => void;
-  /** 'catalogo.html#buscar' en la landing; '#buscar' en el catálogo. */
-  hrefBuscar: string;
+  /** Abre la hoja de búsqueda. Un botón, no un enlace: la búsqueda es una superposición de la carcasa. */
+  alAbrirBuscar: () => void;
 }
 
 /** Alto del encabezado sin la zona segura, en píxeles. Debe coincidir con las clases de abajo. */
@@ -154,9 +156,10 @@ export function Encabezado({
   cuenta,
   menuAbierto,
   carritoAbierto,
+  buscarAbierto,
   alAbrirMenu,
   alAbrirCarrito,
-  hrefBuscar
+  alAbrirBuscar
 }: EncabezadoProps): JSX.Element {
   const paso = usePasoPortada(sobrePortada);
   const insignia = usePopInsignia(cuenta);
@@ -188,7 +191,7 @@ export function Encabezado({
         </button>
 
         <a
-          href="landing.html"
+          href={RUTA_INICIO}
           aria-label="Carnicería El Señor de La Misericordia, ir al inicio"
           className="justify-self-center rounded-control px-2 py-1 text-text no-underline"
         >
@@ -196,9 +199,18 @@ export function Encabezado({
         </a>
 
         <div className="flex items-center justify-self-end">
-          <a href={hrefBuscar} aria-label="Buscar en el catálogo" className={BOTON}>
+          <button
+            type="button"
+            data-abre="buscar"
+            aria-label="Buscar en el catálogo"
+            aria-haspopup="dialog"
+            aria-expanded={buscarAbierto}
+            aria-controls="hoja-buscar"
+            onClick={alAbrirBuscar}
+            className={BOTON}
+          >
             <IconoBuscar />
-          </a>
+          </button>
 
           <button
             type="button"

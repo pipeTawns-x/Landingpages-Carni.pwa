@@ -1,0 +1,83 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  Entregas (/panel/entregas/, panel:entregas): what leaves the store today, the paid orders that
+  are not delivered yet, split by how they leave. Context of the view: domicilio and recoger (lists
+  of orders as `ventas.views.comun.with_labels` leaves them, oldest first; each may carry
+  `is_late`) and late_after_minutes. Money is the server's `total_mxn`; nothing is summed here.
+  Plain HTML and the classes of the committed stylesheet, no script and no inline style.
+{% endcomment %}
+{% block title %}<title>Entregas · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Entregas{% endblock %}
+{% block contenido %}
+{% if late_after_minutes %}
+<p class="mb-4 text-meta text-text-muted">Se marca como atrasado un pedido pagado que lleva más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %} sin entregarse.</p>
+{% endif %}
+<div data-deliveries-layout class="grid gap-4 lg:grid-cols-3">
+  <div data-deliveries-main class="flex min-w-0 flex-col gap-4 lg:col-span-2">
+  <section aria-labelledby="entregas-domicilio" data-deliveries="delivery" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <h2 id="entregas-domicilio" class="flex items-center justify-between gap-2 font-sans text-ui font-semibold"><span>A domicilio</span><span class="inline-flex h-6 items-center rounded-control border border-border bg-surface-2 px-2 text-meta font-semibold tabular-nums">{{ domicilio|length }}</span></h2>
+    {% if domicilio %}
+    <ul role="list" class="grid gap-3 sm:grid-cols-2">
+      {% for order in domicilio %}
+      <li data-delivery-card="{{ order.pk }}" class="flex flex-col gap-2 rounded-control border border-border {% if order.is_late %}bg-surface-3{% else %}bg-surface-2{% endif %} p-3">
+        <div class="flex items-start justify-between gap-3">
+          <a class="min-w-0 font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }}</a>
+          <span class="shrink-0 font-semibold tabular-nums">${{ order.total_mxn }}</span>
+        </div>
+        <p class="text-ui text-text">{% firstof order.delivery_address.address order.delivery_address.street "Sin dirección registrada" %}{% if order.delivery_address.zone %} · <span class="text-text-muted">{{ order.delivery_address.zone }}</span>{% endif %}</p>
+        <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.status == "confirmed" or order.status == "paid" %}Pagado{% else %}{{ order.status_label }}{% endif %}</li>
+          {% if order.is_late %}<li data-late class="inline-flex h-6 items-center rounded-control border border-danger px-2 font-semibold text-red-text">Atrasado</li>{% endif %}
+        </ul>
+        <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {{ order.paid_ago }}</time>{% if order.customer_phone %}<a class="inline-flex min-h-11 items-center text-text underline decoration-border-control underline-offset-4 hover:decoration-sand" href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-meta text-text-muted">Sin envíos pendientes.</p>
+    {% endif %}
+  </section>
+  <section aria-labelledby="entregas-recoger" data-deliveries="pickup" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <h2 id="entregas-recoger" class="flex items-center justify-between gap-2 font-sans text-ui font-semibold"><span>Para recoger en tienda</span><span class="inline-flex h-6 items-center rounded-control border border-border bg-surface-2 px-2 text-meta font-semibold tabular-nums">{{ recoger|length }}</span></h2>
+    {% if recoger %}
+    <ul role="list" class="grid gap-3 sm:grid-cols-2">
+      {% for order in recoger %}
+      <li data-delivery-card="{{ order.pk }}" class="flex flex-col gap-2 rounded-control border border-border {% if order.is_late %}bg-surface-3{% else %}bg-surface-2{% endif %} p-3">
+        <div class="flex items-start justify-between gap-3">
+          <a class="min-w-0 font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }}</a>
+          <span class="shrink-0 font-semibold tabular-nums">${{ order.total_mxn }}</span>
+        </div>
+        <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.status == "confirmed" or order.status == "paid" %}Pagado{% else %}{{ order.status_label }}{% endif %}</li>
+          {% if order.is_late %}<li data-late class="inline-flex h-6 items-center rounded-control border border-danger px-2 font-semibold text-red-text">Atrasado</li>{% endif %}
+        </ul>
+        <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {{ order.paid_ago }}</time>{% if order.customer_phone %}<a class="inline-flex min-h-11 items-center text-text underline decoration-border-control underline-offset-4 hover:decoration-sand" href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-meta text-text-muted">Sin pedidos para recoger.</p>
+    {% endif %}
+  </section>
+  </div>
+  <aside data-deliveries-rail aria-labelledby="entregas-resumen" class="flex min-w-0 flex-col gap-3 self-start rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <h2 id="entregas-resumen" class="font-sans text-ui font-semibold">Resumen del día</h2>
+    <dl class="grid grid-cols-2 gap-3">
+      <div class="flex min-w-0 flex-col gap-1 rounded-control border border-border bg-surface-2 p-3">
+        <dt class="text-meta text-text-muted">A domicilio</dt>
+        <dd class="font-display text-titulo tabular-nums">{{ domicilio|length }}</dd>
+      </div>
+      <div class="flex min-w-0 flex-col gap-1 rounded-control border border-border bg-surface-2 p-3">
+        <dt class="text-meta text-text-muted">Para recoger</dt>
+        <dd class="font-display text-titulo tabular-nums">{{ recoger|length }}</dd>
+      </div>
+      {% if late_count is not None %}
+      <div class="flex min-w-0 flex-col gap-1 rounded-control border border-border bg-surface-2 p-3">
+        <dt class="text-meta text-text-muted">Atrasados</dt>
+        <dd data-late-count class="font-display text-titulo tabular-nums{% if late_count %} text-red-text{% endif %}">{{ late_count }}</dd>
+      </div>
+      {% endif %}
+    </dl>
+  </aside>
+</div>
+{% endblock %}

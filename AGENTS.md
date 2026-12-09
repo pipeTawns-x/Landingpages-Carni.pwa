@@ -65,17 +65,24 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 
 ## Reglas para Desarrolladores y Colaboradores
 
-- Mantener entrypoints HTML de la tienda en raiz: `index.html`, `products.html`, `accessweb.html`.
+- Los entrypoints HTML de la tienda siguen en raiz (`index.html`, `products.html`, `accessweb.html`) hasta que cada pagina migre a Django.
+- Django sirve la tienda en `/`, `/productos/` y `/acceso/`; `/index.html`, `/products.html` y `/accessweb.html` redirigen con 301.
 - El panel de administracion no vive en la raiz: lo sirve Django desde `backend/templates/`. `dashboar.html` se movio a `backend/templates/panel/base.html` (marco) y `panel/inicio.html` (Inicio).
 - No renombrar rutas ni mover HTML sin revisar referencias en JS, CSS, manifest y service worker.
-- Mantener JS modular dentro de `js/modules/`.
+- El JS heredado de las páginas estáticas vive en `js/modules/`; el código de Vite y React vive en `src/` (landing, products, catalogo, acceso, ui, components, lib, panel, asistente).
 
 ### Estilos
 
 - `css/` mantiene la arquitectura 7-1 para los estilos globales del sitio: variables, base, layout, paginas y componentes compartidos entre paginas HTML.
 - Los componentes de React llevan su propia hoja de estilos co-locada en su carpeta, bajo `src/components/<Componente>/styles.scss`, compilada al `.css` hermano que importa el componente. Es el patron de co-locacion habitual en React y lo exige la actividad 6.28.9 de EBAC.
 - Ningun otro directorio contiene SCSS.
-- Las paginas migradas y sus componentes (`src/ui`, `src/landing`, `src/catalogo`, `src/asistente`) y las plantillas del panel en `backend/templates/` usan Tailwind v4 con un unico `@theme` compartido; el `styles.scss` co-locado aplica solo a `src/components/`.
+- La landing real conserva Bootstrap 5 (npm, sin CDN) mientras se migra en el lugar; Tailwind v4 es el destino del panel y de los componentes nuevos (`src/ui`, `src/catalogo`, `src/asistente` y las plantillas del panel en `backend/templates/`), con un unico `@theme` compartido; el `styles.scss` co-locado aplica solo a `src/components/`.
+- `backend/assets/tienda.css` y su salida `backend/static/tienda/tienda.css` se borran en T8 de `odd/tasks/rediseno-moderno.md`; no se les agregan estilos nuevos.
+
+### Idioma del codigo
+
+- El repo usa español e ingles en comentarios, identificadores y textos de interfaz. Los dos son la convencion aceptada del proyecto; la revision de codigo no marca el idioma como falla.
+- Cada archivo conserva el idioma que ya usan sus comentarios. Un archivo nuevo puede ir en cualquiera de los dos.
 
 - Variables publicas del frontend solo con prefijo `VITE_*`.
 - El contrato local de entorno es `.env`; no agregar archivos espejo de entorno ni duplicados documentales.
@@ -94,6 +101,8 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - Django se conecta con un rol de Postgres propio, nunca con `postgres` ni `service_role` fuera del entorno local.
 - Precios y cantidades con `DecimalField`, nunca `FloatField`.
 - Las vistas que modifican datos exigen usuario autenticado y validan en el servidor; nunca confiar solo en el frontend.
+- Excepción documentada: la tienda pública (carrito y pedido de invitado) escribe sin cuenta; lo compensan CSRF, validación en el servidor, tope de pedidos pendientes por teléfono y límite de intentos.
+- Excepción documentada: `panel.views.sesion` (el traspaso de la sesión de Supabase a Django) no lleva token CSRF; lo compensan la lista `PANEL_ALLOWED_ORIGINS` y el token de acceso de Supabase verificado en el servidor.
 - Django nunca guarda contrasenas de clientes: los usuarios viven en Supabase Auth.
 - Dependencias con `uv` (`backend/pyproject.toml` y `uv.lock`); `ruff check` y `ruff format --check` deben pasar.
 - Las migraciones autogeneradas de Django no pasan por la revision de GGA.
@@ -145,6 +154,27 @@ Se requiere aprobacion explicita antes de:
 - El dashboard debe sentirse operativo, no generico.
 - El rediseño puede evolucionar a bento grid si mantiene claridad comercial.
 - Stack de producto: Django (obligatorio por el LMS) con islas de React y Tailwind v4. La animacion va con GSAP/ScrollTrigger y Motion, con un solo momento 3D de carga diferida.
+
+### Decisiones de diseño vigentes (Eduardo, actualizado 2026-12-08)
+
+Esta lista manda sobre cualquier doc anterior. Si algo la contradice, se corrige aqui y en Engram (`carni-mvp/decisiones-diseno-vigentes`), nunca se agrega otra seccion.
+
+- Webs principales: portada (`index`), productos (catalogo y ficha), acceso y bolsa/carrito. El panel no es web principal: no se toca ni se abre sin pedido explicito.
+- Fondo: la boutique (`data-boutique`) va detras de todas las webs principales, acceso incluido. Nada de fondos naranja o amarillo.
+- Header: Menu, Buscar, Contacto, cuenta y bolsa llevan el mismo anillo de cobre (`BotonCobre`, referencia liquid-metal-button de 21st.dev). Las entradas del menu usan el text roll (referencia animated-menu de 21st.dev). El efecto del header nunca se quita.
+- Tarjeta de producto: un solo estilo, `ventas/parciales/_tarjeta_producto.html`, en el catalogo y en los similares de la ficha («La card de los productos debe de ser idéntica a la de la web products, así como cuando te la pedí de la lupa»). Las sugerencias que la lupa muestra al teclear son una lista compacta de filas (foto, nombre, precio), no tarjetas; si deben pasar a esta tarjeta esta pendiente de Eduardo.
+- Ficha (referencia Louis Vuitton):
+  - panel de configuracion con superficie beige translucida;
+  - columna de fotos sin superficie, para que se vea la boutique;
+  - tres fotos apiladas, repitiendo la misma foto hasta que existan tomas reales;
+  - un boton negro «Agregar a la bolsa»; el rojo lleno solo va en «Pagar».
+- Acceso:
+  - solo la tarjeta blanca y la mitad roja llevan sombra, para despegarse del fondo;
+  - la mitad roja es toda roja, sin arco;
+  - Don Carlos, campos, titulos y botones van sin sombra.
+- Bolsa: precios y total los da el servidor. Solo `src/products/bolsa.ts` escribe en el carrito, y siempre con el token CSRF.
+- Imagenes: no se generan fotos de producto sin aprobacion de Eduardo, por el costo. Faltan tomas reales de 1200 px o mas.
+- Coordinacion: un solo orquestador por worktree a la vez, sea Claude o Codex. Quien llega lee Engram, `git log` y `git diff` antes de escribir, y deja sus decisiones en esta lista.
 - Tailwind v4 ya esta adoptado en las paginas migradas y en el panel de Django; Astro y Alpine siguen siendo objetivos de evolucion.
 
 ## Seguridad

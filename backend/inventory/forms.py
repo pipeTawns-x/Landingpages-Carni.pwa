@@ -6,9 +6,15 @@ Django is the one that draws a widget; `assets/panel.css` lists this file with `
 how Tailwind finds them. A class that is not in the redesign's kit does not belong here.
 """
 
-from django import forms
+from decimal import Decimal
+from urllib.parse import urlsplit
 
-from inventory.models import CutSpec, Product
+from django import forms
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+
+from inventory import storage
+from inventory.models import CutSpec, Product, price_per_kg_from, store_image_url
 
 # The shell of every control of the panel: 48 px tall, the control radius, the border of a control
 # (never the decorative one), and text that is larger on a phone so the browser does not zoom.
@@ -49,6 +55,7 @@ class ProductForm(forms.ModelForm):
             "name",
             "category",
             "description",
+            "price_unit",
             "price_per_kg",
             "min_quantity_kg",
             "stock",
@@ -69,6 +76,7 @@ class ProductForm(forms.ModelForm):
                     "aria-describedby": "help-price_per_kg",
                 }
             ),
+            "price_unit": forms.Select(attrs={"class": SELECT}),
             "min_quantity_kg": forms.NumberInput(
                 attrs={
                     "class": NUMBER_WITH_UNIT,
@@ -77,7 +85,12 @@ class ProductForm(forms.ModelForm):
                 }
             ),
             "stock": forms.NumberInput(
-                attrs={"class": NUMBER, "min": "0", "step": "1", "aria-describedby": "help-stock"}
+                attrs={
+                    "class": NUMBER,
+                    "min": "0",
+                    "step": "0.001",
+                    "aria-describedby": "help-stock",
+                }
             ),
             "is_active": forms.CheckboxInput(attrs={"class": SWITCH}),
             "image_url": forms.TextInput(
@@ -91,19 +104,102 @@ class ProductForm(forms.ModelForm):
             ),
         }
 
+    # What the number typed in the price box is "per". Only a kilo product has the three.
+    PRICE_ENTRY_CHOICES = [("kg", "por kilo"), ("lb", "por libra"), ("g100", "por 100 g")]
+
+    price_entry_unit = forms.ChoiceField(
+        choices=PRICE_ENTRY_CHOICES,
+        required=False,
+        initial="kg",
+        label="Precio escrito",
+        widget=forms.Select(attrs={"class": SELECT}),
+    )
+
+    # The stock the form showed when it was opened. What the admin types in `stock` is applied as
+    # the difference from this number (services.save_product), so a sale made while the form was
+    # open is never overwritten. Missing (an old post): the stock found when saving.
+    stock_seen = forms.DecimalField(
+        required=False, max_digits=10, decimal_places=3, widget=forms.HiddenInput
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # The blank option of the select is the prompt of the design, not Django's dashes.
         self.fields["category"].empty_label = "Elige una categoría"
+        # The price is the one thing a wrong value costs money on, so its messages are explicit.
+        price = self.fields["price_per_kg"]
+        price.label = "Precio"
+        price.validators = [
+            MinValueValidator(Decimal("0.01"), message="El precio debe ser mayor que cero.")
+        ]
+        price.error_messages["required"] = "Escribe el precio del producto."
+        price.error_messages["invalid"] = "Escribe el precio como un número, por ejemplo 189.50."
+        self.fields["price_unit"].label = "El precio es"
+        # A post that leaves the unit out keeps the one the product has (kg for a new one).
+        self.fields["price_unit"].required = False
+        # The stock is stored with three decimals: show 15 and 7.5, not 15.000 and 7.500.
+        stock = self.initial.get("stock")
+        if isinstance(stock, Decimal):
+            self.initial["stock"] = format(stock.normalize(), "f")
+            self.initial["stock_seen"] = self.initial["stock"]
+
+    def clean_image_url(self):
+        """Keep a path of the store or the bucket address of a photo of THIS product.
+
+        The browser uploads the photo to Storage with the admin's own session and writes its
+        public address here; Django only checks it. An address that did not change is not
+        checked again, so a product that already points somewhere older can still be saved.
+        """
+        address = (self.cleaned_data.get("image_url") or "").strip()
+        if "image_url" not in self.changed_data or not address:
+            return address
+        if storage.is_bucket_url(address) or "://" in address or address.startswith("//"):
+            try:
+                return storage.check_product_photo_url(address, self.instance.pk)
+            except storage.ImageRejected as error:
+                raise ValidationError(str(error)) from error
+        path = store_image_url(address)
+        if not path or urlsplit(path).scheme:
+            raise ValidationError(storage.REJECTED_URL)
+        return path
+
+    def clean_price_unit(self):
+        return self.cleaned_data["price_unit"] or self.instance.price_unit
+
+    def clean(self):
+        """Turn the price the admin typed into the price per kilo the store keeps.
+
+        The per-pound and per-100-g entry only makes sense for a product priced per kilo; for a
+        piece or a package the number is the price of that piece or package, whatever the entry
+        unit says. Nothing here lets a price through that the field refused.
+        """
+        cleaned = super().clean()
+        price = cleaned.get("price_per_kg")
+        if price is not None:
+            unit = cleaned.get("price_entry_unit") or "kg"
+            if cleaned.get("price_unit") != Product.PriceUnit.KG:
+                unit = "kg"
+            cleaned["price_per_kg"] = price_per_kg_from(price, unit)
+        return cleaned
 
 
 class CutSpecForm(forms.ModelForm):
-    """Optional cut/packaging specification for a product.
+    """Optional cut/packaging specification for a product, and whether it sells by pieces.
 
     All fields are optional so a product can be created or edited without a
     spec. When any field is filled in, `CutSpec.clean()` (thickness range
     validation) still runs through the ModelForm's `_post_clean` step.
+
+    `sells_by_piece` is the owner's own choice (Eduardo, 2026-11-18: "no asumas"): a weight of a
+    piece alone never makes the store sell a product by pieces. Turning it on needs that weight,
+    because the store estimates the kilos of an order by pieces from it.
     """
+
+    sells_by_piece = forms.BooleanField(
+        required=False,
+        label="Se vende por pieza",
+        widget=forms.CheckboxInput(attrs={"class": "size-5 accent-sand"}),
+    )
 
     class Meta:
         model = CutSpec
@@ -138,3 +234,17 @@ class CutSpecForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # "Sin definir" is how the design calls the blank choice.
         self.fields["presentation"].choices = [("", "Sin definir"), *CutSpec.Presentation.choices]
+        if self.instance.product_id and not self.is_bound:
+            self.initial["sells_by_piece"] = "pieces" in (self.instance.product.sale_modes or [])
+
+    def clean(self):
+        data = super().clean()
+        if data.get("sells_by_piece") and not data.get("avg_piece_weight_kg"):
+            self.add_error(
+                "avg_piece_weight_kg", "Para venderlo por pieza escribe cuánto pesa una pieza."
+            )
+        return data
+
+    def has_spec_data(self):
+        """True when a field of the spec itself was filled in (a zero counts as filled in)."""
+        return any(self.cleaned_data.get(name) not in (None, "", []) for name in self._meta.fields)

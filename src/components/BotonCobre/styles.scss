@@ -1,0 +1,132 @@
+// BotonCobre: the liquid-metal pill in copper (21st.dev "liquid-metal-button", rebuilt without
+// WebGL). A masked ring of repeating conic copper bands whose angle flows, around a dark surface
+// (#202020 to #000). Hover speeds the flow, a press scales to 0.98 and drops 1px, a click leaves a
+// soft radial ripple. The wall logo is copper, hence the palette. Without motion: a static ring.
+// Compiled to the sibling styles.css (`npm run css:components`).
+
+@property --cobre-giro {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 25deg;
+}
+
+.boton-cobre {
+  --cobre-sombra: #2b1509;
+  --cobre-base: #b87333;
+  --cobre-viva: #d98a4c;
+  --cobre-luz: #f3c196;
+  --cobre-duracion: 7s;
+  --cobre-superficie: linear-gradient(180deg, #202020, #000);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cobre-superficie);
+  color: var(--color-text, #f5f3ef);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 0 0 rgb(184 115 51 / 0);
+  transition: transform 0.15s ease, box-shadow 0.25s ease;
+
+  // The ring: the gradient fills the whole pill, the mask keeps only the 2px border.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    background: repeating-conic-gradient(
+      from var(--cobre-giro),
+      var(--cobre-sombra) 0deg,
+      var(--cobre-base) 30deg,
+      var(--cobre-luz) 48deg,
+      var(--cobre-viva) 62deg,
+      var(--cobre-sombra) 90deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    // One band is 90deg wide and the pattern repeats four times, so 0 to 90deg loops seamlessly.
+    animation: cobre-fluir var(--cobre-duracion) linear infinite;
+  }
+
+  &:active {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-sand, #e4d1b0);
+    outline-offset: 3px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .boton-cobre:hover {
+    --cobre-duracion: 2.4s;
+    box-shadow: 0 0 18px rgb(184 115 51 / 0.35);
+  }
+}
+
+.boton-cobre--bolsa {
+  min-width: 52px;
+  padding: 0 0.75rem;
+}
+
+@keyframes cobre-fluir {
+  to {
+    --cobre-giro: 115deg;
+  }
+}
+
+// The ripple: a clipped layer inside the ring, one soft copper wave per press.
+.boton-cobre__ondas {
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.boton-cobre__onda {
+  position: absolute;
+  left: var(--onda-x, 50%);
+  top: var(--onda-y, 50%);
+  width: var(--onda-tam, 96px);
+  height: var(--onda-tam, 96px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(243 193 150 / 0.55), rgb(184 115 51 / 0) 70%);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0.9;
+  animation: cobre-onda 0.6s ease-out forwards;
+}
+
+@keyframes cobre-onda {
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+// Reduced motion: the ring stays still at its resting angle, nothing scales, no ripple.
+@media (prefers-reduced-motion: reduce) {
+  .boton-cobre {
+    transition: none;
+
+    &::before { animation: none; }
+    &:active { transform: none; }
+  }
+
+  .boton-cobre:hover { box-shadow: none; }
+  .boton-cobre__ondas { display: none; }
+}

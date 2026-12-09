@@ -1,0 +1,26 @@
+Práctica M16 · Vistas del e-commerce
+
+Configuré las vistas del e-commerce en la app «ventas» de mi proyecto Carni-mvp, la tienda en línea de una carnicería. Todo está en la rama practicas-ebac:
+
+Repositorio, rama de la práctica:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/practicas-ebac
+
+Dónde se cumple cada punto del enunciado y cómo se trabaja con las ramas (README):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/practicas-ebac/README.md
+
+Vistas: lista de productos, agregar al carrito y procesar el pedido:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/practicas-ebac/backend/ventas/views/mostrador.py
+
+Plantilla ventas/ventas.html:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/practicas-ebac/backend/ventas/templates/ventas/ventas.html
+
+URLs con nombre:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/practicas-ebac/backend/ventas/urls.py
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/practicas-ebac/backend/ventas/tests/test_sale.py
+
+Historial de cambios de la rama:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/commits/practicas-ebac
+
+Saludos.

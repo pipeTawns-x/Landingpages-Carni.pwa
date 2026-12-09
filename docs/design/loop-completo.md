@@ -1,5 +1,7 @@
 Loop del rediseño completo. Trabaja hasta terminar TODO lo que sigue, sin preguntarme y sin detenerte entre secciones.
 
+> Nota de vigencia (2026-12-08): la propuesta del arco en acceso es histórica. Para la implementación actual prevalecen los [criterios de la tienda pública](../../README.md#tienda-pública-criterios-visuales-vigentes-8-de-diciembre-de-2026): mascota sobre rojo sin arco y boutique visible.
+
 - Solo te detienes si se acaba el límite de uso. En ese caso escribe "PAUSA: sigo en <ítem>"; cuando Eduardo escriba "continúa", sigues exactamente ahí.
 - Terminas únicamente cuando la TABLA FINAL tiene todas sus filas en ✓. Entonces escribe "REDISEÑO COMPLETO".
 

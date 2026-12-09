@@ -1,0 +1,175 @@
+{% comment %}
+  The sheet of one cut, in the anatomy of the Louis Vuitton product page (Eduardo L10, 2026-12-08;
+  Engram #564, #3688; docs/PLAN_LUPA_Y_FICHA_LV.md). Left: three photo slots over the boutique, reusing the cover when needed. Right: the sticky configurator: SKU and heart, name, price, the way to order, the quantity, ONE black pill
+  «Agregar a la bolsa», a service note, the description with «Leer más» and rows that unfold.
+  A slim bar repeats the button under the header once the panel is gone (src/products/ficha-lv.ts);
+  then the similar cuts, the breadcrumb and the footer.
+
+  The order is configured the way the CodePen dPGYMxJ asked for (Engram #541): weight, money or
+  pieces (only the ones the store accepts), how much, the thickness when sold by pieces, notes for
+  the butcher and a live subtotal. The number of the subtotal is the store's
+  (ventas:producto_cotizar, JSON); the browser never computes a price. It is a plain POST form:
+  without script every field is there and the cart page shows the price.
+  src/products/configurador.ts shows the fields of the chosen way and asks for the subtotal in the
+  chosen currency. The currency travels with the line (ventas.views.comun.chosen_currency).
+{% endcomment %}<section class="ficha" data-ficha aria-labelledby="ficha-titulo">
+  {# The photos the store really has for this cut, in order; the first one morphs from its card. #}
+  <div class="ficha__lienzo" data-fotos="{{ photos|length }}">
+    {% for photo in photos %}<img class="ficha__foto" src="{{ photo }}" alt="{% if forloop.counter <= distinct_photo_count %}{{ product.name }}{% if distinct_photo_count > 1 %}, foto {{ forloop.counter }} de {{ distinct_photo_count }}{% endif %}{% endif %}" width="1000" height="1000" decoding="async" {% if forloop.first %}fetchpriority="high" data-vt="producto-{{ product.pk }}"{% else %}loading="lazy"{% endif %}>{% endfor %}
+  </div>
+
+  <div class="ficha__columna">
+    <div class="ficha__cuerpo">
+      <div class="ficha__id"><p class="ficha__marca"><span class="visually-hidden">Código </span>{{ sku }}</p>
+        <button hidden type="button" class="store-heart ficha__corazon" aria-label="Favorito: {{ product.name }}" aria-pressed="false" data-store-favorite="{% url 'ventas:producto' product.pk %}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.4-9.3C1.2 7.7 3.4 4.5 6.6 4.5c2.1 0 3.8 1.2 5.4 3.2 1.6-2 3.3-3.2 5.4-3.2 3.2 0 5.4 3.2 4 6.7-1.9 4.7-9.4 9.3-9.4 9.3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5"/></svg></button></div>
+      <h1 class="ficha__titulo" id="ficha-titulo">{{ product.name }}</h1>
+
+      <p class="ficha__precio">${{ product.price_per_kg }}<span class="ficha__unidad"> / {{ product.unit_label }}</span>{% if product.unit_label == "kg" %}<span class="ficha__libra">${{ product.price_per_lb }} / lb</span>{% endif %}</p>
+      <p class="ficha__stock">{% include "ventas/parciales/_existencias.html" with producto=product clase="ficha__existencias" %}</p>
+
+      <form id="ficha-form" method="post" action="{% url 'ventas:tienda_agregar' product.pk %}" data-configurador data-cotizar="{% url 'ventas:producto_cotizar' product.pk %}" class="ficha__formulario">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'ventas:producto' product.pk %}">
+
+        <h2 class="ficha__pregunta">¿Cómo lo quieres?</h2>
+        <div class="ficha__modos" role="radiogroup" aria-label="Forma de compra">
+          {% for value, label in modes %}<label class="ficha__modo"><input type="radio" name="mode" value="{{ value }}" data-modo{% if forloop.first %} checked{% endif %} class="visually-hidden"><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+
+        <fieldset class="ficha__modos" data-moneda>
+          <legend class="visually-hidden">Moneda</legend>
+          {% for value, label in currencies %}<label class="ficha__modo ficha__modo--chico"><input type="radio" name="currency" value="{{ value }}"{% if value == currency %} checked{% endif %} class="visually-hidden"><span>{{ label }}</span></label>
+          {% endfor %}
+        </fieldset>
+
+        <div class="ficha__campos">
+          <div class="ficha__campo ficha__campo--cantidad">
+            <label for="cantidad" class="ficha__etiqueta" data-etiqueta-cantidad>Cantidad</label>
+            <span class="ficha__fila">
+              <input id="cantidad" type="number" name="amount" min="0.001" step="any" inputmode="decimal" required placeholder="0" data-cantidad>
+              <fieldset data-grupo="weight" class="ficha__unidades">
+                <legend class="visually-hidden">Unidad del peso</legend>
+                {% for unit in units %}<label class="ficha__modo ficha__modo--chico"><input type="radio" name="unit" value="{{ unit }}"{% if forloop.first %} checked{% endif %} class="visually-hidden"><span>{{ unit }}</span></label>
+                {% endfor %}
+              </fieldset>
+            </span>
+            <p class="ficha__nota ficha__nota--tenue" data-ayuda>Por peso: elige kilos, gramos o libras. Por dinero: cuánto quieres gastar. Por piezas: cuántas.</p>
+          </div>
+
+          {% for value, label in modes %}{% if value == "pieces" %}
+          {# Whole pieces: the slider and the box above move together (src/products/configurador.ts). #}
+          <div class="ficha__campo" data-grupo="pieces" hidden>
+            <input type="range" min="1" max="24" step="1" value="1" data-piezas class="ficha__piezas" aria-label="Piezas" aria-valuetext="1 pieza">
+            <span class="ficha__escala"><span>1</span><span>24</span></span>
+          </div>
+          {% endif %}{% endfor %}
+
+          {% if asks_thickness %}
+          <div class="ficha__campo" data-grupo="pieces">
+            <label for="grosor" class="ficha__etiqueta">Grosor del corte · <output for="grosor" data-grosor-valor>{{ thickness.default }}"</output></label>
+            <input id="grosor" type="range" name="thickness_in" min="{{ thickness.min }}" max="{{ thickness.max }}" step="{{ thickness.step }}" value="{{ thickness.default }}" data-grosor list="grosores" aria-valuetext="{{ thickness.default }} pulgadas">
+            <datalist id="grosores">{% for valor in thickness.marcas %}<option value="{{ valor }}"></option>{% endfor %}</datalist>
+            <span class="ficha__escala"><span>{{ thickness.min }}"</span><span>{{ thickness.max }}"</span></span>
+            <a class="ficha__guia" href="#guia-grosor">Guía de grosor</a>
+          </div>
+          {% endif %}
+        </div>
+
+        {# Low stock never refuses the sale (rule 2): the order is born anyway, in a second batch if needed. Shown by src/products/configurador.ts when the quote carries `avisos`. #}
+        {% with mensaje="Hola, quiero pedir "|add:product.name|add:" y vi que hay poco stock. ¿Para cuándo lo tendrían?" %}
+        <div class="ficha__aviso" data-aviso-stock role="status" hidden>
+          <p class="ficha__aviso-texto" data-aviso-texto></p>
+          <p class="ficha__aviso-nota">Tu pedido se hace igual: si el corte se acaba, sale en un segundo lote y puede tardar un poco más.</p>
+          <a class="ficha__aviso-whatsapp" data-aviso-whatsapp href="{{ negocio.whatsapp_href }}?text={{ mensaje|urlencode }}" target="_blank" rel="noopener noreferrer"><svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg>Preguntar por WhatsApp</a>
+        </div>
+        {% endwith %}
+
+        <div class="ficha__resumen" data-resumen aria-live="polite">
+          <div class="ficha__resumen-linea">
+            <span>Subtotal</span>
+            <strong data-resumen-precio></strong>
+          </div>
+          <p class="ficha__resumen-detalle" data-resumen-texto>Escribe la cantidad para ver tu subtotal.</p>
+          <noscript><p class="ficha__nota ficha__nota--tenue">El subtotal exacto lo ves en tu carrito.</p></noscript>
+        </div>
+
+        {# The notes stay inside the form and before the button: a note written after «Agregar» would be lost. #}
+        <details class="ficha__acordeon">
+          <summary class="ficha__acordeon-fila">
+            <span class="ficha__etiqueta">Observaciones para el carnicero</span>
+          </summary>
+          <label class="ficha__campo ficha__campo--plegado">
+            <span class="visually-hidden">Observaciones para el carnicero</span>
+            <textarea name="note" rows="2" maxlength="200" placeholder="Sin tanta grasa, en bisteces delgados, para asar…"></textarea>
+          </label>
+        </details>
+
+        <button class="ficha__boton" type="submit">Agregar a la bolsa</button>
+      </form>
+
+      <div class="ficha__servicio">
+        <p>Recoge en tienda o recíbelo a domicilio en San Luis Potosí. El total final lo pesa la báscula con el precio del día.</p>
+        <p>¿Dudas sobre este corte? Escríbenos por <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
+      </div>
+
+      {% if product.description %}
+      <div class="ficha__texto">
+        <p class="ficha__descripcion">{{ product.description }}</p>
+        {% if product.description|length > 160 %}
+        <details class="ficha__leer">
+          <summary><span class="ficha__leer-mas">Leer más</span><span class="ficha__leer-menos">Leer menos</span></summary>
+        </details>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {# What the shop really does, in the rows of the reference that unfold (texts of the landing's FAQ and contact). #}
+      <div class="ficha__filas">
+        {% if asks_thickness %}
+        <details class="ficha__acordeon">
+          <summary class="ficha__acordeon-fila"><span class="ficha__etiqueta">Guía de grosor</span></summary>
+          <p class="ficha__nota ficha__campo--plegado" id="guia-grosor">Lo cortamos de {{ thickness.min }}" a {{ thickness.max }}" de grueso; si no eliges, va de {{ thickness.default }}". Más grueso queda más jugoso a la parrilla; más delgado se cocina más rápido.</p>
+        </details>
+        {% endif %}
+        <details class="ficha__acordeon">
+          <summary class="ficha__acordeon-fila"><span class="ficha__etiqueta">Cómo lo entregamos</span></summary>
+          <p class="ficha__nota ficha__campo--plegado">Recoge en tienda o recíbelo a domicilio en zonas participantes de San Luis Potosí. Escríbenos con tu colonia y te confirmamos si llegamos.</p>
+        </details>
+        <details class="ficha__acordeon">
+          <summary class="ficha__acordeon-fila"><span class="ficha__etiqueta">Dónde estamos</span></summary>
+          <p class="ficha__nota ficha__campo--plegado"><a href="{{ negocio.mapa_href }}" target="_blank" rel="noopener noreferrer">{{ negocio.direccion.0 }}, {{ negocio.direccion.1 }}</a></p>
+        </details>
+        <details class="ficha__acordeon">
+          <summary class="ficha__acordeon-fila"><span class="ficha__etiqueta">Cómo lo cortamos</span></summary>
+          <p class="ficha__nota ficha__campo--plegado">Cortado al momento, con el grosor que prefieras. Si algo debe ir de otra forma, escríbelo en las observaciones para el carnicero.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  {# The slim bar of the reference: shown by src/products/ficha-lv.ts once the panel's button is gone; inert until then. #}
+  <div class="ficha__barra" data-ficha-barra inert>
+    <div class="ficha__barra-dentro">
+      {% if photos %}<img class="ficha__barra-foto" src="{{ photos.0 }}" alt="" width="56" height="56" loading="lazy" decoding="async">{% endif %}
+      <p class="ficha__barra-texto"><span class="ficha__barra-nombre">{{ product.name }}</span><span class="ficha__barra-precio">${{ product.price_per_kg }} / {{ product.unit_label }}</span></p>
+      <button class="ficha__barra-boton" type="submit" form="ficha-form">Agregar a la bolsa</button>
+    </div>
+  </div>
+
+  {% if relacionados %}
+  <section class="ficha__relacionados" aria-labelledby="relacionados-titulo">
+    <h2 id="relacionados-titulo">También de {{ product.category.name|lower }}</h2>
+    <ul class="ficha__similares" role="list">
+      {% for producto in relacionados %}{% include "ventas/parciales/_tarjeta_producto.html" with destacada=False %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <nav class="ficha__migas" aria-label="Dónde estás">
+    <a href="{% url 'ventas:landing' %}">Carnicería</a><span class="ficha__migas-sep" aria-hidden="true">-</span>
+    <a href="{% url 'ventas:catalogo' %}">Productos</a><span class="ficha__migas-sep" aria-hidden="true">-</span>
+    <a href="{% url 'ventas:catalogo' %}?category={{ product.category.pk }}">{{ product.category.name }}</a><span class="ficha__migas-sep" aria-hidden="true">-</span>
+    <span aria-current="page">{{ product.name }}</span>
+  </nav>
+</section>

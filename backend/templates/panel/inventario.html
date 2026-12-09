@@ -1,0 +1,254 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  Inventario (/panel/inventario/, panel:inventario), round 2. Context agreed with `backend`:
+  products [{id, name, unit "kg"|"piece", stock, availability, available_from, is_low}],
+  movements [{product_name, delta, reason, note, staff_ref, created_at, via_product_name}],
+  ledger_ok, ledger_mismatches [{name, stock, ledger_sum}] and cut_sources [{id, name, outputs}].
+  Five plain POST forms (no script under the panel's CSP), each to its own URL name. The
+  `{% url ... as %}` form never raises: while a name is not wired its form is drawn disabled with
+  the reason. "Recibí" is the main action: the admin types what arrived (4), never the new total
+  (rule 4); setting a total is the physical count, with a reason. Pieces are whole numbers (rule 5)
+  and the server rejects decimals. The ledger reasons are the ones of stock_movements.
+{% endcomment %}
+{% block title %}<title>Inventario · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Inventario{% endblock %}
+{% block accion %}<a class="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none" href="#recibi-titulo">Recibí mercancía</a>{% endblock %}
+{% block contenido %}
+{% url 'panel:inv_recibir' as recibir_url %}{% url 'panel:inv_conteo' as conteo_url %}{% url 'panel:inv_traspasar' as traspasar_url %}{% url 'panel:inv_despiece' as despiece_url %}{% url 'panel:inv_disponibilidad' as disponibilidad_url %}
+<div class="flex min-w-0 flex-col gap-4 lg:gap-6">
+  {% if not ledger_ok %}
+  <section role="alert" aria-labelledby="libro-alerta" class="flex flex-col gap-2 rounded-card border border-danger bg-surface-2 p-4">
+    <h2 id="libro-alerta" class="font-semibold text-red-text">El stock no cuadra con el libro</h2>
+    <p class="text-meta text-text-muted">{{ ledger_mismatches|length }} producto{{ ledger_mismatches|length|pluralize }} no cuadra{{ ledger_mismatches|length|pluralize:"n" }}: su stock es distinto de la suma de sus movimientos. Haz un conteo físico con su motivo para corregirlo.</p>
+    <details class="group">
+      <summary class="inline-flex min-h-11 cursor-pointer items-center text-ui font-semibold text-text underline decoration-sand underline-offset-4">Ver productos</summary>
+      <ul role="list" class="mt-2 grid max-h-72 grid-cols-1 gap-x-6 gap-y-1 overflow-y-auto overscroll-contain text-ui md:grid-cols-2">
+        {% for row in ledger_mismatches %}
+        <li class="flex flex-wrap justify-between gap-2 border-b border-border py-1"><span class="font-semibold">{{ row.name }}</span><span class="tabular-nums text-text-muted">stock {{ row.stock }} · libro {{ row.ledger_sum }}</span></li>
+        {% endfor %}
+      </ul>
+    </details>
+  </section>
+  {% endif %}
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+    <form data-form="inv_recibir" method="post" action="{{ recibir_url }}" aria-labelledby="recibi-titulo" class="flex min-w-0 flex-col self-start lg:sticky lg:top-4 gap-4 rounded-card border border-red bg-surface-1 p-4 lg:p-6">
+      {% csrf_token %}
+      <h2 id="recibi-titulo" class="font-display text-titulo">Recibí</h2>
+      <fieldset class="flex flex-col gap-3"{% if not recibir_url %} disabled{% endif %}>
+        <legend class="sr-only">Mercancía recibida</legend>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Producto
+          <select name="product_id" required class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">
+            {% for product in products %}<option value="{{ product.id }}">{{ product.name }} ({% if product.unit == "piece" %}pz{% else %}kg{% endif %})</option>{% endfor %}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad que llegó
+          <input name="qty" type="text" inputmode="decimal" autocomplete="off" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Nota (opcional)
+          <input name="note" type="text" maxlength="200" class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">
+        </label>
+        <p class="text-meta text-text-muted">Escribe solo lo que llegó: si tenías 3 y llegaron 4, escribe 4. Piezas: solo números enteros.</p>
+        <button type="submit" class="inline-flex min-h-12 items-center justify-center rounded-pill bg-red px-6 text-ui font-semibold text-white hover:bg-red-hover disabled:opacity-60">Sumar al stock</button>
+        {% if not recibir_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+
+    <section aria-labelledby="stock-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:col-span-2 lg:p-6">
+      <h2 id="stock-titulo" class="font-display text-titulo">Stock por producto</h2>
+      {% if products %}
+      <div class="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:max-h-[32rem] lg:overflow-y-auto lg:px-0" tabindex="0" aria-labelledby="stock-titulo">
+        <table data-table="stock" class="w-full min-w-[32rem] border-collapse text-left text-ui">
+          <caption class="sr-only">Existencias, unidad y disponibilidad de cada producto</caption>
+          <thead class="sticky top-0 bg-surface-1 text-meta text-text-muted">
+            <tr><th scope="col" class="py-2 pr-3 font-semibold">Producto</th><th scope="col" class="py-2 pr-3 text-right font-semibold">Stock</th><th scope="col" class="py-2 font-semibold">Disponibilidad</th></tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            {% for product in products %}
+            <tr>
+              <th scope="row" class="py-2 pr-3 font-semibold">{{ product.name }}{% if product.is_low %} <span class="ml-1 inline-flex h-6 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Stock bajo</span>{% endif %}</th>
+              <td class="py-2 pr-3 text-right tabular-nums">{{ product.stock }} {% if product.unit == "piece" %}pz{% else %}kg{% endif %}</td>
+              <td class="py-2 text-meta">{% if product.availability == "out_until_notice" %}<span class="text-red-text">Sin stock hasta nuevo aviso</span>{% elif product.availability == "available_from" %}Disponible a partir de {{ product.available_from|time:"H:i" }}{% else %}<span class="text-text-muted">Disponible</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Aún no hay productos. Da de alta uno en Productos y precios.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+    <form data-form="inv_conteo" method="post" action="{{ conteo_url }}" aria-labelledby="conteo-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      {% csrf_token %}
+      <h2 id="conteo-titulo" class="font-display text-titulo">Conteo físico</h2>
+      <fieldset class="flex flex-col gap-3"{% if not conteo_url %} disabled{% endif %}>
+        <legend class="mb-2 text-meta text-text-muted">Fija el stock a lo que contaste en el mostrador.</legend>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Producto
+          <select name="product_id" required class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad contada
+          <input name="qty" type="text" inputmode="decimal" autocomplete="off" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Motivo (obligatorio)
+          <input name="reason" type="text" maxlength="200" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">
+        </label>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Guardar conteo</button>
+        {% if not conteo_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+
+    <form data-form="inv_traspasar" method="post" action="{{ traspasar_url }}" aria-labelledby="traspaso-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      {% csrf_token %}
+      <h2 id="traspaso-titulo" class="font-display text-titulo">Traspaso</h2>
+      <fieldset class="grid grid-cols-2 gap-3"{% if not traspasar_url %} disabled{% endif %}>
+        <legend class="col-span-2 mb-1 text-meta text-text-muted">Pasa stock de un producto a otro.</legend>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">De
+          <select name="from_id" required class="min-h-11 min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad que sale
+          <input name="qty" type="text" inputmode="decimal" autocomplete="off" required class="min-h-11 min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">A
+          <select name="to_id" required class="min-h-11 min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad que entra
+          <input name="to_qty" type="text" inputmode="decimal" autocomplete="off" aria-describedby="traspaso-entra-ayuda" class="min-h-11 min-w-0 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">
+          <span id="traspaso-entra-ayuda">Vacío = la misma cantidad que sale.</span>
+        </label>
+        <label class="col-span-2 flex flex-col gap-1 text-meta text-text-muted">Motivo
+          <input name="reason" type="text" maxlength="200" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">
+        </label>
+        <button type="submit" class="col-span-2 inline-flex min-h-11 items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Traspasar</button>
+        {% if not traspasar_url %}<p class="col-span-2 text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+
+    {% for source in cut_sources %}
+    <form data-form="inv_despiece" method="post" action="{{ despiece_url }}" aria-labelledby="despiece-{{ source.id }}" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      {% csrf_token %}
+      <h2 id="despiece-{{ source.id }}" class="font-display text-titulo">Despiece de {{ source.name }}</h2>
+      <fieldset class="flex flex-col gap-3"{% if not despiece_url %} disabled{% endif %}>
+        <legend class="mb-2 text-meta text-text-muted">Por ejemplo: 3 pollos en pechugas, piernas y alitas.</legend>
+        <input type="hidden" name="source_id" value="{{ source.id }}">
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad de {{ source.name }} que se despieza
+          <input name="source_qty" type="text" inputmode="decimal" autocomplete="off" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">
+        </label>
+        <ul role="list" class="flex flex-col gap-2">
+          {% for output in source.outputs %}
+          <li class="flex items-center gap-3">
+            <input type="hidden" name="output_id" value="{{ output.id }}">
+            <label class="flex flex-1 items-center justify-between gap-3 text-ui">{{ output.name }}
+              <input name="output_qty" type="text" inputmode="decimal" autocomplete="off" class="min-h-11 w-28 rounded-control border border-border-control bg-surface-2 px-3 text-right tabular-nums text-text disabled:opacity-60">
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Nota (obligatoria)
+          <input name="note" type="text" maxlength="200" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">
+        </label>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Registrar despiece</button>
+        {% if not despiece_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+    {% empty %}
+    <form data-form="inv_despiece" method="post" action="{{ despiece_url }}" aria-labelledby="despiece-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      {% csrf_token %}
+      <h2 id="despiece-titulo" class="font-display text-titulo">Despiece</h2>
+      <fieldset class="flex flex-col gap-3"{% if not despiece_url %} disabled{% endif %}>
+        <legend class="mb-2 text-meta text-text-muted">Por ejemplo: 3 pollos en pechugas, piernas y alitas.</legend>
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+          <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Se despieza
+            <select name="source_id" required class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+          </label>
+          <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad
+            <input name="source_qty" type="text" inputmode="decimal" autocomplete="off" required class="min-h-11 w-28 rounded-control border border-border-control bg-surface-2 px-3 text-right tabular-nums text-text disabled:opacity-60">
+          </label>
+        </div>
+        <ul role="list" class="flex flex-col gap-2">
+          <li class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Corte 1
+              <select name="output_id" class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60"><option value="">—</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+            </label>
+            <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad
+              <input name="output_qty" type="text" inputmode="decimal" autocomplete="off" class="min-h-11 w-28 rounded-control border border-border-control bg-surface-2 px-3 text-right tabular-nums text-text disabled:opacity-60">
+            </label>
+          </li>
+          <li class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Corte 2
+              <select name="output_id" class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60"><option value="">—</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+            </label>
+            <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad
+              <input name="output_qty" type="text" inputmode="decimal" autocomplete="off" class="min-h-11 w-28 rounded-control border border-border-control bg-surface-2 px-3 text-right tabular-nums text-text disabled:opacity-60">
+            </label>
+          </li>
+          <li class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <label class="flex min-w-0 flex-col gap-1 text-meta text-text-muted">Corte 3
+              <select name="output_id" class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60"><option value="">—</option>{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+            </label>
+            <label class="flex flex-col gap-1 text-meta text-text-muted">Cantidad
+              <input name="output_qty" type="text" inputmode="decimal" autocomplete="off" class="min-h-11 w-28 rounded-control border border-border-control bg-surface-2 px-3 text-right tabular-nums text-text disabled:opacity-60">
+            </label>
+          </li>
+        </ul>
+        <p class="text-meta text-text-muted">Deja vacías las filas que no uses. Piezas: solo números enteros.</p>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Nota (obligatoria)
+          <input name="note" type="text" maxlength="200" required class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">
+        </label>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Registrar despiece</button>
+        {% if not despiece_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+    {% endfor %}
+
+    <form data-form="inv_disponibilidad" method="post" action="{{ disponibilidad_url }}" aria-labelledby="disponibilidad-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      {% csrf_token %}
+      <h2 id="disponibilidad-titulo" class="font-display text-titulo">Disponibilidad</h2>
+      <fieldset class="flex flex-col gap-3"{% if not disponibilidad_url %} disabled{% endif %}>
+        <legend class="mb-2 text-meta text-text-muted">Lo que ve el cliente en la tienda.</legend>
+        <label class="flex flex-col gap-1 text-meta text-text-muted">Producto
+          <select name="product_id" required class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="flex min-h-11 items-center gap-3 text-ui"><input type="radio" name="availability" value="available" checked class="size-5 accent-red"> Disponible</label>
+        <label class="flex min-h-11 items-center gap-3 text-ui"><input type="radio" name="availability" value="out_until_notice" class="size-5 accent-red"> Sin stock hasta nuevo aviso</label>
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex min-h-11 items-center gap-3 text-ui"><input type="radio" name="availability" value="available_from" class="size-5 accent-red"> Disponible a partir de</label>
+          <label class="sr-only" for="disponible-desde">Hora a partir de la que está disponible</label>
+          <input id="disponible-desde" type="time" name="available_from" class="min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums text-text disabled:opacity-60">
+        </div>
+        <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2 disabled:opacity-60">Guardar disponibilidad</button>
+        {% if not disponibilidad_url %}<p class="text-meta text-text-muted">Esta acción aún no está conectada al servidor.</p>{% endif %}
+      </fieldset>
+    </form>
+  </div>
+
+  <section aria-labelledby="historial-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <h2 id="historial-titulo" class="font-display text-titulo">Historial del libro</h2>
+    {% if movements %}
+    <div class="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0" tabindex="0" aria-labelledby="historial-titulo">
+      <table data-table="historial" class="w-full min-w-[40rem] border-collapse text-left text-ui">
+        <caption class="sr-only">Últimos movimientos de stock, el más reciente primero</caption>
+        <thead class="text-meta text-text-muted">
+          <tr><th scope="col" class="py-2 pr-3 font-semibold">Fecha</th><th scope="col" class="py-2 pr-3 font-semibold">Producto</th><th scope="col" class="py-2 pr-3 text-right font-semibold">Cambio</th><th scope="col" class="py-2 pr-3 font-semibold">Motivo</th><th scope="col" class="py-2 font-semibold">Nota</th></tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          {% for m in movements %}
+          <tr>
+            <td class="py-2 pr-3 text-meta tabular-nums text-text-muted">{{ m.created_at|date:"d/m H:i" }}</td>
+            <th scope="row" class="py-2 pr-3 font-semibold">{{ m.product_name }}</th>
+            <td class="py-2 pr-3 text-right font-semibold tabular-nums">{% if m.delta > 0 %}+{% endif %}{{ m.delta }}</td>
+            <td class="py-2 pr-3">{% if m.reason == "purchase" %}Recibí{% elif m.reason == "sale" %}Venta{% elif m.reason == "cancel" %}Cancelación{% elif m.reason == "adjustment" %}Ajuste{% elif m.reason == "cut" %}Despiece{% if m.via_product_name %} de {{ m.via_product_name }}{% endif %}{% elif m.reason == "shrink" %}Merma{% elif m.reason == "count" %}Conteo físico{% else %}{{ m.reason }}{% endif %}</td>
+            <td class="py-2 text-meta text-text-muted">{{ m.note|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Aún no hay movimientos en el libro.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

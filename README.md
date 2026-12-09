@@ -8,8 +8,70 @@
 [![Stack](https://img.shields.io/badge/Stack-Vite%207%20%7C%20React%2018%20%7C%20TypeScript%20%7C%20SCSS%207--1%20%7C%20Supabase-orange)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
 [![PWA](https://img.shields.io/badge/PWA-Ready-green)](manifest.json)
 [![Responsive](https://img.shields.io/badge/Responsive-375%E2%86%92768%E2%86%921440-brightgreen)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa)
-[![Branch](https://img.shields.io/badge/Branch-main-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/main)
+[![Branch](https://img.shields.io/badge/Branch-practicas--ebac-purple)](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/practicas-ebac)
 
+## 📚 Rama `practicas-ebac`: las prácticas del curso, dentro del producto real
+
+Esta rama guarda las entregas del curso «Profesión: Desarrollador Full Stack Python» de EBAC. Cada práctica se resuelve dentro de la tienda real de Carnicería El Señor de La Misericordia: el enunciado se cumple al pie de la letra y, además, se muestra funcionando con datos y reglas de un negocio real.
+
+### Cómo se trabaja con las ramas
+
+```text
+frontend ─┐
+          ├──► pruebas ──┬──► practicas-ebac   las entregas del curso (esta rama)
+backend ──┘              └──► main             el producto que se publica
+```
+
+| Rama | Qué guarda | Tono de su README |
+|---|---|---|
+| `frontend` | Plantillas, React, Tailwind, PWA | Tono de especialista de frontend |
+| `backend` | Django, Supabase, seguridad | Tono de especialista de backend |
+| `pruebas` | La integración de los dos, antes de salir | Informal, de taller |
+| `practicas-ebac` | Las entregas del curso | Educativo |
+| `main` | El producto | Equipo de producto |
+
+Cada departamento tiene un agente de IA que hace su parte: `carni-frontend-specialist`, `carni-node-backend-planner`, `security-guardian` y `guardian-de-datos`. `carni-orchestrator` los coordina. Las personas deciden, los agentes ejecutan y dejan evidencia, y cada tarea grande tiene su bitácora en `odd/tasks/`.
+
+Lo que existe solo para cumplir una consigna se queda en esta rama; solo lo que sirve al negocio llega a `main`.
+
+## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
+
+El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar productos, agregar al carrito y procesar el pedido, con una plantilla `ventas/ventas.html` que use el lenguaje de plantillas de Django, URLs con nombre, y probar todo con datos dinámicos. En la carnicería, esa app es la venta de mostrador del panel de administración: la persona empleada busca un corte, lo agrega al carrito y registra el pedido del cliente.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| `views.py` dentro de la app `ventas` | [`backend/ventas/views/`](backend/ventas/views/), un módulo por tema; la venta está en `mostrador.py`. |
+| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:64`](backend/ventas/views/mostrador.py#L64): responde con `render` y `ventas/ventas.html`. |
+| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:97`](backend/ventas/views/mostrador.py#L97): guarda la línea y hace `redirect("ventas:nueva")`. |
+| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:105`](backend/ventas/views/mostrador.py#L105)) y `carrito_quitar` ([`:116`](backend/ventas/views/mostrador.py#L116)). |
+| Vista que procesa el pedido | `procesar`, [`mostrador.py:126`](backend/ventas/views/mostrador.py#L126): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
+| `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:44`](backend/ventas/views/comun.py#L44). |
+| Plantilla `templates/ventas/ventas.html` | [`backend/ventas/templates/ventas/ventas.html`](backend/ventas/templates/ventas/ventas.html). |
+| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:32`](backend/ventas/templates/ventas/ventas.html#L32). |
+| Carrito de compras | `{% for row in rows %}`, [`ventas.html:86`](backend/ventas/templates/ventas/ventas.html#L86). |
+| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:147`](backend/ventas/templates/ventas/ventas.html#L147). |
+| `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 42). |
+| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:38`](backend/ventas/templates/ventas/ventas.html#L38). |
+| Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 59 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
+
+### Más allá del mínimo
+
+- El precio nunca lo decide la pantalla. El carrito de sesión guarda solo lo pedido (producto, modo y cantidad); los precios y el total los calcula Postgres a través de [`backend/ventas/services.py`](backend/ventas/services.py).
+- Cada POST lleva `{% csrf_token %}` ([`ventas.html:39`](backend/ventas/templates/ventas/ventas.html#L39)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:62`](backend/ventas/views/mostrador.py#L62)).
+- La misma app también sirve la tienda pública: el catálogo en `/productos/`, la ficha en `/productos/<id>/` y la bolsa del cliente, en [`views/productos.py`](backend/ventas/views/productos.py) y [`views/carrito.py`](backend/ventas/views/carrito.py).
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test ventas.tests.test_sale
+```
+
+Las pruebas corren sobre SQLite en memoria, con llaves de relleno, sin tocar una base real. El CI de GitHub corre la suite completa en cada push.
+
+## Tienda pública: criterios visuales vigentes
+
+Viven en una sola lista: [AGENTS.md, «Decisiones de diseño vigentes»](AGENTS.md#decisiones-de-diseño-vigentes-eduardo-actualizado-2026-12-08). Si algo cambia, se corrige ahí y en Engram (`carni-mvp/decisiones-diseno-vigentes`), nunca en una copia aparte.
 
 ## Práctica m29 · React III — dónde se cumple cada requisito
 
@@ -902,3 +964,7 @@ Cada rama trabaja con sus propias reglas y estilos, y complementa las reglas com
 
 ### Secretos
 Los agentes **no gestionan secretos**. Toda configuración de entorno se maneja manualmente desde GitHub o con comandos `gh`. No hay archivos `.env.example` ni copias de entorno en el repo. `.env` es el contrato local único y no se versiona.
+## Revisión de las cuatro grabaciones · 2026-12-01
+
+[Hallazgos por video y regla de evidencia para Chato y Claudia](docs/design/referencias/catalogo-recursos.md#revisión-de-las-cuatro-grabaciones--2026-12-01). Son referencias de diseño; no acreditan que se haya implementado la interfaz.
+>

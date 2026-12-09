@@ -1,0 +1,53 @@
+{% comment %}
+  The footer of every public page, with the data of the business (`negocio`, `horario`) and the
+  links of the other pages. It is styled by css/components/site-shell.css alone (no Bootstrap
+  grid), so the pages of the Vite entries and the ones of the shell entry paint it the same; its
+  icons come from the sprite of _iconos.html. The year is the one it is read in, never a fixed
+  one. The e-mail comes from `negocio.correo`.
+{% endcomment %}<footer class="main-footer store-footer">
+  <div class="site-footer">
+    <div class="site-footer__grid">
+      <div class="site-footer__col">
+        <h2 class="store-footer__title">{{ negocio.nombre }}</h2>
+        <p class="store-footer__text">Productos cárnicos frescos de la más alta calidad. Compromiso con la excelencia.</p>
+        <p lang="en" class="store-footer__text">Premium cuts, delivered to your door — San Luis Potosí, México.</p>
+        <p class="site-footer__social">
+          <a href="{{ negocio.facebook }}" target="_blank" rel="noopener noreferrer" class="store-footer__social" aria-label="Facebook"><svg class="site-icon" aria-hidden="true"><use href="#i-facebook"></use></svg></a>
+          <a href="{{ negocio.instagram }}" target="_blank" rel="noopener noreferrer" class="store-footer__social" aria-label="Instagram"><svg class="site-icon" aria-hidden="true"><use href="#i-instagram"></use></svg></a>
+          <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer" class="store-footer__social" aria-label="WhatsApp"><svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg></a>
+        </p>
+      </div>
+
+      <div class="site-footer__col">
+        <h2 class="store-footer__title">Información</h2>
+        <ul class="store-footer__list" role="list">
+          <li><a href="{% url 'ventas:landing' %}#sobre-nosotros">Sobre Nosotros</a></li>
+          <li><a href="{% url 'ventas:catalogo' %}">Productos</a></li>
+          <li><a href="{% url 'ventas:landing' %}#preguntas">Preguntas frecuentes</a></li>
+          <li><a href="{% url 'ventas:landing' %}#contacto">Contacto</a></li>
+          <li><a href="{% url 'ventas:privacidad' %}">Aviso de privacidad</a></li>
+        </ul>
+      </div>
+
+      <div class="site-footer__col">
+        <h2 class="store-footer__title">Contacto Rápido</h2>
+        <address class="store-footer__text site-footer__line">
+          <svg class="site-icon" aria-hidden="true"><use href="#i-pin"></use></svg><span>{{ negocio.direccion.0 }}<br>{{ negocio.direccion.1 }}</span>
+        </address>
+        <p class="store-footer__text site-footer__line">
+          <svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg><a href="{{ negocio.telefono_href }}">{{ negocio.telefono }}</a>
+        </p>
+        <p class="store-footer__text site-footer__line">
+          <svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg><a href="mailto:{{ negocio.correo }}">{{ negocio.correo }}</a>
+        </p>
+        <p class="store-footer__text site-footer__line">
+          <svg class="site-icon" aria-hidden="true"><use href="#i-clock"></use></svg><span>{{ horario.dias }}, {{ horario.abre }} - {{ horario.cierra }}</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="store-footer__bottom">
+      <p>© {% now "Y" %} {{ negocio.nombre }}. Todos los derechos reservados.</p>
+    </div>
+  </div>
+</footer>

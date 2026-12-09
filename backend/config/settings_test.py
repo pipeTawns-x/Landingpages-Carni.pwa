@@ -19,6 +19,7 @@ import secrets
 os.environ["SUPABASE_URL"] = "http://supabase.test"
 os.environ["SUPABASE_JWKS_URL"] = ""
 os.environ["SUPABASE_JWT_SECRET"] = secrets.token_urlsafe(48)
+os.environ["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_only_for_tests"
 os.environ["STORE_ORIGIN"] = "http://store.test"
 os.environ["PANEL_ALLOWED_ORIGINS"] = "http://store.test"
 os.environ["PANEL_TOKEN_MAX_AGE_SECONDS"] = "300"
@@ -33,6 +34,17 @@ os.environ["REVIEW_INVITES_ENABLED"] = ""
 # The deployment settings start unset, for the same reason.
 os.environ["DJANGO_BEHIND_PROXY"] = ""
 os.environ["DJANGO_CSRF_TRUSTED_ORIGINS"] = ""
+# The regular settings also require the signing key and the Postgres
+# connection. Without them, `manage.py test` stops before the first test on a
+# machine with no backend/.env, such as the CI runner. The key is random on
+# every run, like the JWT secret above. The connection values are only
+# placeholders: DATABASES is replaced with SQLite below, so nothing connects.
+os.environ["DJANGO_SECRET_KEY"] = secrets.token_urlsafe(50)
+os.environ["POSTGRES_DB"] = "unused_in_tests"
+os.environ["POSTGRES_USER"] = "unused_in_tests"
+os.environ["POSTGRES_PASSWORD"] = "unused_in_tests"
+os.environ["POSTGRES_HOST"] = "localhost"
+os.environ["POSTGRES_PORT"] = "5432"
 
 from .settings import *  # noqa: E402, F403
 

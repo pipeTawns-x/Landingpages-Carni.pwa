@@ -19,13 +19,15 @@ import uuid
 from decimal import Decimal
 from html import unescape
 from html.parser import HTMLParser
+from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.html import strip_tags
@@ -38,13 +40,16 @@ from inventory.models import (
     Favorite,
     OrderItem,
     Product,
+    Promotion,
     ReadOnlyModelError,
+    price_equivalents,
+    price_per_kg_from,
     price_per_lb_for,
     store_image_url,
-    unit_label_for,
 )
 from panel.test_frame import anchors, current_links
-from panel.tests import sign_in_as_panel_admin
+from panel.tests import hand_off, insert_profile, sign_in_as_panel_admin
+from ventas.models import StockMovement
 
 # What every title of the panel ends with.
 PANEL_TITLE = "Panel · Carnicería El Señor de La Misericordia"
@@ -93,12 +98,34 @@ class PricePerLbForTests(SimpleTestCase):
         self.assertEqual(price_per_lb_for(Decimal("100.00")), Decimal("45.36"))
 
     def test_rounds_to_cents(self):
-        # 549.00 * 0.4536 = 249.0264
-        self.assertEqual(price_per_lb_for(Decimal("549.00")), Decimal("249.03"))
+        # 549.00 * 0.45359237 = 249.0222...
+        self.assertEqual(price_per_lb_for(Decimal("549.00")), Decimal("249.02"))
 
     def test_rounds_half_up_not_half_even(self):
-        # 18.75 * 0.4536 is exactly 8.505: half up gives 8.51, half even 8.50.
-        self.assertEqual(price_per_lb_for(Decimal("18.75")), Decimal("8.51"))
+        # 500000.00 * 0.45359237 is exactly 226796.185: half up gives .19, half even .18.
+        self.assertEqual(price_per_lb_for(Decimal("500000.00")), Decimal("226796.19"))
+
+    def test_uses_the_exact_pound_of_the_rest_of_the_module(self):
+        # 453.59 typed per pound is 999.99 per kilo, and 999.99 per kilo shows 453.59 per pound
+        # again (with 0.4536 it came back as 453.60: the drift GGA found).
+        per_kg = price_per_kg_from(Decimal("453.59"), "lb")
+
+        self.assertEqual(per_kg, Decimal("999.99"))
+        self.assertEqual(price_per_lb_for(per_kg), Decimal("453.59"))
+        self.assertEqual(price_per_lb_for(per_kg), price_equivalents(per_kg)["lb"])
+
+
+class PromotionPriceTests(SimpleTestCase):
+    def test_a_percent_rounds_half_up_like_the_sql(self):
+        # 10.00 * 0.9585 is exactly 9.585: half up gives 9.59, half even 9.58.
+        promo = Promotion(kind="percent", value=Decimal("4.15"))
+
+        self.assertEqual(promo.price_for(Decimal("10.00")), Decimal("9.59"))
+
+    def test_a_percent_that_lands_on_a_cent_is_unchanged(self):
+        promo = Promotion(kind="percent", value=Decimal("10"))
+
+        self.assertEqual(promo.price_for(Decimal("200.00")), Decimal("180.00"))
 
     def test_returns_a_decimal_with_two_places(self):
         result = price_per_lb_for(Decimal("100.00"))
@@ -118,7 +145,7 @@ class ProductSaveTests(TestCase):
         )
 
         product.refresh_from_db()
-        self.assertEqual(product.price_per_lb, Decimal("249.03"))
+        self.assertEqual(product.price_per_lb, Decimal("249.02"))
 
 
 class ProductUpdateSpecTests(TestCase):
@@ -290,6 +317,15 @@ class ProductUpdateConfirmationTests(TestCase):
         self.assertEqual(response.context["old_price_per_kg"], Decimal("549.00"))
         self.assertEqual(response.context["new_price_per_kg"], Decimal("600.00"))
         self.assertEqual(self.stored_product().price_per_kg, Decimal("549.00"))
+
+    def test_a_new_selling_unit_stops_at_the_confirmation_page(self):
+        response = self.client.post(self.url, self.post_data(price_unit="piece"))
+
+        self.assertTemplateUsed(response, "inventory/product_confirm_price_change.html")
+        self.assertTrue(response.context["unit_changed"])
+        self.assertContains(response, "Por kilo")
+        self.assertContains(response, "Por pieza")
+        self.assertEqual(self.stored_product().price_unit, "kg")
 
     def test_a_new_minimum_quantity_stops_at_the_confirmation_page(self):
         response = self.client.post(self.url, self.post_data(min_quantity_kg="0.250"))
@@ -592,48 +628,404 @@ class ProductListPaginationTests(TestCase):
         self.assertNotContains(response, "Mostrando")
 
 
-class UnitLabelTests(SimpleTestCase):
-    """What a price is for: the provisional rule that the list and the detail show."""
-
-    def test_a_package_is_priced_per_package(self):
-        self.assertEqual(unit_label_for("Paquete Asador 4 a 6 Personas", "ofertas"), "paquete")
-        self.assertEqual(
-            unit_label_for("Paquete Parrillada Familiar 8 a 10 Personas", "ofertas"), "paquete"
-        )
-
-    def test_a_package_that_says_por_kilo_is_priced_per_kilo(self):
-        # The same rule as unidadDe in the store: the carnitas package is sold by weight.
-        self.assertEqual(unit_label_for("Paquete Carnitas por Kilo", "ofertas"), "kg")
-        self.assertEqual(unit_label_for("Paquete Carnitas POR KILO", "ofertas"), "kg")
-
-    def test_merch_and_otros_are_priced_per_piece(self):
-        self.assertEqual(unit_label_for("Gorra Bordada", "merch"), "pieza")
-        self.assertEqual(unit_label_for("Bolsa de Hielo", "otros"), "pieza")
-
-    def test_everything_else_is_priced_per_kilo(self):
-        for slug in ("carnes-rojas", "cortes-especiales", "cerdo", "pollo", "embutidos"):
-            with self.subTest(slug=slug):
-                self.assertEqual(unit_label_for("Arrachera", slug), "kg")
-
-    def test_the_prefix_is_the_whole_word_and_case_sensitive(self):
-        # "Paquetería" is no package, and the store only reads a capital P.
-        self.assertEqual(unit_label_for("Paquetería de Res", "carnes-rojas"), "kg")
-        self.assertEqual(unit_label_for("paquete asador", "ofertas"), "kg")
-
-    def test_a_package_in_merch_is_still_a_package(self):
-        self.assertEqual(unit_label_for("Paquete de Regalo", "merch"), "paquete")
-
-
 class ProductUnitLabelTests(TestCase):
+    """What a price is for comes from the price_unit column, not from the name."""
+
     fixtures = ["categories.json"]
 
-    def test_the_property_reads_the_name_and_the_slug_of_the_category(self):
-        merch = Category.objects.get(slug="merch")
+    def test_the_label_reads_price_unit(self):
         pollo = Category.objects.get(slug="pollo")
 
-        self.assertEqual(Product(name="Gorra Bordada", category=merch).unit_label, "pieza")
-        self.assertEqual(Product(name="Alas Adobadas", category=pollo).unit_label, "kg")
-        self.assertEqual(Product(name="Paquete Asador", category=pollo).unit_label, "paquete")
+        for unit, label in (("kg", "kg"), ("piece", "pieza"), ("package", "paquete")):
+            with self.subTest(unit=unit):
+                self.assertEqual(
+                    Product(name="Cualquiera", category=pollo, price_unit=unit).unit_label, label
+                )
+
+    def test_the_name_and_the_category_no_longer_decide(self):
+        merch = Category.objects.get(slug="merch")
+
+        self.assertEqual(Product(name="Paquete Asador", category=merch).unit_label, "kg")
+        self.assertEqual(Product(name="Gorra", category=merch).unit_label, "kg")
+
+    def test_a_new_product_is_priced_per_kilo_by_default(self):
+        self.assertEqual(Product().price_unit, "kg")
+
+    def test_the_choices_are_the_ones_of_the_database_check(self):
+        self.assertEqual(
+            {value for value, _label in Product.PriceUnit.choices}, {"kg", "piece", "package"}
+        )
+        self.assertEqual(
+            [label for _value, label in Product.PriceUnit.choices],
+            ["Por kilo", "Por pieza", "Por paquete"],
+        )
+
+
+class ProductSaleModesSyncTests(TestCase):
+    """The CHECKs of the table tie stock_unit and sale_modes to price_unit; save() keeps them."""
+
+    fixtures = ["categories.json"]
+
+    def make(self, **fields):
+        return Product.objects.create(
+            category=Category.objects.first(), name="X", price_per_kg=Decimal("10"), **fields
+        )
+
+    def stored(self, product):
+        return Product.objects.get(pk=product.pk)
+
+    def test_a_kilo_product_keeps_the_defaults_of_the_table(self):
+        product = self.stored(self.make())
+
+        self.assertEqual(product.stock_unit, "kg")
+        self.assertEqual(product.sale_modes, ["money", "weight"])
+
+    def test_a_piece_or_package_product_is_counted_and_sold_in_pieces(self):
+        for unit in ("piece", "package"):
+            with self.subTest(unit=unit):
+                product = self.stored(self.make(price_unit=unit))
+
+                self.assertEqual(product.stock_unit, "piece")
+                self.assertEqual(product.sale_modes, ["pieces"])
+
+    def test_going_back_to_kilo_restores_money_and_weight(self):
+        product = self.make(price_unit="piece")
+
+        product.price_unit = "kg"
+        product.save()
+
+        product = self.stored(product)
+        self.assertEqual(product.stock_unit, "kg")
+        self.assertEqual(product.sale_modes, ["money", "weight"])
+
+    def test_a_kilo_product_that_also_sells_pieces_is_left_alone(self):
+        product = self.make(sale_modes=["money", "weight", "pieces"])
+
+        product.name = "Y"
+        product.save()
+
+        self.assertEqual(self.stored(product).sale_modes, ["money", "weight", "pieces"])
+
+
+class PriceEntryConversionTests(SimpleTestCase):
+    """The admin types the price per kilo, per pound or per 100 g; the store keeps it per kilo."""
+
+    def convert(self, price, unit):
+        return price_per_kg_from(Decimal(price), unit)
+
+    def test_per_kilo_is_kept(self):
+        self.assertEqual(self.convert("189.50", "kg"), Decimal("189.50"))
+
+    def test_per_pound_divides_by_the_exact_pound(self):
+        # 100 / 0.45359237 = 220.4622...
+        self.assertEqual(self.convert("100.00", "lb"), Decimal("220.46"))
+        # 85.99 / 0.45359237 = 189.58...
+        self.assertEqual(self.convert("85.99", "lb"), Decimal("189.58"))
+
+    def test_per_100_grams_multiplies_by_ten(self):
+        self.assertEqual(self.convert("18.95", "g100"), Decimal("189.50"))
+
+    def test_the_result_rounds_half_up_to_cents(self):
+        self.assertEqual(self.convert("0.125", "g100"), Decimal("1.25"))
+        self.assertEqual(self.convert("0.1255", "g100"), Decimal("1.26"))
+
+    def test_an_unknown_unit_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.convert("10", "oz")
+
+    def test_the_equivalents_of_a_kilo_price(self):
+        self.assertEqual(
+            price_equivalents(Decimal("220.46")),
+            {"kg": Decimal("220.46"), "lb": Decimal("100.00"), "g100": Decimal("22.05")},
+        )
+
+
+class PriceUnitFormTests(TestCase):
+    fixtures = ["categories.json"]
+
+    def data(self, **overrides):
+        return {
+            "name": "Arrachera",
+            "category": Category.objects.first().pk,
+            "price_per_kg": "189.50",
+            "min_quantity_kg": "0",
+            "stock": "5",
+            "is_active": "on",
+            "price_unit": "kg",
+            **overrides,
+        }
+
+    def form(self, **overrides):
+        return ProductForm(self.data(**overrides))
+
+    def test_the_price_unit_is_a_field_and_the_entry_unit_is_not_a_model_field(self):
+        form = ProductForm()
+
+        self.assertIn("price_unit", form.fields)
+        self.assertIn("price_entry_unit", form.fields)
+        self.assertNotIn("price_entry_unit", ProductForm.Meta.fields)
+        self.assertEqual(
+            [value for value, _label in form.fields["price_entry_unit"].choices],
+            ["kg", "lb", "g100"],
+        )
+        self.assertEqual(
+            [label for _value, label in form.fields["price_entry_unit"].choices],
+            ["por kilo", "por libra", "por 100 g"],
+        )
+
+    def test_without_an_entry_unit_the_price_is_per_kilo(self):
+        form = self.form()
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["price_per_kg"], Decimal("189.50"))
+
+    def test_a_price_per_pound_is_saved_per_kilo(self):
+        form = self.form(price_per_kg="85.99", price_entry_unit="lb")
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().price_per_kg, Decimal("189.58"))
+
+    def test_a_price_per_100_grams_is_saved_per_kilo(self):
+        form = self.form(price_per_kg="18.95", price_entry_unit="g100")
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().price_per_kg, Decimal("189.50"))
+
+    def test_the_entry_unit_only_means_something_for_a_kilo_product(self):
+        form = self.form(price_per_kg="50.00", price_unit="piece", price_entry_unit="g100")
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["price_per_kg"], Decimal("50.00"))
+
+    def test_an_unknown_entry_unit_is_refused(self):
+        form = self.form(price_entry_unit="oz")
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("price_entry_unit", form.errors)
+
+    def test_an_unknown_price_unit_is_refused(self):
+        form = self.form(price_unit="litro")
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("price_unit", form.errors)
+
+    def test_a_zero_negative_or_non_numeric_price_is_refused_in_spanish(self):
+        cases = {
+            "0": "El precio debe ser mayor que cero.",
+            "0.00": "El precio debe ser mayor que cero.",
+            "-5": "El precio debe ser mayor que cero.",
+            "abc": "Escribe el precio como un número, por ejemplo 189.50.",
+            "NaN": "Escribe el precio como un número, por ejemplo 189.50.",
+            "Infinity": "Escribe el precio como un número, por ejemplo 189.50.",
+            "": "Escribe el precio del producto.",
+        }
+        for unit in ("kg", "lb", "g100"):
+            for raw, message in cases.items():
+                with self.subTest(unit=unit, price=raw):
+                    form = self.form(price_per_kg=raw, price_entry_unit=unit)
+
+                    self.assertFalse(form.is_valid())
+                    self.assertEqual(form.errors["price_per_kg"], [message])
+
+
+class PriceEditPageTests(TestCase):
+    """The panel edit page: unit selects, equivalents, and the guards around the price."""
+
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            category=Category.objects.first(),
+            name="Rib Eye",
+            price_per_kg=Decimal("220.46"),
+            stock=12,
+        )
+
+    def setUp(self):
+        self.url = reverse("inventory:update", args=[self.product.pk])
+        sign_in_as_panel_admin(self.client)
+
+    def post_data(self, **overrides):
+        return {
+            "name": "Rib Eye",
+            "category": self.product.category_id,
+            "price_per_kg": "220.46",
+            "price_unit": "kg",
+            "min_quantity_kg": "0",
+            "stock": "12",
+            "is_active": "on",
+            **overrides,
+        }
+
+    def stored(self):
+        return Product.objects.get(pk=self.product.pk)
+
+    def test_the_page_offers_both_selects_with_their_labels(self):
+        html = self.client.get(self.url).content.decode()
+
+        self.assertIn('name="price_unit"', html)
+        self.assertIn('name="price_entry_unit"', html)
+        for label in ("Por kilo", "Por pieza", "Por paquete", "por libra", "por 100 g"):
+            self.assertIn(label, html)
+
+    def test_the_page_shows_the_equivalents_of_the_saved_price(self):
+        text = " ".join(strip_tags(self.client.get(self.url).content.decode()).split())
+
+        self.assertIn("$220.46 por kg", text)
+        self.assertIn("$100.00 por libra", text)
+        self.assertIn("$22.05 por 100 g", text)
+
+    def test_a_price_per_pound_goes_through_the_confirmation_as_a_price_per_kilo(self):
+        data = self.post_data(price_per_kg="110.00", price_entry_unit="lb")
+
+        response = self.client.post(self.url, data)
+
+        self.assertTemplateUsed(response, "inventory/product_confirm_price_change.html")
+        self.assertEqual(response.context["old_price_per_kg"], Decimal("220.46"))
+        self.assertEqual(response.context["new_price_per_kg"], Decimal("242.51"))
+        self.assertEqual(self.stored().price_per_kg, Decimal("220.46"))
+
+        confirmed = self.client.post(self.url, {**data, "confirm": "1"})
+
+        self.assertRedirects(
+            confirmed,
+            reverse("inventory:detail", args=[self.product.pk]),
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.stored().price_per_kg, Decimal("242.51"))
+
+    def test_the_same_price_typed_in_another_unit_needs_no_confirmation(self):
+        response = self.client.post(
+            self.url,
+            self.post_data(price_per_kg="100.00", price_entry_unit="lb", name="Rib Eye 2"),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.stored().price_per_kg, Decimal("220.46"))
+        self.assertEqual(self.stored().name, "Rib Eye 2")
+
+    def test_without_confirm_nothing_is_saved(self):
+        response = self.client.post(
+            self.url, self.post_data(price_per_kg="300.00", name="Cambiado")
+        )
+
+        self.assertTemplateUsed(response, "inventory/product_confirm_price_change.html")
+        stored = self.stored()
+        self.assertEqual((stored.price_per_kg, stored.name), (Decimal("220.46"), "Rib Eye"))
+
+    def test_a_price_of_zero_is_refused_even_with_confirm(self):
+        response = self.client.post(self.url, self.post_data(price_per_kg="0", confirm="1"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "El precio debe ser mayor que cero.")
+        self.assertEqual(self.stored().price_per_kg, Decimal("220.46"))
+
+    def test_a_negative_or_text_price_saves_nothing(self):
+        for raw in ("-1", "gratis"):
+            with self.subTest(price=raw):
+                response = self.client.post(self.url, self.post_data(price_per_kg=raw, confirm="1"))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(self.stored().price_per_kg, Decimal("220.46"))
+
+    def test_changing_the_unit_of_the_price_updates_the_catalogue_unit(self):
+        response = self.client.post(self.url, self.post_data(price_unit="piece", confirm="1"))
+
+        self.assertEqual(response.status_code, 302)
+        stored = self.stored()
+        self.assertEqual((stored.price_unit, stored.unit_label), ("piece", "pieza"))
+        self.assertEqual((stored.stock_unit, stored.sale_modes), ("piece", ["pieces"]))
+
+    def test_the_forms_carry_a_csrf_token_and_a_post_without_one_is_refused(self):
+        self.assertContains(self.client.get(self.url), "csrfmiddlewaretoken")
+        strict = Client(enforce_csrf_checks=True)
+        sign_in_as_panel_admin(strict)
+
+        response = strict.post(self.url, self.post_data(price_per_kg="1.00", confirm="1"))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.stored().price_per_kg, Decimal("220.46"))
+
+
+class PriceAccessGuardTests(TestCase):
+    """Only a panel admin may create, edit or delete a product (and so change a price)."""
+
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            category=Category.objects.first(), name="Rib Eye", price_per_kg=Decimal("220.46")
+        )
+
+    def urls(self):
+        return {
+            "create": reverse("inventory:create"),
+            "update": reverse("inventory:update", args=[self.product.pk]),
+            "delete": reverse("inventory:delete", args=[self.product.pk]),
+        }
+
+    def attack(self, client):
+        data = {
+            "name": "Hackeado",
+            "category": self.product.category_id,
+            "price_per_kg": "0.01",
+            "min_quantity_kg": "0",
+            "stock": "1",
+            "is_active": "on",
+            "price_unit": "kg",
+            "confirm": "1",
+        }
+        return {name: client.post(url, data) for name, url in self.urls().items()}
+
+    def assertUntouched(self):
+        self.assertEqual(
+            list(Product.objects.values_list("name", "price_per_kg", "is_active")),
+            [("Rib Eye", Decimal("220.46"), True)],
+        )
+
+    def test_an_anonymous_visitor_is_sent_to_the_bridge(self):
+        for name, response in self.attack(self.client).items():
+            with self.subTest(route=name):
+                self.assertRedirects(
+                    response, reverse("panel:acceso"), fetch_redirect_response=False
+                )
+        self.assertUntouched()
+
+    def test_a_customer_cannot_even_open_a_panel_session(self):
+        customer_id = uuid.uuid4()
+        insert_profile(customer_id, "customer")
+
+        response = hand_off(self.client, customer_id)
+
+        self.assertEqual(response.status_code, 403)
+        for name, response in self.attack(self.client).items():
+            with self.subTest(route=name):
+                self.assertRedirects(
+                    response, reverse("panel:acceso"), fetch_redirect_response=False
+                )
+        self.assertUntouched()
+
+    def test_an_admin_demoted_to_customer_is_refused_on_the_next_request(self):
+        admin_id = sign_in_as_panel_admin(self.client)
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE profiles SET role = 'customer' WHERE id = %s", [admin_id.hex])
+
+        for name, response in self.attack(self.client).items():
+            with self.subTest(route=name):
+                self.assertRedirects(
+                    response, reverse("panel:acceso"), fetch_redirect_response=False
+                )
+        self.assertUntouched()
+
+    def test_a_django_superuser_is_not_a_panel_admin(self):
+        self.client.force_login(get_user_model().objects.create_superuser("local"))
+
+        for name, response in self.attack(self.client).items():
+            with self.subTest(route=name):
+                self.assertEqual(response.status_code, 302)
+        self.assertUntouched()
 
 
 def html_between(html, start, end):
@@ -669,13 +1061,18 @@ class ProductListPageTests(TestCase):
             category=cls.ofertas,
             name="Paquete Asador 4 a 6 Personas",
             price_per_kg=Decimal("1599.00"),
+            price_unit="package",
             stock=12,
         )
         cls.carnitas = make(
             category=cls.ofertas, name="Paquete Carnitas por Kilo", price_per_kg=Decimal("389.00")
         )
         cls.gorra = make(
-            category=cls.merch, name="Gorra Bordada", price_per_kg=Decimal("250.00"), stock=40
+            category=cls.merch,
+            name="Gorra Bordada",
+            price_per_kg=Decimal("250.00"),
+            price_unit="piece",
+            stock=40,
         )
         cls.retirado = make(
             category=cls.pollo,
@@ -892,21 +1289,19 @@ class ProductListPageTests(TestCase):
 
 
 class StoreImageUrlTests(SimpleTestCase):
-    """The panel loads the pictures from the store: `store.test` is STORE_ORIGIN under test."""
+    """Django is the store now: it serves the store's public/ folder at the root (WHITENOISE_ROOT),
+    so a product picture is a path of this same site."""
 
-    def test_a_path_of_the_store_is_joined_to_its_origin(self):
+    def test_a_path_of_the_store_is_served_by_this_site(self):
         self.assertEqual(
-            store_image_url("/img/products/tomahawk.webp"),
-            "http://store.test/img/products/tomahawk.webp",
+            store_image_url("/img/products/tomahawk.webp"), "/img/products/tomahawk.webp"
         )
 
-    def test_a_path_without_the_leading_slash_is_joined_too(self):
-        self.assertEqual(
-            store_image_url("img/products/res.webp"), "http://store.test/img/products/res.webp"
-        )
+    def test_a_path_without_the_leading_slash_gets_one(self):
+        self.assertEqual(store_image_url("img/products/res.webp"), "/img/products/res.webp")
 
     def test_whitespace_around_the_path_is_ignored(self):
-        self.assertEqual(store_image_url("  /img/a.webp \n"), "http://store.test/img/a.webp")
+        self.assertEqual(store_image_url("  /img/a.webp \n"), "/img/a.webp")
 
     def test_an_absolute_http_address_is_kept(self):
         self.assertEqual(store_image_url("https://cdn.example/a.png"), "https://cdn.example/a.png")
@@ -916,22 +1311,67 @@ class StoreImageUrlTests(SimpleTestCase):
             with self.subTest(empty=empty):
                 self.assertEqual(store_image_url(empty), "")
 
-    def test_an_address_that_is_not_http_is_not_a_picture(self):
+    def test_an_address_that_is_not_a_picture_is_refused(self):
         for address in (
             "javascript:alert(1)",
             "data:image/png;base64,AAAA",
             "ftp://x.example/a.png",
+            "//evil.example/a.png",
+            "/../../etc/passwd",
         ):
             with self.subTest(address=address):
                 self.assertEqual(store_image_url(address), "")
 
-    @override_settings(STORE_ORIGIN="https://tienda.example")
-    def test_it_follows_the_origin_of_the_store(self):
-        self.assertEqual(store_image_url("/img/a.webp"), "https://tienda.example/img/a.webp")
+    def test_a_backslash_or_a_hidden_second_slash_is_refused(self):
+        # Browsers read a backslash as a slash and drop tabs and newlines inside an address, so
+        # each of these becomes `//evil.example` (another site) or climbs with `..`.
+        for address in (
+            "/\\evil.example/a.png",
+            "\\\\evil.example/a.png",
+            "\\/evil.example/a.png",
+            "img\\..\\x.png",
+            "img/a\\b.png",
+            "/\t/evil.example/a.png",
+            "/\n/evil.example/a.png",
+            "///evil.example/a.png",
+        ):
+            with self.subTest(address=address):
+                self.assertEqual(store_image_url(address), "")
+
+    def test_a_percent_encoded_path_is_refused(self):
+        # The browser decodes these before it resolves the path: `%2e%2e` climbs to /panel/,
+        # `%2f` and `%5c` hide a second slash, `%00` ends the name. No store picture uses `%`.
+        for address in (
+            "/img/%2e%2e/%2e%2e/panel/",
+            "/img/%2E%2E/panel/",
+            "/%2fevil.example/a.png",
+            "/%5cevil.example/a.png",
+            "img/a.png%00.html",
+            "img/%252e%252e/panel/",
+        ):
+            with self.subTest(address=address):
+                self.assertEqual(store_image_url(address), "")
+
+    def test_the_paths_accepted_today_are_still_accepted(self):
+        for address, expected in (
+            ("/img/products/tomahawk.webp", "/img/products/tomahawk.webp"),
+            ("img/products/res.webp", "/img/products/res.webp"),
+            ("/media/products/7/a-b_c.v2.webp", "/media/products/7/a-b_c.v2.webp"),
+            ("https://cdn.example/a.png", "https://cdn.example/a.png"),
+            ("http://cdn.example/a.png", "http://cdn.example/a.png"),
+        ):
+            with self.subTest(address=address):
+                self.assertEqual(store_image_url(address), expected)
 
     def test_the_product_exposes_it_as_image_src(self):
-        self.assertEqual(Product(image_url="/img/a.webp").image_src, "http://store.test/img/a.webp")
+        self.assertEqual(Product(image_url="/img/a.webp").image_src, "/img/a.webp")
         self.assertEqual(Product(image_url=None).image_src, "")
+
+
+class StorePublicFolderTests(SimpleTestCase):
+    def test_django_serves_the_store_public_folder_at_the_root(self):
+        self.assertEqual(Path(settings.WHITENOISE_ROOT).name, "public")
+        self.assertTrue((Path(settings.WHITENOISE_ROOT) / "img").is_dir())
 
 
 class ProductDetailPageTests(TestCase):
@@ -993,7 +1433,7 @@ class ProductDetailPageTests(TestCase):
     def test_the_data_of_the_product_are_shown(self):
         text = self.text(self.page())
 
-        self.assertIn("$649.00 / kg · $294.39 / lb", text)
+        self.assertIn("$649.00 / kg · $294.38 / lb", text)
         self.assertIn("Categoría Cortes Especiales", text)
         self.assertIn("Descripción Rib eye con el hueso largo entero.", text)
         self.assertIn("Cantidad mínima 0.800 kg", text)
@@ -1005,6 +1445,7 @@ class ProductDetailPageTests(TestCase):
             category=self.ofertas,
             name="Paquete Asador 4 a 6 Personas",
             price_per_kg=Decimal("1599.00"),
+            price_unit="package",
         )
 
         text = self.text(self.page(paquete))
@@ -1014,7 +1455,10 @@ class ProductDetailPageTests(TestCase):
 
     def test_a_piece_has_no_price_per_pound(self):
         gorra = Product.objects.create(
-            category=self.merch, name="Gorra Bordada", price_per_kg=Decimal("250.00")
+            category=self.merch,
+            name="Gorra Bordada",
+            price_per_kg=Decimal("250.00"),
+            price_unit="piece",
         )
 
         text = self.text(self.page(gorra))
@@ -1032,7 +1476,7 @@ class ProductDetailPageTests(TestCase):
     def test_the_picture_comes_from_the_store(self):
         response = self.page()
 
-        self.assertContains(response, '<img src="http://store.test/img/products/tomahawk.webp"')
+        self.assertContains(response, '<img src="/img/products/tomahawk.webp"')
         self.assertIn("Imagen registrada: /img/products/tomahawk.webp", self.text(response))
 
     def test_a_product_without_a_picture_says_so_and_draws_no_img(self):
@@ -1290,7 +1734,7 @@ class ProductFormPageTests(TestCase):
         self.assertNotIn("confirm", form_controls(html).controls)
         text = self.main_text(html)
         self.assertNotIn("Confirmar cambio de precio o cantidad mínima", text)
-        self.assertIn("Precio por libra Se calcula al guardar", text)
+        self.assertIn("Precio guardado, en otras unidades Se calcula al guardar", text)
 
     def test_the_create_page_breadcrumb_and_cancel_go_back_to_the_list(self):
         html = self.create_page()
@@ -1342,7 +1786,7 @@ class ProductFormPageTests(TestCase):
         html = self.edit_page()
 
         self.assertNotIn("price_per_lb", form_controls(html).controls)
-        self.assertIn("Precio por libra $294.39", self.main_text(html))
+        self.assertIn("$294.38 por libra", self.main_text(html))
 
     def test_the_confirmation_checkbox_is_there_when_editing_and_starts_unticked(self):
         confirm = form_controls(self.edit_page()).controls["confirm"]
@@ -1368,7 +1812,8 @@ class ProductFormPageTests(TestCase):
         expected = {
             "price_per_kg": ("0.01", "0.01"),
             "min_quantity_kg": ("0.001", "0"),
-            "stock": ("1", "0"),
+            # Kilos with grams since comercio-v1 A1 (numeric(10,3)).
+            "stock": ("0.001", "0"),
             "avg_piece_weight_kg": ("0.001", "0"),
             "thickness_min_in": ("0.01", "0"),
             "thickness_max_in": ("0.01", "0"),
@@ -2204,13 +2649,13 @@ class ProductAdminTests(TestCase):
 
         self.assertIn("price_per_lb", response.context["adminform"].readonly_fields)
         self.assertNotContains(response, 'name="price_per_lb"')
-        self.assertContains(response, "249.03")
+        self.assertContains(response, "249.02")
 
     def test_a_submitted_price_per_lb_is_ignored(self):
         response = self.client.post(self.change_url, self.form_data(price_per_lb="1.00"))
 
         self.assertRedirects(response, self.changelist_url)
-        self.assertEqual(self.stored_product().price_per_lb, Decimal("249.03"))
+        self.assertEqual(self.stored_product().price_per_lb, Decimal("249.02"))
 
     # confirmation of a price or minimum quantity change
 
@@ -2359,3 +2804,318 @@ class ProductAdminTests(TestCase):
         self.assertRedirects(response, self.changelist_url)
         self.assertFalse(Product.objects.exists())
         self.assertEqual(self.warnings(response), [])
+
+
+class FractionalStockTests(TestCase):
+    """The stock is numeric(10,3) in the store (A1): kilos with grams, kept as they are."""
+
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            category=Category.objects.first(),
+            name="Arrachera",
+            price_per_kg=Decimal("320.00"),
+            stock=Decimal("7.5"),
+        )
+
+    def setUp(self):
+        self.url = reverse("inventory:update", args=[self.product.pk])
+        sign_in_as_panel_admin(self.client)
+
+    def post_data(self, **overrides):
+        return {
+            "name": "Arrachera",
+            "category": self.product.category_id,
+            "price_per_kg": "320.00",
+            "min_quantity_kg": "0",
+            "stock": "7.5",
+            "is_active": "on",
+            **overrides,
+        }
+
+    def test_editing_a_product_keeps_a_stock_with_grams(self):
+        self.client.post(self.url, self.post_data(name="Arrachera marinada"))
+
+        self.assertEqual(Product.objects.get(pk=self.product.pk).stock, Decimal("7.500"))
+
+    def test_the_form_takes_grams_and_shows_the_stock_without_trailing_zeros(self):
+        self.client.post(self.url, self.post_data(stock="2.125"))
+
+        self.assertEqual(Product.objects.get(pk=self.product.pk).stock, Decimal("2.125"))
+        html = self.client.get(self.url).content.decode()
+        self.assertRegex(html, r'name="stock"[^>]*value="2\.125"|value="2\.125"[^>]*name="stock"')
+        self.assertRegex(html, r'name="stock"[^>]*step="0\.001"|step="0\.001"[^>]*name="stock"')
+
+
+PHOTO_PREFIX = "http://supabase.test/storage/v1/object/public/product-images/"
+
+
+class ProductPhotoTests(TestCase):
+    """The browser uploads the photo; the product form only accepts its address and keeps it."""
+
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            category=Category.objects.first(),
+            name="New York",
+            price_per_kg=Decimal("549.00"),
+            stock=12,
+            image_url="/img/products/old.webp",
+        )
+
+    def setUp(self):
+        self.update_url = reverse("inventory:update", args=[self.product.pk])
+        self.create_url = reverse("inventory:create")
+        sign_in_as_panel_admin(self.client)
+
+    def post_data(self, **overrides):
+        return {
+            "name": self.product.name,
+            "category": self.product.category_id,
+            "price_per_kg": "549.00",
+            "min_quantity_kg": "0",
+            "stock": "12",
+            "is_active": "on",
+            "image_url": "/img/products/old.webp",
+            **overrides,
+        }
+
+    def stored(self):
+        return Product.objects.get(pk=self.product.pk)
+
+    def bucket_url(self, product_id=None, name="3f2a9c1e.webp"):
+        return f"{PHOTO_PREFIX}{product_id or self.product.pk}/{name}"
+
+    def test_the_edit_page_carries_what_the_browser_needs_to_upload(self):
+        html = self.client.get(self.update_url).content.decode()
+        root = re.search(r"<div[^>]*id=\"foto-producto\"[^>]*>", html)
+
+        self.assertIsNotNone(root, html)
+        tag = unescape(root.group(0))
+        self.assertIn('data-supabase-url="http://supabase.test"', tag)
+        self.assertIn('data-supabase-key="sb_publishable_only_for_tests"', tag)
+        self.assertIn(f'data-producto="{self.product.pk}"', tag)
+        self.assertIn('data-bucket="product-images"', tag)
+        self.assertIn('data-supabase-js="/static/tienda/vendor/supabase-js', tag)
+        self.assertIn('src="/static/panel/foto.js', html)
+        self.assertIn('accept="image/jpeg,image/png,image/webp,image/avif"', html)
+        self.assertIn("/img/products/old.webp", html)
+
+    def test_the_form_no_longer_sends_a_file_to_django(self):
+        html = self.client.get(self.update_url).content.decode()
+
+        self.assertNotIn('enctype="multipart/form-data"', html)
+        self.assertNotIn('name="photo"', html)
+        self.assertNotIn("photo", ProductForm().fields)
+
+    def test_a_new_product_is_told_to_save_before_adding_a_photo(self):
+        html = self.client.get(self.create_url).content.decode()
+
+        self.assertNotIn('id="foto-producto"', html)
+        self.assertIn("Guarda el producto para poder subir su foto", html)
+
+    def test_the_address_of_an_uploaded_photo_of_this_product_is_saved(self):
+        url = self.bucket_url()
+        response = self.client.post(self.update_url, self.post_data(image_url=url))
+
+        self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
+        self.assertEqual(self.stored().image_url, url)
+
+    def test_a_path_of_the_store_is_still_accepted(self):
+        response = self.client.post(
+            self.update_url, self.post_data(image_url="img/products/nuevo.webp")
+        )
+
+        self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
+        self.assertEqual(self.stored().image_url, "/img/products/nuevo.webp")
+
+    def test_an_empty_address_clears_the_photo(self):
+        self.client.post(self.update_url, self.post_data(image_url=""))
+
+        self.assertEqual(self.stored().image_url, "")
+
+    def assertRefused(self, response, text):
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, text)
+        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
+
+    def test_the_photo_of_another_product_is_refused(self):
+        url = self.bucket_url(product_id=self.product.pk + 1)
+        self.assertRefused(
+            self.client.post(self.update_url, self.post_data(image_url=url)),
+            "no es de este producto",
+        )
+
+    def test_addresses_outside_the_store_and_the_bucket_are_refused(self):
+        for url in (
+            "https://evil.example/a.webp",
+            "javascript:alert(1)",
+            "//evil.example/a.webp",
+            "/img/../../etc/passwd",
+            f"{PHOTO_PREFIX}{self.product.pk}/a.gif",
+        ):
+            with self.subTest(url=url):
+                self.assertRefused(
+                    self.client.post(self.update_url, self.post_data(image_url=url)),
+                    "no es de este producto",
+                )
+
+    def test_a_new_product_cannot_take_a_bucket_address(self):
+        data = self.post_data(name="Ribeye", image_url=self.bucket_url(product_id=999))
+        response = self.client.post(self.create_url, data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Product.objects.filter(name="Ribeye").exists())
+
+    def test_an_old_address_left_untouched_is_not_checked_again(self):
+        Product.objects.filter(pk=self.product.pk).update(image_url="https://cdn.example/a.png")
+        response = self.client.post(
+            self.update_url, self.post_data(image_url="https://cdn.example/a.png", name="Otro")
+        )
+
+        self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
+        self.assertEqual(self.stored().name, "Otro")
+
+    def test_a_new_photo_travels_through_the_price_confirmation(self):
+        url = self.bucket_url()
+        response = self.client.post(
+            self.update_url, self.post_data(image_url=url, price_per_kg="600.00")
+        )
+        self.assertTemplateUsed(response, "inventory/product_confirm_price_change.html")
+        self.assertContains(response, url)
+
+        self.client.post(
+            self.update_url, self.post_data(image_url=url, price_per_kg="600.00", confirm="1")
+        )
+        self.assertEqual(self.stored().image_url, url)
+        self.assertEqual(self.stored().price_per_kg, Decimal("600.00"))
+
+    def test_an_anonymous_visitor_or_a_customer_cannot_change_the_photo(self):
+        insert_profile(uuid.uuid4(), "customer")
+        for client in (Client(), Client()):
+            response = client.post(self.update_url, self.post_data(image_url=self.bucket_url()))
+            self.assertRedirects(response, reverse("panel:acceso"), fetch_redirect_response=False)
+        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
+
+    def test_a_post_without_the_csrf_token_is_refused(self):
+        strict = Client(enforce_csrf_checks=True)
+        sign_in_as_panel_admin(strict)
+        response = strict.post(self.update_url, self.post_data(image_url=self.bucket_url()))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.stored().image_url, "/img/products/old.webp")
+
+    def test_no_server_secret_reaches_the_page(self):
+        html = self.client.get(self.update_url).content.decode()
+
+        self.assertNotIn(settings.SECRET_KEY, html)
+        self.assertNotIn(settings.SUPABASE_JWT_SECRET, html)
+        self.assertNotIn("service_role", html.lower())
+
+
+class ProductFormStockLedgerTests(TestCase):
+    """Chato, 2026-11-27: the general form saved `products.stock` without a ledger row and could
+    overwrite a sale made after the form was opened. Every stock change of the form now goes
+    through `inventory.stock` (row lock plus a `stock_movements` row), and what the admin typed is
+    applied as the difference from the stock the form showed."""
+
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            category=Category.objects.first(),
+            name="Picaña",
+            price_per_kg=Decimal("420.00"),
+            stock=Decimal("12"),
+        )
+
+    def setUp(self):
+        self.url = reverse("inventory:update", args=[self.product.pk])
+        sign_in_as_panel_admin(self.client)
+
+    def post_data(self, **overrides):
+        return {
+            "name": self.product.name,
+            "category": self.product.category_id,
+            "price_per_kg": "420.00",
+            "min_quantity_kg": "0",
+            "stock": "12",
+            "stock_seen": "12",
+            "is_active": "on",
+            **overrides,
+        }
+
+    def stock(self):
+        return Product.objects.get(pk=self.product.pk).stock
+
+    def movements(self):
+        return list(
+            StockMovement.objects.filter(product_id=self.product.pk).values_list("delta", "reason")
+        )
+
+    def test_the_form_carries_the_stock_it_showed(self):
+        html = self.client.get(self.url).content.decode()
+
+        self.assertRegex(html, r'name="stock_seen"[^>]*value="12"|value="12"[^>]*name="stock_seen"')
+
+    def test_a_stock_change_writes_its_ledger_row(self):
+        response = self.client.post(self.url, self.post_data(stock="15"))
+
+        self.assertRedirects(response, reverse("inventory:detail", args=[self.product.pk]))
+        self.assertEqual(self.stock(), Decimal("15"))
+        self.assertEqual(self.movements(), [(Decimal("3.000"), "adjustment")])
+
+    def test_saving_other_fields_writes_no_ledger_row(self):
+        self.client.post(self.url, self.post_data(name="Picaña premium"))
+
+        self.assertEqual(self.stock(), Decimal("12"))
+        self.assertEqual(self.movements(), [])
+
+    def test_a_sale_made_while_the_form_was_open_is_not_overwritten(self):
+        # The race: the form opened with 12; a sale takes 2 before the admin saves 15.
+        Product.objects.filter(pk=self.product.pk).update(stock=Decimal("10"))
+
+        self.client.post(self.url, self.post_data(stock="15", stock_seen="12"))
+
+        self.assertEqual(self.stock(), Decimal("13"))
+        self.assertEqual(self.movements(), [(Decimal("3.000"), "adjustment")])
+
+    def test_an_untouched_stock_keeps_a_sale_made_while_the_form_was_open(self):
+        Product.objects.filter(pk=self.product.pk).update(stock=Decimal("10"))
+
+        self.client.post(self.url, self.post_data(name="Picaña premium", stock_seen="12"))
+
+        self.assertEqual(self.stock(), Decimal("10"))
+        self.assertEqual(Product.objects.get(pk=self.product.pk).name, "Picaña premium")
+
+    def test_a_removal_larger_than_what_is_left_is_refused_and_saves_nothing(self):
+        Product.objects.filter(pk=self.product.pk).update(stock=Decimal("1"))
+
+        response = self.client.post(
+            self.url, self.post_data(stock="2", stock_seen="12", name="No se guarda")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "existencia cambió")
+        self.assertEqual(self.stock(), Decimal("1"))
+        self.assertEqual(Product.objects.get(pk=self.product.pk).name, "Picaña")
+        self.assertEqual(self.movements(), [])
+
+    def test_a_new_product_records_its_opening_stock(self):
+        data = self.post_data(name="Vacío", stock="4.5")
+        data.pop("stock_seen")
+        self.client.post(reverse("inventory:create"), data)
+
+        created = Product.objects.get(name="Vacío")
+        self.assertEqual(created.stock, Decimal("4.5"))
+        self.assertEqual(
+            list(
+                StockMovement.objects.filter(product_id=created.pk).values_list("delta", flat=True)
+            ),
+            [Decimal("4.500")],
+        )

@@ -417,6 +417,17 @@ class BlueprintTests(SimpleTestCase):
         self.assertTrue(start.endswith("--access-logfile /dev/null"), start)
         self.assertNotIn("--reload", start)
 
+    def test_it_runs_one_worker_so_the_checkout_throttle_counts_every_attempt(self):
+        # The checkout throttle counts in Django's per-process cache: with two workers each one
+        # would allow its own five orders an hour.
+        self.assertIn("--workers 1 ", self.service["startCommand"])
+
+    def test_the_publishable_key_is_declared_and_typed_by_the_owner(self):
+        # The sign-in page and the photo upload of the panel need the publishable key; Django
+        # holds no master key (config/test_no_master_key.py).
+        key = "SUPABASE_PUBLISHABLE_KEY"
+        self.assertEqual(self.by_key.get(key), {"key": key, "sync": "false"})
+
     def test_every_variable_the_settings_require_is_declared(self):
         source = (BACKEND_DIR / "config" / "settings.py").read_text(encoding="utf-8")
         required = set(re.findall(r'require_env\("([A-Z0-9_]+)"\)', source))

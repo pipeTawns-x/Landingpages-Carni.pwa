@@ -1,0 +1,28 @@
+/* Keep the cart's editorial empty state and paper receipt independent of the payment form. */
+#carrito .carrito-vacio {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  margin-top: 2rem;
+  overflow: hidden;
+  border-block: 1px solid rgb(228 209 176 / .25);
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+.carrito-vacio img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  object-fit: cover;
+  border-radius: .75rem;
+}
+.carrito-vacio__titulo { font: 400 clamp(1.6rem, 3vw, 2.5rem)/1.2 'Fraunces Variable', Georgia, serif; margin-bottom: .65rem; }
+.carrito-vacio a { gap: .5rem; }
+#carrito [data-ticket] { border-top: 2px dotted rgb(228 209 176 / .45); }
+.carrito-acciones__importe { display: flex; justify-content: space-between; align-items: baseline; font-size: .85rem; margin: 0 0 .4rem; }
+.carrito-acciones__importe strong { color: #e4d1b0; font-variant-numeric: tabular-nums; }
+@media (min-width: 48rem) { #carrito .carrito-vacio { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); } }
+@media (min-width: 64rem) { .carrito-acciones__importe { display: none; } }
+@media (max-width: 63.99rem) {
+  #carrito .carrito-acciones { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+}

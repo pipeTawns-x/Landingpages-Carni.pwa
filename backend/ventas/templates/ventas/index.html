@@ -1,0 +1,269 @@
+{% load vite static %}<!DOCTYPE html>
+{% comment %}
+  The store's real index.html, painted by Django at "/" (ventas.views.landing). Same design, same
+  texts, same sections. Two things differ from the static file, both on purpose:
+  - The categories and the showcase were React islands that read Supabase from the browser; here
+    Django paints them from the real catalogue, so the page is complete before any script runs.
+  - The CSP of the site only admits 'self': no inline style, no CDN. The styles and the scripts
+    come from the Vite build ({% vite_asset %}), which writes Bootstrap before the site's own CSS.
+{% endcomment %}
+<html lang="es">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#363432" />
+  <title>Cortes Premium a Tu Puerta | Carnicería El Señor de La Misericordia - SLP</title>
+  <meta name="description" content="🥩 Carnicería premium en San Luis Potosí. Arrachera $289/kg, Ribeye $399/kg, T-Bone $349/kg. Entrega a domicilio. Calidad garantizada.">
+  <meta name="keywords" content="carnicería, carne fresca, cortes premium, arrachera, ribeye, San Luis Potosí, delivery, carnicería SLP">
+  <meta name="author" content="Carnicería El Señor de La Misericordia">
+  <meta property="og:title" content="Cortes Premium a Tu Puerta | Carnicería El Señor de La Misericordia">
+  <meta property="og:description" content="Los mejores cortes de carne fresca delivering a San Luis Potosí. Arrachera, Ribeye, T-Bone y más.">
+  <meta property="og:image" content="/img/recursos_web/logo-user.png">
+  <meta property="og:url" content="https://carniceriamisericordia.com">
+  <meta property="og:type" content="business.business">
+  <link rel="canonical" href="https://carniceriamisericordia.com">
+
+  <!-- SEO: Schema.org LocalBusiness. A data block, not a script: the CSP does not run it. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": "Carnicería El Señor de La Misericordia",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Agua Marina 110, Manuel J. Othon",
+      "addressLocality": "San Luis Potosí",
+      "addressRegion": "S.L.P.",
+      "postalCode": "78150",
+      "addressCountry": "MX"
+    },
+    "telephone": "+524442715470",
+    "priceRange": "$$$",
+    "openingHours": "Mo-Sa 08:00-17:00"
+  }
+  </script>
+
+  <link rel="icon" href="/img/recursos_web/logo-user.webp" type="image/webp">
+  {% vite_asset "src/entry/home.tsx" %}
+</head>
+
+<body class="dark-premium django-landing" data-server-store data-boutique>
+  <div class="boutique-scene" aria-hidden="true"><canvas width="1440" height="810"></canvas></div>
+  <a class="landing-skip-link" href="#contenido">Ir al contenido</a>
+  <!-- Alerta Offline -->
+  <div class="offline-alert alert alert-warning d-none" role="alert">
+    <svg class="site-icon me-2" aria-hidden="true"><use href="#i-wifi-off"></use></svg> Estás en modo offline. Algunas funciones pueden estar limitadas.
+  </div>
+
+  {% include "ventas/parciales/_cabecera.html" with activo="inicio" sobre_video=True %}
+
+  <main id="contenido">
+    <!-- SECCIÓN 1: HERO — video de fondo con el titular encima (docs/design/loop-final.md 2.2): Fraunces,
+         a la izquierda, entre el 65 % y el 92 % de la altura, con un botón principal ("Ver productos")
+         y una segunda entrada callada ("Pedir por WhatsApp", el número de ventas/negocio.py). El titular
+         es el h1 de la página. Sin caja ni tarjeta encima: solo el degradado de negro de abajo.
+         El video va mudo, sin pista de audio (2.0 MB el MP4 y 1.2 MB el WebM). El WebM va primero
+         porque el navegador elige la primera fuente que sabe reproducir. El poster es su primer
+         fotograma real, así que lo que se ve antes de que cargue es lo mismo que se verá después.
+         El marco (`data-hero-frame`) se abre al cargar (CSS, solo con movimiento permitido) y el
+         video nunca se mueve ni se escala: se ve entero, en 16:9. Las palabras del titular entran una
+         a una con CSS, también solo con movimiento permitido; sin él, el titular nace completo.
+         No lleva `autoplay`: lo arranca js/modules/ui/hero-video.js solo si la persona no pidió
+         menos movimiento, y le deja un botón de pausa. Sin script se queda el poster. -->
+    <section class="hero-section home-hero-section home-hero-video dark-premium">
+      <div class="home-hero-video__frame" data-hero-frame>
+        <video class="home-hero-video__media" width="1920" height="1080" muted loop playsinline preload="metadata"
+          poster="/img/Videos/VideoCarniwebP01-poster.jpg" aria-hidden="true" tabindex="-1">
+          <source src="/img/Videos/VideoCarniwebP01.webm" type="video/webm">
+          <source src="/img/Videos/VideoCarniwebP01.mp4" type="video/mp4">
+          <img data-hero-fallback src="/img/Videos/VideoCarniwebP01-poster.jpg" alt="" width="1920" height="1080">
+        </video>
+      </div>
+      <div class="home-hero-video__overlay" aria-hidden="true"></div>
+      <div class="home-hero-video__content">
+        <h1 class="home-hero-video__title"><span class="hero-word">Cortes</span> <span class="hero-word">premium</span> <span class="hero-word">a</span> <span class="hero-word">tu</span> <span class="hero-word">puerta</span></h1>
+        <div class="home-hero-video__actions">
+          <a class="home-hero-video__cta" href="{% url 'ventas:catalogo' %}">Ver productos</a>
+          <a class="home-hero-video__cta home-hero-video__cta--quiet" href="{{ negocio.whatsapp_href }}?text=Hola%2C%20quiero%20hacer%20un%20pedido." target="_blank" rel="noopener noreferrer">Pedir por WhatsApp</a>
+        </div>
+      </div>
+      <button type="button" class="home-hero-video__toggle" data-hero-playback hidden>Pausar video</button>
+    </section>
+
+    <!-- SECCIÓN 2: CATEGORÍAS — las activas de la base, en su orden. -->
+    <section id="bento" class="landing-detail-1 categories-section py-5">
+      <div class="container-fluid px-2 px-md-3 px-lg-5 home-shell">
+        <h2 class="landing-detail-2 text-center fw-bold mb-5">Nuestras Categorías</h2>
+
+        <!-- `is-visible` lo ponía el observer de la isla al hacer scroll: la hoja de estilos oculta la
+             tarjeta hasta que lo lleva. Aquí la página nace completa, sin esperar a ningún script. -->
+        <div id="categoriesReactRoot" data-server-rendered>
+          <div class="bento-categories-grid">
+            {% for tile in bento %}
+            <article class="category-card category-card-{{ tile.posicion }} is-visible" data-bento-tile>
+              <div class="category-card__lift">
+                <img src="{{ tile.foto }}" alt="{{ tile.categoria.name }}" width="800" height="600" loading="lazy" decoding="async" class="category-img">
+                <div class="category-body">
+                  <h3 class="category-title"><svg class="site-icon category-title__icon" aria-hidden="true"><use href="#i-{{ tile.icono }}"></use></svg>{{ tile.categoria.name }}</h3>
+                  <div class="category-reveal">
+                    <div class="category-reveal__inner">
+                      <p class="category-desc">{{ tile.descripcion }}</p>
+                      <a href="/productos/?category={{ tile.categoria.pk }}" class="btn btn-danger w-100">Ver Productos</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+            {% empty %}<p>Consulta los productos disponibles en nuestro <a href="/productos/">catálogo</a>.</p>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN 3: VITRINA — carrusel + cuatro fichas, con producto real de la base: los cortes
+         más caros con foto, solo de las categorías que se venden por kilo. -->
+    <div id="showcaseReactRoot" data-server-rendered>
+      {% if diapositivas %}
+      <section class="showcase" aria-labelledby="showcase-title">
+        <div id="showcaseCarousel" class="carousel slide showcase__carousel showcase__circular" data-bs-ride="carousel"
+          data-bs-interval="5000" data-bs-pause="false" data-bs-touch="true" aria-roledescription="carrusel" aria-label="Cortes de la vitrina" aria-live="off">
+          <div class="carousel-indicators">
+            {% for producto in diapositivas %}<button type="button" data-bs-target="#showcaseCarousel" data-bs-slide-to="{{ forloop.counter0 }}"{% if forloop.first %} class="active" aria-current="true"{% endif %} aria-label="Ir a {{ producto.name }}"></button>
+            {% endfor %}
+          </div>
+          <div class="showcase__deck" aria-hidden="true">
+            {% for producto in diapositivas %}
+            <img class="showcase__deck-photo" data-cut-photo data-position="{% if forloop.first %}front{% elif forloop.counter == 2 %}next{% else %}previous{% endif %}" src="{{ producto.image_src }}" alt="" width="720" height="780" loading="lazy" decoding="async" draggable="false">
+            {% endfor %}
+          </div>
+          <div class="carousel-inner">
+            {% for producto in diapositivas %}
+            <div class="carousel-item{% if forloop.first %} active{% endif %}" role="group" aria-roledescription="diapositiva" aria-label="{{ forloop.counter }} de {{ diapositivas|length }}" aria-hidden="{% if forloop.first %}false{% else %}true{% endif %}">
+              <div class="carousel-caption showcase__caption">
+                <p class="showcase__edition" aria-label="Corte {{ forloop.counter }} de {{ diapositivas|length }}">
+                  <span>{{ forloop.counter|stringformat:"02d" }}</span>
+                  <span class="showcase__edition-total" aria-hidden="true">/ {{ diapositivas|length|stringformat:"02d" }}</span>
+                </p>
+                <h3 class="showcase__slide-title">{{ producto.name }}</h3>
+                <p class="showcase__slide-price">${{ producto.price_per_kg }}<span class="showcase__slide-unit">/ kg</span></p>
+                <p class="showcase__slide-desc">{{ producto.description|default:"" }}</p>
+                <a class="btn showcase__slide-cta" href="{% url 'ventas:producto' producto.pk %}">Conocer el corte <span aria-hidden="true">&rarr;</span></a>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          <button class="carousel-control-prev showcase__control" type="button" data-bs-target="#showcaseCarousel" data-showcase-step="prev" aria-label="Corte anterior">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+          </button>
+          <button class="carousel-control-next showcase__control" type="button" data-bs-target="#showcaseCarousel" data-showcase-step="next" aria-label="Corte siguiente">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="showcase__playback" aria-live="off">
+          <span class="showcase__timer" aria-hidden="true"><span data-showcase-progress></span></span>
+          <span class="showcase__countdown" data-showcase-countdown hidden>Cambio en 5 s</span>
+          <button type="button" class="showcase__pause" data-showcase-pause aria-controls="showcaseCarousel" aria-pressed="false" hidden>Pausar carrusel</button>
+        </div>
+        <div class="showcase__head">
+          <p class="showcase__eyebrow">De la vitrina</p>
+          <h2 class="showcase__title" id="showcase-title">Lo que se lleva la gente</h2>
+        </div>
+
+        <ul class="showcase__cards">
+          {% for producto in fichas %}
+          <li class="showcase-card" data-rise>
+            <a class="showcase-card__link" href="{% url 'ventas:producto' producto.pk %}">
+              <div class="showcase-card__frame">
+                <img src="{{ producto.image_src }}" class="showcase-card__img" alt="{{ producto.name }}" width="640" height="480" loading="lazy" decoding="async">
+                {% include "ventas/parciales/_existencias.html" %}
+              </div>
+              <div class="showcase-card__body">
+                <h3 class="showcase-card__name">{{ producto.name }}</h3>
+                <p class="showcase-card__price">${{ producto.price_per_kg }}<span class="showcase-card__unit"> / kg</span></p>
+              </div>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </div>
+
+    <!-- Entre lo que se lleva la gente y las ofertas, una sola imagen a todo lo ancho (S19.5):
+         un corte fresco sobre la tabla, sin texto encima que compita con la foto. -->
+    <figure class="landing-promo-image" data-promo-image data-rise>
+      <img src="/img/comercio-v1/portada-mostrador.webp" srcset="/img/comercio-v1/portada-mostrador-800.webp 800w, /img/comercio-v1/portada-mostrador.webp 1344w" sizes="(min-width: 1344px) 1344px, 100vw" width="1344" height="768" alt="Un corte de res fresco sobre la tabla de madera, con el cuchillo al lado" loading="lazy" decoding="async">
+      <figcaption>Cortado al momento, en Agua Marina 110.</figcaption>
+    </figure>
+
+    <!-- OFERTAS: productos reales con un descuento vigente (o los paquetes de la categoría
+         Ofertas cuando no corre ninguno): `ofertas` del contexto, regla en ventas.catalog.running_offers(). -->
+    {% if ofertas %}
+    <section id="ofertas" class="landing-offers" aria-labelledby="ofertas-titulo">
+      <div class="landing-offers__head">
+        <p class="landing-eyebrow">Precios de temporada</p>
+        <h2 id="ofertas-titulo" class="landing-offers__title">Ofertas</h2>
+      </div>
+      <ul class="landing-offers__grid" role="list">
+        {% for oferta in ofertas %}
+        <li class="landing-offer" data-rise>
+          <a class="landing-offer__link" href="{% url 'ventas:producto' oferta.producto.pk %}">
+            {% if oferta.producto.image_src %}<img class="landing-offer__img" src="{{ oferta.producto.image_src }}" alt="" width="640" height="480" loading="lazy" decoding="async">{% endif %}
+            <span class="landing-offer__body">
+              <span class="landing-offer__name">{{ oferta.producto.name }}</span>
+              <span class="landing-offer__price">${{ oferta.precio }}<span class="landing-offer__unit"> / {{ oferta.producto.unit_label }}</span></span>
+              {% if oferta.antes %}<s class="landing-offer__before">Antes ${{ oferta.antes }}</s>{% endif %}
+              {% if oferta.hasta %}<span class="landing-offer__until">Hasta el {{ oferta.hasta|date:"j \d\e F" }}</span>{% endif %}
+            </span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <!-- SECCIÓN 4: SOBRE NOSOTROS. La ubicación y el horario viven ahora en Contacto, al final. -->
+    <section id="sobre-nosotros" class="landing-about" aria-labelledby="sobre-nosotros-titulo">
+      <div class="landing-about__media" data-rise>
+        <img src="/img/mascota/don-carlos-register.webp" srcset="/img/mascota/don-carlos-register.webp 640w, /img/mascota/don-carlos-register@2x.webp 1100w" sizes="(min-width: 992px) 40vw, 100vw" width="640" height="640" alt="Don Carlos, el carnicero de la casa, te recibe con los brazos abiertos" loading="lazy" decoding="async">
+      </div>
+      <div class="landing-about__copy">
+        <p class="landing-eyebrow">Sobre Nosotros</p>
+        <h2 id="sobre-nosotros-titulo" class="landing-about__title">{{ negocio.lema }}</h2>
+        <h3 class="landing-about__subtitle">Quiénes Somos</h3>
+        <p>Carnicería El Señor de La Misericordia es una carnicería premium de San Luis Potosí que
+          ofrece los mejores cortes y productos cárnicos frescos. Nos destacamos por nuestro
+          compromiso con la excelencia y la satisfacción del cliente.</p>
+        <p>Los clientes valoran nuestra atención personalizada, la confianza en la procedencia de
+          nuestros productos y los precios justos. Somos parte de la comunidad local.</p>
+        <ul class="landing-about__facts" role="list">
+          <li><strong>Por peso, por precio o por pieza</strong><span>Tú eliges cómo pedir cada corte.</span></li>
+          <li><strong>Cortado al momento</strong><span>Con el grosor que prefieras.</span></li>
+          <li><strong>Recoge o recibe</strong><span>En tienda o a domicilio en zonas participantes.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    {% include "ventas/parciales/_contacto.html" %}
+
+    <!-- SECCIÓN 5: PREGUNTAS FRECUENTES sobre mosaicos negros (S19.5). Los menús y los pies de las
+         demás páginas enlazan aquí (/#preguntas). -->
+    <section id="preguntas" class="landing-faq-tiles" aria-labelledby="preguntas-titulo">
+      <h2 id="preguntas-titulo" class="landing-faq-tiles__title">Preguntas frecuentes</h2>
+      <div class="landing-faq faq-tiles">
+        {% for pregunta, respuesta in preguntas %}<details class="faq-tile" data-rise><summary>{{ pregunta }}</summary><p>{{ respuesta }}</p></details>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div id="resenasReactRoot"></div>
+  </main>
+
+  {% include "ventas/parciales/_pie.html" %}
+  {% include "ventas/parciales/_buscar.html" %}
+  <!-- Asistente virtual (chatbot flotante, práctica M44): el mismo parcial que /productos/. -->
+  {% include "ventas/parciales/_chat.html" %}
+</body>
+
+</html>

@@ -47,6 +47,11 @@ def require_env(name: str) -> str:
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = require_env("DJANGO_SECRET_KEY")
 
+# Card payments (docs/contratos/pagos-y-entrega.md). Optional on purpose: without them the
+# payment views answer 503 and log the missing variable name; they never use a default.
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").strip().lower() in {"1", "true", "yes"}
 
@@ -66,16 +71,22 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "inventory.apps.InventoryConfig",
     "panel.apps.PanelConfig",
-    # EBAC M14 practice: course-only, not part of the store (see ecommerce/README.md).
-    "ecommerce.apps.EcommerceConfig",
+    # The store sales: public catalogue and the sale at the counter (EBAC M16 on the real store).
+    "ventas.apps.VentasConfig",
 ]
 
 MIDDLEWARE = [
+    # CSP, Permissions-Policy and Cross-Origin-Resource-Policy (config/middleware.py). First, so
+    # it wraps everything: the static files WhiteNoise answers and the 413 of the size limit too.
+    "config.middleware.SecurityHeadersMiddleware",
     "django.middleware.security.SecurityMiddleware",
     # Serves the files that `collectstatic` collects from the Django process itself, so a deployment
     # needs no web server for them. It goes right after SecurityMiddleware.
     # https://whitenoise.readthedocs.io/en/stable/django.html
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # Refuses an oversized body from its Content-Length, before the session, CSRF or a form reads
+    # it (MAX_REQUEST_BODY_BYTES below).
+    "config.middleware.RequestBodyLimitMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -97,6 +108,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "panel.context_processors.store_origin",
+                "ventas.context_processors.negocio",
+                "ventas.context_processors.tienda",
             ],
         },
     },
@@ -166,6 +179,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # and runserver would publish it. See "Panel stylesheet" in backend/README.md.
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
+# Django is the store: the store's public/ folder (product photos, the hero video, icons) is
+# served at the root of the site, as Vite served it, so /img/... keeps working. WhiteNoise serves
+# these files as they are; they are not collected or hashed.
+WHITENOISE_ROOT = BASE_DIR.parent / "public"
+
 # `collectstatic` writes every static file to STATIC_ROOT with a hash in its name and a gzip copy,
 # and WhiteNoise serves them with a cache that never expires: the hash changes with the content.
 # The manifest that maps a name to its hashed name only exists after `collectstatic` (the Render
@@ -177,11 +195,9 @@ STORAGES = {
 }
 
 
-# Where Django sends an anonymous visitor to a view that needs a login. Only the EBAC M15
-# practice (ecommerce.views.ProtectedListView) asks for one. It is the panel's access
-# bridge, so Django never asks for a password: the bridge sends the visitor to the store
-# login, where Supabase signs them in and the store hands the session over. The bridge
-# ignores the `?next=` that Django adds, so after signing in the visitor lands on the panel.
+# Where Django sends an anonymous visitor to a view that needs a login: the panel's access
+# bridge, so Django never asks for a password. The bridge sends the visitor to /acceso/,
+# where Supabase signs them in and the page hands the session over to the panel.
 # https://docs.djangoproject.com/en/5.2/ref/settings/#login-url
 LOGIN_URL = "panel:acceso"
 
@@ -196,6 +212,12 @@ LOGIN_URL = "panel:acceso"
 # The Supabase project that issues the tokens. `<SUPABASE_URL>/auth/v1` is the
 # issuer a token must carry.
 SUPABASE_URL = parse_http_url(require_env("SUPABASE_URL"), "SUPABASE_URL").rstrip("/")
+
+# The publishable (anon) key the browser needs to sign in at /acceso/. It is public by design: it
+# only identifies the project, and what a person may read stays behind RLS. The service key never
+# goes here. Not required at import (the rest of the site works without it); without it the
+# sign-in page answers 503 and says it is not configured.
+SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
 
 # How the signature is checked. Production signs with asymmetric keys that the
 # project publishes (JWKS); the local Supabase signs with a shared secret
@@ -216,7 +238,11 @@ elif not SUPABASE_JWT_SECRET:
 # Where the store lives, and which origins may post a token to the panel. They
 # are separate on purpose: the second list is a security allow-list.
 STORE_ORIGIN = parse_origin(require_env("STORE_ORIGIN"), "STORE_ORIGIN")
-STORE_LOGIN_URL = f"{STORE_ORIGIN}/accessweb.html"
+# The sign-in is a page of Django itself now (ventas:acceso), so the handoff to the panel is
+# same-origin: the page posts the token to /panel/sesion/ from the same site. The path is written
+# out because settings cannot reverse a URL; ventas/tests/test_acceso.py pins it to
+# reverse("ventas:acceso"). PANEL_ALLOWED_ORIGINS must list the site's own origin.
+STORE_LOGIN_URL = "/acceso/"
 PANEL_ALLOWED_ORIGINS = parse_origins(require_env("PANEL_ALLOWED_ORIGINS"), "PANEL_ALLOWED_ORIGINS")
 
 # The oldest a token may be (counted from its `iat`) when it is handed over.
@@ -264,6 +290,7 @@ SESSION_COOKIE_AGE = 8 * 60 * 60
 # refuses `null`, which would break the logout, the product forms and the admin.
 SECURE_REFERRER_POLICY = "same-origin"
 
+
 # Behind a proxy that ends TLS
 # https://docs.djangoproject.com/en/5.2/ref/settings/#secure-proxy-ssl-header
 #
@@ -273,8 +300,64 @@ SECURE_REFERRER_POLICY = "same-origin"
 # with the scheme of the request, refuses every POST. It is off unless asked for, because Django
 # believes that header: it has to be one that a proxy sets and a client cannot, and with the app
 # reachable some other way anyone could send it.
-if parse_bool(os.environ.get("DJANGO_BEHIND_PROXY"), "DJANGO_BEHIND_PROXY", default=False):
+BEHIND_PROXY = parse_bool(
+    os.environ.get("DJANGO_BEHIND_PROXY"), "DJANGO_BEHIND_PROXY", default=False
+)
+if BEHIND_PROXY:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# HTTPS only, once the cookies are secure (the deployment): every http request is redirected to
+# https and browsers are told, for a year, to never try http again (HSTS, subdomains included;
+# no preload, which is a commitment to the browsers' lists). A local http run, with the cookies
+# not secure, keeps both off. Behind a TLS proxy Django sees https only through the header above,
+# so without DJANGO_BEHIND_PROXY every request would look like http and the redirect would loop:
+# the redirect is on by default only behind the proxy, and asking for it without the proxy fails
+# the start. DJANGO_SSL_REDIRECT=false leaves it to a platform that redirects at its edge.
+SECURE_HSTS_SECONDS = 31536000 if SESSION_COOKIE_SECURE else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = SESSION_COOKIE_SECURE
+SECURE_SSL_REDIRECT = parse_bool(
+    os.environ.get("DJANGO_SSL_REDIRECT"),
+    "DJANGO_SSL_REDIRECT",
+    default=SESSION_COOKIE_SECURE and BEHIND_PROXY,
+)
+if SECURE_SSL_REDIRECT and not BEHIND_PROXY:
+    raise ImproperlyConfigured(
+        "DJANGO_SSL_REDIRECT needs DJANGO_BEHIND_PROXY=true: behind a TLS proxy every request "
+        "looks like http to Django and the redirect would never end."
+    )
+
+# Largest request body accepted, in bytes (default 6 MiB: a 5 MB product photo plus its form).
+MAX_REQUEST_BODY_BYTES = parse_positive_int(
+    os.environ.get("MAX_REQUEST_BODY_BYTES", str(6 * 1024 * 1024)), "MAX_REQUEST_BODY_BYTES"
+)
+
+# Anonymous checkout throttle (POST /carrito/pedido/)
+#
+# At most CHECKOUT_THROTTLE_LIMIT order attempts per client IP and per session inside
+# CHECKOUT_THROTTLE_WINDOW_SECONDS, counted in Django's cache. The default cache is per
+# process, which is exact because render.yaml starts one gunicorn worker; more workers need a
+# shared CACHES backend.
+# Behind a proxy the client IP is the last X-Forwarded-For entry, the one the proxy itself added;
+# the earlier ones are written by the client and are never read. Without a proxy it is REMOTE_ADDR.
+CHECKOUT_THROTTLE_LIMIT = parse_positive_int(
+    os.environ.get("CHECKOUT_THROTTLE_LIMIT", "5"), "CHECKOUT_THROTTLE_LIMIT"
+)
+CHECKOUT_THROTTLE_WINDOW_SECONDS = parse_positive_int(
+    os.environ.get("CHECKOUT_THROTTLE_WINDOW_SECONDS", "3600"), "CHECKOUT_THROTTLE_WINDOW_SECONDS"
+)
+CHECKOUT_TRUST_FORWARDED_FOR = BEHIND_PROXY
+
+# The counters above and the cart-write limit live in this cache. The built-in default keeps only
+# 300 entries and drops the oldest first, so a flood of requests from other addresses would push a
+# client's counter out and hand them a fresh window; 10,000 entries (a few MB) makes that flood
+# impractical. Still per process: exact for the one gunicorn worker of render.yaml.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "carni-throttle",
+        "OPTIONS": {"MAX_ENTRIES": 10000},
+    }
+}
 
 # Other origins that may post a form here, comma-separated (optional). The host the request came to
 # is always trusted, so this is only for a second domain.
