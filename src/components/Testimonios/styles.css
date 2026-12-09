@@ -1,0 +1,185 @@
+/* Each looping track contains two equally wide lists; only originals are announced. */
+.review-wall {
+  --review-gap: clamp(.75rem,1.6vw,1.25rem);
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(4rem, 8vw, 7rem) 0;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.review-wall__heading {
+  padding-inline: 1.25rem;
+  margin-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+.review-wall__heading p {
+  color: var(--color-sand);
+  font: 600 0.7rem/1.5 system-ui, sans-serif;
+  letter-spacing: 0.18em;
+}
+
+.review-wall__heading h2 {
+  color: inherit;
+  margin: 0.55rem 0 0.75rem;
+  font: 500 clamp(2.4rem, 5vw, 4.5rem)/1.05 var(--font-display, Georgia, serif);
+  text-wrap: balance;
+}
+
+.review-wall__heading a {
+  color: var(--color-sand);
+  text-underline-offset: 0.25em;
+}
+
+.review-wall__lanes {
+  display: grid;
+  gap: var(--review-gap);
+}
+
+.review-wall__lane {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.review-wall[data-moving=true] .review-wall__lane {
+  mask-image: linear-gradient(to right, transparent, var(--color-bg) 4%, var(--color-bg) 96%, transparent);
+}
+
+.review-wall__track, .review-wall__track ul {
+  display: flex;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-wall__track ul {
+  flex: none;
+  gap: var(--review-gap);
+  padding-inline-end: var(--review-gap);
+}
+
+.review-wall__track li {
+  display: flex;
+  width: clamp(20rem, 33vw, 25rem);
+  max-width: 83vw;
+}
+
+.review-wall__card {
+  width: 100%;
+  margin: 0;
+  padding: clamp(1.1rem, 2vw, 1.65rem);
+  text-align: start;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+}
+
+.review-wall__card figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.review-wall__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border: 1px solid var(--color-border-control);
+  border-radius: 50%;
+  font: 500 1.1rem Georgia, serif;
+  color: var(--color-sand);
+  background: var(--color-surface-3);
+}
+
+.review-wall__card strong, .review-wall__card small {
+  display: block;
+}
+
+.review-wall__card small {
+  color: var(--color-text-muted);
+}
+
+.review-wall__card blockquote {
+  margin: 1rem 0 0;
+  font: 400 clamp(1.05rem, 1.5vw, 1.28rem)/1.45 Georgia, serif;
+}
+
+.review-wall__pause {
+  min-height: 44px;
+  margin-top: 1.5rem;
+  padding: 0.5rem 1.25rem;
+  background: transparent;
+  border: 1px solid var(--color-border-control);
+  color: inherit;
+  border-radius: 2rem;
+}
+
+.review-wall__pause:disabled {
+  opacity: 0.75;
+}
+
+.review-wall :focus-visible {
+  outline: 2px solid var(--color-sand);
+  outline-offset: -2px;
+}
+
+.review-wall[data-moving=false] .review-wall__lane {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  padding-inline: 1rem;
+}
+
+@keyframes review-wall-loop {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .review-wall[data-moving=true] .review-wall__track {
+    animation: review-wall-loop 65s linear infinite;
+  }
+  .review-wall[data-moving=true] [data-review-lane="2"] .review-wall__track {
+    animation-direction: reverse;
+  }
+  .review-wall[data-moving=true][data-visible=false] .review-wall__track,
+  .review-wall[data-moving=true] .review-wall__lanes:focus-within .review-wall__track {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .review-wall[data-moving=true] .review-wall__lanes:hover .review-wall__track {
+    animation-play-state: paused;
+  }
+}
+.review-wall__heading h2 span {
+  display: inline-block;
+  white-space: pre;
+}
+
+@keyframes review-wall-arrive {
+  from {
+    opacity: 0.2;
+    transform: translateY(0.4em);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .review-wall[data-entered=true] h2 span {
+    animation: review-wall-arrive 0.24s ease-out backwards;
+  }
+  .review-wall[data-entered=true] h2 span:nth-child(2) {
+    animation-delay: 20ms;
+  }
+  .review-wall[data-entered=true] h2 span:nth-child(3) {
+    animation-delay: 40ms;
+  }
+  .review-wall[data-entered=true] h2 span:nth-child(4) {
+    animation-delay: 60ms;
+  }
+  .review-wall[data-entered=true] h2 span:nth-child(5) {
+    animation-delay: 80ms;
+  }
+}

@@ -1,0 +1,56 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  Productividad (/panel/productividad/, panel:productividad). Time from paid to ready, late orders, orders by status and cards per worker.
+  The view belongs to `backend`; until the context carries real data the page draws example
+  cards marked data-example="true" and "Ejemplo", never the in-development page.
+{% endcomment %}
+{% block title %}<title>Productividad · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Productividad{% endblock %}
+{% block contenido %}
+<div class="flex min-w-0 flex-col gap-4 lg:gap-6"{% if not productivity %} data-example="true"{% endif %}>
+  {% if productivity %}
+  <ul role="list" aria-label="Resumen" class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    {% if productivity.avg_paid_to_ready_min is None %}<li class="flex min-w-0 flex-col gap-1 rounded-card border border-red bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>De pagado a listo</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">24 min</span><span class="text-meta text-text-muted">Aún no se guarda la hora de listo</span></li>{% else %}<li class="flex min-w-0 flex-col gap-1 rounded-card border border-red bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>De pagado a listo</span></span><span class="font-display text-titulo tabular-nums">{{ productivity.avg_paid_to_ready_min }} min</span><span class="text-meta text-text-muted">Promedio de los pedidos que llegaron a Listo</span></li>{% endif %}
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Pedidos atrasados</span></span><span class="font-display text-titulo tabular-nums">{{ productivity.late_count }}</span><span class="text-meta text-text-muted">{% if productivity.late_after_minutes|divisibleby:60 %}más de {% widthratio productivity.late_after_minutes 60 1 %} h{% else %}más de {{ productivity.late_after_minutes }} min{% endif %}</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Pedidos de hoy</span></span><span class="font-display text-titulo tabular-nums">{{ productivity.orders_today }}</span><span class="text-meta text-text-muted">Pagados</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Entregados</span></span><span class="font-display text-titulo tabular-nums">{{ productivity.delivered_today }}</span><span class="text-meta text-text-muted">De {{ productivity.orders_today }}</span></li>
+  </ul>
+  {% else %}
+  <ul role="list" aria-label="Resumen de ejemplo" class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-red bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>De pagado a listo</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">24 min</span><span class="text-meta text-text-muted">Promedio de hoy</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Pedidos atrasados</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">2</span><span class="text-meta text-text-muted">Más de 30 min</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Pedidos de hoy</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">18</span><span class="text-meta text-text-muted">Pagados</span></li>
+    <li class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4"><span class="flex items-center justify-between gap-2 text-meta text-text-muted"><span>Entregados</span><span class="rounded-control border border-sand px-1.5 font-semibold text-sand">Ejemplo</span></span><span class="font-display text-titulo tabular-nums">14</span><span class="text-meta text-text-muted">De 18</span></li>
+  </ul>
+  {% endif %}
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+  {% if productivity %}
+  <section aria-labelledby="estados-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <h2 id="estados-titulo" class="font-display text-titulo">Pedidos por estado</h2>
+    <dl class="flex flex-col gap-2 text-ui">
+      {% for row in productivity.by_status %}<div class="flex justify-between gap-3"><dt>{{ row.label }}</dt><dd class="font-semibold tabular-nums">{{ row.count }}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+  {% else %}
+  <section aria-labelledby="estados-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <div class="flex items-start justify-between gap-3"><h2 id="estados-titulo" class="font-display text-titulo">Pedidos por estado</h2><span class="inline-flex h-6 shrink-0 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Ejemplo</span></div>
+    <dl class="flex flex-col gap-2 text-ui">
+      <div class="flex justify-between gap-3"><dt>Pagado</dt><dd class="font-semibold tabular-nums">2</dd></div>
+      <div class="flex justify-between gap-3"><dt>En preparación</dt><dd class="font-semibold tabular-nums">1</dd></div>
+      <div class="flex justify-between gap-3"><dt>Listo</dt><dd class="font-semibold tabular-nums">1</dd></div>
+      <div class="flex justify-between gap-3"><dt>Entregado</dt><dd class="font-semibold tabular-nums">14</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+  <section aria-labelledby="trabajador-titulo" data-example="true" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+    <div class="flex items-start justify-between gap-3"><h2 id="trabajador-titulo" class="font-display text-titulo">Por trabajador</h2><span class="inline-flex h-6 shrink-0 items-center rounded-control border border-sand px-2 text-meta font-semibold text-sand">Ejemplo</span></div>
+    <ul role="list" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <li class="flex flex-col gap-1 rounded-control border border-border bg-surface-2 p-3"><span class="font-semibold">Carnicero 1</span><span class="text-meta text-text-muted tabular-nums">9 pedidos · 21 min de pagado a listo</span></li>
+      <li class="flex flex-col gap-1 rounded-control border border-border bg-surface-2 p-3"><span class="font-semibold">Carnicero 2</span><span class="text-meta text-text-muted tabular-nums">7 pedidos · 27 min de pagado a listo</span></li>
+    </ul>
+    <p class="text-meta text-text-muted">Datos de ejemplo: tarjetas por trabajador de ejemplo; no hay alta de trabajadores en esta entrega.</p>
+  </section>
+  </div>
+</div>
+{% endblock %}

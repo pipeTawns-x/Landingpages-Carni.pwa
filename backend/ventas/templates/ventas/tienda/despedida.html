@@ -1,0 +1,34 @@
+{% load vite %}<!DOCTYPE html>
+{% comment %}
+  The goodbye page after closing a session (ventas:despedida). Don Carlos pulls the metal shutter
+  of the shop down, in CSS only (css/pages/despedida.css): no script runs here, so the CSP 'self'
+  holds and nothing can fail. After the shutter is down, a meta refresh sends the person to
+  /acceso/?salir=1, where the store signs them out of Supabase; the link does it at once. With
+  reduced motion the shutter is simply down.
+{% endcomment %}
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0B0C">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="5;url={% url 'ventas:acceso' %}?salir=1">
+  <title>Hasta pronto · {{ negocio.nombre }}</title>
+  {% vite_styles "src/entry/shell.ts" %}
+</head>
+<body class="despedida">
+  <main class="despedida__escena" aria-labelledby="despedida-titulo">
+    <div class="despedida__local">
+      <p class="despedida__letrero" aria-hidden="true">{{ negocio.nombre }}</p>
+      <img class="despedida__carlos" src="/img/mascota/don-carlos-register.webp" srcset="/img/mascota/don-carlos-register.webp 640w, /img/mascota/don-carlos-register@2x.webp 1100w" sizes="(min-width: 768px) 360px, 70vw" width="640" height="640" alt="Don Carlos se despide con los brazos abiertos mientras baja la cortina de la carnicería">
+      <div class="despedida__puerta" aria-hidden="true"><div class="despedida__cortina" aria-hidden="true"></div></div>
+    </div>
+    <div class="despedida__texto">
+      <h1 id="despedida-titulo" class="despedida__titulo">¡Hasta pronto!</h1>
+      <p class="despedida__nota" role="status">Cerraste tu sesión. Don Carlos baja la cortina y te llevamos al acceso.</p>
+      <a class="despedida__enlace" href="{% url 'ventas:acceso' %}?salir=1">Ir al acceso ahora</a>
+    </div>
+  </main>
+</body>
+</html>

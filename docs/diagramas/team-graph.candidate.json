@@ -1,0 +1,198 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Equipo de agentes Carni-mvp: dirección y capas",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "output": "docs/diagramas/team-graph.html"
+  },
+  "lanes": [
+    {
+      "id": "orq",
+      "label": "Orquestación"
+    },
+    {
+      "id": "lideres",
+      "label": "Líderes de capa"
+    },
+    {
+      "id": "junta",
+      "label": "Junta y salida"
+    }
+  ],
+  "groups": [],
+  "mainPath": [
+    "junta",
+    "decision",
+    "commit"
+  ],
+  "nodes": [
+    {
+      "id": "claudia",
+      "lane": "orq",
+      "col": 0,
+      "type": "backend",
+      "label": "Claudia",
+      "sublabel": "carni-orchestrator · opus",
+      "width": 133
+    },
+    {
+      "id": "l_front",
+      "lane": "lideres",
+      "col": 0,
+      "type": "frontend",
+      "label": "Diseño y frontend",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_back",
+      "lane": "lideres",
+      "col": 1,
+      "type": "backend",
+      "label": "Backend",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_datos",
+      "lane": "lideres",
+      "col": 2,
+      "type": "database",
+      "label": "Datos",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_sec",
+      "lane": "lideres",
+      "col": 3,
+      "type": "security",
+      "label": "Seguridad",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "l_meta",
+      "lane": "lideres",
+      "col": 4,
+      "type": "backend",
+      "label": "Metadatos y SEO",
+      "sublabel": "lead de capa",
+      "width": 157
+    },
+    {
+      "id": "junta",
+      "lane": "junta",
+      "col": 3,
+      "type": "backend",
+      "label": "Junta",
+      "sublabel": "veredicto con evidencia",
+      "width": 120
+    },
+    {
+      "id": "decision",
+      "lane": "junta",
+      "col": 4,
+      "type": "backend",
+      "label": "¿Alto riesgo?",
+      "sublabel": "Risk line item 1-6",
+      "width": 133
+    },
+    {
+      "id": "verif",
+      "lane": "junta",
+      "col": 5,
+      "yOffset": -60,
+      "type": "security",
+      "label": "Verificador",
+      "sublabel": "security-guardian · opus",
+      "width": 204
+    },
+    {
+      "id": "commit",
+      "lane": "junta",
+      "col": 5,
+      "yOffset": 60,
+      "type": "database",
+      "label": "Commit",
+      "sublabel": "sin verificador",
+      "width": 113
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-claudia-lider",
+      "from": "claudia",
+      "to": "l_front",
+      "label": "tarea",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-meta-junta",
+      "from": "l_meta",
+      "to": "junta",
+      "label": "informe",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-junta-decision",
+      "from": "junta",
+      "to": "decision",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-decision-verif",
+      "from": "decision",
+      "to": "verif",
+      "label": "sí: alto riesgo",
+      "variant": "security",
+      "role": "branch"
+    },
+    {
+      "id": "e-decision-commit",
+      "from": "decision",
+      "to": "commit",
+      "label": "no",
+      "variant": "dashed",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Reparto y filtro",
+      "items": [
+        "Claudia reparte a los 5 líderes",
+        "Cada líder filtra y lleva su reporte a la junta",
+        "Seguridad: sin subagente técnico en esta versión"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Estado que viaja",
+      "items": [
+        "odd/tasks/feature.md: specs S# y log, leído hasta ## Log",
+        "ROJO→VERDE: evidencia por tarea",
+        "Informe de junta: veredicto por S#"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Reglas",
+      "items": [
+        "Verificador solo si el commit nombra un ítem de alto riesgo",
+        "Los líderes filtran los reportes antes de la junta"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Fuera de este flujo",
+      "items": [
+        "Explore, scouts de lectura, gate-runner, carni-docs-curator e impeccable-finish-reviewer: apoyo sin arista",
+        "Revisión dual, recibo de consentimiento y Guardián de datos no están en esta versión"
+      ]
+    }
+  ]
+}

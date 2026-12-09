@@ -1,0 +1,89 @@
+// MenuAnimado: the text roll of the full-screen menu (MenuAnimado.tsx and the script `rodar.ts`
+// that enhances the Django menu). Two stacked layers per letter inside a clipped box; hover or
+// keyboard focus slides the top layer up and brings the bottom layer in, letter by letter from the
+// centre (the delay is set per letter in --rodar-retraso). Transform only. Compiled to the sibling
+// styles.css (`npm run css:components`).
+
+$easeInOut: cubic-bezier(0.77, 0, 0.175, 1);
+
+.rodar__solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.rodar__palabra {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.rodar__letra {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  line-height: 1;
+  padding-block: 0.08em;
+}
+
+.rodar__capa {
+  display: block;
+  transition: transform 0.22s $easeInOut;
+  transition-delay: var(--rodar-retraso, 0s);
+}
+
+.rodar__capa--abajo {
+  position: absolute;
+  inset: 0;
+  padding-block: 0.08em;
+  color: var(--rodar-color-hover, currentColor);
+  transform: translateY(100%);
+}
+
+.menu-animado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.menu-animado__enlace {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0.25rem 0;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+// Hover only where there is a hover; keyboard focus always.
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button):hover > .rodar {
+    .rodar__capa:not(.rodar__capa--abajo) { transform: translateY(-100%); }
+    .rodar__capa--abajo { transform: translateY(0); }
+  }
+}
+
+:is(a, button):focus-visible > .rodar {
+  .rodar__capa:not(.rodar__capa--abajo) { transform: translateY(-100%); }
+  .rodar__capa--abajo { transform: translateY(0); }
+}
+
+// No roll with reduced motion: the letters stay put and the entry only changes color.
+@media (prefers-reduced-motion: reduce) {
+  .rodar__capa { transition: none; }
+  .rodar__capa--abajo { display: none; }
+
+  :is(a, button):is(:hover, :focus-visible) > .rodar {
+    .rodar__capa:not(.rodar__capa--abajo) { transform: none; color: var(--rodar-color-hover, currentColor); }
+  }
+}

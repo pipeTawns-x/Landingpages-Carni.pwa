@@ -1,0 +1,13 @@
+{% comment %}
+  The low-stock notice of one line, on the cart and on the summary (pass `row`). Low stock never
+  blocks the payment (rule 2): the line is sold, in a second batch if needed, and the customer can
+  ask by WhatsApp with the message already written (the number lives in ventas/negocio.py).
+{% endcomment %}{% if row.warnings %}
+{% with mensaje="Hola, en mi pedido va "|add:row.product.name|add:" y vi que hay poco stock. ¿Para cuándo lo tendrían?" %}
+<div class="col-start-2 grid gap-2 rounded-card border border-sand px-4 py-3" role="status">
+  {% for warning in row.warnings %}<p class="text-ui text-sand">{{ warning }}</p>{% endfor %}
+  <p class="text-meta text-text-muted">Puedes pagar igual: si se acaba, tu corte sale en un segundo lote y puede tardar un poco más.</p>
+  <a href="{{ negocio.whatsapp_href }}?text={{ mensaje|urlencode }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center gap-2 text-ui text-sand underline underline-offset-4">Preguntar por WhatsApp</a>
+</div>
+{% endwith %}
+{% endif %}

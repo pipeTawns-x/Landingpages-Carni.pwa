@@ -1,0 +1,294 @@
+// Lupa: the content of the search sheet (field, suggestions, result grid and its states).
+// The sheet and its frame belong to src/ui/Hoja.tsx; this file paints only the content.
+// Colors come only from the shared @theme tokens (src/styles/tokens.css, emitted as `:root`
+// variables on every page by tokens-globales.css); washes and hairlines are mixed from the text.
+// Compiled to the sibling styles.css (`npm run css:components`), which Lupa.tsx imports.
+
+$movimiento: 0.15s ease;
+
+@function tinta($porcentaje) {
+  @return color-mix(in srgb, var(--color-text) $porcentaje, transparent);
+}
+
+@mixin foco($desplazamiento: 2px) {
+  outline: 2px solid var(--color-sand);
+  outline-offset: $desplazamiento;
+}
+
+.lupa {
+  position: relative;
+  padding: 1.75rem 0 2rem;
+
+  // Audible, not visible: the 1px clip keeps it for screen readers.
+  &__solo-lectores {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  // A centered pill; the sheet's close button lives in the frame, far from "clear".
+  &__formulario {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: min(605px, calc(100% - 3rem));
+    margin: 0 auto;
+    padding: 0.7rem 1.2rem;
+    border: 1px solid tinta(22%);
+    border-radius: 999px;
+    background: var(--color-surface-1);
+
+    &:focus-within {
+      border-color: tinta(50%);
+    }
+  }
+
+  &__campo {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.25rem 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1rem;
+
+    &::placeholder {
+      color: var(--color-text-muted);
+      opacity: 1;
+    }
+  }
+
+  &__limpiar {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 50%;
+    background: tinta(7%);
+    color: var(--color-text);
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform $movimiento, background-color $movimiento;
+
+    &:hover {
+      transform: rotate(90deg);
+      background: tinta(14%);
+    }
+
+    &:focus-visible {
+      @include foco;
+    }
+  }
+
+  // Label on top, terms below, both centered.
+  &__fila {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 1.1rem 1.5rem 0.2rem;
+  }
+
+  &__terminos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__etiqueta {
+    color: var(--color-gold);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  // Trends read as links: plain text, underlined on hover.
+  &__termino {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0;
+    text-decoration: none;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    font-weight: 400;
+    cursor: pointer;
+    transition: color $movimiento;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+      @include foco(3px);
+    }
+  }
+
+  // A recent search is a pill holding two buttons: the term, and the one that removes it.
+  &__reciente {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.35rem 0.15rem 0.8rem;
+    border: 1px solid tinta(18%);
+    border-radius: 999px;
+
+    &:hover {
+      background: tinta(5%);
+    }
+
+    .lupa__termino {
+      font-size: 0.8rem;
+      font-weight: 500;
+
+      &:hover {
+        text-decoration: none;
+      }
+    }
+  }
+
+  &__quitar {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover {
+      background: tinta(10%);
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      @include foco;
+    }
+  }
+
+  &__seccion-titulo {
+    margin: 1.5rem 0 0.5rem;
+    padding: 0 1.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+
+  // Six columns, stepping down; `minmax(0, 1fr)` keeps a long name from widening its track.
+  &__rejilla {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+
+    @media (max-width: 1200px) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    @media (max-width: 900px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @media (max-width: 600px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__tarjeta {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover .lupa__foto {
+      opacity: 0.88;
+    }
+
+    &:focus-visible {
+      @include foco(-2px);
+    }
+  }
+
+  // `contain`: the whole cut on its grey band, never cropped.
+  &__foto {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    padding: 0.9rem;
+    background: var(--color-surface-2);
+    object-fit: contain;
+    transition: opacity $movimiento;
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.6rem 0.75rem 1.1rem;
+  }
+
+  // Two lines, and the same height for every name, so the prices line up in a row.
+  &__nombre {
+    display: -webkit-box;
+    min-height: 2.6em;
+    overflow: hidden;
+    color: var(--color-text);
+    font-size: 0.82rem;
+    font-weight: 400;
+    line-height: 1.3;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  &__categoria {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  &__precio {
+    color: var(--color-text);
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
+
+    small {
+      color: var(--color-text-muted);
+      font-weight: 500;
+    }
+  }
+
+  &__vacio {
+    margin: 1rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    font-style: italic;
+  }
+}

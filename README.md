@@ -19,6 +19,52 @@
 
 **[Demo en vivo — GitHub Pages](https://pipetawns-x.github.io/Landingpages-Carni.pwa/)**
 
+## 🏪 Rama `main`: el producto
+
+Esta rama es el producto que se publica. Aquí solo llega lo que ya pasó por `pruebas`; no contiene material ajeno a la tienda.
+
+### Qué es hoy
+
+- **La tienda pública la sirve Django.** La portada está en `/`, el catálogo en `/productos/`, la ficha de cada producto en `/productos/<id>/` y el acceso de clientes en `/acceso/`. Las direcciones viejas `index.html`, `products.html` y `accessweb.html` responden con 301 hacia sus equivalentes.
+- **Supabase** pone la base de datos, el inicio de sesión y RLS.
+- **Django** pone la lógica de negocio: la bolsa, los pedidos y el panel de administración (`/panel/`), todo sobre la misma base de datos.
+- **Precios y total los calcula siempre el servidor.** Ninguna pantalla envía un precio como dato válido.
+- **Fondo «boutique»** detrás de todas las páginas de la tienda (`data-boutique` en las plantillas de `backend/ventas/templates/ventas/`).
+
+### Cómo trabaja el equipo
+
+```text
+frontend ─┐
+          ├──► pruebas ──► main
+backend ──┘
+```
+
+- `frontend` y `backend` son los departamentos. Cada uno trabaja en su rama.
+- `pruebas` integra los dos departamentos y se prueba todo junto.
+- `main` recibe solo lo que pasa en `pruebas`.
+
+Cada departamento tiene su agente en `.claude/agents/`, coordinados por `carni-orchestrator`:
+
+- `carni-frontend-specialist`: plantillas, React, Tailwind y PWA.
+- `carni-node-backend-planner`: APIs, Supabase y backend.
+- `security-guardian`: secretos, sesiones y RLS.
+- `guardian-de-datos`: migraciones SQL de Supabase, políticas RLS y funciones de Postgres. Entrega el archivo para revisión; no aplica cambios a la base.
+
+Las personas deciden; los agentes ejecutan y dejan evidencia. Cada tarea grande tiene su bitácora en `odd/tasks/`, con lo que se pidió, lo que se probó y lo que falta.
+
+### Puertas de calidad
+
+El CI «Carni CI» (`.github/workflows/ci.yml`) corre en cada `push` y en cada `pull_request`:
+
+- `ruff check` y `ruff format --check` sobre el backend.
+- Las pruebas de Django (`manage.py test`).
+- El build de Vite (`npm run build`).
+- gitleaks sobre el historial, para detectar secretos.
+
+### Qué se documenta como actual
+
+Solo lo que existe y funciona en la rama se presenta como actual. Lo que aparece en propuestas, prompts o hoja de ruta se marca como objetivo. Si algo de esta sección deja de ser cierto, se corrige en la misma entrega.
+
 ## 📸 Capturas de pantalla
 
 | Vista | Descripción |
@@ -41,50 +87,9 @@ Carni-mvp es la virtualización de un negocio real con integración de IA. Un re
 4. Si tienes dudas, el asistente virtual responde sobre productos, precios, horarios, ubicación, pedidos y envíos.
 
 La integración de IA vive en el panel de administración (`dashboar.html`): el módulo BuildAds prepara campañas y genera la voz con IA a través de ElevenLabs. Ese módulo necesita el servidor del proyecto y una llave de ElevenLabs, así que no está activo en la demo de GitHub Pages.
+## Tienda pública: criterios visuales vigentes
 
-## Práctica m29 · React III — dónde se cumple cada requisito
-
-Esta práctica no es un ejercicio aparte: **está construida dentro del producto
-real**, la tienda en línea de la Carnicería El Señor de La Misericordia (San Luis
-Potosí). Los requisitos técnicos se cumplen íntegros; lo que cambió es el
-dominio, no la técnica.
-
-| Requisito de la práctica | Dónde vive | Archivo |
-|---|---|---|
-| **Custom hook** con carga, éxito y error | `useSupabaseQuery` | [`src/hooks/useSupabaseQuery.ts`](src/hooks/useSupabaseQuery.ts) |
-| **Petición GET a una API** | `getProductById` / `getProducts` contra Supabase | [`js/modules/supabase.js:163`](js/modules/supabase.js) |
-| **Formulario controlado** | Modo, cantidad, unidad, grosor y observaciones | [`src/pages/ProductoDetalle.tsx`](src/pages/ProductoDetalle.tsx) |
-| **Renderizado condicional**: cargando · error · vacío | Las tres ramas, más los tres modos de compra | [`src/pages/ProductoDetalle.tsx`](src/pages/ProductoDetalle.tsx) |
-| **Botón de reintentar** | `reintentar()` — un contador en las dependencias del efecto | [`src/hooks/useSupabaseQuery.ts`](src/hooks/useSupabaseQuery.ts) |
-| **Dos rutas con React Router** | `/` y `/producto/:id` | [`src/entry/products.tsx`](src/entry/products.tsx) |
-| **`useParams`** | El id del producto sale de la URL | [`src/pages/ProductoDetalle.tsx`](src/pages/ProductoDetalle.tsx) |
-| **`<Link>` en cada elemento** | De cada tarjeta del catálogo a su ficha | [`src/components/ProductCard/ProductCard.tsx`](src/components/ProductCard/ProductCard.tsx) |
-
-### Custom hooks, más allá del mínimo
-
-El módulo pide un custom hook. La práctica trae **cuatro**, y cada uno existe por
-una de las dos razones que da la clase — reutilización o complejidad:
-
-| Hook | Por qué se extrajo |
-|---|---|
-| [`useSupabaseQuery`](src/hooks/useSupabaseQuery.ts) | **DRY.** Toda petición tiene los mismos tres estados |
-| [`useUnidadInteligente`](src/hooks/useUnidadInteligente.ts) | **Complejidad.** Convierte 0.5 kg → 500 g y 1000 g → 1 kg |
-| [`usePedido`](src/hooks/usePedido.ts) | **DRY.** El pedido lo comparten las tres páginas |
-| [`CarrilCategorias`](src/components/CarrilCategorias/CarrilCategorias.tsx) | Estado de desplazamiento propio |
-
-### Sobre `HashRouter` y no `BrowserRouter`
-
-El sitio se publica en GitHub Pages bajo la subruta `/Landingpages-Carni.pwa/`
-([demo en vivo](https://pipetawns-x.github.io/Landingpages-Carni.pwa/)). Un
-router de ruta necesitaría un `basename` **más una regla de reescritura en el
-servidor**, para que `/producto/12` —una URL sin archivo detrás— no diera 404.
-Un hash nunca llega al servidor. La ruta, `useParams` y `<Link>` funcionan igual.
-
-## Entrega EBAC React
-
-- La práctica React alineada a la consigna de EBAC vive en `src/App.js`, `src/components/Header.js`, `src/components/Song.js` y `src/App.css`.
-- La página de revisión para esa práctica se encuentra en `ebac-react.html`.
-- La app usa componentes de clase y `componentDidMount` en `App.js`, sin eliminar el resto del trabajo realizado en el MVP principal.
+Viven en una sola lista: [AGENTS.md, «Decisiones de diseño vigentes»](AGENTS.md#decisiones-de-diseño-vigentes-eduardo-actualizado-2026-12-08). Si algo cambia, se corrige ahí y en Engram (`carni-mvp/decisiones-diseno-vigentes`), nunca en una copia aparte.
 
 ---
 
@@ -95,7 +100,6 @@ Un hash nunca llega al servidor. La ruta, `useParams` y `<Link>` funcionan igual
 - **Existe hoy**: frontend navegable con landing, catálogo, auth (Supabase), carrito con persistencia a BD, PWA, dashboard admin con stats reales y panel de pedidos.
 - **Frontend híbrido, a propósito**: las páginas siguen siendo HTML servido por Vite, y las partes que necesitan datos vivos se montan como islas de React sobre ellas (`src/entry/*.tsx` → `mountReactNode`). No es una SPA y no pretende serlo: cada página carga solo el JavaScript de sus islas.
 - **Backend operativo**: Supabase local con migrations, RLS, triggers, RPCs y seed data. Auth basado en `profiles.role`, protección de admin pages, y función transaccional `create_order_with_items`.
-- **Existe hoy para EBAC Phase 1**: script Node.js en raíz con `CommonJS`, `axios`, `dotenv` y `chalk`, separado del frontend.
 - **Todavía no existe dentro del repo**: dashboard cliente real, flujos n8n, campañas Meta Ads activas, search dinámico y automatizaciones operativas.
 - **Criterio vigente de entrega**: toda mejora debe empujar Carni-mvp hacia una web moderna, funcional y segura; no se acepta rediseño superficial, regresión de rutas ni deterioro de páginas fuera de la landing.
 
@@ -131,8 +135,6 @@ Carni-mvp/
 ├── index.html
 ├── products.html
 ├── accessweb.html
-├── dashboar.html
-├── admin-products.html
 ├── admin-customers.html
 ├── admin-orders.html
 ├── offline.html
@@ -248,7 +250,7 @@ Carni-mvp busca transformar una carnicería tradicional en una plataforma digita
 ### Criterio actual de calidad
 
 - **Rediseño real, no recolor**: el estándar esperado no es cambiar la paleta y ya; debe mejorar jerarquía visual, espaciado, padding, cards, composición y consistencia entre landing, ecommerce y paneles.
-- **Cobertura completa del sitio**: cualquier rediseño debe revisar `index.html`, `products.html`, `accessweb.html`, `dashboar.html` y vistas administrativas relacionadas. No se considera válida una mejora que solo favorece la landing.
+- **Cobertura completa del sitio**: cualquier rediseño debe revisar `index.html`, `products.html`, `accessweb.html` y las vistas administrativas relacionadas (el panel lo sirve Django desde `backend/templates/`). No se considera válida una mejora que solo favorece la landing.
 - **Cero regressions funcionales**: no se deben romper rutas, navegación, carga de páginas, flujos públicos, vistas admin, ni compatibilidad con la estructura actual del proyecto.
 - **Referencias como inspiración, no copia**: los assets visuales del workspace sirven para elevar el criterio estético, especialmente en bento grid, espaciado y densidad visual, sin clonar layouts literal o ciegamente.
 - **Base apta para entorno real**: toda mejora debe dejar el proyecto más cerca de un producto real, con mejor UX, mejor legibilidad, mejor organización visual y una ruta clara hacia seguridad de acceso.
@@ -381,7 +383,7 @@ Tres decisiones que explican casi todo el código y conviene conocer antes de to
 | **agents/agents/**                   | ✅                 | Agentes de rol para seguridad, DevOps e integraciones IA                    |
 | **agents/orchestrator/**             | ✅                 | Orquestador local del repo                                                  |
 | **agents/subagents/**                | ✅                 | Especialistas locales para frontend, Node y documentacion                   |
-| **agents/skills/**                   | ✅                 | Skills locales reutilizables para frontend, Node/EBAC y entregas            |
+| **agents/skills/**                   | ✅                 | Skills locales reutilizables para frontend, Node y entregas                 |
 | **agents/workflows/**                | ✅                 | Flujo documentado de la capa local                                          |
 | **agents/STITCH_REDESIGN_PROMPT.md** | ✅                 | Referencia visual puntual para tareas de rediseño                           |
 | **docs/TASK_PLAN.md**                | ✅                 | Estado de trabajo y prioridades vigentes                                    |
@@ -555,8 +557,8 @@ Este proyecto hoy es un frontend estático con tooling Node definido para ejecut
 | Landing         | `/index.html`           |
 | Catálogo        | `/products.html`        |
 | Auth            | `/accessweb.html`       |
-| Dashboard admin | `/dashboar.html`        |
-| Admin productos | `/admin-products.html`  |
+| Dashboard admin | `/panel/` (lo sirve Django) |
+| Admin productos | `/panel/productos/` (lo sirve Django) |
 | Admin clientes  | `/admin-customers.html` |
 | Admin pedidos   | `/admin-orders.html`    |
 | Offline         | `/offline.html`         |
@@ -574,147 +576,6 @@ Este proyecto hoy es un frontend estático con tooling Node definido para ejecut
 - no se versionan archivos espejo de ejemplo para evitar drift documental y basura de soporte
 
 ---
-
-## EBAC Node.js Phase 1
-
-### Qué agrega esta práctica al repo
-
-La práctica EBAC se implementa como una **capa Node.js aislada** sobre Carni-mvp, sin tocar los entrypoints HTML ni la lógica del frontend. El runtime comercial actual sigue siendo la PWA con Vite; la práctica agrega un script de consola en la raíz para demostrar fundamentos de Node.js con `CommonJS`, `dotenv` y `axios`.
-
-### Fundamentos Node.js en el contexto de Carni-mvp
-
-- **Runtime separado del navegador**: `app.js` corre con Node y no entra al bundle de Vite.
-- **Módulos CommonJS**: la práctica usa `require()` porque EBAC Phase 1 pide una base simple y explícita.
-- **I/O HTTP controlado**: `axios` hace un `GET` a una API pública relevante al negocio.
-- **Configuración por entorno**: `dotenv` lee `.env`, que ya es el contrato único del repo.
-- **Sin romper la PWA**: `npm run ebac` vive en paralelo a `npm run dev` y `npm run build`.
-
-### API pública elegida para la ejecución verificable
-
-La práctica ejecutable usa **Open-Meteo** porque encaja con Carni-mvp y permite verificación estable sin depender de claves privadas.
-
-| API               | Relevancia para Carni-mvp                                             | Auth | Uso recomendado                          |
-| ----------------- | --------------------------------------------------------------------- | ---- | ---------------------------------------- |
-| **Open-Meteo**    | clima para delivery, operación diaria y alertas logísticas            | No   | práctica EBAC ejecutable con `axios GET` |
-| **OpenFoodFacts** | enriquecimiento futuro de productos, categorías y datos nutricionales | No   | roadmap técnico para catálogo/admin      |
-| **TheMealDB**     | contenido futuro de recetas, bundles y campañas comerciales           | No   | prototipos de marketing y contenido      |
-
-### APIs investigadas desde publicapis.dev para evolución segura del proyecto
-
-El catálogo de `publicapis.dev` aporta opciones que sí encajan con la carnicería y con una evolución realista del MVP sin romper la PWA actual.
-
-| API           | Categoría    | Auth    | Uso propuesto en Carni-mvp                                            | Implementación segura                                                                                 |
-| ------------- | ------------ | ------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Meteoblue** | Weather      | API Key | clima comercial para promos, planeación de delivery y widgets futuros | guardar key en `.env` como `VITE_METEOBLUE_KEY` para frontend o `METEOBLUE_KEY` para scripts Node/n8n |
-| **IPWhois**   | Geocoding    | API Key | detectar ciudad, ISP y cobertura de delivery para SLP                 | usar desde Node/n8n con variable no `VITE_*`; no exponer la key al navegador                          |
-| **LCBO**      | Food & Drink | API Key | maridaje de vinos o bebidas con cortes premium y bundles comerciales  | integrar primero en backend o automatización; no acoplar al catálogo hasta validar UX                 |
-| **Sent.dm**   | Messaging    | API Key | difusión por WhatsApp y recordatorios operativos                      | consumir solo desde n8n o backend; nunca desde la PWA pública                                         |
-
-### Cómo usar estas APIs sin romper el MVP
-
-1. **Phase 1 EBAC**: mantener `app.js` con una API pública verificable y desacoplada del frontend.
-2. **Phase 2 Producto**: llevar integraciones con key a backend ligero, n8n o Supabase Edge Functions.
-3. **Phase 3 Comercial**: exponer solo datos derivados al frontend, nunca las credenciales ni respuestas sensibles completas.
-
-### Patrón recomendado de integración
-
-```text
-publicapis.dev -> selección y contraste de APIs
-Node.js app.js -> práctica EBAC verificable por consola
-n8n / backend  -> llamadas autenticadas y automatización
-Supabase       -> cache, auditoría, configuración y datos derivados
-PWA frontend   -> solo consume resultados listos para UI
-```
-
-### Cómo se seleccionó la API
-
-- **publicapis.dev** sirve como catálogo para filtrar APIs públicas por utilidad, auth y madurez.
-- **Perplexity** es útil para contrastar rápidamente límites, casos de uso y señales de mantenimiento antes de integrar.
-- **NotebookLM** sirve para condensar README, notas del sprint y entregables EBAC en una base de estudio o defensa técnica.
-
-Ninguna de esas herramientas forma parte del runtime del proyecto. En este repo se documentan como apoyo de investigación, validación y aprendizaje agentic.
-
-### Implementación segura con `.devcontainer/`, Docker y flujo agentic
-
-1. Abrir Carni-mvp dentro del devcontainer cuando el flujo de trabajo sea el canónico del equipo.
-2. Mantener `.env` como contrato único; no crear archivos espejo de entorno.
-3. Usar variables no `VITE_*` para scripts Node futuros que no deban exponerse al navegador.
-4. Preferir APIs sin auth para verificación inicial y dejar APIs con llave para capas posteriores del producto.
-5. Mantener el script EBAC desacoplado del frontend para no introducir regresiones en la PWA.
-
-### Variables de entorno usadas por la práctica
-
-La práctica funciona sin configuración adicional, pero puede personalizarse en `.env` con estas claves opcionales:
-
-```env
-EBAC_CITY=Queretaro
-EBAC_GEOCODE_URL=https://geocoding-api.open-meteo.com/v1/search
-EBAC_WEATHER_URL=https://api.open-meteo.com/v1/forecast
-```
-
-Si no se definen, `app.js` usa valores por defecto seguros para poder verificar la entrega sin depender de secretos.
-
-### Entregable EBAC y cómo este repo lo satisface
-
-| Requisito EBAC Phase 1           | Cómo se cubre en Carni-mvp                                                        |
-| -------------------------------- | --------------------------------------------------------------------------------- |
-| Proyecto Node con `package.json` | ya existe y ahora incluye metadata y script `npm run ebac`                        |
-| Uso de `require()`               | `app.js` usa CommonJS                                                             |
-| Uso de `axios`                   | `app.js` hace `GET` a Open-Meteo                                                  |
-| Uso de `dotenv`                  | `app.js` carga `.env` con `dotenv.config()`                                       |
-| Salida entendible en consola     | `chalk` colorea la salida sin afectar el flujo del proyecto                       |
-| Ejecución limpia                 | la práctica corre en paralelo al frontend y se valida también con `npm run build` |
-
-### Comandos de validación
-
-```bash
-npm install
-npm run ebac
-npm run build
-```
-
-### Checklist de cumplimiento EBAC Phase 1
-
-| Requisito                                 | Estado | Evidencia en el repo                                                         |
-| ----------------------------------------- | ------ | ---------------------------------------------------------------------------- |
-| Inicializar proyecto Node                 | ✅     | `package.json` en raíz                                                       |
-| Modificar `name`, `author`, `description` | ✅     | metadata actualizada para la práctica                                        |
-| Instalar `axios` y un paquete libre       | ✅     | `axios`, `dotenv`, `chalk`                                                   |
-| Crear `app.js` con `require()`            | ✅     | `app.js` usa CommonJS                                                        |
-| Hacer request a API externa               | ✅     | `app.js` consulta Open-Meteo                                                 |
-| Imprimir respuesta en consola             | ✅     | salida con `chalk` y métricas legibles                                       |
-| Entrega reproducible                      | ✅     | `package-lock.json` ya puede versionarse y regenerarse dentro del contenedor |
-
-### Entrega recomendada para EBAC sin romper Carni-mvp
-
-1. Abrir el repo en `.devcontainer/`.
-2. Ejecutar `npm install` para generar `package-lock.json` reproducible.
-3. Validar `npm run ebac`.
-4. Validar `npm run build` para confirmar que la PWA no se rompió.
-5. Entregar `app.js`, `package.json` y `package-lock.json` junto con este README actualizado como soporte técnico.
-
-### Estado por capas
-
-- **Existe hoy**: frontend/PWA/Vite, `.devcontainer/`, `.env` y el nuevo script Node de práctica.
-- **Práctica EBAC**: `app.js`, dependencias Node mínimas y documentación de ejecución.
-- **Roadmap**: integraciones reales con OpenFoodFacts, TheMealDB, Supabase productivo, n8n y automatización comercial.
-
-### Arquitectura estable del repo
-
-```text
-app.js                   -> script Node.js para la práctica EBAC Phase 1
-html raíz                -> entrypoints públicos y administrativos
-css/                     -> estilos organizados en 7-1 pattern
-js/modules/core/         -> auth, cart, delivery, productos, loyalty
-js/modules/pages/        -> controladores por pantalla
-js/modules/ui/           -> header y comportamiento compartido
-js/modules/utils/        -> utilidades de soporte y PWA
-js/modules/app.js        -> helpers globales del frontend
-img/                     -> assets publicos en tres carpetas: carrusel, productos y recursos_web
-docs/                    -> planes versionados del proyecto
-agents/                  -> reglas locales y prompt visual del producto
-.devcontainer/           -> Dockerfile, devcontainer y compose para Node/Vite
-```
 
 ---
 
@@ -798,7 +659,7 @@ function sanitizeInput(str) {
 
 ### Reglas prácticas
 
-1. No romper rutas raíz como `accessweb.html` o `dashboar.html`.
+1. No romper rutas raíz como `index.html`, `products.html` o `accessweb.html`.
 2. No mover archivos sin rastrear referencias HTML, JS, SCSS y service worker.
 3. No crear CSS aislado fuera del patrón SCSS del proyecto.
 4. No hardcodear colores o tamaños si ya existe una convención equivalente.
@@ -853,7 +714,7 @@ function sanitizeInput(str) {
 ```text
 Usuario -> /accessweb.html -> Supabase Auth (stub hoy)
                            -> cliente -> /index.html o /products.html
-                           -> admin -> /dashboar.html
+                           -> admin -> /index.html (hasta que el traspaso a /panel/ de Django se conecte aqui)
 ```
 
 ### Variables de entorno objetivo
@@ -916,10 +777,9 @@ MIT License.
 - `frontend` — trabajo de UI, HTML, CSS, React, Vite, PWA, assets del frontend.
 - `backend` — trabajo de Django, Supabase, migrations, RLS, APIs, lógica de servidor.
 - `pruebas` — entorno de integración para validar antes de subir a `main`.
-- `practicas-ebac` — entregas académicas del LMS (EBAC). **Nunca se mezcla con `main`.**
 
 ### Regla de protección de `main`
-**Nada de contexto de prácticas, LMS, entregas escolares o referencia académica entra a `main`.** Esto aplica a todas las prácticas de ahora en adelante, no solo a la M16. Si una tarea tiene origen en una práctica del curso, se mantiene en `practicas-ebac` o en la rama de desarrollo correspondiente, y se adapta a las reglas de la rama destino antes de cualquier merge.
+**Nada que no sea parte del producto entra a `main`: material de cursos, entregas escolares o referencia académica.** Si una tarea nace de ese material, se trabaja fuera de `main` y se adapta a las reglas de la rama destino antes de cualquier merge.
 
 ### Regla de adaptabilidad por rama
 Cada rama trabaja con sus propias reglas y estilos, y complementa las reglas comunes. Al hacer merge, se modifica el código para adaptarlo a la rama destino con sus reglas y estilos. Nunca se mezclan reglas ni estilos entre ramas. Esto vale para `main`, `backend`, `frontend` y `pruebas`.
@@ -930,7 +790,7 @@ Cada rama trabaja con sus propias reglas y estilos, y complementa las reglas com
 3. Abrir PR hacia `frontend` o `backend` (nunca directo a `main`).
 4. Cuando la feature esté lista, abrir PR de `frontend` o `backend` hacia `pruebas` para validar integración.
 5. Solo desde `pruebas` (verde) se abre PR hacia `main`.
-6. Antes de cualquier merge a `main`, confirmar que no hay contexto de prácticas ni referencias escolares en los commits.
+6. Antes de cualquier merge a `main`, confirmar que los commits no traen material ajeno al producto ni referencias escolares.
 
 ### Secretos
 Los agentes **no gestionan secretos**. Toda configuración de entorno se maneja manualmente desde GitHub o con comandos `gh`. No hay archivos `.env.example` ni copias de entorno en el repo. `.env` es el contrato local único y no se versiona.

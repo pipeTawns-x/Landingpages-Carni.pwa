@@ -1,0 +1,7 @@
+# Local provenance receipts from `archify finalize`: they hold the absolute path
+# of the machine that generated them, and every run recreates them.
+*.delivery.json
+*.delivery-pending.json
+*.finalize.json
+*.finalize-summary.json
+*.browser-check.json

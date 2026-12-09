@@ -1,0 +1,107 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  The "Más" page of the phone layout (/panel/mas/, panel:mas): the sections that do not fit in the
+  five tabs, and the sign-out. It is the block the redesign delivered as kit/mas.html (pruebas
+  2d3d89bf) applied to the frame: Clientes, the two ad products (in development) and Ajustes.
+{% endcomment %}
+{% block title %}<title>Más · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Más{% endblock %}
+{% block contenido %}
+<div class="flex flex-col gap-5">
+  <nav aria-label="Más secciones">
+    <ul role="list" class="flex flex-col gap-2">
+      <li>
+        <a href="{% url 'panel:entregas' %}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" /></svg>
+          <span class="flex-1">Entregas</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'panel:inventario' %}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V9l8-5 8 5v11M8 20v-6h8v6M8 17h8" /></svg>
+          <span class="flex-1">Inventario</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'panel:compras' %}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8" /></svg>
+          <span class="flex-1">Compras</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'panel:descuentos' %}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 5 5 19M7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM16.5 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" /></svg>
+          <span class="flex-1">Descuentos</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      <li>
+        <a href="{% url 'panel:clientes' %}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20a6 6 0 0 1 12 0M16 4.3a3.5 3.5 0 0 1 0 6.4M21 20a6 6 0 0 0-3.5-5.4" /></svg>
+          <span class="flex-1">Clientes</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      {% url 'panel:lealtad' as lealtad_url %}{% if lealtad_url %}
+      <li>
+        <a href="{{ lealtad_url }}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9Z" /></svg>
+          <span class="flex-1">Lealtad</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      {% endif %}
+      {% url 'panel:asistente' as asistente_url %}{% if asistente_url %}
+      <li>
+        <a href="{{ asistente_url }}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4ZM8 10h.01M12 10h.01M16 10h.01" /></svg>
+          <span class="flex-1">Asistente</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      {% endif %}
+      {% url 'panel:agenda' as agenda_url %}{% if agenda_url %}
+      <li>
+        <a href="{{ agenda_url }}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>
+          <span class="flex-1">Agenda</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      {% endif %}
+      {% url 'panel:productividad' as productividad_url %}{% if productividad_url %}
+      <li>
+        <a href="{{ productividad_url }}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+          <span class="flex-1">Productividad</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+      {% endif %}
+      <li>
+        <a href="{% url 'panel:ajustes' %}" class="flex min-h-14 items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+          <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" /></svg>
+          <span class="flex-1">Ajustes</span>
+          <svg class="size-5 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7" /></svg>
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+  {# Signing out is a POST with Django's CSRF token (contract, section 5b), not a link. #}
+  <form method="post" action="{% url 'panel:salir' %}">
+    {% csrf_token %}
+    <button type="submit" class="flex min-h-14 w-full items-center gap-3 rounded-control border border-border-control bg-surface-1 px-4 text-left text-ui transition-transform duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">
+      <svg class="size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h10" /></svg>
+      <span class="flex-1">Cerrar sesión</span>
+    </button>
+  </form>
+
+  {% if user.email %}
+  <p class="px-1 text-meta text-text-muted">Sesión iniciada como <span class="font-semibold text-text">{{ user.email }}</span></p>
+  {% endif %}
+</div>
+{% endblock %}

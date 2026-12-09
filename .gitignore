@@ -22,6 +22,11 @@ build/
 # documenta en prosa, ahí mismo. Esto lo hace cumplir en vez de solo pedirlo.
 .env.example
 
+# Cualquier otra variante (.env.production, .env.staging, ...) y la carpeta de
+# secretos: la regla global 4 las exige y solo `.env` estaba cubierto por nombre.
+.env.*
+secrets/
+
 # Configuración local de agentes. Es donde las herramientas de IA escriben
 # solas, así que un `git add .` se las lleva sin que nadie lo note. El
 # gitignore global de esta máquina ya cubría settings.local.json, pero eso
@@ -85,3 +90,10 @@ docs/brain/videos/transcripts/*.txt
 docs/brain/videos/transcripts/subs/
 # Local AI runtime state
 .atl/
+
+# Clones of the in-memory test database that `manage.py test --parallel` writes on macOS
+# (spawn); config/test_runner.py removes them, a run cut short can leave them.
+backend/default_*.sqlite3
+
+# Playwright MCP snapshots and logs (never committed)
+.playwright-mcp/

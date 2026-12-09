@@ -1,0 +1,62 @@
+-- =============================================================================================
+-- 20261128000007_cerrar_pedido_cliente.sql  (round 2, rule 1 at the database for customers)
+--
+-- WRITTEN FOR REVIEW. NOT APPLIED. Eduardo applies it; no agent runs it against a shared database.
+-- Proven only on the throwaway database of supabase/tests/correr.sh.
+--
+-- What it fixes. Rule 1 (Engram carni-mvp/prompt-tui-ronda-2) has no customer exception: "no se
+-- levanta ningún pedido, no se levanta absolutamente nada, ni se aparta nada si no se paga".
+-- create_order_v2 (20261113000002_comercio_v1_cotizacion_y_pedidos.sql:421, EXECUTE to
+-- authenticated at :665) lets a signed-in customer create a PENDING order with no payment, straight
+-- from the browser. It is removed. Callers found: none in src/, js/ or backend/ (only a comment in
+-- src/lib/cotizarLinea.ts:5).
+--
+-- After this, anon and customers execute no function that inserts an order, and no RLS policy lets
+-- them insert one (20261118000001_cerrar_pedidos_directos.sql closed the table). Orders are created
+-- only by complete_checkout_attempt (paid webhook) and create_order_staff (counter), django only.
+-- _create_order stays: create_order_staff uses it.
+--
+-- What breaks when applied: a client calling rpc('create_order_v2') gets "function does not exist".
+-- Lock: DROP FUNCTION, no table lock.
+-- Order: after 20261128000006_cerrar_pedido_invitado.sql. Test: supabase/tests/cerrar_pedido_cliente.sql.
+-- =============================================================================================
+
+REVOKE EXECUTE ON FUNCTION public.create_order_v2(jsonb, text, jsonb, text, text) FROM PUBLIC, anon, authenticated;
+DROP FUNCTION public.create_order_v2(jsonb, text, jsonb, text, text);
+
+-- DOWN
+-- -- Restore create_order_v2 from 20261113000002, unchanged:
+-- CREATE FUNCTION public.create_order_v2(
+--     p_items            jsonb,
+--     p_delivery_type    text,
+--     p_delivery_address jsonb DEFAULT '{}'::jsonb,
+--     p_notes            text  DEFAULT NULL,
+--     p_currency         text  DEFAULT 'MXN'
+-- ) RETURNS uuid
+-- LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+-- AS $$
+-- DECLARE
+--     v_uid     uuid := auth.uid();
+--     v_pending integer;
+-- BEGIN
+--     IF v_uid IS NULL THEN
+--         RAISE EXCEPTION 'not_authenticated: sign in to create an order';
+--     END IF;
+--     PERFORM 1 FROM public.profiles pr WHERE pr.id = v_uid FOR UPDATE;
+--     IF NOT FOUND THEN
+--         RAISE EXCEPTION 'not_authenticated: this user has no profile';
+--     END IF;
+--     SELECT count(*) INTO v_pending
+--     FROM public.orders o
+--     WHERE o.user_id = v_uid AND o.status = 'pending';
+--     IF v_pending >= 5 THEN
+--         RAISE EXCEPTION 'too_many_pending: at most 5 pending orders, you have %', v_pending;
+--     END IF;
+--
+--     RETURN public._create_order(v_uid, 'web', NULL, NULL, NULL, NULL, v_uid::text,
+--                                 p_items, p_delivery_type, p_delivery_address, p_notes, p_currency);
+-- END;
+-- $$;
+-- REVOKE EXECUTE ON FUNCTION public.create_order_v2(jsonb, text, jsonb, text, text)
+--     FROM PUBLIC, anon, authenticated;
+-- GRANT EXECUTE ON FUNCTION public.create_order_v2(jsonb, text, jsonb, text, text) TO authenticated;

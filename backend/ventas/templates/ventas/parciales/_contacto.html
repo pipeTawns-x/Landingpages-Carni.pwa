@@ -1,0 +1,47 @@
+<section id="contacto" class="landing-contact" aria-labelledby="contacto-titulo">
+  <div class="landing-contact__inner">
+    <div class="landing-contact__head">
+      <p class="landing-eyebrow">Estamos para servirte</p>
+      <h2 id="contacto-titulo" class="landing-contact__title">Contacto Directo</h2>
+      <p class="landing-contact__lead">Pide por teléfono o WhatsApp, o pasa por tus cortes al mostrador.</p>
+    </div>
+
+    <ul class="landing-contact__grid" role="list">
+      <li class="landing-contact__card">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg>
+        <h3>Teléfono</h3>
+        <a href="{{ negocio.telefono_href }}">{{ negocio.telefono }}</a>
+      </li>
+      <li class="landing-contact__card">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-whatsapp"></use></svg>
+        <h3>WhatsApp</h3>
+        <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer">Chatear</a>
+      </li>
+      <li class="landing-contact__card">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg>
+        <h3>Correo</h3>
+        <a href="mailto:{{ negocio.correo }}">{{ negocio.correo }}</a>
+      </li>
+      <li class="landing-contact__card">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-pin"></use></svg>
+        <h3>Ubicación</h3>
+        <address>{{ negocio.direccion.0 }}<br>{{ negocio.direccion.1 }}</address>
+        <a href="{{ negocio.mapa_href }}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+      </li>
+      <li class="landing-contact__card">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-clock"></use></svg>
+        <h3>Horario de Atención</h3>
+        <p><strong>{{ horario.dias }}</strong> {{ horario.abre }} - {{ horario.cierra }}</p>
+        <p><strong>{{ horario.cerrado }}</strong></p>
+      </li>
+      <li class="landing-contact__card">
+        <svg class="site-icon" aria-hidden="true"><use href="#i-instagram"></use></svg>
+        <h3>Redes</h3>
+        <p class="landing-contact__social">
+          <a href="{{ negocio.facebook }}" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><svg class="site-icon" aria-hidden="true"><use href="#i-facebook"></use></svg>Facebook</a>
+          <a href="{{ negocio.instagram }}" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg class="site-icon" aria-hidden="true"><use href="#i-instagram"></use></svg>Instagram</a>
+        </p>
+      </li>
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,100 @@
+{% comment %}
+  The purchase summary, step 2 of 2 (ventas:carrito_resumen). On the left the lines, read-only
+  with the store's price (changing them is the cart's job: "Editar carrito"), then the customer's
+  data; on the right the total and the one pay button, which opens Stripe Checkout (rule 1: the
+  order is born paid, with the signed webhook). On a phone the button stays at the bottom of the
+  screen. Every field is the one ventas.views.carrito.pedido reads; carrito.js finds
+  data-order-form, data-delivery-type and data-address-field.
+{% endcomment %}<section id="resumen" aria-labelledby="resumen-title" class="mx-auto w-full max-w-7xl px-5 pb-32 pt-10 lg:px-6 lg:pb-24 lg:pt-14">
+  <ol class="flex flex-wrap items-center gap-3 text-meta tracking-[0.16em] text-text-muted" aria-label="Pasos de la compra">
+    <li><a href="{% url 'ventas:carrito' %}?currency={{ currency }}" class="inline-flex min-h-11 items-center hover:text-sand">1 · Carrito</a></li>
+    <li aria-hidden="true">—</li>
+    <li aria-current="step" class="text-sand">2 · Resumen y pago</li>
+  </ol>
+  <h1 id="resumen-title" class="mt-3 font-display text-seccion font-normal">Resumen de compra</h1>
+
+  <div class="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-16">
+    <div>
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 class="text-meta tracking-[0.16em] text-text-muted">TU PEDIDO</h2>
+        <a href="{% url 'ventas:carrito' %}?currency={{ currency }}" class="inline-flex min-h-11 items-center text-ui text-sand underline underline-offset-4">Editar carrito</a>
+      </div>
+      <ul role="list" aria-label="Productos del pedido" class="mt-2 divide-y divide-border border-y border-border">
+        {% for row in rows %}
+        <li class="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-1 py-4">
+          <div class="row-span-4 aspect-square overflow-hidden rounded-control bg-surface-1">
+            {% if row.product.image_src %}<img src="{{ row.product.image_src }}" alt="" width="80" height="80" loading="lazy" class="size-full object-cover" />{% endif %}
+          </div>
+          <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+            <p class="text-ui font-medium">{{ row.product.name|default:"Producto" }}</p>
+            {% if row.quote %}<p class="text-ui tabular-nums text-sand">${{ row.quote.line_total_mxn }} MXN{% if row.quote.line_total_usd is not None %} · US${{ row.quote.line_total_usd }} USD{% endif %}</p>{% endif %}
+          </div>
+          <p class="text-meta text-text-muted">{% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.line.note %} · “{{ row.line.note }}”{% endif %}</p>
+          {% if row.error %}<p role="alert" class="col-start-2 text-ui text-red-text">{{ row.error }}</p>{% endif %}
+          {% include "ventas/tienda/_aviso_stock.html" %}
+        </li>
+        {% endfor %}
+      </ul>
+
+      <form id="pedido" method="post" action="{% url 'ventas:tienda_pedido' %}" data-order-form data-total-endpoint="{% url 'checkout:carrito_total' %}" data-currency="{{ currency }}" class="mt-12 grid max-w-xl gap-4">
+        {% csrf_token %}
+        <h2 class="font-display text-titulo font-normal">Tus datos</h2>
+        <input type="hidden" name="currency" value="{{ currency }}" />
+        {% if order_form.errors %}<p role="alert" class="text-ui text-red-text">Revisa los datos marcados e inténtalo de nuevo.</p>{% endif %}
+        <label class="grid gap-1 text-ui">Nombre
+          <input type="text" name="customer_name" value="{{ order_form.customer_name.value|default_if_none:'' }}" maxlength="120" autocomplete="name" required class="campo" />
+          {% for error in order_form.customer_name.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
+        </label>
+        <label class="grid gap-1 text-ui">Teléfono
+          <input type="tel" name="customer_phone" value="{{ order_form.customer_phone.value|default_if_none:'' }}" maxlength="20" autocomplete="tel" required class="campo" />
+          {% for error in order_form.customer_phone.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
+        </label>
+        <label class="grid gap-1 text-ui">Entrega
+          <select name="delivery_type" data-delivery-type class="campo">
+            {% for value, label in delivery_labels.items %}<option value="{{ value }}"{% if order_form.delivery_type.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          {% for error in order_form.delivery_type.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
+        </label>
+        {# Only for a delivery (carrito.js hides the whole block for a pickup). A delivery is charged by zone (delivery_zones): the one server quote refuses a delivery without one. #}
+        <div data-address-field class="grid gap-4">
+          <label class="grid gap-1 text-ui">Zona de entrega
+            <select name="zone_id" data-zone-field class="campo">
+              <option value="">Elige tu zona</option>
+              {% for zone in zones %}<option value="{{ zone.pk }}"{% if order_form.zone_id.value|stringformat:"s" == zone.pk|stringformat:"s" %} selected{% endif %}>{{ zone.name }} · ${{ zone.fee }} MXN</option>{% endfor %}
+            </select>
+            {% for error in order_form.zone_id.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
+          </label>
+          <label class="grid gap-1 text-ui">Dirección de entrega
+            <textarea name="delivery_address" maxlength="1000" autocomplete="street-address" class="campo min-h-24 py-3">{{ order_form.delivery_address.value|default_if_none:'' }}</textarea>
+            {% for error in order_form.delivery_address.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
+          </label>
+        </div>
+        <label class="grid gap-1 text-ui">Notas del pedido (opcional)
+          <textarea name="notes" maxlength="450" class="campo min-h-24 py-3">{{ order_form.notes.value|default_if_none:'' }}</textarea>
+          {% for error in order_form.notes.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
+        </label>
+      </form>
+    </div>
+
+    <aside aria-labelledby="pago-titulo" class="mt-12 rounded-card border border-border bg-surface-1 p-6 lg:sticky lg:top-24 lg:mt-0">
+      <h2 id="pago-titulo" class="text-meta tracking-[0.16em] text-text-muted">A PAGAR</h2>
+      {# The final total: src/ui/resumen-total.ts asks the store (checkout:carrito_total) when the delivery or the zone changes and writes its answer here and on the button; the browser never adds. #}
+      {% if quote %}
+      <div data-pago aria-live="polite" class="mt-3 grid gap-2 text-ui">
+        <div class="flex justify-between gap-4 border-b border-border pb-2"><span class="text-text-muted">Productos</span><span data-pago-subtotal class="tabular-nums">${{ quote.total_mxn }}</span></div>
+        <div data-pago-envio-fila class="flex justify-between gap-4 border-b border-border pb-2" hidden><span class="text-text-muted">Envío</span><span data-pago-envio class="tabular-nums"></span></div>
+        <p class="mt-3 font-display text-seccion tabular-nums text-sand"><span data-pago-total>${{ quote.total_mxn }}</span> <span class="text-ui text-text-muted">MXN</span></p>
+        {% if quote.total_usd is not None %}<p class="text-ui tabular-nums text-text-muted">US${{ quote.total_usd }} USD</p>{% endif %}
+      </div>
+      {% else %}
+      <p role="alert" class="mt-3 text-ui text-red-text">No se pudo calcular el total. Revisa los productos marcados.</p>
+      {% endif %}
+      <p data-pago-nota class="mt-5 text-meta text-text-muted">El envío se suma al elegir tu zona y el total se confirma al pagar.</p>
+      <p class="mt-3 text-meta text-text-muted">Pagas con tarjeta en Stripe; tu pedido existe solo cuando el pago queda confirmado.</p>
+      <div class="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:border-t max-lg:border-border max-lg:bg-bg/95 max-lg:px-5 max-lg:py-3 max-lg:backdrop-blur-md lg:mt-6">
+        <button type="submit" form="pedido" data-pagar{% if blocked %} disabled{% endif %} class="min-h-12 w-full rounded-pill bg-red px-6 text-ui font-medium text-white transition-colors duration-150 hover:bg-red-hover disabled:opacity-60">Pagar con tarjeta</button>
+        {% if blocked %}<p class="mt-2 text-meta text-text-muted">Corrige los productos marcados en tu carrito para poder pagar.</p>{% endif %}
+      </div>
+    </aside>
+  </div>
+</section>

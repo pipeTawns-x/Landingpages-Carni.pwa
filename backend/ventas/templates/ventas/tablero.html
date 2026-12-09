@@ -1,0 +1,110 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  "Hoy en la tienda" (/panel/pedidos/, orders:board): the kanban of the paid orders. Rule 1 of the
+  owner: an order is born paid, so the board draws four columns, Pagado (the `confirmed` status,
+  or `paid` once the webhook names it so), En preparación, Listo and Entregado; an unpaid or
+  cancelled order never shows here. Each card moves forward only with the moves
+  `set_order_status` allows; there is no cancel button, because a paid order is undone with a
+  Stripe refund from its modal (rule 3). The modal is a native <dialog> opened with invoker
+  commands (command="show-modal"), so the page still needs no script under the panel's CSP. The
+  customer's name links to the full detail page, which works in any browser.
+  Rule 2: an order sold beyond the stock carries `second_batch` and the "Segundo lote" mark.
+{% endcomment %}
+{% block title %}<title>Hoy en la tienda · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Hoy en la tienda{% endblock %}
+{% block accion %}<a class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" href="{% url 'ventas:nueva' %}">Nueva venta</a>{% endblock %}
+{% block contenido %}
+{% if open_count is not None or late_count is not None or today_count is not None or avg_stage_label %}
+<dl data-board-summary class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+  {% if open_count is not None %}
+  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+    <dt class="text-meta text-text-muted">Abiertos</dt>
+    <dd class="font-display text-titulo tabular-nums">{{ open_count }}</dd>
+  </div>
+  {% endif %}
+  {% if late_count is not None %}
+  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+    <dt class="text-meta text-text-muted">Atrasados</dt>
+    <dd data-late-count class="font-display text-titulo tabular-nums{% if late_count %} text-red-text{% endif %}">{{ late_count }}</dd>
+  </div>
+  {% endif %}
+  {% if today_count is not None %}
+  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+    <dt class="text-meta text-text-muted">Pedidos hoy</dt>
+    <dd class="font-display text-titulo tabular-nums">{{ today_count }}</dd>
+  </div>
+  {% endif %}
+  {% if avg_stage_label %}
+  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
+    <dt class="text-meta text-text-muted">Tiempo medio en etapa</dt>
+    <dd class="font-display text-titulo">{{ avg_stage_label }}</dd>
+  </div>
+  {% endif %}
+</dl>
+{% endif %}
+{% if late_after_minutes %}
+<details data-late-rule class="mb-4 text-meta text-text-muted">
+  <summary class="inline-flex min-h-11 cursor-pointer items-center underline decoration-border-control underline-offset-4 hover:decoration-sand">¿Cuándo se marca un pedido como atrasado?</summary>
+  <p class="pb-2">Se marca como atrasado un pedido pagado que lleva más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %} sin entregarse.</p>
+</details>
+{% endif %}
+<div class="-mx-4 mb-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:mx-0 lg:px-0">
+  {% for column in columns %}{% if column.status == "paid" or column.status == "confirmed" or column.status == "preparing" or column.status == "ready" or column.status == "out_for_delivery" or column.status == "delivered" %}
+  <section class="flex w-[85%] min-w-0 shrink-0 snap-start flex-col gap-3 rounded-card border border-border bg-surface-1 p-3.5 sm:w-80" aria-labelledby="col-{{ column.status }}" data-kanban-col="{{ column.status }}">
+    <h2 id="col-{{ column.status }}" class="flex items-center justify-between gap-2 font-sans text-ui font-semibold">
+      <span>{% if column.status == "paid" or column.status == "confirmed" %}Pagado{% else %}{{ column.label }}{% endif %}</span>
+      <span class="inline-flex h-6 items-center rounded-control border border-border bg-surface-2 px-2 text-meta font-semibold tabular-nums">{{ column.orders|length }}</span>
+    </h2>
+    {% if column.orders %}
+    <ul role="list" class="flex flex-col gap-3 lg:max-h-[65vh] lg:overflow-y-auto lg:overscroll-contain">
+      {% for order in column.orders %}
+      <li data-order-card="{{ order.pk }}" data-order-status="{{ order.status }}"{% if order.second_batch %} data-second-lot{% endif %} class="flex flex-col gap-2 rounded-control border border-border {% if order.is_late %}bg-surface-3{% else %}bg-surface-2{% endif %} p-3">
+        <div class="flex items-start justify-between gap-3">
+          <a class="min-w-0 font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }}</a>
+          <span class="shrink-0 font-semibold tabular-nums">${{ order.total_mxn }}</span>
+        </div>
+        <p class="text-meta text-text"><span class="font-semibold tabular-nums">{{ order.lines|length }} producto{{ order.lines|length|pluralize }}</span>{% if order.lines %} · <span class="text-text-muted">{% for line in order.lines|slice:":2" %}{{ line.product_name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if order.lines|length > 2 %} y {{ order.lines|length|add:"-2" }} más{% endif %}</span>{% endif %}</p>
+        <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{{ order.channel_label }}</li>
+          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.delivery_label %}{{ order.delivery_label }}{% elif order.delivery_type == "delivery" %}Envío a domicilio{% else %}Recoger en tienda{% endif %}</li>
+          {% if order.second_batch %}<li class="inline-flex h-6 items-center rounded-control border border-sand px-2 font-semibold text-sand"><span>Segundo lote</span></li>{% endif %}
+          {% if order.is_late %}<li data-late class="inline-flex h-6 items-center gap-1 rounded-control border border-danger px-2 text-red-text"><span class="font-semibold">Atrasado</span><span>· más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %}</span></li>{% endif %}
+        </ul>
+        <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {% if order.paid_ago %}{{ order.paid_ago }}{% else %}{{ order.created_at|timesince }}{% endif %}</time><span class="tabular-nums">{{ order.short_id }}</span></p>
+        {% if order.status == "preparing" or order.status == "ready" or order.status == "out_for_delivery" %}<p class="text-meta text-text-muted"><time datetime="{% if order.status == "ready" %}{{ order.ready_at|default:order.updated_at|date:'c' }}{% else %}{{ order.updated_at|date:'c' }}{% endif %}">{% if order.status == "preparing" %}En preparación{% else %}{{ order.status_label|default:"Listo" }}{% endif %} desde hace {% if order.stage_ago %}{{ order.stage_ago }}{% elif order.status == "ready" %}{{ order.ready_at|default:order.updated_at|timesince }}{% else %}{{ order.updated_at|timesince }}{% endif %}</time></p>{% endif %}
+        <div class="flex flex-wrap items-center gap-2">
+          {% for to, label in order.moves %}{% if to != "cancelled" %}
+          <form data-advance method="post" action="{% url 'orders:mover' order.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="status" value="{{ to }}">
+            <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-11 px-4 bg-red text-white hover:bg-red-hover" type="submit">{{ label }}</button>
+          </form>
+          {% endif %}{% endfor %}
+          <button type="button" class="inline-flex min-h-11 shrink-0 items-center px-2 text-ui font-semibold text-text underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:decoration-sand" commandfor="pedido-{{ order.pk }}" command="show-modal">Ver ticket</button>
+        </div>
+        {% include "panel/parciales/pedido_modal.html" %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-meta text-text-muted">Sin pedidos.</p>
+    {% endif %}
+  </section>
+  {% endif %}{% endfor %}
+</div>
+<details data-example-lot open class="rounded-card border border-dashed border-border-control bg-surface-1 p-4">
+  <summary class="flex min-h-11 cursor-pointer items-center gap-3 text-ui font-semibold">Ejemplo: así se ve un pedido de segundo lote</summary>
+  <p class="mt-2 flex flex-wrap items-center gap-2 text-meta text-text-muted"><span class="inline-flex h-6 items-center rounded-control border border-border-control px-2 font-semibold text-text">Ejemplo</span><span>No es un pedido real: no cuenta en las columnas y no se puede mover.</span></p>
+  <div class="mt-3 flex max-w-prose flex-col gap-2 rounded-control border border-dashed border-sand bg-surface-2 p-3">
+    <div class="flex items-start justify-between gap-3"><span class="min-w-0 font-semibold">Cliente de ejemplo</span><span class="shrink-0 font-semibold tabular-nums">$385.00</span></div>
+    <p class="text-meta text-text"><span class="font-semibold tabular-nums">2 productos</span> · <span class="text-text-muted">Arrachera, Chorizo</span></p>
+    <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
+      <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">Sitio web</li>
+      <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">Recoger en tienda</li>
+      <li class="inline-flex h-6 items-center rounded-control border border-sand px-2 font-semibold text-sand"><span>Segundo lote</span></li>
+    </ul>
+    <p class="text-meta text-text-muted">Pagado hace 2 horas · En preparación desde hace 40 minutos</p>
+  </div>
+  <p class="mt-3 max-w-prose text-meta text-text-muted">Segundo lote: se vendió sin stock; puede tardar más. En un pedido real, su ticket dice qué producto falta y cuánto.</p>
+</details>
+{% endblock %}

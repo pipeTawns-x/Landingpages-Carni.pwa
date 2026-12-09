@@ -1,0 +1,73 @@
+# Render Blueprint for the review demo: one free web service that serves the Django panel of
+# backend/ from the branch `practicas-ebac`, for reviewers who open it with an invite link.
+#
+# This file holds no secret and no value that belongs to one environment. Each of those is declared
+# with `sync: false`: Render asks for it in the Dashboard when the Blueprint is first created, and
+# ignores the file for it afterwards (change it in the Environment tab of the service). What each
+# one is and where it comes from: "Despliegue del entorno de revisión (demo)" in backend/README.md.
+#
+# It is a DEMO environment. It needs a Supabase project of its own with fake data, never the real
+# one: REVIEW_INVITES_ENABLED turns on links that open the panel as an administrator. It is
+# `sync: false` on purpose, so that turning it on is the owner's own act in the Dashboard and a
+# later sync of this file can never switch it back on after an emergency "off".
+services:
+  - type: web
+    name: carni-backend-demo
+    runtime: python
+    plan: free
+    # Region: it cannot be changed after the service is created (Render's default is oregon).
+    # ohio sits next to the demo Supabase project (East US, Ohio), so every query stays close.
+    region: ohio
+    branch: practicas-ebac
+    rootDir: backend
+    autoDeployTrigger: commit
+    buildCommand: bash scripts/render_build.sh
+    # `--frozen --no-dev`: the same environment the build made, without looking for dev tools or a
+    # new lock on every start (a free service starts again after each sleep). The access log is
+    # sent to /dev/null on purpose: the path of a review invite holds its token, and Render turns
+    # gunicorn's access log on by itself (the first deploy logged every path). A flag on the
+    # command line wins over GUNICORN_CMD_ARGS. One worker on purpose: the checkout throttle counts
+    # in the per-process cache, and a second worker would count its own attempts apart.
+    startCommand: uv run --frozen --no-dev gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --access-logfile /dev/null
+    envVars:
+      # Plain values: neither secret nor specific to one environment.
+      # No UV_PYTHON_PREFERENCE: Render already sets UV_NO_MANAGED_PYTHON (uv only uses the
+      # Python Render installs), and uv refuses to start when both are set.
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      - key: DJANGO_BEHIND_PROXY
+        value: "true"
+      # libpq reads this one: the connection to the Supabase pooler is TLS or it does not happen.
+      - key: PGSSLMODE
+        value: require
+      - key: PANEL_TOKEN_MAX_AGE_SECONDS
+        value: "300"
+      # Typed by the owner in the Dashboard.
+      - key: REVIEW_INVITES_ENABLED
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      # The sign-in page and the panel's photo upload hand the publishable key to the browser.
+      # Django holds no service-role key: the admin uploads photos with their own session.
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: STORE_ORIGIN
+        sync: false
+      - key: PANEL_ALLOWED_ORIGINS
+        sync: false

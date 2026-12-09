@@ -1,0 +1,438 @@
+/**
+ * Tailwind v4 entry for the public pages of the store once they moved into Django
+ * (ventas/templates/ventas/tienda/: products, and next the landing and the access page).
+ *
+ * `backend/scripts/build_panel_css.sh` compiles it inside Docker, next to panel.css, into
+ * backend/static/tienda/tienda.css. It is the store's only style system (Eduardo, 2026-11-17:
+ * Tailwind v4), on the same tokens as the panel (tokens.css, contract S1). The base layer and the
+ * self-hosted fonts are the panel's; the font files are not copied: the url() paths point at the
+ * ones the panel already ships under static/panel/fonts.
+ */
+@import "tailwindcss" source(none);
+@import "./tokens.css" theme(static);
+
+/* Only the store templates count. */
+@source "../ventas/templates/ventas/tienda";
+/* tienda.js draws the search results and the favourites with these utilities. */
+@source "../static/tienda/tienda.js";
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    text-wrap: balance;
+    margin: 0;
+  }
+
+  ::selection {
+    background: rgb(228 209 176 / 0.32);
+  }
+
+  /* The global focus ring: visible on red and on every surface. */
+  :focus-visible {
+    outline: 2px solid var(--color-sand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+/*
+ * Fonts, self-hosted: the same packages, versions, subset and axes as the store
+ * (src/styles/fuentes.ts on `pruebas`):
+ *   @fontsource-variable/geist 5.3.0                 "Geist Variable", wght axis
+ *   @fontsource-variable/fraunces 5.3.0 (opsz.css)   "Fraunces Variable", opsz and wght axes
+ * Both are SIL OFL 1.1 and the license sits next to each file. Only the latin
+ * subset ships, which covers Spanish; the unicode-range is Fontsource's own, so
+ * a character outside it falls back to the system font. The url() paths are
+ * relative to the compiled panel.css (static/panel/), not to this file.
+ */
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../panel/fonts/geist/geist-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../panel/fonts/fraunces/fraunces-latin-opsz-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * Landing entrances, driven by scroll (animation-timeline: view()). Browsers without it, and
+ * visitors who ask for less motion, see the content still and in place.
+ */
+@keyframes entrada { from { opacity: 0; translate: 0 2.5rem; } to { opacity: 1; translate: 0 0; } }
+@keyframes velo { from { scale: 1.08; } to { scale: 1; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* landing.js marks <html class="gsap"> when GSAP drives the motion; then these step aside. */
+    :root:not(.gsap) .entrada { animation: entrada linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+    :root:not(.gsap) .entrada-foto { animation: velo linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }
+  }
+}
+
+/*
+ * Bento of the landing (_landing_categorias.html): nine tiles of nine different sizes. Phones: two
+ * columns, packed densely. Wide screens: a 6 x 6 grid, every tile in its own area (columns x rows:
+ * a 3x3, b 2x2, c 1x3, d 2x1, e 2x3, f 1x1, g 1x2, h 3x1, i 3x2).
+ */
+@layer components {
+  .bento {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 9rem;
+    grid-auto-flow: dense;
+  }
+  .bento-a { grid-column: span 2; grid-row: span 2; }
+  .bento-c, .bento-e, .bento-g { grid-row: span 2; }
+  .bento-h, .bento-i, .bento-x { grid-column: span 2; }
+  .bento-f .bento-desc { display: none; }
+  /* At rest a tile shows its photo and its name only; the description comes in on hover or on
+     keyboard focus. Touch screens, with no hover, keep it visible. */
+  @media (hover: hover) {
+    .bento-desc {
+      opacity: 0;
+      translate: 0 0.5rem;
+      transition: opacity 300ms var(--ease-out-strong), translate 300ms var(--ease-out-strong);
+    }
+    [data-bento-tile]:hover .bento-desc,
+    [data-bento-tile]:focus-visible .bento-desc {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @media (width < 64rem) {
+    .bento-b .bento-desc, .bento-c .bento-desc, .bento-d .bento-desc, .bento-g .bento-desc {
+      display: none;
+    }
+  }
+  @media (width >= 64rem) {
+    .bento {
+      gap: 1rem;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-rows: repeat(6, 8.5rem);
+      grid-auto-rows: 8.5rem;
+      grid-auto-flow: row;
+    }
+    .bento-a { grid-area: 1 / 1 / 4 / 4; }
+    .bento-b { grid-area: 1 / 4 / 3 / 6; }
+    .bento-c { grid-area: 1 / 6 / 4 / 7; }
+    .bento-d { grid-area: 3 / 4 / 4 / 6; }
+    .bento-e { grid-area: 4 / 1 / 7 / 3; }
+    .bento-f { grid-area: 4 / 3 / 5 / 4; }
+    .bento-g { grid-area: 5 / 3 / 7 / 4; }
+    .bento-h { grid-area: 4 / 4 / 5 / 7; }
+    .bento-i { grid-area: 5 / 4 / 7 / 7; }
+  }
+}
+
+/*
+ * The dark star tiles Eduardo liked under the family section and behind Don Carlos on the access
+ * page, with a veil so the text and the mascot stay on top. Phones load the 800px file.
+ */
+@layer components {
+  .azulejo {
+    background-color: var(--color-bg);
+    background-image:
+      linear-gradient(rgb(11 11 12 / 0.55), rgb(11 11 12 / 0.82)),
+      url("/img/comercio-v1/textura-talavera-oscura-800.webp");
+    background-position: center;
+    background-size: cover;
+  }
+  @media (width >= 48rem) {
+    .azulejo {
+      background-image:
+        linear-gradient(rgb(11 11 12 / 0.55), rgb(11 11 12 / 0.82)),
+        url("/img/comercio-v1/textura-talavera-oscura.webp");
+    }
+  }
+}
+
+/*
+ * The header of the store (_cabecera.html) and the panels it opens (_paneles.html). The header
+ * is sticky on every page; on the landing (the page with the hero video) it floats over the
+ * video, transparent while the video is under it (data-cabecera="sobre", set by tienda.js) and
+ * solid after. Without the script it stays solid. The panels are native popovers: they slide in
+ * from their side; the backdrop never takes a click, so the cart (popover="manual") leaves the
+ * catalogue behind it clickable and scrollable (Engram #541).
+ */
+@layer components {
+  .cabecera {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    color: var(--color-text);
+    background-color: rgb(11 11 12 / 0.9);
+    border-bottom: 1px solid var(--color-border);
+    backdrop-filter: blur(12px);
+    transition: background-color 300ms var(--ease-out-strong), border-color 300ms var(--ease-out-strong);
+  }
+  body:has([data-hero]) .cabecera {
+    position: fixed;
+    inset-inline: 0;
+  }
+  body:has([data-hero]) .mensajes {
+    padding-top: 5.5rem;
+  }
+  :root.js .cabecera[data-cabecera="sobre"] {
+    color: #fff;
+    background-color: transparent;
+    background-image: linear-gradient(rgb(0 0 0 / 0.55), transparent);
+    border-bottom-color: transparent;
+    backdrop-filter: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .cabecera,
+    :root.js .cabecera[data-cabecera="sobre"] {
+      backdrop-filter: none;
+      background-image: none;
+      background-color: var(--color-bg);
+    }
+  }
+  .cabecera[data-cabecera="sobre"] .contador {
+    outline: 1px solid rgb(255 255 255 / 0.35);
+  }
+
+  .boton-cabecera {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    justify-content: center;
+    padding-inline: 0.5rem;
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+    color: inherit;
+    transition: color 150ms var(--ease-out-strong);
+  }
+  .boton-cabecera:hover {
+    color: var(--color-sand);
+  }
+  .contador {
+    position: absolute;
+    top: 0.25rem;
+    right: 0;
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding-inline: 0.25rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-red);
+    color: #fff;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .contador[hidden] {
+    display: none;
+  }
+
+  .cajon {
+    position: fixed;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Closing (260ms) is faster than opening (420ms, on :popover-open below). */
+    transition:
+      translate 260ms var(--ease-drawer),
+      opacity 260ms var(--ease-drawer),
+      overlay 260ms allow-discrete,
+      display 260ms allow-discrete;
+  }
+  .cajon::backdrop {
+    pointer-events: none;
+    background-color: rgb(0 0 0 / 0);
+    transition: background-color 420ms var(--ease-drawer), overlay 420ms allow-discrete, display 420ms allow-discrete;
+  }
+  .cajon:popover-open::backdrop {
+    background-color: rgb(0 0 0 / 0.45);
+  }
+  #bolsa:popover-open::backdrop {
+    background-color: transparent;
+  }
+  .cajon-izquierda,
+  .cajon-derecha {
+    inset-block: 0;
+    /* On a phone a strip of the page stays visible, so a tap outside closes the panel. */
+    width: min(28rem, 100vw - 3rem);
+    height: 100dvh;
+    max-height: none;
+  }
+  .cajon-izquierda {
+    inset-inline: 0 auto;
+    border-right: 1px solid var(--color-border);
+    translate: -100% 0;
+  }
+  .cajon-derecha {
+    inset-inline: auto 0;
+    border-left: 1px solid var(--color-border);
+    translate: 100% 0;
+  }
+  .cajon-arriba {
+    inset-inline: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    border-bottom: 1px solid var(--color-border);
+    translate: 0 -100%;
+  }
+  .cajon:popover-open {
+    translate: 0 0;
+    transition-duration: 420ms;
+  }
+  /* The menu and the search take the page while open; the cart never does (Engram #541). */
+  body:has(#menu:popover-open, #buscador:popover-open) {
+    overflow: hidden;
+  }
+  @starting-style {
+    .cajon-izquierda:popover-open { translate: -100% 0; }
+    .cajon-derecha:popover-open { translate: 100% 0; }
+    .cajon-arriba:popover-open { translate: 0 -100%; }
+    .cajon:popover-open::backdrop { background-color: rgb(0 0 0 / 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cajon,
+    .cajon::backdrop {
+      transition: none;
+    }
+  }
+  .cajon-cabeza {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 4.5rem;
+    padding-inline: 1.25rem 0.5rem;
+    background-color: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .cajon-cuerpo {
+    padding: 1.5rem 1.25rem 2.5rem;
+  }
+  @media (width >= 48rem) {
+    .cajon-cuerpo { padding-inline: 2rem; }
+    .cajon-cabeza { padding-inline: 2rem 1rem; }
+  }
+  .enlace-cajon {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    transition: color 150ms var(--ease-out-strong), translate 300ms var(--ease-out-strong);
+  }
+  @media (hover: hover) {
+    .enlace-cajon:hover {
+      color: var(--color-sand);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .enlace-cajon:hover {
+      translate: 0.25rem 0;
+    }
+  }
+
+  /* The ways of ordering and the weight units of the product page: a segmented control. */
+  .opcion-segmento {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-ui);
+    color: var(--color-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 200ms var(--ease-out-strong), color 200ms var(--ease-out-strong);
+  }
+  .opcion-segmento:hover {
+    color: var(--color-text);
+  }
+  .opcion-segmento:has(input:checked) {
+    background-color: var(--color-sand);
+    color: var(--color-bg);
+    font-weight: 500;
+  }
+  .opcion-segmento:has(input:focus-visible) {
+    outline: 2px solid var(--color-sand);
+    outline-offset: 2px;
+  }
+
+  /* The thickness slider. */
+  .rango {
+    width: 100%;
+    height: 2.75rem;
+    accent-color: var(--color-sand);
+    cursor: pointer;
+  }
+}
+
+/*
+ * The fields of the store's forms. The border is the control one (>= 3:1, WCAG 1.4.11); the
+ * hairline border of the tokens is never a control border.
+ */
+@layer components {
+  .campo {
+    min-height: 2.75rem;
+    width: 100%;
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface-1);
+    padding-inline: 0.75rem;
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+    color: var(--color-text);
+    transition: border-color 150ms var(--ease-out-strong);
+  }
+  .campo::placeholder {
+    color: var(--color-text-muted);
+  }
+  .campo:focus-visible {
+    border-color: var(--color-sand);
+    outline: 2px solid var(--color-sand);
+    outline-offset: 1px;
+  }
+}
+

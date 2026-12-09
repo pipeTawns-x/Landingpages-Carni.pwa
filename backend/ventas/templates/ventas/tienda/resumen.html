@@ -1,0 +1,13 @@
+{% extends "ventas/tienda/base.html" %}
+{% load static %}
+{% comment %}
+  The purchase summary (ventas:carrito_resumen, /carrito/resumen/): the second step, after the
+  cart. The lines read-only with the store's price, the customer's data and the one pay button,
+  which opens Stripe Checkout (rule 1: nothing is filed before the payment). static/tienda/carrito.js
+  only hides the zone and address for a pickup.
+{% endcomment %}
+{% block title %}<title>Resumen de compra · {{ negocio.nombre }}</title>{% endblock %}
+{% block head_extra %}<script type="module" src="{% static 'tienda/carrito.js' %}"></script>{% endblock %}
+{% block contenido %}
+{% include "ventas/tienda/_resumen.html" %}
+{% endblock %}

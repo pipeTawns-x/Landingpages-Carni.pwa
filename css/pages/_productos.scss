@@ -591,3 +591,25 @@ body.header-collapsed .categorias-menu {
   padding-bottom: 0.75rem;
   scroll-padding-top: calc(var(--carni-header-h, 84px) + 1rem);
 }
+
+// The stock of the sheet of a product (parciales/_existencias.html with clase="ficha__existencias"):
+// the same pill as the badge of the cards, in flow under the price instead of over a photo.
+.ficha__stock {
+  margin: 0 0 1.25rem;
+}
+
+.ficha__existencias {
+  display: inline-block;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(228, 209, 176, 0.28);
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.82);
+  color: #f5f5f5;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ficha__existencias--out {
+  border-color: rgba(220, 38, 38, 0.5);
+  background: rgba(120, 20, 20, 0.9);
+}

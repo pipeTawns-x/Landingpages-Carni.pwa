@@ -1,4 +1,5 @@
 import { supabase } from '../supabase.js';
+import { ESPERA_NAVEGACION_MS, cerrarSesionTrasSalirDelPanel, handoffToPanel } from '../../../src/data/panel';
 
 // Estado de la aplicación
 export const appState = {
@@ -8,6 +9,15 @@ export const appState = {
 };
 
 let authSubscription;
+
+// Verificar si es acceso administrativo. Va antes de initAuth, que lo lee sin esperar (zona muerta temporal).
+const urlParams = new URLSearchParams(window.location.search);
+const isAdminLogin = urlParams.get('admin') === 'true';
+// Cierre de la sesión de Supabase tras salir del panel; el login espera a que termine.
+let salidaDelPanel = Promise.resolve();
+// El login espera el cierre, pero no más de 5 s. Si se pasa, NO entra: un cierre tardío borraría la sesión recién abierta.
+const esperarSalida = () =>
+  Promise.race([salidaDelPanel.then(() => 'lista'), new Promise((resolve) => setTimeout(() => resolve('tiempo'), 5000))]);
 
 // Elementos del DOM
 let loginForm;
@@ -68,10 +78,9 @@ function setupAuthToggle() {
   const btnShowRegister = document.getElementById('btnShowRegister');
   const btnShowLogin = document.getElementById('btnShowLogin');
 
-  // Validación exhaustiva
+  // Only the login page has #authContainer. Any other page simply has no
+  // toggle to wire, so leave quietly instead of logging a false error.
   if (!container) {
-    console.error('❌ authContainer no encontrado en el DOM');
-    console.warn('💡 Verifica que el HTML tenga: <div id="authContainer">');
     return;
   }
 
@@ -130,7 +139,11 @@ async function initAuth() {
   googleLoginBtn = document.getElementById('googleLogin');
   facebookLoginBtn = document.getElementById('facebookLogin');
 
-  await hydrateAuthState();
+  // Sin await: los formularios se cablean ya (un envío sin manejador haría un GET con la contraseña en la URL).
+  salidaDelPanel = cerrarSesionTrasSalirDelPanel(supabase).then((salida) => {
+    if (salida === 'fallida') alert('No se pudo cerrar tu sesión en este navegador. Borra los datos del sitio e intenta de nuevo.');
+  });
+  void salidaDelPanel.then(hydrateAuthState);
 
   if (!authSubscription) {
     const {
@@ -167,10 +180,6 @@ if (document.readyState === 'loading') {
   void initAuth();
 }
 
-// Verificar si es acceso administrativo
-const urlParams = new URLSearchParams(window.location.search);
-const isAdminLogin = urlParams.get('admin') === 'true';
-
 // Configurar formulario de login
 function setupLoginForm() {
   loginForm.addEventListener('submit', async (e) => {
@@ -192,6 +201,9 @@ function setupLoginForm() {
     submitBtn.disabled = true;
     
     try {
+      if ((await esperarSalida()) === 'tiempo') {
+        throw new Error('Todavía se está cerrando tu sesión anterior. Intenta de nuevo en unos segundos.');
+      }
       // Intentar login
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
@@ -212,12 +224,21 @@ function setupLoginForm() {
 
       syncAppState(data.user);
 
-      // Redirección según tipo de usuario
+      // dashboar.html ya no es entrada de la tienda (el backend hizo el mismo cambio): el panel lo sirve
+      // Django y el admin le entrega su sesión (contrato S4). Sin panel configurado, entra por el inicio.
       if (isAdmin) {
-        window.location.href = 'dashboar.html';
-      } else {
-        window.location.href = 'index.html';
+        const traspaso = await handoffToPanel(supabase);
+        if (traspaso === 'enviado') {
+          // El navegador ya sale hacia el panel: el botón sigue en "Procesando..." hasta que `finally`
+          // lo libere, pasados 10 s, por si la navegación nunca ocurre (Esc, un panel que no contesta).
+          await new Promise((resolve) => setTimeout(resolve, ESPERA_NAVEGACION_MS));
+          return;
+        }
+        if (traspaso === 'error') {
+          throw new Error('No se pudo abrir el panel. Intenta de nuevo.');
+        }
       }
+      window.location.href = 'index.html';
     } catch (error) {
       console.error('Login error:', error);
       alert('Error al iniciar sesión: ' + error.message);
@@ -349,7 +370,7 @@ async function loginWithGoogle() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: window.location.origin + (isAdminLogin ? '/dashboar.html' : '/index.html')
+        redirectTo: window.location.origin + '/index.html'
       }
     });
     
@@ -368,7 +389,7 @@ async function loginWithFacebook() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'facebook',
       options: {
-        redirectTo: window.location.origin + (isAdminLogin ? '/dashboar.html' : '/index.html')
+        redirectTo: window.location.origin + '/index.html'
       }
     });
     

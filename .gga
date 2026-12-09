@@ -22,7 +22,30 @@
 #   PROVIDER="github:deepseek-r1"
 #   PROVIDER="minimax"
 #   PROVIDER="minimax:MiniMax-M3"
-PROVIDER="claude"
+# Review model per runtime. GGA is started by the git hook, so GGA_RUNTIME says which agent
+# is committing. Reviewing is cheap work: Haiku on Claude, gpt-6.1-sol at low effort on Codex.
+# There is no branch for OpenCode: no free third-party model reviews Carni code, so it uses the
+# claude branch until a local model exists (PROVIDER="ollama:<model>").
+# If a model does not answer with the strict STATUS line: Haiku -> claude-sonnet-5-5,
+# gpt-6.1-sol low -> medium (change the two values below).
+case "${GGA_RUNTIME:-claude}" in
+  codex)
+    PROVIDER="codex"
+    # GGA starts the provider as `bash -c 'exec codex exec ...'`: a shell function is not
+    # visible there, and `exec` skips functions anyway. A wrapper first in PATH adds the flags.
+    _gga_shim_dir="${XDG_CACHE_HOME:-$HOME/.cache}/gga-carni/bin"
+    mkdir -p "$_gga_shim_dir"
+    _gga_real_codex="$(type -ap codex | grep -vxF "$_gga_shim_dir/codex" | head -n 1)"
+    printf '#!/usr/bin/env bash\nif [ "$1" = exec ]; then\n  shift\n  exec "%s" exec -m gpt-6.1-sol -c model_reasoning_effort=low "$@"\nfi\nexec "%s" "$@"\n' \
+      "$_gga_real_codex" "$_gga_real_codex" > "$_gga_shim_dir/codex"
+    chmod 700 "$_gga_shim_dir/codex"
+    export PATH="$_gga_shim_dir:$PATH"
+    ;;
+  *)
+    PROVIDER="claude"
+    export ANTHROPIC_MODEL="claude-haiku-5-5"
+    ;;
+esac
 
 # File patterns to include in review (comma-separated)
 # Default: * (all files)
@@ -30,14 +53,16 @@ PROVIDER="claude"
 #   FILE_PATTERNS="*.ts,*.tsx"
 #   FILE_PATTERNS="*.py"
 #   FILE_PATTERNS="*.go,*.mod"
-FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx"
+FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx,*.py"
 
 # File patterns to exclude from review (comma-separated)
 # Default: none
 # Examples:
 #   EXCLUDE_PATTERNS="*.test.ts,*.spec.ts"
 #   EXCLUDE_PATTERNS="*_test.go,*.mock.ts"
-EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts"
+# Generated code is not reviewed, same reason as the migrations: backend/static/vite is the
+# committed output of `npm run build:django`, and *.min.js is minified by definition.
+EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts,backend/*/migrations/*,backend/static/vite/*,*.min.js"
 
 # File containing code review rules
 # Default: AGENTS.md
@@ -51,14 +76,6 @@ STRICT_MODE="true"
 # Default: 300 (5 minutes)
 # Increase for large changesets or slow connections
 TIMEOUT="300"
-
-# OpenCode provider: optional reasoning effort / variant
-# Examples: minimal, low, medium, high, max
-# OPENCODE_VARIANT="high"
-
-# OpenCode provider: optional agent profile
-# Keep this lightweight. Agent prompts can add significant token overhead.
-# OPENCODE_AGENT="gga-reviewer"
 
 # Base branch for --pr-mode (auto-detects main/master/develop if empty)
 # Default: auto-detect

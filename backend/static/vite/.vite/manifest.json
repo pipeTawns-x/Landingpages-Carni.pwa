@@ -1,0 +1,425 @@
+{
+  "_Lupa-CDvsd_m_.js": {
+    "file": "assets/Lupa-CDvsd_m_.js",
+    "name": "Lupa",
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_shared-D7t8Rr5a.js",
+      "_styles-XRn_ghKH.js"
+    ]
+  },
+  "_Testimonios-D9YFaKxX.css": {
+    "file": "assets/Testimonios-D9YFaKxX.css",
+    "src": "_Testimonios-D9YFaKxX.css"
+  },
+  "_Testimonios-pDOai83l.js": {
+    "file": "assets/Testimonios-pDOai83l.js",
+    "name": "Testimonios",
+    "imports": [
+      "_client-qoJOnyWg.js"
+    ],
+    "css": [
+      "assets/Testimonios-D9YFaKxX.css"
+    ]
+  },
+  "_client-qoJOnyWg.js": {
+    "file": "assets/client-qoJOnyWg.js",
+    "name": "client"
+  },
+  "_montar-B56ykleg.js": {
+    "file": "assets/montar-B56ykleg.js",
+    "name": "montar",
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_Lupa-CDvsd_m_.js"
+    ],
+    "css": [
+      "assets/montar-nQXlS-pN.css"
+    ]
+  },
+  "_montar-nQXlS-pN.css": {
+    "file": "assets/montar-nQXlS-pN.css",
+    "src": "_montar-nQXlS-pN.css"
+  },
+  "_redesign-CtazN7YW.css": {
+    "file": "assets/redesign-CtazN7YW.css",
+    "src": "_redesign-CtazN7YW.css"
+  },
+  "_scene-DYlnJT-9.js": {
+    "file": "assets/scene-DYlnJT-9.js",
+    "name": "scene",
+    "css": [
+      "assets/scene-u2ipHFbT.css"
+    ],
+    "assets": [
+      "assets/1-1440-DdMGUmB_.webp",
+      "assets/1-768-BJi4HmzK.webp",
+      "assets/2-1440-Do6tGglA.webp",
+      "assets/2-768-BqnPjT_Z.webp",
+      "assets/3-1440-BHmsg9H5.webp",
+      "assets/3-768-S6pCbWsO.webp",
+      "assets/4-1440-BtPCToHf.webp",
+      "assets/4-768-C6a6iwgX.webp",
+      "assets/5-1440-DN2jY_P1.webp",
+      "assets/5-768-D9EU9hr_.webp",
+      "assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+      "assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+      "assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+      "assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+      "assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+      "assets/fraunces-vietnamese-opsz-normal-Czevyj-6.woff2",
+      "assets/fraunces-latin-ext-opsz-normal-CJcjJNj7.woff2",
+      "assets/fraunces-latin-opsz-normal-DihXLNYH.woff2",
+      "assets/fraunces-vietnamese-opsz-italic-DxWqP7Ku.woff2",
+      "assets/fraunces-latin-ext-opsz-italic-CGbN9UgK.woff2",
+      "assets/fraunces-latin-opsz-italic-lSdLDfvT.woff2"
+    ]
+  },
+  "_scene-u2ipHFbT.css": {
+    "file": "assets/scene-u2ipHFbT.css",
+    "src": "_scene-u2ipHFbT.css"
+  },
+  "_search-discovery-D62PFnM4.css": {
+    "file": "assets/search-discovery-D62PFnM4.css",
+    "src": "_search-discovery-D62PFnM4.css"
+  },
+  "_search-discovery-DOAhzg2m.js": {
+    "file": "assets/search-discovery-DOAhzg2m.js",
+    "name": "search-discovery",
+    "dynamicImports": [
+      "src/components/Lupa/montar-tienda.tsx"
+    ],
+    "css": [
+      "assets/search-discovery-D62PFnM4.css"
+    ]
+  },
+  "_shared-D7t8Rr5a.js": {
+    "file": "assets/shared-D7t8Rr5a.js",
+    "name": "shared",
+    "imports": [
+      "_client-qoJOnyWg.js"
+    ]
+  },
+  "_site-shell-DjzRYqbc.js": {
+    "file": "assets/site-shell-DjzRYqbc.js",
+    "name": "site-shell"
+  },
+  "_styles-DfxYYe1V.css": {
+    "file": "assets/styles-DfxYYe1V.css",
+    "src": "_styles-DfxYYe1V.css"
+  },
+  "_styles-XRn_ghKH.js": {
+    "file": "assets/styles-XRn_ghKH.js",
+    "name": "styles",
+    "imports": [
+      "_client-qoJOnyWg.js"
+    ],
+    "css": [
+      "assets/styles-DfxYYe1V.css"
+    ]
+  },
+  "css/components/mesquite-hearth.jpg": {
+    "file": "assets/mesquite-hearth-CkXh7HMZ.jpg",
+    "src": "css/components/mesquite-hearth.jpg"
+  },
+  "js/modules/chatbot.js": {
+    "file": "assets/chatbot-Bdzp3Zxw.js",
+    "name": "chatbot",
+    "src": "js/modules/chatbot.js",
+    "isDynamicEntry": true
+  },
+  "js/modules/ui/hero-video.js": {
+    "file": "assets/hero-video-DvviMu6d.js",
+    "name": "hero-video",
+    "src": "js/modules/ui/hero-video.js",
+    "isDynamicEntry": true
+  },
+  "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-ext-opsz-italic.woff2": {
+    "file": "assets/fraunces-latin-ext-opsz-italic-CGbN9UgK.woff2",
+    "src": "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-ext-opsz-italic.woff2"
+  },
+  "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-ext-opsz-normal.woff2": {
+    "file": "assets/fraunces-latin-ext-opsz-normal-CJcjJNj7.woff2",
+    "src": "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-ext-opsz-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2": {
+    "file": "assets/fraunces-latin-opsz-italic-lSdLDfvT.woff2",
+    "src": "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2"
+  },
+  "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2": {
+    "file": "assets/fraunces-latin-opsz-normal-DihXLNYH.woff2",
+    "src": "node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/fraunces/files/fraunces-vietnamese-opsz-italic.woff2": {
+    "file": "assets/fraunces-vietnamese-opsz-italic-DxWqP7Ku.woff2",
+    "src": "node_modules/@fontsource-variable/fraunces/files/fraunces-vietnamese-opsz-italic.woff2"
+  },
+  "node_modules/@fontsource-variable/fraunces/files/fraunces-vietnamese-opsz-normal.woff2": {
+    "file": "assets/fraunces-vietnamese-opsz-normal-Czevyj-6.woff2",
+    "src": "node_modules/@fontsource-variable/fraunces/files/fraunces-vietnamese-opsz-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2": {
+    "file": "assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2": {
+    "file": "assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2": {
+    "file": "assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2": {
+    "file": "assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2": {
+    "file": "assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2"
+  },
+  "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff": {
+    "file": "assets/bootstrap-icons-D8ioIzQS.woff",
+    "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff"
+  },
+  "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2": {
+    "file": "assets/bootstrap-icons-Drp84nVS.woff2",
+    "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2"
+  },
+  "src/acceso/legacy-acceso.tsx": {
+    "file": "assets/legacy-acceso-CzIw2B2R.js",
+    "name": "legacy-acceso",
+    "src": "src/acceso/legacy-acceso.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_Lupa-CDvsd_m_.js",
+      "_shared-D7t8Rr5a.js",
+      "_montar-B56ykleg.js",
+      "_styles-XRn_ghKH.js"
+    ]
+  },
+  "src/acceso/server-acceso.ts": {
+    "file": "assets/server-acceso-CQBh2wkw.js",
+    "name": "server-acceso",
+    "src": "src/acceso/server-acceso.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "_site-shell-DjzRYqbc.js"
+    ]
+  },
+  "src/boutique/1-1440.webp": {
+    "file": "assets/1-1440-DdMGUmB_.webp",
+    "src": "src/boutique/1-1440.webp"
+  },
+  "src/boutique/1-768.webp": {
+    "file": "assets/1-768-BJi4HmzK.webp",
+    "src": "src/boutique/1-768.webp"
+  },
+  "src/boutique/2-1440.webp": {
+    "file": "assets/2-1440-Do6tGglA.webp",
+    "src": "src/boutique/2-1440.webp"
+  },
+  "src/boutique/2-768.webp": {
+    "file": "assets/2-768-BqnPjT_Z.webp",
+    "src": "src/boutique/2-768.webp"
+  },
+  "src/boutique/3-1440.webp": {
+    "file": "assets/3-1440-BHmsg9H5.webp",
+    "src": "src/boutique/3-1440.webp"
+  },
+  "src/boutique/3-768.webp": {
+    "file": "assets/3-768-S6pCbWsO.webp",
+    "src": "src/boutique/3-768.webp"
+  },
+  "src/boutique/4-1440.webp": {
+    "file": "assets/4-1440-BtPCToHf.webp",
+    "src": "src/boutique/4-1440.webp"
+  },
+  "src/boutique/4-768.webp": {
+    "file": "assets/4-768-C6a6iwgX.webp",
+    "src": "src/boutique/4-768.webp"
+  },
+  "src/boutique/5-1440.webp": {
+    "file": "assets/5-1440-DN2jY_P1.webp",
+    "src": "src/boutique/5-1440.webp"
+  },
+  "src/boutique/5-768.webp": {
+    "file": "assets/5-768-D9EU9hr_.webp",
+    "src": "src/boutique/5-768.webp"
+  },
+  "src/components/Lupa/montar-tienda.tsx": {
+    "file": "assets/montar-tienda-Bi4rIm32.js",
+    "name": "montar-tienda",
+    "src": "src/components/Lupa/montar-tienda.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_styles-XRn_ghKH.js",
+      "_search-discovery-DOAhzg2m.js"
+    ]
+  },
+  "src/entry/auth.tsx": {
+    "file": "assets/auth-DkZkd7Qo.js",
+    "name": "auth",
+    "src": "src/entry/auth.tsx",
+    "isEntry": true,
+    "imports": [
+      "_search-discovery-DOAhzg2m.js",
+      "_scene-DYlnJT-9.js"
+    ],
+    "dynamicImports": [
+      "src/acceso/server-acceso.ts",
+      "src/acceso/legacy-acceso.tsx"
+    ],
+    "css": [
+      "assets/auth-B1BGzXEp.css"
+    ],
+    "assets": [
+      "assets/bootstrap-icons-Drp84nVS.woff2",
+      "assets/bootstrap-icons-D8ioIzQS.woff"
+    ]
+  },
+  "src/entry/dashboard.tsx": {
+    "file": "assets/dashboard-GXX05ILj.js",
+    "name": "dashboard",
+    "src": "src/entry/dashboard.tsx",
+    "isEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_shared-D7t8Rr5a.js"
+    ],
+    "css": [
+      "assets/redesign-CtazN7YW.css"
+    ]
+  },
+  "src/entry/home.tsx": {
+    "file": "assets/home-DacS1DnV.js",
+    "name": "home",
+    "src": "src/entry/home.tsx",
+    "isEntry": true,
+    "imports": [
+      "_search-discovery-DOAhzg2m.js",
+      "_scene-DYlnJT-9.js"
+    ],
+    "dynamicImports": [
+      "src/landing/server-store.tsx",
+      "src/landing/landing-motion.ts",
+      "src/landing/legacy-home.tsx"
+    ],
+    "css": [
+      "assets/home-4KP-DW_b.css",
+      "assets/redesign-CtazN7YW.css"
+    ],
+    "assets": [
+      "assets/bootstrap-icons-Drp84nVS.woff2",
+      "assets/bootstrap-icons-D8ioIzQS.woff",
+      "assets/mesquite-hearth-CkXh7HMZ.jpg"
+    ]
+  },
+  "src/entry/products.tsx": {
+    "file": "assets/products-f6mTnJ3l.js",
+    "name": "products",
+    "src": "src/entry/products.tsx",
+    "isEntry": true,
+    "imports": [
+      "_search-discovery-DOAhzg2m.js",
+      "_scene-DYlnJT-9.js"
+    ],
+    "dynamicImports": [
+      "src/products/server-products.ts",
+      "src/products/legacy-products.tsx"
+    ],
+    "css": [
+      "assets/products-Bo3rpzZa.css"
+    ],
+    "assets": [
+      "assets/bootstrap-icons-Drp84nVS.woff2",
+      "assets/bootstrap-icons-D8ioIzQS.woff",
+      "assets/mesquite-hearth-CkXh7HMZ.jpg"
+    ]
+  },
+  "src/entry/shell.ts": {
+    "file": "assets/shell-Cm49W_Uz.js",
+    "name": "shell",
+    "src": "src/entry/shell.ts",
+    "isEntry": true,
+    "imports": [
+      "_site-shell-DjzRYqbc.js",
+      "_search-discovery-DOAhzg2m.js"
+    ],
+    "css": [
+      "assets/shell-CACigXcD.css"
+    ]
+  },
+  "src/landing/landing-motion.ts": {
+    "file": "assets/landing-motion-Cc-fUNFC.js",
+    "name": "landing-motion",
+    "src": "src/landing/landing-motion.ts",
+    "isDynamicEntry": true
+  },
+  "src/landing/legacy-home.tsx": {
+    "file": "assets/legacy-home-SoY0ewbs.js",
+    "name": "legacy-home",
+    "src": "src/landing/legacy-home.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_Testimonios-pDOai83l.js",
+      "_montar-B56ykleg.js",
+      "_shared-D7t8Rr5a.js",
+      "_Lupa-CDvsd_m_.js",
+      "_styles-XRn_ghKH.js"
+    ]
+  },
+  "src/landing/server-store.tsx": {
+    "file": "assets/server-store-DK75eWr7.js",
+    "name": "server-store",
+    "src": "src/landing/server-store.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_search-discovery-DOAhzg2m.js",
+      "_client-qoJOnyWg.js",
+      "_Testimonios-pDOai83l.js",
+      "_site-shell-DjzRYqbc.js"
+    ],
+    "dynamicImports": [
+      "js/modules/ui/hero-video.js",
+      "js/modules/chatbot.js"
+    ]
+  },
+  "src/products/legacy-products.tsx": {
+    "file": "assets/legacy-products-DF6zVbh7.js",
+    "name": "legacy-products",
+    "src": "src/products/legacy-products.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_scene-DYlnJT-9.js",
+      "_Lupa-CDvsd_m_.js",
+      "_shared-D7t8Rr5a.js",
+      "_styles-XRn_ghKH.js"
+    ],
+    "css": [
+      "assets/legacy-products-rpCnOEIg.css",
+      "assets/redesign-CtazN7YW.css"
+    ],
+    "assets": [
+      "assets/bootstrap-icons-Drp84nVS.woff2",
+      "assets/bootstrap-icons-D8ioIzQS.woff"
+    ]
+  },
+  "src/products/server-products.ts": {
+    "file": "assets/server-products-C-1Et981.js",
+    "name": "server-products",
+    "src": "src/products/server-products.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "_search-discovery-DOAhzg2m.js",
+      "_site-shell-DjzRYqbc.js"
+    ],
+    "dynamicImports": [
+      "js/modules/chatbot.js"
+    ]
+  }
+}
