@@ -47,13 +47,15 @@ tiene su papel:
 
 | Dirección | Papel | Construye | Base |
 |---|---|---|---|
-| `carniwebpwa.netlify.app` | **Producción.** Es la que ve un cliente | Netlify, desde `main` | raíz del dominio |
+| `carniwebpwa.netlify.app` | **Producción.** Es la que ve un cliente | Netlify, desde `main` (`netlify.toml`) | raíz del dominio (`/`) |
 | `pipetawns-x.github.io/Landingpages-Carni.pwa/` | **Muestrario** y entrega de EBAC | `.github/workflows/deploy-pages.yml`, desde `main` | `/Landingpages-Carni.pwa/` |
 
-Se diferencian en una sola cosa: la ruta desde la que se sirven. Pages recibe
-`--base=/Landingpages-Carni.pwa/` como argumento del build; Netlify corre
-`npm run build` sin tocar. **Poner `base` fijo en `vite.config.js` rompería
-Netlify** — ese es el error que hay que no cometer.
+La tienda es Django y ninguno de los dos hosts corre servidor: los dos publican la
+misma **copia estática** de las páginas, que exporta `backend/scripts/export_static_site.sh`
+(`manage.py export_static_site`) con el catálogo del preview. Se diferencian en una sola
+cosa: la ruta desde la que se sirven. Pages recibe la base `/Landingpages-Carni.pwa/`;
+Netlify corre el mismo script con la base `/`. **No vuelvas a `npm run build` como
+despliegue** (ya no genera la tienda; ver `docs/despliegue.md`).
 
 ### P-05 · El registro del service worker apunta a la raíz del dominio
 

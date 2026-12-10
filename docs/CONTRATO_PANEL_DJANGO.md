@@ -8,9 +8,9 @@ Decisión de fondo: `docs/DECISION_PANEL_DJANGO_2026-10-06.md`.
 
 | Sección | Archivo de hoy | Plantilla Django (destino del `git mv`) | Ruta | Nombre |
 |---|---|---|---|---|
-| Tienda · landing | `index.html` | (sigue estática) | `/index.html` | — |
-| Tienda · catálogo | `products.html` | (sigue estática) | `/products.html` | — |
-| Tienda · acceso | `accessweb.html` | (sigue estática) | `/accessweb.html` | — |
+| Tienda · landing | `index.html` | `ventas/` (servida por Django, `backend/ventas/urls.py:17`) | `/` (`/index.html` redirige, `urls.py:19`) | `ventas:landing` |
+| Tienda · catálogo | `products.html` | `ventas/` (servida por Django, `backend/ventas/urls.py:12`) | `/productos/` (`/products.html` redirige con 301, `urls.py:16`; `views/productos.py:3`) | `ventas:catalogo` |
+| Tienda · acceso | `accessweb.html` | `ventas/` (servida por Django, `backend/ventas/urls.py:20`) | `/acceso/` (`/accessweb.html` redirige, `urls.py:21`) | `ventas:acceso` |
 | Perfil del cliente (NUEVO) | — | se decide antes de construirlo | propuesta `/cuenta/` | `cuenta:inicio` |
 | Panel · marco | `dashboar.html` (marco) | `panel/base.html` | — | — |
 | Panel · Inicio | `dashboar.html` (contenido) | `panel/inicio.html` | `/panel/` | `panel:inicio` |
@@ -70,7 +70,7 @@ Los datos de ejemplo son los reales: 53 productos y 9 categorías.
 | S1 | rediseño → backend | `src/styles/tokens.css` (`@theme` exportable) | pipeline de Tailwind en Django |
 | S2 | rediseño → backend | `dashboar.html` rediseñado (marco del panel) | `panel/base.html` |
 | S3 | rediseño → backend | `admin-products.html` rediseñado y el kit de Productos | lista, detalle, formulario y confirmaciones |
-| S4 | backend → rediseño | `/panel/sesion/` y `/panel/salir/` funcionando | `handoffToPanel()` en `accessweb.html` |
+| S4 | backend → rediseño | `/panel/sesion/` y `/panel/salir/` funcionando. **Entregado:** `sesion` en `backend/panel/views.py:64-97` y `salir` en `backend/panel/urls.py:20` | `handoffToPanel()` en `src/data/panel.ts`, que llama el login desde `js/modules/core/auth.js:229-241`. **Hecho** |
 | S5 | rediseño → backend | islas React con `MANIFEST.json` | vista previa de la Tarjeta |
 | S6 | Eduardo | paridad firmada | retiro de lo que quede sin uso |
 
@@ -150,3 +150,4 @@ En local: Django en `localhost:8000`, la tienda en `localhost:3002` y Supabase e
   - El backend queda acoplado a tres cosas del rediseño: `tokens.css`, la versión de `tailwindcss` y la de las dos fuentes en `package-lock.json`. Si el rediseño cambia cualquiera de ellas, lo anuncia en Engram (`frontend/entrega/tokens`). Mientras tanto, `backend/scripts/build_panel_css.sh --check` falla hasta que el backend corra `--sync-tokens` o mueva la versión fijada.
   - Cada slice del backend que cambie clases en `backend/templates/` reconstruye y commitea `panel.css`.
 - 2026-10-08 (prueba de punta a punta con Supabase real): el CLI local (v2.84) firma los tokens de usuario con ES256 y publica la llave en `/auth/v1/.well-known/jwks.json`. Con el secreto HS256, Django rechazaba el token real con `algorithm`. Local y producción usan `SUPABASE_JWKS_URL`. El emisor real es `http://127.0.0.1:54321/auth/v1`, igual que el esperado.
+- 2026-12-10: S4 queda hecho. La tienda entrega la sesión con `handoffToPanel()` (`src/data/panel.ts`, llamado desde `js/modules/core/auth.js`) y Django la abre en `panel.views.sesion`.
