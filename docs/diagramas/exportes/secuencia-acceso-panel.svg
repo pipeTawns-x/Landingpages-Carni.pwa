@@ -429,9 +429,9 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <rect width="100%" height="100%" fill="url(#grid)"/>
 
         <!-- Time Segments -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="0" x="48" y="150" width="824" height="234" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="0" x="48" y="150" width="824" height="190" rx="10" class="c-lane" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="1" x="48" y="402" width="824" height="114" rx="10" class="c-lane" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="1" x="48" y="358" width="824" height="158" rx="10" class="c-lane" stroke-width="1"/>
 
         <rect data-graph-role="structural-frame" data-composition-frame-kind="segment" data-composition-frame-id="2" x="48" y="534" width="824" height="304" rx="10" class="c-lane" stroke-width="1"/>
 
@@ -488,33 +488,24 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="tienda" data-edge-to="admin" data-edge-label="hoy: va a index.html" data-edge-key="5" data-edge-id="hoy">
-          <path data-composition-edge-from="tienda" data-composition-edge-to="admin" data-composition-edge-id="hoy" data-composition-points="293.25,345;136.5,345" d="M 293.25 345 L 136.5 345" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
-        <g>
-          <rect x="142.875" y="325" width="144" height="18" rx="3" class="c-mask"/>
-          <text x="214.875" y="335" class="t-muted" font-size="11" text-anchor="middle">hoy: va a index.html</text>
-        </g>
-        <text x="148.5" y="363" class="t-dim" font-size="7">el traspaso S4 lo reemplazará</text>
-        </g>
-
-        <g data-edge-from="tienda" data-edge-to="auth" data-edge-label="refreshSession()" data-edge-key="6" data-edge-id="refresh">
-          <path data-composition-edge-from="tienda" data-composition-edge-to="auth" data-composition-edge-id="refresh" data-composition-points="307.25,436;464,436" d="M 307.25 436 L 464 436" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
+        <g data-edge-from="tienda" data-edge-to="auth" data-edge-label="refreshSession()" data-edge-key="5" data-edge-id="refresh">
+          <path data-composition-edge-from="tienda" data-composition-edge-to="auth" data-composition-edge-id="refresh" data-composition-points="307.25,436;464,436" d="M 307.25 436 L 464 436" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="326.825" y="416" width="117.6" height="18" rx="3" class="c-mask"/>
-          <text x="385.625" y="426" class="t-edge-dashed" font-size="11" text-anchor="middle">refreshSession()</text>
+          <text x="385.625" y="426" class="t-muted" font-size="11" text-anchor="middle">refreshSession()</text>
         </g>
         </g>
 
-        <g data-edge-from="tienda" data-edge-to="django" data-edge-label="POST /panel/sesion/ + token" data-edge-key="7" data-edge-id="post">
-          <path data-composition-edge-from="tienda" data-composition-edge-to="django" data-composition-edge-id="post" data-composition-points="307.25,478;634.75,478" d="M 307.25 478 L 634.75 478" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
+        <g data-edge-from="tienda" data-edge-to="django" data-edge-label="POST /panel/sesion/ + token" data-edge-key="6" data-edge-id="post">
+          <path data-composition-edge-from="tienda" data-composition-edge-to="django" data-composition-edge-id="post" data-composition-points="307.25,478;634.75,478" d="M 307.25 478 L 634.75 478" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g>
           <rect x="375.9" y="458" width="190.2" height="18" rx="3" class="c-mask"/>
-          <text x="471" y="468" class="t-edge-dashed" font-size="11" text-anchor="middle">POST /panel/sesion/ + token</text>
+          <text x="471" y="468" class="t-edge-emphasis" font-size="11" text-anchor="middle">POST /panel/sesion/ + token</text>
         </g>
-        <text x="319.25" y="496" class="t-dim" font-size="7">Origin de la tienda; el token va en el cuerpo</text>
+        <text x="319.25" y="496" class="t-dim" font-size="7">Origin de la tienda; el token va en el cuerpo del formulario</text>
         </g>
 
-        <g data-edge-from="django" data-edge-to="auth" data-edge-label="GET JWKS" data-edge-key="8" data-edge-id="jwks">
+        <g data-edge-from="django" data-edge-to="auth" data-edge-label="GET JWKS" data-edge-key="7" data-edge-id="jwks">
           <path data-composition-edge-from="django" data-composition-edge-to="auth" data-composition-edge-id="jwks" data-composition-points="634.75,570;478,570" d="M 634.75 570 L 478 570" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
         <g>
           <rect x="523.975" y="550" width="64.8" height="18" rx="3" class="c-mask"/>
@@ -523,7 +514,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <text x="490" y="588" class="t-dim" font-size="7">las llaves se guardan 600 s</text>
         </g>
 
-        <g data-edge-from="auth" data-edge-to="django" data-edge-label="llaves públicas" data-edge-key="9" data-edge-id="llaves">
+        <g data-edge-from="auth" data-edge-to="django" data-edge-label="llaves públicas" data-edge-key="8" data-edge-id="llaves">
           <path data-composition-edge-from="auth" data-composition-edge-to="django" data-composition-edge-id="llaves" data-composition-points="478,622;634.75,622" d="M 478 622 L 634.75 622" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="500.875" y="602" width="111" height="18" rx="3" class="c-mask"/>
@@ -531,7 +522,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="django" data-edge-to="pg" data-edge-label="profiles: id y role" data-edge-key="10" data-edge-id="is-admin">
+        <g data-edge-from="django" data-edge-to="pg" data-edge-label="profiles: id y role" data-edge-key="9" data-edge-id="is-admin">
           <path data-composition-edge-from="django" data-composition-edge-to="pg" data-composition-edge-id="is-admin" data-composition-points="648.75,662;805.5,662" d="M 648.75 662 L 805.5 662" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
         <g>
           <rect x="658.425" y="642" width="137.39999999999998" height="18" rx="3" class="c-mask"/>
@@ -540,7 +531,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <text x="660.75" y="680" class="t-dim" font-size="7">rol django: solo filas de admin</text>
         </g>
 
-        <g data-edge-from="pg" data-edge-to="django" data-edge-label="fila de admin" data-edge-key="11" data-edge-id="fila">
+        <g data-edge-from="pg" data-edge-to="django" data-edge-label="fila de admin" data-edge-key="10" data-edge-id="fila">
           <path data-composition-edge-from="pg" data-composition-edge-to="django" data-composition-edge-id="fila" data-composition-points="805.5,712;648.75,712" d="M 805.5 712 L 648.75 712" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="678.225" y="692" width="97.8" height="18" rx="3" class="c-mask"/>
@@ -548,7 +539,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="django" data-edge-to="pg" data-edge-label="usuario y sesión" data-edge-key="12" data-edge-id="usuario">
+        <g data-edge-from="django" data-edge-to="pg" data-edge-label="usuario y sesión" data-edge-key="11" data-edge-id="usuario">
           <path data-composition-edge-from="django" data-composition-edge-to="pg" data-composition-edge-id="usuario" data-composition-points="648.75,744;805.5,744" d="M 648.75 744 L 805.5 744" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="668.325" y="724" width="117.6" height="18" rx="3" class="c-mask"/>
@@ -556,7 +547,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="pg" data-edge-to="django" data-edge-label="guardado" data-edge-key="13" data-edge-id="guardado">
+        <g data-edge-from="pg" data-edge-to="django" data-edge-label="guardado" data-edge-key="12" data-edge-id="guardado">
           <path data-composition-edge-from="pg" data-composition-edge-to="django" data-composition-edge-id="guardado" data-composition-points="805.5,774;648.75,774" d="M 805.5 774 L 648.75 774" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="694.725" y="754" width="64.8" height="18" rx="3" class="c-mask"/>
@@ -564,7 +555,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="django" data-edge-to="admin" data-edge-label="302 a /panel/ y cookie" data-edge-key="14" data-edge-id="redirige">
+        <g data-edge-from="django" data-edge-to="admin" data-edge-label="302 a /panel/ y cookie" data-edge-key="13" data-edge-id="redirige">
           <path data-composition-edge-from="django" data-composition-edge-to="admin" data-composition-edge-id="redirige" data-composition-points="634.75,810;136.5,810" d="M 634.75 810 L 136.5 810" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="307.025" y="790" width="157.2" height="18" rx="3" class="c-mask"/>
@@ -573,16 +564,16 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <text x="148.5" y="828" class="t-dim" font-size="7">HttpOnly, SameSite Lax, 8 horas</text>
         </g>
 
-        <g data-edge-from="admin" data-edge-to="django" data-edge-label="GET /panel/productos/" data-edge-key="15" data-edge-id="get-panel">
+        <g data-edge-from="admin" data-edge-to="django" data-edge-label="GET /panel/" data-edge-key="14" data-edge-id="get-panel">
           <path data-composition-edge-from="admin" data-composition-edge-to="django" data-composition-edge-id="get-panel" data-composition-points="136.5,892;634.75,892" d="M 136.5 892 L 634.75 892" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <g>
-          <rect x="310.325" y="872" width="150.6" height="18" rx="3" class="c-mask"/>
-          <text x="385.625" y="882" class="t-edge-emphasis" font-size="11" text-anchor="middle">GET /panel/productos/</text>
+          <rect x="343.325" y="872" width="84.6" height="18" rx="3" class="c-mask"/>
+          <text x="385.625" y="882" class="t-edge-emphasis" font-size="11" text-anchor="middle">GET /panel/</text>
         </g>
-        <text x="148.5" y="910" class="t-dim" font-size="7">/panel/ redirige a la lista</text>
+        <text x="148.5" y="910" class="t-dim" font-size="7">inicio: el tablero de métricas</text>
         </g>
 
-        <g data-edge-from="django" data-edge-to="pg" data-edge-label="relee profiles.role" data-edge-key="16" data-edge-id="relee">
+        <g data-edge-from="django" data-edge-to="pg" data-edge-label="relee profiles.role" data-edge-key="15" data-edge-id="relee">
           <path data-composition-edge-from="django" data-composition-edge-to="pg" data-composition-edge-id="relee" data-composition-points="648.75,934;805.5,934" d="M 648.75 934 L 805.5 934" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
         <g>
           <rect x="658.425" y="914" width="137.39999999999998" height="18" rx="3" class="c-mask"/>
@@ -590,7 +581,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="pg" data-edge-to="django" data-edge-label="sigue siendo admin" data-edge-key="17" data-edge-id="sigue">
+        <g data-edge-from="pg" data-edge-to="django" data-edge-label="sigue siendo admin" data-edge-key="16" data-edge-id="sigue">
           <path data-composition-edge-from="pg" data-composition-edge-to="django" data-composition-edge-id="sigue" data-composition-points="805.5,964;648.75,964" d="M 805.5 964 L 648.75 964" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g>
           <rect x="661.725" y="944" width="130.8" height="18" rx="3" class="c-mask"/>
@@ -598,11 +589,11 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         </g>
         </g>
 
-        <g data-edge-from="django" data-edge-to="admin" data-edge-label="lista de productos" data-edge-key="18" data-edge-id="lista">
+        <g data-edge-from="django" data-edge-to="admin" data-edge-label="tablero del panel" data-edge-key="17" data-edge-id="lista">
           <path data-composition-edge-from="django" data-composition-edge-to="admin" data-composition-edge-id="lista" data-composition-points="634.75,994;136.5,994" d="M 634.75 994 L 136.5 994" class="a-default" stroke-width="1.4" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
         <g>
-          <rect x="320.225" y="974" width="130.8" height="18" rx="3" class="c-mask"/>
-          <text x="385.625" y="984" class="t-muted" font-size="11" text-anchor="middle">lista de productos</text>
+          <rect x="323.525" y="974" width="124.19999999999999" height="18" rx="3" class="c-mask"/>
+          <text x="385.625" y="984" class="t-muted" font-size="11" text-anchor="middle">tablero del panel</text>
         </g>
         </g>
 
@@ -612,8 +603,8 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
           <text x="62" y="141" class="t-dim" font-size="9" font-weight="600">1 · Inicio de sesión en la tienda (real)</text>
         </g>
         <g data-graph-role="segment-label" data-segment-id="1">
-          <rect x="56" y="380" width="253.20000000000002" height="18" rx="3" class="c-mask"/>
-          <text x="62" y="393" class="t-dim" font-size="9" font-weight="600">2 · Traspaso al panel (pendiente en la tienda)</text>
+          <rect x="56" y="336" width="159.6" height="18" rx="3" class="c-mask"/>
+          <text x="62" y="349" class="t-dim" font-size="9" font-weight="600">2 · Traspaso al panel (real)</text>
         </g>
         <g data-graph-role="segment-label" data-segment-id="2">
           <rect x="56" y="512" width="237.6" height="18" rx="3" class="c-mask"/>
@@ -701,13 +692,9 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
             <path d="M 300 1041 L 334 1041" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
             <text x="343" y="1044" class="t-muted" font-size="10" font-weight="500">autenticación o rol</text>
           </g>
-          <g data-legend-semantic-kind="dashed" data-legend-x="460" data-legend-baseline="1044" data-legend-width="88">
-            <path d="M 460 1041 L 494 1041" class="a-dashed" stroke-width="1.4" marker-end="url(#arrowhead-dashed)"/>
-            <text x="503" y="1044" class="t-muted" font-size="10" font-weight="500">pendiente</text>
-          </g>
-          <g data-legend-semantic-kind="default" data-legend-x="570" data-legend-baseline="1044" data-legend-width="78">
-            <path d="M 570 1041 L 604 1041" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
-            <text x="613" y="1044" class="t-muted" font-size="10" font-weight="500">mensaje</text>
+          <g data-legend-semantic-kind="default" data-legend-x="460" data-legend-baseline="1044" data-legend-width="78">
+            <path d="M 460 1041 L 494 1041" class="a-default" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+            <text x="503" y="1044" class="t-muted" font-size="10" font-weight="500">mensaje</text>
           </g>
         </g>
       </svg>

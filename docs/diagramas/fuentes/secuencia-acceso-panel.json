@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "f040dbe50984c06a8ca9a2de6518ced108f69761"
+      "revision": "64ed47bc63d8306bec16377c50b6a52c046b8fc3"
     },
     "column_fit": "spread",
     "legend": {
@@ -462,9 +462,6 @@
         },
         "security": {
           "label": "autenticación o rol"
-        },
-        "dashed": {
-          "label": "pendiente"
         },
         "default": {
           "label": "mensaje"
@@ -481,15 +478,14 @@
       "sources": [
         {
           "path": "js/modules/core/auth.js",
-          "line": 215,
-          "end_line": 219,
-          "label": "tras el login va a index.html"
+          "line": 241,
+          "label": "sin panel configurado entra por index.html"
         },
         {
           "path": "backend/panel/views.py",
-          "line": 102,
-          "end_line": 112,
-          "label": "el panel manda al login de la tienda"
+          "line": 246,
+          "label": "el panel manda al login de la tienda",
+          "end_line": 257
         }
       ]
     },
@@ -501,21 +497,21 @@
       "sources": [
         {
           "path": "js/modules/core/auth.js",
-          "line": 195,
-          "end_line": 198,
-          "label": "signInWithPassword"
+          "line": 208,
+          "label": "signInWithPassword",
+          "end_line": 211
         },
         {
           "path": "js/modules/core/auth.js",
-          "line": 37,
-          "end_line": 47,
-          "label": "getProfileRole lee profiles.role"
+          "line": 47,
+          "label": "getProfileRole lee profiles.role",
+          "end_line": 59
         },
         {
-          "path": "docs/CONTRATO_PANEL_DJANGO.md",
-          "line": 70,
-          "end_line": 74,
-          "label": "S4: handoffToPanel pendiente"
+          "path": "src/data/panel.ts",
+          "line": 61,
+          "label": "handoffToPanel: renueva y envía el token",
+          "end_line": 100
         }
       ]
     },
@@ -528,14 +524,14 @@
         {
           "path": "backend/panel/supabase_auth.py",
           "line": 83,
-          "end_line": 96,
-          "label": "Django pide las llaves del JWKS"
+          "label": "Django pide las llaves del JWKS",
+          "end_line": 96
         },
         {
           "path": "backend/panel/supabase_auth.py",
           "line": 28,
-          "end_line": 31,
-          "label": "algoritmos aceptados"
+          "label": "algoritmos aceptados",
+          "end_line": 31
         },
         {
           "path": "docs/CONTRATO_PANEL_DJANGO.md",
@@ -552,21 +548,21 @@
       "sources": [
         {
           "path": "backend/panel/views.py",
-          "line": 49,
-          "end_line": 82,
-          "label": "vista /panel/sesion/"
+          "line": 64,
+          "label": "vista /panel/sesion/",
+          "end_line": 97
         },
         {
           "path": "backend/panel/supabase_auth.py",
           "line": 99,
-          "end_line": 155,
-          "label": "verify_access_token"
+          "label": "verify_access_token",
+          "end_line": 155
         },
         {
           "path": "backend/panel/access.py",
-          "line": 82,
-          "end_line": 103,
-          "label": "panel_admin_required"
+          "line": 118,
+          "label": "panel_admin_required",
+          "end_line": 141
         }
       ]
     },
@@ -578,21 +574,21 @@
       "sources": [
         {
           "path": "backend/panel/models.py",
-          "line": 14,
-          "end_line": 45,
-          "label": "Profile, espejo de solo lectura"
+          "line": 22,
+          "label": "Profile, espejo de solo lectura",
+          "end_line": 52
         },
         {
           "path": "supabase/migrations/20261007042348_grant_django_profiles_select.sql",
           "line": 20,
-          "end_line": 27,
-          "label": "SELECT (id, role) solo admins"
+          "label": "SELECT (id, role) solo admins",
+          "end_line": 27
         },
         {
           "path": "supabase/migrations/20260918235409_django_schema_role.sql",
           "line": 13,
-          "end_line": 20,
-          "label": "esquema django"
+          "label": "esquema django",
+          "end_line": 20
         }
       ]
     }
@@ -600,13 +596,13 @@
   "segments": [
     {
       "from": 150,
-      "to": 384,
+      "to": 340,
       "label": "1 · Inicio de sesión en la tienda (real)"
     },
     {
-      "from": 402,
+      "from": 358,
       "to": 516,
-      "label": "2 · Traspaso al panel (pendiente en la tienda)"
+      "label": "2 · Traspaso al panel (real)"
     },
     {
       "from": 534,
@@ -660,21 +656,11 @@
       "variant": "return"
     },
     {
-      "id": "hoy",
-      "from": "tienda",
-      "to": "admin",
-      "y": 345,
-      "label": "hoy: va a index.html",
-      "variant": "return",
-      "note": "el traspaso S4 lo reemplazará"
-    },
-    {
       "id": "refresh",
       "from": "tienda",
       "to": "auth",
       "y": 436,
-      "label": "refreshSession()",
-      "variant": "dashed"
+      "label": "refreshSession()"
     },
     {
       "id": "post",
@@ -682,8 +668,8 @@
       "to": "django",
       "y": 478,
       "label": "POST /panel/sesion/ + token",
-      "variant": "dashed",
-      "note": "Origin de la tienda; el token va en el cuerpo"
+      "variant": "emphasis",
+      "note": "Origin de la tienda; el token va en el cuerpo del formulario"
     },
     {
       "id": "jwks",
@@ -748,9 +734,9 @@
       "from": "admin",
       "to": "django",
       "y": 892,
-      "label": "GET /panel/productos/",
+      "label": "GET /panel/",
       "variant": "emphasis",
-      "note": "/panel/ redirige a la lista"
+      "note": "inicio: el tablero de métricas"
     },
     {
       "id": "relee",
@@ -773,7 +759,7 @@
       "from": "django",
       "to": "admin",
       "y": 994,
-      "label": "lista de productos",
+      "label": "tablero del panel",
       "variant": "return"
     }
   ],
@@ -783,18 +769,17 @@
       "title": "Qué existe hoy",
       "items": [
         "La tienda inicia sesión con Supabase y lee profiles.role",
-        "Django ya implementa /panel/sesion/: verifica el token y abre la sesión",
-        "La sesión dura 8 horas y el rol se relee en cada petición"
+        "Si es admin, handoffToPanel() renueva el token y lo manda a /panel/sesion/ con un POST de formulario",
+        "Django verifica el token, exige profiles.role = admin y abre la sesión de 8 horas; el rol se relee en cada petición",
+        "Sin VITE_PANEL_URL la tienda no hace el traspaso y entra por index.html"
       ]
     },
     {
       "dot": "amber",
-      "title": "Pendiente (contrato S4)",
+      "title": "Fuera de este diagrama",
       "items": [
-        "handoffToPanel() en accessweb.html: la tienda aún manda al admin a index.html",
-        "refreshSession() antes de enviar, para que el token sea reciente",
-        "VITE_PANEL_URL: sin ella, la tienda se comporta como hoy",
-        "El host de Django entra en form-action del CSP de Netlify"
+        "La invitación de revisión (views.invitado, solo con REVIEW_INVITES_ENABLED) abre la misma sesión sin pasar por la tienda",
+        "El POST del traspaso solo funciona si el host de Django entra en form-action del CSP de Netlify"
       ]
     },
     {
@@ -812,7 +797,7 @@
       "title": "Patrones",
       "items": [
         "Proxy de protección: panel_admin_required relee el rol en cada petición",
-        "Decorator: cuatro decoradores sobre la vista /panel/sesion/",
+        "Decorator: cuatro decoradores sobre la vista /panel/sesion/ (csrf_exempt, require_POST, sensitive_post_parameters, never_cache)",
         "Singleton: _jwks_client conserva las llaves 600 s"
       ]
     }

@@ -9,7 +9,7 @@
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "c7f6bde5aa3e71929abe99d99d1a49c19ee30e9f"
+      "revision": "43879824a57176818e61720b4fc94206db12aeae"
     }
   },
   "lanes": [
@@ -47,8 +47,15 @@
       "col": 0,
       "type": "frontend",
       "label": "Page entries",
-      "sublabel": "src/entry/*.tsx",
-      "width": 140
+      "sublabel": "src/entry/*.ts(x)",
+      "width": 140,
+      "sources": [
+        {
+          "path": "vite.django.config.js",
+          "line": 30,
+          "end_line": 36
+        }
+      ]
     },
     {
       "id": "shim",
@@ -61,9 +68,14 @@
       "width": 140,
       "sources": [
         {
+          "path": "js/modules/ui/bootstrap-js.js",
+          "line": 5,
+          "end_line": 7
+        },
+        {
           "path": "js/modules/ui/bootstrap-global.js",
-          "line": 4,
-          "end_line": 8
+          "line": 3,
+          "end_line": 5
         }
       ]
     },
@@ -145,7 +157,7 @@
       "lane": "django",
       "col": 3,
       "type": "backend",
-      "label": "vite_asset tag",
+      "label": "vite tags",
       "sublabel": "walk imports, emit tags",
       "tag": "adapter",
       "width": 140,
@@ -153,7 +165,12 @@
         {
           "path": "backend/ventas/templatetags/vite.py",
           "line": 57,
-          "end_line": 80
+          "end_line": 85
+        },
+        {
+          "path": "backend/ventas/templatetags/vite.py",
+          "line": 88,
+          "end_line": 98
         }
       ]
     },
@@ -246,12 +263,12 @@
       "dot": "amber",
       "title": "Patterns in the code",
       "items": [
-        "Adapter: vite.py:71 vite_asset turns a manifest entry into HTML tags",
+        "Adapter: vite.py:72 vite_asset turns a manifest entry into HTML tags; vite.py:89 vite_styles emits only its stylesheets for the panel frame",
         "Memoization: vite.py:30 lru_cache reads the manifest once",
-        "Fail-fast: vite.py:35 and vite.py:75 raise ImproperlyConfigured",
+        "Fail-fast: vite.py:35, vite.py:75 and vite.py:93 raise ImproperlyConfigured",
         "Depth-first walk: vite.py:57 _walk lists CSS and chunks once each",
         "Committed generated output: vite.django.config.js:26-28",
-        "Global shim: bootstrap-global.js:4-8 keeps window.bootstrap"
+        "Global shim: bootstrap-js.js:5-7 keeps window.bootstrap; bootstrap-global.js:3-5 adds the CSS"
       ]
     },
     {
