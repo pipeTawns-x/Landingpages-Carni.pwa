@@ -42,6 +42,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 |---|---|---|
 | M16 · Vistas | [`ebac-m16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m16) | La venta de mostrador: buscar, agregar al carrito y cobrar. |
 | M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
+| M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
 
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
@@ -164,6 +165,58 @@ uv run python manage.py test address billing_profile product cart order_manager
 ### Funciones futuras
 
 Quedan fuera de esta entrega: facturar (CFDI), que usará `Address` y `BillingProfile`, y dejar un ticket en espera para atender a otra persona.
+
+<a id="m18"></a>
+
+## Práctica M18 · Modelos en el Django Admin — dónde se cumple cada punto
+
+El enunciado pide el modelo de la orden, sus migraciones y su registro en el Django Admin. En la carnicería, la administradora abre una orden y ve qué se cobró y quién lo cobró, pero no puede cambiarlo: una venta cobrada es evidencia.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Aplicación y modelo `Order` | [`backend/order_manager/`](backend/order_manager/), de la M17: [`order_manager/models.py:15`](backend/order_manager/models.py#L15). |
+| Migraciones | [`order_manager/migrations/0001_initial.py`](backend/order_manager/migrations/0001_initial.py). |
+| `admin.site.register(Order)` | [`order_manager/admin.py:34`](backend/order_manager/admin.py#L34). El enunciado dice `orders/admin.py`; aquí la aplicación se llama `order_manager`, el nombre que fijó la M17. |
+| Registro de los demás modelos | `Cart` con sus renglones ([`cart/admin.py:33`](backend/cart/admin.py#L33)), `Product` ([`product/admin.py:14`](backend/product/admin.py#L14)), `Address` ([`address/admin.py:9`](backend/address/admin.py#L9)) y `BillingProfile` ([`billing_profile/admin.py:9`](backend/billing_profile/admin.py#L9)). |
+| Probar el registro | [`order_manager/tests/test_admin.py`](backend/order_manager/tests/test_admin.py): 23 pruebas que abren cada lista y cada ficha. |
+
+### Qué puede hacer la administradora
+
+```mermaid
+flowchart LR
+    duena(["Administradora"]) --> admin["/admin/"]
+    admin --> orden["Order<br/>se consulta, no se cambia"]
+    admin --> ticket["Cart y sus renglones<br/>se cierra al cobrarse"]
+    admin --> producto["Product<br/>solo consulta"]
+    admin --> pedido["PanelOrder, el pedido real<br/>solo consulta"]
+    admin --> datos["Address y BillingProfile"]
+    orden -- "uno a uno" --> ticket
+    ticket -- "vende" --> producto
+    pedido --> mascara["mask_phone<br/>•••• 4567"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Permisos por objeto | [`cart/admin.py:12`](backend/cart/admin.py#L12) y [`:42`](backend/cart/admin.py#L42) | Un ticket sin cobrar se corrige; uno cobrado ya no, ni siquiera por un superusuario. |
+| Lista de permitidos | [`ventas/admin.py:16`](backend/ventas/admin.py#L16) | El pedido real muestra solo las columnas elegidas; una columna nueva no aparece sola. |
+| Máscara de datos personales | [`masks.py:9`](backend/ventas/masks.py#L9) | El teléfono se reconoce por sus cuatro últimos dígitos y nunca se ve completo. |
+
+### Más allá del mínimo
+
+- La lista de órdenes filtra por día y busca por el folio del pedido ([`order_manager/admin.py:15`](backend/order_manager/admin.py#L15) y [`:17`](backend/order_manager/admin.py#L17)).
+- El pedido real de la tienda se ve en modo de solo lectura, sin nombre, dirección ni notas ([`ventas/admin.py:37`](backend/ventas/admin.py#L37)).
+- Las listas no hacen una consulta por renglón: cada una declara `list_select_related`.
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test order_manager.tests.test_admin ventas.tests.test_masks
+```
+
+### Funciones futuras
+
+Queda fuera de esta entrega ver, también en modo de consulta, los pagos, los reembolsos y los movimientos de inventario de cada pedido.
 
 ## Tienda pública: criterios visuales vigentes
 

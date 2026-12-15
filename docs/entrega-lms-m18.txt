@@ -1,0 +1,24 @@
+Práctica M18 · Registrando modelos en el Django Admin
+
+Registré en el Django Admin el modelo Order y los demás modelos de la M17. El administrador de la carnicería revisa cada orden con su carrito, y los datos personales se ven enmascarados.
+
+Versión de esta entrega (etiqueta del repositorio):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18
+
+Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/README.md
+
+Registro de Order:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/admin.py
+
+Los demás modelos:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/cart/admin.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/product/admin.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/address/admin.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/billing_profile/admin.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/ventas/admin.py
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/tests/test_admin.py
+
+Saludos.

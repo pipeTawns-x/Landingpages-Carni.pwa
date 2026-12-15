@@ -41,8 +41,6 @@ class AddressTests(SimpleTestCase):
                     Address(**{**VALID, name: ""}).clean_fields()
                 self.assertEqual(list(refused.exception.message_dict), [name])
 
-    def test_it_reads_as_one_line(self):
-        self.assertEqual(
-            str(Address(**VALID)),
-            "Av. Carranza 100, San Luis Potosí, San Luis Potosí, México, 78000",
-        )
+    def test_its_text_names_the_record_and_never_the_address(self):
+        # The text of a record stays in the log of the admin after the record is erased.
+        self.assertEqual(str(Address(pk=7, **VALID)), "dirección 7")

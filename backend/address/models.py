@@ -1,8 +1,9 @@
 """A billing address: street, city, state, country and postal code, with fixed lengths.
 
-Nothing writes it yet: it waits for the decision on the CFDI (the Mexican electronic invoice),
-which is what a billing address is for. Its table lives in the `django` schema like every table
-Django owns (`search_path=django,public`); it is personal data, so no page may list it openly.
+Only staff write it, from the admin site (`address/admin.py`); the store waits for the decision
+on the CFDI (the Mexican electronic invoice), which is what a billing address is for. Its table
+lives in the `django` schema like every table Django owns (`search_path=django,public`); it is
+personal data, so no public page may list it.
 """
 
 from django.db import models
@@ -20,4 +21,5 @@ class Address(models.Model):
         verbose_name_plural = "direcciones"
 
     def __str__(self) -> str:
-        return f"{self.street}, {self.city}, {self.state}, {self.country}, {self.postal_code}"
+        # Never the address: this text stays in the log of the admin after the record is erased.
+        return f"dirección {self.pk}"
