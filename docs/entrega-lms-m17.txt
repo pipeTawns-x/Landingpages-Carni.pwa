@@ -1,0 +1,32 @@
+Práctica M17 · Modelos del e-commerce
+
+Creé las aplicaciones order_manager, address, billing_profile, cart y product, con sus modelos y migraciones, dentro de Carni-mvp, la tienda en línea de una carnicería. Continúan la venta de mostrador de la M16: cada venta cobrada deja su carrito y su orden. También seguí la sugerencia de la entrega anterior: esta revisión tiene su propia etiqueta.
+
+Versión de esta entrega (etiqueta del repositorio):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17
+
+Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/README.md
+
+Modelos:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/models.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/cart/models.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/product/models.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/address/models.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/billing_profile/models.py
+
+Migraciones:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/order_manager/migrations
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/cart/migrations
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/product/migrations
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/address/migrations
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/billing_profile/migrations
+
+La orden que deja cada venta cobrada:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/services.py
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/order_manager/tests
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/cart/tests
+
+Saludos.

@@ -73,6 +73,14 @@ INSTALLED_APPS = [
     "panel.apps.PanelConfig",
     # The store sales: public catalogue and the sale at the counter (EBAC M16 on the real store).
     "ventas.apps.VentasConfig",
+    # The records Django keeps of a sale at the counter: the ticket (cart), its link to the real
+    # order (order_manager) and the catalogue as a proxy (product). The billing data (address,
+    # billing_profile) waits for the decision on the CFDI.
+    "address.apps.AddressConfig",
+    "billing_profile.apps.BillingProfileConfig",
+    "product.apps.ProductConfig",
+    "cart.apps.CartConfig",
+    "order_manager.apps.OrderManagerConfig",
 ]
 
 MIDDLEWARE = [

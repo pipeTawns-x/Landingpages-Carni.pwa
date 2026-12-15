@@ -1,6 +1,6 @@
 # Carni-mvp — MVP Frontend + Arquitectura Objetivo
 
-![Banner Carni-mvp](img/recursos_web/banercarnimvp.png)
+![Banner Carni-mvp](public/img/recursos_web/banercarnimvp.png)
 
 > Primera versión navegable de la tienda de Carnicería El Señor de La Misericordia, con backend real y frontend moderno. Landing rediseñada, catálogo, autenticación, carrito con persistencia, dashboard de administración y PWA, todo contra una base Supabase con RLS, triggers y funciones transaccionales. Este README documenta también la arquitectura objetivo, **sin vender como implementado lo que todavía es hoja de ruta** — cada tabla distingue lo que existe de lo que falta.
 
@@ -34,6 +34,15 @@ Cada departamento tiene un agente de IA que hace su parte: `carni-frontend-speci
 
 Lo que existe solo para cumplir una consigna se queda en esta rama; solo lo que sirve al negocio llega a `main`.
 
+### Una etiqueta por entrega
+
+Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la misma versión aunque la rama siga avanzando. Cada una usa lo que dejó la anterior, y cada sección termina con las funciones futuras: lo que todavía no existe.
+
+| Práctica | Etiqueta | Qué le agrega a la tienda |
+|---|---|---|
+| M16 · Vistas | [`ebac-m16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m16) | La venta de mostrador: buscar, agregar al carrito y cobrar. |
+| M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
+
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
 El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar productos, agregar al carrito y procesar el pedido, con una plantilla `ventas/ventas.html` que use el lenguaje de plantillas de Django, URLs con nombre, y probar todo con datos dinámicos. En la carnicería, esa app es la venta de mostrador del panel de administración: la persona empleada busca un corte, lo agrega al carrito y registra el pedido del cliente.
@@ -41,23 +50,23 @@ El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | `views.py` dentro de la app `ventas` | [`backend/ventas/views/`](backend/ventas/views/), un módulo por tema; la venta está en `mostrador.py`. |
-| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:64`](backend/ventas/views/mostrador.py#L64): responde con `render` y `ventas/ventas.html`. |
-| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:97`](backend/ventas/views/mostrador.py#L97): guarda la línea y hace `redirect("ventas:nueva")`. |
-| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:105`](backend/ventas/views/mostrador.py#L105)) y `carrito_quitar` ([`:116`](backend/ventas/views/mostrador.py#L116)). |
-| Vista que procesa el pedido | `procesar`, [`mostrador.py:126`](backend/ventas/views/mostrador.py#L126): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
+| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:65`](backend/ventas/views/mostrador.py#L65): responde con `render` y `ventas/ventas.html`. |
+| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:98`](backend/ventas/views/mostrador.py#L98): guarda la línea y hace `redirect("ventas:nueva")`. |
+| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:106`](backend/ventas/views/mostrador.py#L106)) y `carrito_quitar` ([`:117`](backend/ventas/views/mostrador.py#L117)). |
+| Vista que procesa el pedido | `procesar`, [`mostrador.py:127`](backend/ventas/views/mostrador.py#L127): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
 | `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:44`](backend/ventas/views/comun.py#L44). |
 | Plantilla `templates/ventas/ventas.html` | [`backend/ventas/templates/ventas/ventas.html`](backend/ventas/templates/ventas/ventas.html). |
 | Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:32`](backend/ventas/templates/ventas/ventas.html#L32). |
 | Carrito de compras | `{% for row in rows %}`, [`ventas.html:86`](backend/ventas/templates/ventas/ventas.html#L86). |
 | Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:147`](backend/ventas/templates/ventas/ventas.html#L147). |
-| `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 42). |
+| `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 41). |
 | Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:38`](backend/ventas/templates/ventas/ventas.html#L38). |
 | Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 59 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
 
 ### Más allá del mínimo
 
 - El precio nunca lo decide la pantalla. El carrito de sesión guarda solo lo pedido (producto, modo y cantidad); los precios y el total los calcula Postgres a través de [`backend/ventas/services.py`](backend/ventas/services.py).
-- Cada POST lleva `{% csrf_token %}` ([`ventas.html:39`](backend/ventas/templates/ventas/ventas.html#L39)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:62`](backend/ventas/views/mostrador.py#L62)).
+- Cada POST lleva `{% csrf_token %}` ([`ventas.html:39`](backend/ventas/templates/ventas/ventas.html#L39)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:63`](backend/ventas/views/mostrador.py#L63)).
 - La misma app también sirve la tienda pública: el catálogo en `/productos/`, la ficha en `/productos/<id>/` y la bolsa del cliente, en [`views/productos.py`](backend/ventas/views/productos.py) y [`views/carrito.py`](backend/ventas/views/carrito.py).
 
 ### Cómo comprobarlo
@@ -68,6 +77,93 @@ uv run python manage.py test ventas.tests.test_sale
 ```
 
 Las pruebas corren sobre SQLite en memoria, con llaves de relleno, sin tocar una base real. El CI de GitHub corre la suite completa en cada push.
+
+<a id="m17"></a>
+
+## Práctica M17 · Modelos del e-commerce — dónde se cumple cada punto
+
+El enunciado pide cinco aplicaciones, `order_manager`, `address`, `billing_profile`, `cart` y `product`, con sus modelos y sus migraciones. En la carnicería continúan la venta de la M16: cuando se cobra un carrito, Django guarda el ticket de esa venta y su orden.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Crear las cinco aplicaciones | [`order_manager`](backend/order_manager/), [`address`](backend/address/), [`billing_profile`](backend/billing_profile/), [`cart`](backend/cart/) y [`product`](backend/product/), registradas en `INSTALLED_APPS` ([`settings.py:79`](backend/config/settings.py#L79)). |
+| `Order`: uno a uno con `Cart`, en cascada | `cart`, [`order_manager/models.py:17`](backend/order_manager/models.py#L17). |
+| `Order`: `total` decimal (10, 2) y `created_at` automático | [`order_manager/models.py:19`](backend/order_manager/models.py#L19) y [`:25`](backend/order_manager/models.py#L25). |
+| `Cart`: un usuario y varios productos | `user` ([`cart/models.py:38`](backend/cart/models.py#L38)) y `products`, muchos a muchos ([`:41`](backend/cart/models.py#L41)). |
+| `Product`: `name`, `description` y `price` | [`product/models.py:12`](backend/product/models.py#L12); `price` está en [`:31`](backend/product/models.py#L31). |
+| `Address`: calle (100), ciudad, estado y país (50) y código postal (10) | [`address/models.py:11`](backend/address/models.py#L11), campos en las líneas 12 a 16. |
+| `BillingProfile`: un usuario y una dirección | `user` ([`billing_profile/models.py:13`](backend/billing_profile/models.py#L13)) y `address` ([`:17`](backend/billing_profile/models.py#L17)). |
+| `makemigrations` | Una migración inicial por aplicación, por ejemplo [`order_manager/migrations/0001_initial.py`](backend/order_manager/migrations/0001_initial.py) y [`cart/migrations/0001_initial.py`](backend/cart/migrations/0001_initial.py). |
+| `migrate` | La suite las aplica desde cero en SQLite en cada corrida, y [`test_schema.py:41`](backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
+
+### Cómo quedan los modelos
+
+```mermaid
+erDiagram
+    CART ||--o| ORDER : "deja una"
+    CART ||--o{ CART_ITEM : "lleva"
+    PRODUCT ||--o{ CART_ITEM : "se vende en"
+    USER ||--o{ CART : "cobra"
+    USER ||--o{ BILLING_PROFILE : "factura con"
+    ADDRESS ||--o{ BILLING_PROFILE : "es la de"
+    CART {
+        bigint id PK
+        int user_id FK "quien cobra"
+    }
+    CART_ITEM {
+        bigint cart_id FK
+        bigint product_id FK
+        decimal quantity "10,3: kilos o piezas"
+        string sale_mode "dinero, peso o piezas"
+    }
+    ORDER {
+        bigint cart_id FK "uno a uno"
+        decimal total "10,2"
+        datetime created_at
+        uuid supabase_order_id UK "folio real"
+    }
+    PRODUCT {
+        string name
+        string description
+        decimal price "el del catálogo real"
+    }
+    ADDRESS {
+        string street
+        string city
+        string state
+        string country
+        string postal_code
+    }
+    BILLING_PROFILE {
+        int user_id FK
+        bigint address_id FK
+    }
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Modelo proxy | [`product/models.py:26`](backend/product/models.py#L26) | La tienda ya tiene su tabla de productos. Una segunda tendría dos precios para el mismo corte. |
+| Tabla intermedia con datos | [`cart/models.py:53`](backend/cart/models.py#L53) | El muchos a muchos guarda cuánto se vendió y cómo: por dinero, por peso o por piezas. |
+| Capa de servicio | [`services.py:83`](backend/order_manager/services.py#L83) | La vista cobra; el servicio guarda el ticket, sus renglones y su orden en una sola transacción. |
+| Clave de idempotencia | [`order_manager/models.py:28`](backend/order_manager/models.py#L28) | Un pedido real deja una sola orden, aunque la petición llegue dos veces. |
+
+### Más allá del mínimo
+
+- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:148`](backend/ventas/views/mostrador.py#L148)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
+- El dinero va en `Decimal(10, 2)` y los kilos en `Decimal(10, 3)`, nunca en `float`.
+- La base rechaza lo imposible: totales negativos, cantidades en cero y el mismo producto dos veces en un ticket ([`order_manager/models.py:36`](backend/order_manager/models.py#L36) y [`cart/models.py:88`](backend/cart/models.py#L88)).
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+DJANGO_SETTINGS_MODULE=config.settings_test uv run python manage.py makemigrations --check --dry-run address billing_profile product cart order_manager
+uv run python manage.py test address billing_profile product cart order_manager
+```
+
+### Funciones futuras
+
+Quedan fuera de esta entrega: facturar (CFDI), que usará `Address` y `BillingProfile`, y dejar un ticket en espera para atender a otra persona.
 
 ## Tienda pública: criterios visuales vigentes
 

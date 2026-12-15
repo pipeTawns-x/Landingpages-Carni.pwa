@@ -2,8 +2,9 @@
 
 The views list the products, add them to a cart and process the order. Those three steps work
 on the real catalogue: every number comes from the Postgres functions of the store
-(`ventas.services`), the cart in the session holds only what the staff asked for, and an order
-is born in the database, never written by Django.
+(`ventas.services`), the cart in the session holds only what the staff asked for, and the store
+creates the order in the database. Once the store accepts it, Django keeps a copy of the sale,
+its ticket and its order, through `order_manager.services.record_counter_order`.
 
 Every panel route is wrapped in `panel_admin_required` first and then in the check of its HTTP
 method, so a visitor without a panel session is sent to the access bridge whatever the method.
@@ -13,6 +14,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST, require_safe
 
+from order_manager.services import record_counter_order
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import cart, catalog, checkout_total, domain, services
 from ventas.forms import CartLineForm, OrderForm
@@ -143,6 +145,10 @@ def procesar(request):
             messages.error(request, domain.UNAVAILABLE_MESSAGE)
         else:
             cart.clear(request.session)
+            # The sale is done. The empty cart is saved now and not with the answer: if something
+            # cuts the request short from here on, it does not come back full to be charged again.
+            request.session.save()
+            record_counter_order(cashier=request.user, order_id=order_id)
             messages.success(request, "Pedido registrado.")
             return redirect("ventas:pedido_detalle", pk=order_id)
 
