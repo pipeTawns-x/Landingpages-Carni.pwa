@@ -1,0 +1,30 @@
+Práctica M20 · Forms
+
+Creé un ModelForm para registrar clientes nuevos en el mostrador de la carnicería. Al guardarlo, el cliente recibe por WhatsApp su invitación para abrir su cuenta, y la venta se abre con sus datos ya puestos. Los registros se revisan en el Django Admin.
+
+Versión de esta entrega (etiqueta del repositorio):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20
+
+Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/README.md
+
+Formulario:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/forms.py
+
+Modelo:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/models.py
+
+Vistas y URLs:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/views.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/urls.py
+
+Plantillas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20/backend/clientes/templates/clientes
+
+Registro en el admin:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/admin.py
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20/backend/clientes/tests
+
+Saludos.

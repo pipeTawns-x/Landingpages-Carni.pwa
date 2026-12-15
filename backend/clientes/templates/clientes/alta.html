@@ -1,0 +1,46 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  The sign-up of a customer at the counter (/panel/clientes/alta/, clientes:alta). The cashier types
+  the name and the WhatsApp, the customer accepts the privacy notice, and the next page sends the
+  invitation to open the store account. A number that already has a customer offers that customer
+  for the open sale (`registrado`). Plain forms, no script: the CSP refuses inline code.
+{% endcomment %}
+{% block title %}<title>Registrar cliente · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Registrar cliente{% endblock %}
+{% block accion %}
+<a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'ventas:nueva' %}">Volver a la venta</a>
+{% endblock %}
+{% block contenido %}
+<section class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="alta-titulo">
+  <h2 id="alta-titulo" class="font-display text-titulo">Datos del cliente</h2>
+  {% if registrado %}
+  <form class="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border bg-surface-2 p-3" method="post" action="{% url 'ventas:cliente_elegir' registrado.pk %}">
+    {% csrf_token %}
+    <p class="min-w-0 text-ui text-text">Ese número ya es de {{ registrado.nombre }}.</p>
+    <button class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" type="submit">Usar su registro</button>
+  </form>
+  {% endif %}
+  <form class="flex flex-col gap-3" method="post" action="{% url 'clientes:alta' %}" autocomplete="off" novalidate>
+    {% csrf_token %}
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="id_nombre" class="text-meta text-text-muted">Nombre</label>
+      <input class="h-12 w-full rounded-control border border-border-control bg-surface-1 px-4 text-lead text-text placeholder:text-text-muted lg:text-ui" id="id_nombre" type="text" name="nombre" maxlength="120" autocomplete="off" value="{{ form.nombre.value|default_if_none:'' }}" required{% if form.nombre.errors %} aria-invalid="true" aria-describedby="id_nombre-error"{% endif %}>
+      {% if form.nombre.errors %}<p id="id_nombre-error" class="text-meta text-red-text">{{ form.nombre.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label for="id_whatsapp" class="text-meta text-text-muted">WhatsApp</label>
+      <input class="h-12 w-full rounded-control border border-border-control bg-surface-1 px-4 text-lead text-text placeholder:text-text-muted lg:text-ui" id="id_whatsapp" type="tel" name="whatsapp" inputmode="tel" maxlength="30" autocomplete="off" value="{{ form.whatsapp.value|default_if_none:'' }}" required aria-describedby="id_whatsapp-ayuda{% if form.whatsapp.errors %} id_whatsapp-error{% endif %}"{% if form.whatsapp.errors %} aria-invalid="true"{% endif %}>
+      <p id="id_whatsapp-ayuda" class="text-meta text-text-muted">A 10 dígitos. Puedes escribirlo con espacios, guiones o con el +52.</p>
+      {% if form.whatsapp.errors %}<p id="id_whatsapp-error" class="text-meta text-red-text">{{ form.whatsapp.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label class="flex min-h-11 items-start gap-3" for="id_aviso">
+        <input class="mt-0.5 size-5 shrink-0 accent-red" id="id_aviso" type="checkbox" name="aviso" required{% if form.aviso.value %} checked{% endif %}{% if form.aviso.errors %} aria-invalid="true" aria-describedby="id_aviso-error"{% endif %}>
+        <span class="min-w-0 text-ui text-text">Confirmo que el cliente aceptó el <a class="font-semibold underline underline-offset-4" href="{% url 'ventas:privacidad' %}" target="_blank" rel="noopener noreferrer">aviso de privacidad</a>.</span>
+      </label>
+      {% if form.aviso.errors %}<p id="id_aviso-error" class="text-meta text-red-text">{{ form.aviso.errors.0 }}</p>{% endif %}
+    </div>
+    <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" type="submit">Registrar y preparar la invitación</button>
+  </form>
+</section>
+{% endblock %}

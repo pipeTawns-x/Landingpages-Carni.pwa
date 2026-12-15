@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST, require_safe
 
+from clientes.models import Cliente
 from order_manager.services import record_counter_order
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import cart, catalog, checkout_total, domain, services
@@ -22,6 +23,20 @@ from ventas.models import PanelOrder
 from ventas.views.comun import currency_of, listing, modes_of, store_quote_rows, with_labels
 
 SALE_PER_PAGE = 30
+
+
+def _ticket_customer(request):
+    """The customer the open ticket is for, or None when nobody was chosen or was erased since."""
+    chosen = cart.customer_id(request.session)
+    return Cliente.objects.filter(pk=chosen).first() if chosen else None
+
+
+def _blank_order(currency, customer):
+    """The order form of a ticket still open, with the data of its customer already in it."""
+    initial = {"currency": currency}
+    if customer:
+        initial.update(customer_name=customer.nombre, customer_phone=customer.whatsapp)
+    return OrderForm(initial=initial)
 
 
 def _sale_context(request, currency, order_form=None):
@@ -46,12 +61,14 @@ def _sale_context(request, currency, order_form=None):
     for product in context["page_obj"]:
         product.modes = modes_of(product)
         product.asks_thickness = catalog.asks_thickness(product)
+    customer = _ticket_customer(request)
     context.update(
         rows=rows,
         quote=quote,
         currency=currency,
         blocked=blocked,
-        order_form=order_form or OrderForm(initial={"currency": currency}),
+        customer=customer,
+        order_form=order_form or _blank_order(currency, customer),
         units=domain.UNITS,
         delivery_labels=domain.DELIVERY_LABELS,
         channel_choices=[(c, domain.CHANNEL_LABELS[c]) for c in domain.STAFF_CHANNELS],
@@ -125,6 +142,21 @@ def carrito_quitar(request, pk):
 
 @panel_admin_required
 @require_POST
+def cliente_elegir(request, pk):
+    """Put a customer registered at the counter on the open ticket."""
+    cart.set_customer(request.session, get_object_or_404(Cliente, pk=pk).pk)
+    return redirect("ventas:nueva")
+
+
+@panel_admin_required
+@require_POST
+def cliente_quitar(request):
+    cart.drop_customer(request.session)
+    return redirect("ventas:nueva")
+
+
+@panel_admin_required
+@require_POST
 def procesar(request):
     lines = cart.lines(request.session)
     if not lines:
@@ -145,6 +177,7 @@ def procesar(request):
             messages.error(request, domain.UNAVAILABLE_MESSAGE)
         else:
             cart.clear(request.session)
+            cart.drop_customer(request.session)
             # The sale is done. The empty cart is saved now and not with the answer: if something
             # cuts the request short from here on, it does not come back full to be charged again.
             request.session.save()

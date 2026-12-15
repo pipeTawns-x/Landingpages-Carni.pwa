@@ -27,6 +27,9 @@ urlpatterns = [
     path("panel/productos/", include("inventory.urls")),
     # The orders board of the panel (ventas/orders_urls.py, namespace `orders`).
     path("panel/pedidos/", include("ventas.orders_urls")),
+    # The customer sign-up at the counter (clientes/urls.py). /panel/clientes/ itself, the list,
+    # is a page of the panel: nothing here matches it, so it goes on to panel/urls.py.
+    path("panel/clientes/", include("clientes.urls")),
     # /tienda/ and /panel/ventas/...: the sales of the store (ventas/urls.py).
     # Server-side cart total and card payment (ventas/checkout_urls.py, namespace `checkout`).
     path("", include("ventas.checkout_urls")),

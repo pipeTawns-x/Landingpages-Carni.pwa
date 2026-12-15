@@ -40,6 +40,9 @@ urlpatterns = [
     path("panel/ventas/carrito/quitar/<int:pk>/", mostrador.carrito_quitar, name="carrito_quitar"),
     path("panel/ventas/procesar/", mostrador.procesar, name="procesar"),
     path("panel/ventas/pedidos/<uuid:pk>/", mostrador.pedido_detalle, name="pedido_detalle"),
+    # The customer of the open ticket, one registered at the counter (clientes/urls.py).
+    path("panel/ventas/cliente/<int:pk>/", mostrador.cliente_elegir, name="cliente_elegir"),
+    path("panel/ventas/cliente/quitar/", mostrador.cliente_quitar, name="cliente_quitar"),
     # The sales chart, «¿Qué cortes se venden más?»: the same address answers JSON to an Ajax GET
     # and the page (canvas and table) to any other GET.
     path("panel/ventas/grafica/", grafica.VentasPorCorteView.as_view(), name="grafica"),

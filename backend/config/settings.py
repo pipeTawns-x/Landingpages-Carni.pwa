@@ -81,6 +81,8 @@ INSTALLED_APPS = [
     "product.apps.ProductConfig",
     "cart.apps.CartConfig",
     "order_manager.apps.OrderManagerConfig",
+    # The customers the staff signs up at the counter.
+    "clientes.apps.ClientesConfig",
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,25 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  The invitation of a new customer (/panel/clientes/<pk>/invitacion/, clientes:invitacion). The
+  cashier sends the message from WhatsApp itself: the store calls no outside service. The phone
+  shows masked, but the link carries it whole, because that is who the message goes to.
+{% endcomment %}
+{% block title %}<title>Invitación · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}Invitación al cliente{% endblock %}
+{% block contenido %}
+<section class="mx-auto flex min-w-0 max-w-2xl flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="invitacion-titulo">
+  <h2 id="invitacion-titulo" class="font-display text-titulo">Cliente registrado</h2>
+  <p class="text-ui text-text-muted">Ya está el registro de {{ cliente.nombre }}. Envía su invitación al WhatsApp {{ telefono_oculto }} para que abra su cuenta de la tienda.</p>
+  <div class="flex flex-col gap-1.5">
+    <h3 class="text-meta text-text-muted">Mensaje</h3>
+    <p class="break-words rounded-control border border-border bg-surface-2 p-4 text-ui text-text">{{ mensaje }}</p>
+  </div>
+  <div class="flex flex-col gap-3 sm:flex-row">
+    <a class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" href="{{ enlace_whatsapp }}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp (se abre en otra pestaña)</a>
+    <form method="post" action="{% url 'ventas:cliente_elegir' cliente.pk %}">
+      {% csrf_token %}
+      <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Seguir con la venta</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

@@ -44,6 +44,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
 | M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
 | M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, en kilos y en pesos. |
+| M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
@@ -52,15 +53,15 @@ El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | `views.py` dentro de la app `ventas` | [`backend/ventas/views/`](backend/ventas/views/), un módulo por tema; la venta está en `mostrador.py`. |
-| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:65`](backend/ventas/views/mostrador.py#L65): responde con `render` y `ventas/ventas.html`. |
-| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:98`](backend/ventas/views/mostrador.py#L98): guarda la línea y hace `redirect("ventas:nueva")`. |
-| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:106`](backend/ventas/views/mostrador.py#L106)) y `carrito_quitar` ([`:117`](backend/ventas/views/mostrador.py#L117)). |
-| Vista que procesa el pedido | `procesar`, [`mostrador.py:127`](backend/ventas/views/mostrador.py#L127): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
+| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:82`](backend/ventas/views/mostrador.py#L82): responde con `render` y `ventas/ventas.html`. |
+| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:115`](backend/ventas/views/mostrador.py#L115): guarda la línea y hace `redirect("ventas:nueva")`. |
+| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:123`](backend/ventas/views/mostrador.py#L123)) y `carrito_quitar` ([`:134`](backend/ventas/views/mostrador.py#L134)). |
+| Vista que procesa el pedido | `procesar`, [`mostrador.py:159`](backend/ventas/views/mostrador.py#L159): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
 | `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:44`](backend/ventas/views/comun.py#L44). |
 | Plantilla `templates/ventas/ventas.html` | [`backend/ventas/templates/ventas/ventas.html`](backend/ventas/templates/ventas/ventas.html). |
 | Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:35`](backend/ventas/templates/ventas/ventas.html#L35). |
 | Carrito de compras | `{% for row in rows %}`, [`ventas.html:89`](backend/ventas/templates/ventas/ventas.html#L89). |
-| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:150`](backend/ventas/templates/ventas/ventas.html#L150). |
+| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:164`](backend/ventas/templates/ventas/ventas.html#L164). |
 | `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 41). |
 | Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:41`](backend/ventas/templates/ventas/ventas.html#L41). |
 | Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 59 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
@@ -68,7 +69,7 @@ El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar 
 ### Más allá del mínimo
 
 - El precio nunca lo decide la pantalla. El carrito de sesión guarda solo lo pedido (producto, modo y cantidad); los precios y el total los calcula Postgres a través de [`backend/ventas/services.py`](backend/ventas/services.py).
-- Cada POST lleva `{% csrf_token %}` ([`ventas.html:42`](backend/ventas/templates/ventas/ventas.html#L42)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:63`](backend/ventas/views/mostrador.py#L63)).
+- Cada POST lleva `{% csrf_token %}` ([`ventas.html:42`](backend/ventas/templates/ventas/ventas.html#L42)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:80`](backend/ventas/views/mostrador.py#L80)).
 - La misma app también sirve la tienda pública: el catálogo en `/productos/`, la ficha en `/productos/<id>/` y la bolsa del cliente, en [`views/productos.py`](backend/ventas/views/productos.py) y [`views/carrito.py`](backend/ventas/views/carrito.py).
 
 ### Cómo comprobarlo
@@ -151,7 +152,7 @@ erDiagram
 
 ### Más allá del mínimo
 
-- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:148`](backend/ventas/views/mostrador.py#L148)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
+- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:181`](backend/ventas/views/mostrador.py#L181)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
 - El dinero va en `Decimal(10, 2)` y los kilos en `Decimal(10, 3)`, nunca en `float`.
 - La base rechaza lo imposible: totales negativos, cantidades en cero y el mismo producto dos veces en un ticket ([`order_manager/models.py:36`](backend/order_manager/models.py#L36) y [`cart/models.py:88`](backend/cart/models.py#L88)).
 
@@ -230,7 +231,7 @@ El enunciado pide visualizar las ventas con Chart.js: una vista que responda a A
 | Incluir Chart.js | `import { BarController, … } from 'chart.js'`, [`grafica-ventas.ts:15`](src/entry/grafica-ventas.ts#L15). Viene de npm con versión fija: la política de seguridad del sitio no admite archivos de un CDN. |
 | Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:162`](backend/ventas/views/grafica.py#L162). |
 | Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:176`](backend/ventas/views/grafica.py#L176); si la petición es Ajax, contesta `JsonResponse` ([`:190`](backend/ventas/views/grafica.py#L190)). |
-| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:45`](backend/ventas/urls.py#L45). |
+| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:48`](backend/ventas/urls.py#L48). |
 | Plantilla HTML con `<canvas>` | [`grafica_ventas.html:63`](backend/ventas/templates/ventas/grafica_ventas.html#L63). |
 | JavaScript que pide los datos con Ajax por GET | `fetchSales`, [`grafica-ventas.ts:252`](src/entry/grafica-ventas.ts#L252). |
 | Dibujar la gráfica | `new Chart(…)`, [`grafica-ventas.ts:366`](src/entry/grafica-ventas.ts#L366). |
@@ -281,6 +282,69 @@ uv run python manage.py test ventas.tests.test_grafica
 ### Funciones futuras
 
 Quedan fuera de esta entrega un asistente interno que conteste preguntas con estas mismas sumas, sin datos personales, y la comparación entre canales de venta.
+
+<a id="m20"></a>
+
+## Práctica M20 · Formularios — dónde se cumple cada punto
+
+El enunciado pide un `ModelForm` para que nuevos usuarios se registren en el e-commerce, conectado a sus vistas y URLs, probado varias veces en el navegador y con los registros revisados en el admin. En la carnicería, quien atiende registra a un cliente nuevo en el mostrador, le manda su invitación para abrir su cuenta y la venta se abre con sus datos ya puestos.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| `ModelForm` de registro | `AltaClienteForm`, [`clientes/forms.py:33`](backend/clientes/forms.py#L33), sobre el modelo `Cliente` ([`clientes/models.py:17`](backend/clientes/models.py#L17)). |
+| Vista | `alta`, [`clientes/views.py:39`](backend/clientes/views.py#L39): valida, guarda y redirige a la invitación. |
+| URL | `clientes:alta`, [`clientes/urls.py:10`](backend/clientes/urls.py#L10), incluida en [`config/urls.py:32`](backend/config/urls.py#L32). |
+| Plantilla con el formulario | [`clientes/alta.html`](backend/clientes/templates/clientes/alta.html). |
+| Probarlo varias veces en el navegador | La tabla de intentos, abajo. |
+| Revisar los registros en el admin | `ClienteAdmin`, [`clientes/admin.py:14`](backend/clientes/admin.py#L14), con el teléfono enmascarado. |
+
+### Los intentos en el navegador
+
+| Qué se escribió | Qué respondió |
+|---|---|
+| Nada | Un mensaje por campo: «Escribe el nombre del cliente.», «Escribe el WhatsApp a 10 dígitos.» y «Falta que el cliente acepte el aviso de privacidad.» |
+| Un número de 7 dígitos | «Escribe el WhatsApp a 10 dígitos.» |
+| Todo, menos el aviso | «Falta que el cliente acepte el aviso de privacidad.» |
+| Todo correcto | Guarda al cliente y abre su invitación |
+| El mismo número otra vez | «Ese WhatsApp ya está registrado.» y el botón «Usar su registro» |
+
+### Del registro a la venta
+
+```mermaid
+flowchart TD
+    caja(["Mostrador"]) -- "nombre, WhatsApp y aviso" --> form["AltaClienteForm"]
+    form -- "falta algo" --> caja
+    form -- "número nuevo" --> cliente[("Cliente")]
+    form -- "número ya registrado" --> usar["Usar su registro"]
+    cliente --> invitacion["Invitación por WhatsApp"]
+    invitacion --> venta["Venta de la M16<br/>con sus datos puestos"]
+    usar --> venta
+    venta --> orden[("Ticket y orden de la M17")]
+    cliente --> admin["Admin de la M18<br/>•••• 4567"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Post, redirigir, get | [`clientes/views.py:44`](backend/clientes/views.py#L44) | Recargar la página no registra al cliente otra vez. |
+| La base tiene la última palabra | [`clientes/forms.py:69`](backend/clientes/forms.py#L69) | Si dos cajas registran el mismo número a la vez, queda uno y la otra recibe el mensaje. |
+| Solo el identificador en la sesión | [`ventas/cart.py:18`](backend/ventas/cart.py#L18) | La venta recuerda a quién atiende sin copiar sus datos. |
+
+### Más allá del mínimo
+
+- Django no guarda contraseñas ni crea usuarios para los clientes: sus cuentas viven en Supabase. Por eso el registro termina en una invitación ([`clientes/views.py:50`](backend/clientes/views.py#L50)).
+- El número acepta espacios, guiones y el prefijo +52, y se guarda siempre a 10 dígitos ([`clientes/forms.py:17`](backend/clientes/forms.py#L17)).
+- Quién registró y cuándo se aceptó el aviso lo decide el servidor, no el formulario ([`clientes/forms.py:57`](backend/clientes/forms.py#L57)).
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test clientes
+```
+
+### Funciones futuras
+
+Quedan fuera de esta entrega ligar la cuenta que se abre con la invitación al registro del mostrador, el historial de compras de cada cliente y el programa de afiliados.
 
 ## Tienda pública: criterios visuales vigentes
 

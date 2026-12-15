@@ -14,6 +14,8 @@ One line per product. Adding a product that is already in the cart replaces its 
 from decimal import Decimal
 
 SESSION_KEY = "ventas_cart"
+# The customer registered at the counter that the open ticket is for: only the id, never the data.
+CUSTOMER_KEY = "ventas_cliente"
 # The cart of the public store, apart from the counter cart of the panel.
 PUBLIC_SESSION_KEY = "tienda_cart"
 # The functions of the store refuse an order of more than 50 lines (`too_many_lines`).
@@ -97,6 +99,19 @@ def remove(session, product_id):
 
 def clear(session):
     session.pop(SESSION_KEY, None)
+
+
+def customer_id(session):
+    """Return the id of the customer the open ticket is for, or None."""
+    return session.get(CUSTOMER_KEY)
+
+
+def set_customer(session, customer_id):
+    session[CUSTOMER_KEY] = customer_id
+
+
+def drop_customer(session):
+    session.pop(CUSTOMER_KEY, None)
 
 
 class PublicSlot:
