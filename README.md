@@ -43,6 +43,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M16 · Vistas | [`ebac-m16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m16) | La venta de mostrador: buscar, agregar al carrito y cobrar. |
 | M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
 | M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
+| M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, en kilos y en pesos. |
 
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
@@ -57,17 +58,17 @@ El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar 
 | Vista que procesa el pedido | `procesar`, [`mostrador.py:127`](backend/ventas/views/mostrador.py#L127): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
 | `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:44`](backend/ventas/views/comun.py#L44). |
 | Plantilla `templates/ventas/ventas.html` | [`backend/ventas/templates/ventas/ventas.html`](backend/ventas/templates/ventas/ventas.html). |
-| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:32`](backend/ventas/templates/ventas/ventas.html#L32). |
-| Carrito de compras | `{% for row in rows %}`, [`ventas.html:86`](backend/ventas/templates/ventas/ventas.html#L86). |
-| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:147`](backend/ventas/templates/ventas/ventas.html#L147). |
+| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:35`](backend/ventas/templates/ventas/ventas.html#L35). |
+| Carrito de compras | `{% for row in rows %}`, [`ventas.html:89`](backend/ventas/templates/ventas/ventas.html#L89). |
+| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:150`](backend/ventas/templates/ventas/ventas.html#L150). |
 | `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 41). |
-| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:38`](backend/ventas/templates/ventas/ventas.html#L38). |
+| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:41`](backend/ventas/templates/ventas/ventas.html#L41). |
 | Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 59 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
 
 ### Más allá del mínimo
 
 - El precio nunca lo decide la pantalla. El carrito de sesión guarda solo lo pedido (producto, modo y cantidad); los precios y el total los calcula Postgres a través de [`backend/ventas/services.py`](backend/ventas/services.py).
-- Cada POST lleva `{% csrf_token %}` ([`ventas.html:39`](backend/ventas/templates/ventas/ventas.html#L39)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:63`](backend/ventas/views/mostrador.py#L63)).
+- Cada POST lleva `{% csrf_token %}` ([`ventas.html:42`](backend/ventas/templates/ventas/ventas.html#L42)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:63`](backend/ventas/views/mostrador.py#L63)).
 - La misma app también sirve la tienda pública: el catálogo en `/productos/`, la ficha en `/productos/<id>/` y la bolsa del cliente, en [`views/productos.py`](backend/ventas/views/productos.py) y [`views/carrito.py`](backend/ventas/views/carrito.py).
 
 ### Cómo comprobarlo
@@ -217,6 +218,69 @@ uv run python manage.py test order_manager.tests.test_admin ventas.tests.test_ma
 ### Funciones futuras
 
 Queda fuera de esta entrega ver, también en modo de consulta, los pagos, los reembolsos y los movimientos de inventario de cada pedido.
+
+<a id="m19"></a>
+
+## Práctica M19 · Gráfica de ventas — dónde se cumple cada punto
+
+El enunciado pide visualizar las ventas con Chart.js: una vista que responda a Ajax, una plantilla con `<canvas>` y JavaScript que pida los datos y los dibuje. En la carnicería la gráfica contesta una pregunta del negocio: «¿Qué cortes se venden más?», en kilos o en pesos, de 7 o 30 días.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Incluir Chart.js | `import { BarController, … } from 'chart.js'`, [`grafica-ventas.ts:15`](src/entry/grafica-ventas.ts#L15). Viene de npm con versión fija: la política de seguridad del sitio no admite archivos de un CDN. |
+| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:162`](backend/ventas/views/grafica.py#L162). |
+| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:176`](backend/ventas/views/grafica.py#L176); si la petición es Ajax, contesta `JsonResponse` ([`:190`](backend/ventas/views/grafica.py#L190)). |
+| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:45`](backend/ventas/urls.py#L45). |
+| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:63`](backend/ventas/templates/ventas/grafica_ventas.html#L63). |
+| JavaScript que pide los datos con Ajax por GET | `fetchSales`, [`grafica-ventas.ts:252`](src/entry/grafica-ventas.ts#L252). |
+| Dibujar la gráfica | `new Chart(…)`, [`grafica-ventas.ts:366`](src/entry/grafica-ventas.ts#L366). |
+| Probar y depurar | [`test_grafica.py`](backend/ventas/tests/test_grafica.py): 56 pruebas, y la página revisada con las herramientas del navegador (consola y red). |
+
+### Cómo viajan los datos
+
+```mermaid
+sequenceDiagram
+    actor A as Administradora
+    participant N as Navegador
+    participant V as VentasPorCorteView
+    participant P as Pedidos (Postgres)
+    A->>N: abre la página de ventas por corte
+    N->>V: GET
+    V->>P: pedidos no cancelados de los últimos 7 días
+    P-->>V: sus renglones
+    V-->>N: página con el canvas y la tabla
+    N->>V: GET Ajax con dias=7
+    V-->>N: JSON: kilos, piezas, ingresos y pedidos por corte
+    N->>N: Chart.js dibuja las barras
+    A->>N: elige 30 días
+    N->>V: GET Ajax con dias=30
+    V-->>N: JSON
+    N->>N: cambia la gráfica y la tabla a la vez
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Una dirección, dos respuestas | [`views/grafica.py:178`](backend/ventas/views/grafica.py#L178) | JSON para la petición Ajax y página para las demás, con la misma consulta. |
+| Mejora progresiva | [`grafica_ventas.html:69`](backend/ventas/templates/ventas/grafica_ventas.html#L69) | La tabla llega desde el servidor: los datos se leen aunque no corra el JavaScript. |
+| Guardia en `dispatch` | [`views/grafica.py:161`](backend/ventas/views/grafica.py#L161) | Sin sesión del panel no hay página ni JSON. |
+
+### Más allá del mínimo
+
+- El JSON lleva solo sumas por corte: ni nombres, ni teléfonos, ni folios ([`views/grafica.py:78`](backend/ventas/views/grafica.py#L78)).
+- Cuenta los mismos pedidos que el inicio del panel: todos menos los cancelados, por día local de la tienda.
+- Los kilos y las piezas no se suman entre sí: un corte por pieza no aparece en la gráfica de kilos.
+- Dos consultas, sin importar cuántos pedidos haya.
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test ventas.tests.test_grafica
+```
+
+### Funciones futuras
+
+Quedan fuera de esta entrega un asistente interno que conteste preguntas con estas mismas sumas, sin datos personales, y la comparación entre canales de venta.
 
 ## Tienda pública: criterios visuales vigentes
 

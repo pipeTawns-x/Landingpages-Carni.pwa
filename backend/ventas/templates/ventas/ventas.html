@@ -12,7 +12,10 @@
 {% block contenido %}
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
   <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="productos-titulo">
-    <h2 id="productos-titulo" class="font-display text-titulo">Productos</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="productos-titulo" class="font-display text-titulo">Productos</h2>
+      <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'ventas:grafica' %}">Ventas por corte</a>
+    </div>
     <form class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto]" method="get" action="{% url 'ventas:nueva' %}">
       <input type="hidden" name="currency" value="{{ currency }}">
       <label class="sr-only" for="buscar">Buscar producto</label>

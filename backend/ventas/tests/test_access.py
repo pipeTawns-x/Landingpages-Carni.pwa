@@ -23,6 +23,7 @@ PANEL_ROUTES = {
     "panel/ventas/carrito/quitar/<int:pk>/": ("ventas:carrito_quitar", {"pk": 1}, "post"),
     "panel/ventas/procesar/": ("ventas:procesar", {}, "post"),
     "panel/ventas/pedidos/<uuid:pk>/": ("ventas:pedido_detalle", {"pk": uuid.uuid4()}, "get"),
+    "panel/ventas/grafica/": ("ventas:grafica", {}, "get"),
 }
 ADD_LINE = {"mode": "weight", "amount": "1", "unit": "kg"}
 

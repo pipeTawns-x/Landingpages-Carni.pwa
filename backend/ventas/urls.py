@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from ventas.views import acceso, carrito, landing, mostrador, productos
+from ventas.views import acceso, carrito, grafica, landing, mostrador, productos
 
 app_name = "ventas"
 
@@ -40,4 +40,7 @@ urlpatterns = [
     path("panel/ventas/carrito/quitar/<int:pk>/", mostrador.carrito_quitar, name="carrito_quitar"),
     path("panel/ventas/procesar/", mostrador.procesar, name="procesar"),
     path("panel/ventas/pedidos/<uuid:pk>/", mostrador.pedido_detalle, name="pedido_detalle"),
+    # The sales chart, «¿Qué cortes se venden más?»: the same address answers JSON to an Ajax GET
+    # and the page (canvas and table) to any other GET.
+    path("panel/ventas/grafica/", grafica.VentasPorCorteView.as_view(), name="grafica"),
 ]

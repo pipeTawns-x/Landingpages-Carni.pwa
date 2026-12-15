@@ -32,7 +32,9 @@ export default defineConfig({
         products: resolve(root, 'src/entry/products.tsx'),
         auth: resolve(root, 'src/entry/auth.tsx'),
         dashboard: resolve(root, 'src/entry/dashboard.tsx'),
-        shell: resolve(root, 'src/entry/shell.ts')
+        shell: resolve(root, 'src/entry/shell.ts'),
+        // The sales chart of the panel. Needs `chart.js`, installed in the devcontainer.
+        grafica: resolve(root, 'src/entry/grafica-ventas.ts')
       }
     }
   }

@@ -1,0 +1,26 @@
+Práctica M19 · Gráfica de Ventas
+
+Agregué una gráfica de ventas con Chart.js al panel de la carnicería: «¿Qué cortes se venden más?». La vista responde JSON a la petición Ajax y la página dibuja las barras en un canvas, con una tabla que trae los mismos datos.
+
+Versión de esta entrega (etiqueta del repositorio):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19
+
+Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/README.md
+
+Vista con get() que responde a Ajax:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py
+
+URL:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/urls.py
+
+Plantilla con el canvas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/grafica_ventas.html
+
+JavaScript que pide los datos y dibuja la gráfica:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/entry/grafica-ventas.ts
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/tests/test_grafica.py
+
+Saludos.
