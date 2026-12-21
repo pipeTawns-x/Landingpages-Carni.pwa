@@ -4,7 +4,7 @@
  * Módulo puro y sin imports de ejecución: se prueba en Jest sin tocar el
  * catálogo ni `import.meta`.
  *
- * El catálogo tiene 53 productos pero pocas fotos propias. Muchos comparten la
+ * El catálogo tiene 87 productos pero pocas fotos propias. Muchos comparten la
  * foto genérica de su categoría, y repetirla en una fila entera se ve como un
  * error, no como un diseño. Por eso cada tarjeta se presenta de una de tres
  * maneras, decidida sobre la lista que de verdad se está pintando:

@@ -2,8 +2,8 @@
  * Each product its own photo (Eduardo: Alas Adobadas and Alas Naturales showed the same image).
  * The catalogue paints `image_url` from the products of supabase/seed.sql, so two products with
  * the same path show the same photo. Photos already in public/img are matched to the product they
- * really show; a product without its own photo gets a generated example photo, named `-ejemplo`
- * and listed in public/img/products/PENDIENTES.md. A photo is never reused to fill a gap.
+ * really show. The others carry a generated example photo, named `-ejemplo`, or no photo at all:
+ * both are listed in public/img/products/PENDIENTES.md. A photo is never reused to fill a gap.
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,12 +13,22 @@ const path = require('node:path');
 
 const seed = fs.readFileSync(path.resolve(__dirname, '../../supabase/seed.sql'), 'utf8');
 /** (category, name, description, price, image, ...) rows of the products insert. */
-const products = [...seed.matchAll(/\(\s*'[a-z-]+',\s*'([^']+)',\s*(?:'(?:[^']|'')*'|NULL),\s*[0-9.]+,\s*'(\/img\/[^']+)'/g)].map(
+const catalogue = [...seed.matchAll(/\(\s*'[a-z-]+',\s*'([^']+)',\s*(?:'(?:[^']|'')*'|NULL),\s*[0-9.]+,\s*'((?:\/img\/[^']+)?)'/g)].map(
   (match) => ({ name: match[1], image: match[2] })
 );
+const withPhoto = (rows) => rows.filter(({ image }) => image);
+const products = withPhoto(catalogue);
 
-test('the seed lists the 53 products of the catalogue', () => {
-  assert.equal(products.length, 53);
+test('the seed lists the 87 products of the catalogue, 54 of them with a photo', () => {
+  assert.equal(catalogue.length, 87);
+  assert.equal(products.length, 54);
+});
+
+test('every product without a photo is listed in PENDIENTES.md as a photo to take', () => {
+  const pending = fs.readFileSync(path.resolve(__dirname, '../../public/img/products/PENDIENTES.md'), 'utf8');
+  const listed = [...pending.matchAll(/^- \[ \] (.+)$/gm)].map((match) => match[1]);
+  const missing = catalogue.filter(({ image }) => !image).map(({ name }) => name);
+  assert.deepEqual(listed.sort(), missing.sort());
 });
 
 // Reviewed visually: a whole, raw bird on a board, not the collage of separate chicken cuts.
@@ -30,13 +40,14 @@ const wholeChickenHashes = new Set([
   '7c49308f049b81dc9580241d9f6f2abf902ed15c54560991b8f29c7749505121',
 ]);
 const fallback = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../src/data/semillaCatalogo.json'), 'utf8'));
+const offline = fallback.map(({ name, image_url: image }) => ({ name, image }));
 const photoHash = (image) => createHash('sha256')
   .update(fs.readFileSync(path.resolve(__dirname, '../../public', image.slice(1))))
   .digest('hex');
 
 for (const [source, rows] of [
   ['SQL seed', products],
-  ['offline catalogue', fallback.map(({ name, image_url: image }) => ({ name, image }))],
+  ['offline catalogue', withPhoto(offline)],
 ]) {
   test(`${source}: Pollo Entero uses the reviewed whole-bird photo exclusively`, () => {
     assert.equal(rows.find(({ name }) => name === 'Pollo Entero')?.image, wholeChicken);
@@ -48,7 +59,7 @@ for (const [source, rows] of [
 
 const sources = [
   ['SQL seed', products],
-  ['offline catalogue', fallback.map(({ name, image_url: image }) => ({ name, image }))],
+  ['offline catalogue', withPhoto(offline)],
 ];
 
 for (const [source, rows] of sources) {
@@ -75,8 +86,8 @@ for (const [source, rows] of sources) {
 }
 
 test('the offline catalogue and the SQL seed give every product the same photo', () => {
-  const seedImages = Object.fromEntries(products.map(({ name, image }) => [name, image]));
-  const fallbackImages = Object.fromEntries(fallback.map(({ name, image_url: image }) => [name, image]));
+  const seedImages = Object.fromEntries(catalogue.map(({ name, image }) => [name, image]));
+  const fallbackImages = Object.fromEntries(offline.map(({ name, image }) => [name, image]));
   assert.deepEqual(fallbackImages, seedImages);
 });
 
@@ -86,6 +97,7 @@ const reviewedMatches = {
   'Bistec de Res': '/img/products/res.webp',
   'Rib Eye': '/img/products/tomahawk.webp',
   Porterhouse: '/img/products/porterhouse.webp',
+  'T-Bone': '/img/products/ney_york_strip.webp',
   'Chuleta de Cerdo': '/img/products/cerdo.webp',
   'Lomo de Cerdo': '/img/comercio-v1/categoria-cerdo.webp',
   'Retazo con Hueso': '/img/comercio-v1/categoria-carnes-rojas.webp',

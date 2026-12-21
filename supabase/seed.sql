@@ -2,10 +2,16 @@
 -- Seed — Carnicería El Señor de La Misericordia (San Luis Potosí)
 -- ============================================================
 --
--- Catálogo de 9 categorías. Los precios de agosto 2026 están anclados a
--- datos reales de julio 2025 y ajustados al alza; cada uno lleva su nota.
+-- Catálogo de 9 categorías y 87 productos. Los 55 precios de los letreros de
+-- la tienda (fotos del 17 de diciembre de 2026) son los reales y los comprueba
+-- backend/inventory/test_wall_prices.py. Lo que no sale en los letreros
+-- conserva el precio de ejemplo de agosto de 2026: falta que la dueña lo
+-- confirme. Esto es solo el arranque de una base nueva; después, el precio y
+-- la existencia se cambian en el panel.
 --
--- REGLA DE IMÁGENES: cada producto tiene su propia foto; ninguna se repite.
+-- REGLA DE IMÁGENES: ninguna foto se repite. De los 34 productos que agregaron
+-- los letreros, el T-Bone usa una foto que ya existía y 33 van sin foto ('')
+-- hasta que la tienda tome la suya. Los otros 53:
 -- Las rutas apuntan a archivos bajo public/img/. 20 productos usan una foto
 -- que ya existía (asignada por lo que muestra, no por el nombre del archivo);
 -- los otros 33 usan una imagen de ejemplo generada, con sufijo -ejemplo en
@@ -13,13 +19,16 @@
 -- Lo comprueba tests/visual/fotos-unicas.test.cjs.
 --
 -- price_per_lb NO se escribe a mano: se calcula como price_per_kg × 0.45359237
--- (1 lb = 0.45359237 kg, el mismo factor con el que se cobra). Escribirlo a mano en 53 filas es pedir un error.
+-- (1 lb = 0.45359237 kg, el mismo factor con el que se cobra). Escribirlo a mano en 87 filas es pedir un error.
 --
 -- Cada producto dice de qué es su precio (unidad: kg, piece o package), la
 -- regla de la migración 20261113000001: "Paquete ..." es paquete salvo que
 -- diga "por kilo"; Merch y Otros van por pieza; lo demás por kilo. Lo que no
 -- es kg se cuenta en piezas y solo se vende por piezas; lo kg se vende por
 -- dinero y por peso (este seed no siembra cortes con peso por pieza).
+-- Donde el letrero dice otra cosa, manda el letrero: la chistorra, el chorizo
+-- argentino y la salchicha para asar van por paquete; la tilapia, las papas y
+-- el queso panela, por kilo.
 --
 -- min_quantity_kg lo agrega la migración 202608210001. Lo que se vende al
 -- peso arranca en 0.250 kg —un cuarto de kilo, el mínimo que da el cuchillo—
@@ -74,19 +83,19 @@ FROM (VALUES
     -- ---------- Carnes Rojas ----------
     ('carnes-rojas', 'Bistec de Res',
      'Corte delgado de pulpa, listo para el sartén o el comal. El de diario.',
-     289.00, '/img/products/res.webp', 80, 0.250, 'kg'),
+     260.00, '/img/products/res.webp', 80, 0.250, 'kg'),
 
     ('carnes-rojas', 'Molida de Res Especial',
      'Molida del día, sin relleno ni recortes de grasa. Para picadillo, albóndigas o hamburguesa.',
-     215.00, '/img/products/molida-de-res-ejemplo.webp', 100, 0.250, 'kg'),
+     240.00, '/img/products/molida-de-res-ejemplo.webp', 100, 0.250, 'kg'),
 
     ('carnes-rojas', 'Diezmillo',
      'Corte del cuarto delantero, con buen jaspeado. Aguanta cocción larga sin secarse.',
-     249.00, '/img/products/diezmillo-ejemplo.webp', 60, 0.250, 'kg'),
+     230.00, '/img/products/diezmillo-ejemplo.webp', 60, 0.250, 'kg'),
 
     ('carnes-rojas', 'Falda para Deshebrar',
      'La de la tinga y los tacos de hebra. Se cuece, se deshebra y rinde.',
-     235.00, '/img/products/falda-para-deshebrar-ejemplo.webp', 55, 0.250, 'kg'),
+     240.00, '/img/products/falda-para-deshebrar-ejemplo.webp', 55, 0.250, 'kg'),
 
     ('carnes-rojas', 'Chambarete con Tuétano',
      'Con hueso y tuétano incluido. La base del caldo de res.',
@@ -99,11 +108,11 @@ FROM (VALUES
     -- ---------- Cortes Especiales ----------
     ('cortes-especiales', 'Tomahawk',
      'Rib eye con el hueso largo entero. Corte de exhibición: pesa de 1.2 a 1.5 kg por pieza.',
-     649.00, '/img/products/tomahawk-ejemplo.webp', 15, 0.800, 'kg'),
+     520.00, '/img/products/tomahawk-ejemplo.webp', 15, 0.800, 'kg'),
 
     ('cortes-especiales', 'Rib Eye',
      'El más jaspeado del lomo alto. La grasa se derrite adentro y lo mantiene jugoso.',
-     549.00, '/img/products/tomahawk.webp', 30, 0.300, 'kg'),
+     230.00, '/img/products/tomahawk.webp', 30, 0.300, 'kg'),
 
     ('cortes-especiales', 'Porterhouse',
      'Dos cortes en uno, separados por el hueso en T: New York de un lado, filete del otro.',
@@ -111,11 +120,11 @@ FROM (VALUES
 
     ('cortes-especiales', 'Filete Mignon',
      'La parte más suave del animal. Poca grasa, textura de mantequilla.',
-     689.00, '/img/products/filet_mignon.webp', 20, 0.250, 'kg'),
+     380.00, '/img/products/filet_mignon.webp', 20, 0.250, 'kg'),
 
     ('cortes-especiales', 'New York Strip',
      'Lomo corto con su cordón de grasa al borde. Firme, con carácter.',
-     529.00, '/img/products/new-york-strip-ejemplo.webp', 25, 0.300, 'kg'),
+     220.00, '/img/products/new-york-strip-ejemplo.webp', 25, 0.300, 'kg'),
 
     ('cortes-especiales', 'Top Sirloin',
      'Sirloin de la parte alta. El equilibrio entre precio y suavidad.',
@@ -123,7 +132,7 @@ FROM (VALUES
 
     ('cortes-especiales', 'Arrachera',
      'Diafragma marinado. Se sella rápido y se corta contra la fibra, nunca a favor.',
-     449.00, '/img/products/skirt_steak.webp', 40, 0.300, 'kg'),
+     270.00, '/img/products/skirt_steak.webp', 40, 0.300, 'kg'),
 
     ('cortes-especiales', 'Flank Steak',
      'Corte plano de la falda, de fibra larga. Ideal para asar entero y rebanar.',
@@ -132,11 +141,11 @@ FROM (VALUES
     -- ---------- Cerdo ----------
     ('cerdo', 'Chuleta de Cerdo',
      'Con hueso, grosor de dos dedos. Se dora por fuera y queda jugosa adentro.',
-     169.00, '/img/products/cerdo.webp', 70, 0.250, 'kg'),
+     170.00, '/img/products/cerdo.webp', 70, 0.250, 'kg'),
 
     ('cerdo', 'Costilla de Cerdo',
      'Costillar cortado en tiras. Para el asador o para hornear lento.',
-     189.00, '/img/products/costilla-de-cerdo-ejemplo.webp', 55, 0.500, 'kg'),
+     160.00, '/img/products/costilla-de-cerdo-ejemplo.webp', 55, 0.500, 'kg'),
 
     ('cerdo', 'Pierna de Cerdo sin Hueso',
      'Pulpa limpia, sin hueso. Para hornear entera o cortar en bistec.',
@@ -144,7 +153,7 @@ FROM (VALUES
 
     ('cerdo', 'Lomo de Cerdo',
      'Magro y parejo. Se reseca si se pasa de cocción: cuidado con el fuego.',
-     185.00, '/img/comercio-v1/categoria-cerdo.webp', 50, 0.250, 'kg'),
+     170.00, '/img/comercio-v1/categoria-cerdo.webp', 50, 0.250, 'kg'),
 
     ('cerdo', 'Carnitas Surtidas',
      'Surtido de maciza, cuerito y buche, ya preparado. Se pide por kilo.',
@@ -152,22 +161,22 @@ FROM (VALUES
 
     ('cerdo', 'Manteca de Cerdo',
      'Manteca de la casa, de la fritura de carnitas. Para frijoles y tamales.',
-     89.00, '/img/products/manteca-de-cerdo-ejemplo.webp', 30, 0.500, 'kg'),
+     60.00, '/img/products/manteca-de-cerdo-ejemplo.webp', 30, 0.500, 'kg'),
 
     -- ---------- Pollo ----------
     -- Regla del oficio: la pierna NO se vende sola. Sale unida al muslo,
     -- que es como llega del despiece y como la pide el cliente.
     ('pollo', 'Pierna y Muslo',
      'Va siempre en pieza unida, como se despieza: la pierna no se vende suelta. Jugosa y rendidora.',
-     89.00, '/img/products/pollo-detalle.webp', 150, 0.500, 'kg'),
+     80.00, '/img/products/pollo-detalle.webp', 150, 0.500, 'kg'),
 
     ('pollo', 'Pechuga Completa',
      'Pechuga entera con alas. La más magra del pollo.',
-     159.00, '/img/products/pechuga-completa-ejemplo.webp', 90, 0.250, 'kg'),
+     130.00, '/img/products/pechuga-completa-ejemplo.webp', 90, 0.250, 'kg'),
 
     ('pollo', 'Media Pechuga sin Alas',
      'Media pechuga limpia, sin ala. Para milanesas o para rellenar.',
-     165.00, '/img/products/media-pechuga-sin-alas-ejemplo.webp', 85, 0.250, 'kg'),
+     140.00, '/img/products/media-pechuga-sin-alas-ejemplo.webp', 85, 0.250, 'kg'),
 
     ('pollo', 'Pollo Entero',
      'Pollo completo, limpio. Se lleva entero o se parte aquí sin costo.',
@@ -187,7 +196,7 @@ FROM (VALUES
 
     ('pollo', 'Alas Adobadas',
      'Alas en adobo de la casa, listas para el asador. Ya vienen sazonadas.',
-     129.00, '/img/products/alas-adobadas-ejemplo.webp', 80, 0.500, 'kg'),
+     140.00, '/img/products/alas-adobadas-ejemplo.webp', 80, 0.500, 'kg'),
 
     -- ---------- Embutidos ----------
     ('embutidos', 'Salchicha Argentina',
@@ -200,11 +209,11 @@ FROM (VALUES
 
     ('embutidos', 'Tocino',
      'Tocino de panza, rebanado grueso. Para el asador o para la mañana.',
-     199.00, '/img/products/tocino-ejemplo.webp', 60, 0.250, 'kg'),
+     180.00, '/img/products/tocino-ejemplo.webp', 60, 0.250, 'kg'),
 
     ('embutidos', 'Chistorra',
      'Chistorra delgada y curada. Se hace rápido y suelta mucha grasa con sabor.',
-     189.00, '/img/products/chistorra-ejemplo.webp', 45, 0.250, 'kg'),
+     85.00, '/img/products/chistorra-ejemplo.webp', 45, 0, 'package'),
 
     ('embutidos', 'Jamón de Pierna',
      'Jamón de pierna rebanado al momento, del grosor que pidas.',
@@ -213,7 +222,7 @@ FROM (VALUES
     -- ---------- Preparadas ----------
     ('preparadas', 'Chorizo Rojo',
      'Chorizo de cerdo con chile guajillo y pimentón. El color viene de la especia, no de colorante.',
-     139.00, '/img/products/chorizo-rojo-ejemplo.webp', 90, 0.250, 'kg'),
+     160.00, '/img/products/chorizo-rojo-ejemplo.webp', 90, 0.250, 'kg'),
 
     ('preparadas', 'Chorizo Verde',
      'Al estilo Toluca: cilantro, epazote y chile verde. Verde de hierba, no de tinte.',
@@ -221,7 +230,7 @@ FROM (VALUES
 
     ('preparadas', 'Chorizo Argentino',
      'Chorizo fresco de cerdo, poco condimentado. El del choripán.',
-     169.00, '/img/products/chorizo-argentino-ejemplo.webp', 65, 0.250, 'kg'),
+     140.00, '/img/products/chorizo-argentino-ejemplo.webp', 65, 0, 'package'),
 
     ('preparadas', 'Ranchera',
      'Longaniza ranchera en rueda, ya sazonada. Va directo a la parrilla.',
@@ -292,7 +301,151 @@ FROM (VALUES
 
     ('otros', 'Cebolla Cambray',
      'Manojo de cebolla cambray con rabo, para el asador.',
-     55.00, '/img/products/cebolla-cambray-ejemplo.webp', 45, 0, 'piece')
+     55.00, '/img/products/cebolla-cambray-ejemplo.webp', 45, 0, 'piece'),
+
+    -- ========== Letreros de la tienda, fotos del 17 de diciembre de 2026 ==========
+    -- Los productos que los letreros agregan. Van al final para no mover el id de
+    -- los de arriba. Con existencia 0, porque nadie los ha contado, y sin foto (''),
+    -- menos el T-Bone: el proyecto ya tenía la foto de uno.
+    -- ---------- Pollo ----------
+    ('pollo', 'Surtido de Pollo',
+     'Piezas de pollo surtidas.',
+     90.00, '', 0, 0.250, 'kg'),
+
+    ('pollo', 'Filete de Pollo',
+     'Pechuga de pollo en filetes.',
+     240.00, '', 0, 0.250, 'kg'),
+
+    ('pollo', 'Nuggets de Pollo',
+     'Nuggets de pollo empanizados.',
+     140.00, '', 0, 0.250, 'kg'),
+
+    ('pollo', 'Fajita de Pollo Empanizada',
+     'Tiras de pollo ya empanizadas.',
+     200.00, '', 0, 0.250, 'kg'),
+
+    ('pollo', 'Menudencia de Pollo',
+     'Patas, mollejas e hígados de pollo.',
+     70.00, '', 0, 0.250, 'kg'),
+
+    -- ---------- Puerco ----------
+    ('cerdo', 'Trocito de Cerdo',
+     'Carne de puerco en trocitos.',
+     150.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Molida de Cerdo',
+     'Carne de puerco molida.',
+     180.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Chuleta Ahumada',
+     'Chuleta de puerco ahumada.',
+     160.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Espinazo de Cerdo',
+     'Espinazo de puerco, con hueso.',
+     140.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Chamorro de Cerdo',
+     'Chamorro de puerco, con hueso.',
+     110.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Costilla de Cerdo Barbecue',
+     'Costilla de puerco para barbecue.',
+     170.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Costilla de Cerdo Marinada',
+     'Costilla de puerco ya marinada.',
+     190.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Carne al Pastor',
+     'Carne de puerco adobada al pastor.',
+     160.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Bistec Molido de Cerdo',
+     'Bistec de puerco molido.',
+     130.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Bistec de Cerdo',
+     'Bistec de puerco en rebanadas.',
+     150.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Bistec de Cerdo para Empanizar',
+     'Bistec de puerco cortado para empanizar.',
+     170.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Rellena',
+     'Rellena de puerco.',
+     90.00, '', 0, 0.250, 'kg'),
+
+    ('cerdo', 'Chicharrón Prensado',
+     'Chicharrón de puerco prensado.',
+     170.00, '', 0, 0.250, 'kg'),
+
+    -- ---------- Res ----------
+    ('carnes-rojas', 'Molida Mixta',
+     'Carne molida mixta.',
+     230.00, '', 0, 0.250, 'kg'),
+
+    ('carnes-rojas', 'Carne para Cocido',
+     'Carne de res con hueso, para caldo y cocido.',
+     180.00, '', 0, 0.250, 'kg'),
+
+    ('carnes-rojas', 'Milanesa Preparada',
+     'Milanesa de res ya preparada.',
+     190.00, '', 0, 0.250, 'kg'),
+
+    ('carnes-rojas', 'Hígado de Res',
+     'Hígado de res por kilo.',
+     110.00, '', 0, 0.250, 'kg'),
+
+    ('cortes-especiales', 'T-Bone',
+     'Corte de res con el hueso en T.',
+     250.00, '/img/products/ney_york_strip.webp', 0, 0.250, 'kg'),
+
+    ('carnes-rojas', 'Aguja de Res',
+     'Corte de aguja, de res.',
+     230.00, '', 0, 0.250, 'kg'),
+
+    ('carnes-rojas', 'Costilla Norteña',
+     'Costilla de res en tiras delgadas.',
+     210.00, '', 0, 0.250, 'kg'),
+
+    ('cortes-especiales', 'Picaña',
+     'Corte de res con su capa de grasa.',
+     270.00, '', 0, 0.250, 'kg'),
+
+    ('carnes-rojas', 'Tripa de Res',
+     'Tripa de res por kilo.',
+     140.00, '', 0, 0.250, 'kg'),
+
+    -- ---------- Otros ----------
+    ('otros', 'Filete de Tilapia',
+     'Filete de pescado por kilo.',
+     180.00, '', 0, 0.250, 'kg'),
+
+    ('otros', 'Papa Francesa',
+     'Papas cortadas a la francesa, para freír.',
+     90.00, '', 0, 0.250, 'kg'),
+
+    ('embutidos', 'Salchicha para Asar',
+     'Paquete de salchicha para el asador.',
+     75.00, '', 0, 0, 'package'),
+
+    ('otros', 'Queso Panela',
+     'Queso panela por kilo.',
+     140.00, '', 0, 0.250, 'kg'),
+
+    ('otros', 'Papas Gajo',
+     'Papas cortadas en gajo.',
+     100.00, '', 0, 0.250, 'kg'),
+
+    ('otros', 'Queso Asadero Grande',
+     'Queso asadero, la pieza grande.',
+     90.00, '', 0, 0, 'piece'),
+
+    ('otros', 'Queso Asadero Chico',
+     'Queso asadero, la pieza chica.',
+     45.00, '', 0, 0, 'piece')
 
 ) AS v(slug, nombre, descripcion, precio_kg, imagen, stock, minimo, unidad);
 

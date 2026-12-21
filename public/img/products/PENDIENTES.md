@@ -1,10 +1,10 @@
 # Fotos del catálogo: de dónde sale la imagen de cada producto
 
-Cada uno de los 53 productos de `supabase/seed.sql` (y de su respaldo `src/data/semillaCatalogo.json`) tiene **su propia ruta y sus propios bytes**: ningún producto comparte foto con otro. Lo comprueba `node --test tests/visual/fotos-unicas.test.cjs`.
+Cada uno de los 54 productos con foto de `supabase/seed.sql` (y de su respaldo `src/data/semillaCatalogo.json`) tiene **su propia ruta y sus propios bytes**: ningún producto comparte foto con otro. Lo comprueba `node --test tests/visual/fotos-unicas.test.cjs`.
 
 Eduardo: «usa las que ya están en el proyecto [...] Primero asigna esas a los productos que les correspondan. Donde un producto no tenga foto propia, genera una nueva [...] marcada como de ejemplo. Nunca repitas la misma foto en dos productos.»
 
-Resultado: **20 fotos que ya existían** (asignadas por lo que muestran, no por el nombre del archivo) y **33 fotos de ejemplo generadas**. Ninguna de las 33 es una foto del inventario real de la tienda.
+Resultado: **21 fotos que ya existían** (asignadas por lo que muestran, no por el nombre del archivo) y **33 fotos de ejemplo generadas**. Ninguna de las 33 es una foto del inventario real de la tienda.
 
 ## 1. Fotos existentes y el producto que muestran
 
@@ -13,6 +13,7 @@ Resultado: **20 fotos que ya existían** (asignadas por lo que muestran, no por 
 | Bistec de Res | `products/res.webp` | Rebanadas de res marmoleada sobre tabla. |
 | Rib Eye | `products/tomahawk.webp` | Ojo de costilla sin hueso sobre rejilla. El archivo se llamaba `tomahawk`, pero no tiene hueso largo. |
 | Porterhouse | `products/porterhouse.webp` | T-bone grande con filete y strip. |
+| T-Bone | `products/ney_york_strip.webp` | Corte con el hueso en T. El archivo se llama `ney_york_strip` por error. |
 | Filete Mignon | `products/filet_mignon.webp` | Medallones gruesos de lomo fino. |
 | Top Sirloin | `products/top_sirloin.webp` | Corte grueso sazonado, sin hueso. |
 | Arrachera | `products/skirt_steak.webp` | Dos piezas planas sobre tabla (nombre del archivo conservado). |
@@ -75,12 +76,51 @@ Tratamiento común a todas: «professional food photography, rustic dark wooden 
 
 Se regeneraron con otra semilla y otro prompt porque la primera toma no mostraba el corte: Chambarete con Tuétano (201), Costilla de Cerdo (202), Diezmillo (203), Pechuga Completa (301), Mitad de Pollo a lo Largo (302), Mitad de Pollo a lo Ancho (303) y New York Strip (304). La tabla de arriba lista la semilla y el prompt que se usó al final.
 
-## 3. Dudas que conviene que Eduardo mire
+## 3. Sin foto todavía (33)
+
+Son los productos que agregaron los letreros de la tienda (fotos del 17 de diciembre de 2026). No se les generó
+imagen: falta tomarles la foto en la tienda. Al poner una, se quita de esta lista.
+
+- [ ] Surtido de Pollo
+- [ ] Filete de Pollo
+- [ ] Nuggets de Pollo
+- [ ] Fajita de Pollo Empanizada
+- [ ] Menudencia de Pollo
+- [ ] Trocito de Cerdo
+- [ ] Molida de Cerdo
+- [ ] Chuleta Ahumada
+- [ ] Espinazo de Cerdo
+- [ ] Chamorro de Cerdo
+- [ ] Costilla de Cerdo Barbecue
+- [ ] Costilla de Cerdo Marinada
+- [ ] Carne al Pastor
+- [ ] Bistec Molido de Cerdo
+- [ ] Bistec de Cerdo
+- [ ] Bistec de Cerdo para Empanizar
+- [ ] Rellena
+- [ ] Chicharrón Prensado
+- [ ] Molida Mixta
+- [ ] Carne para Cocido
+- [ ] Milanesa Preparada
+- [ ] Hígado de Res
+- [ ] Aguja de Res
+- [ ] Costilla Norteña
+- [ ] Picaña
+- [ ] Tripa de Res
+- [ ] Filete de Tilapia
+- [ ] Papa Francesa
+- [ ] Salchicha para Asar
+- [ ] Queso Panela
+- [ ] Papas Gajo
+- [ ] Queso Asadero Grande
+- [ ] Queso Asadero Chico
+
+## 4. Dudas que conviene que Eduardo mire
 
 - **Cortes de ejemplo débiles:** Costilla de Cerdo no deja ver los huesos, Mitad de Pollo a lo Largo y a lo Ancho son aproximaciones, y Tomahawk y Chistorra salen más cocidos de lo que serían crudos. El modelo sigue bien la luz y el fondo, pero no el corte exacto. Son los primeros a reemplazar con fotos reales.
 - **Vacío en Oferta** conserva `bravette_steak.webp`: la sección redonda muestra músculos separados por grasa, no la pieza plana de bavette que dice el catálogo. No había mejor candidata entre las fotos existentes.
 - **Arrachera y Flank Steak** conservan sus archivos; la pieza de `flak_steak.webp` es la que más se parece a arrachera, y la de `skirt_steak.webp` a un bavette. Revisar con la carnicería cuál va con cuál.
-- **Sin producto en el catálogo:** `products/rib-eye.webp` y `products/ney_york_strip.webp` muestran T-bones, y no hay un producto T-bone; `comercio-v1/categoria-preparadas.webp` (cerdo y bistec en adobo), `comercio-v1/categoria-otros.webp` (huevos, queso, leche) y `comercio-v1/categoria-cortes-especiales.webp` (un filete con mantequilla) se quedaron sin usar. Los collages de `products/` (`pollo`, `merch`, `otrosproductos`, `frutasverduras`) y las variantes `-alto`/`-detalle` son recortes de la misma escena que los originales, así que tampoco se reutilizaron.
+- **Sin producto en el catálogo:** `products/rib-eye.webp` muestra otro T-bone y queda sin usar; `comercio-v1/categoria-preparadas.webp` (cerdo y bistec en adobo), `comercio-v1/categoria-otros.webp` (huevos, queso, leche) y `comercio-v1/categoria-cortes-especiales.webp` (un filete con mantequilla) se quedaron sin usar. Los collages de `products/` (`pollo`, `merch`, `otrosproductos`, `frutasverduras`) y las variantes `-alto`/`-detalle` son recortes de la misma escena que los originales, así que tampoco se reutilizaron.
 - `otrosproductos.webp` (salsas, frijol, arroz) y `frutasverduras.webp` no corresponden a ningún producto del catálogo actual; por eso Limón con Sal y Chile, Cebolla Cambray, Carbón, Leña y Bolsa de Hielo tienen foto de ejemplo propia.
 - Los nueve PNG de `carrusel_products/` son copias byte a byte de los PNG homónimos de `products/`; no aportan fotos nuevas.
 

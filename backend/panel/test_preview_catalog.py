@@ -45,7 +45,7 @@ CATEGORY_ROW = re.compile(
     r"\(\s*'([^']+)',\s*'([a-z-]+)',\s*'([^']+)',\s*(true|false),\s*([0-9]+)\s*\)"
 )
 PRODUCT_ROW = re.compile(
-    r"\(\s*'([a-z-]+)',\s*'([^']+)',\s*'([^']+)',\s*([0-9.]+),\s*'([^']+)',"
+    r"\(\s*'([a-z-]+)',\s*'([^']+)',\s*'([^']+)',\s*([0-9.]+),\s*'([^']*)',"
     r"\s*([0-9.]+),\s*([0-9.]+)(?:,\s*'([a-z]+)')?\s*\)"
 )
 # The rule that 20261113000001_comercio_v1_esquema.sql:91-99 applies to the rows of products.
@@ -106,6 +106,23 @@ def schema_rule_unit(name, slug):
     return "kg"
 
 
+# Where the signs of the shop say another unit, the signs win (inventory/test_wall_prices.py).
+UNITS_ON_THE_SIGNS = {
+    "Chistorra": "package",
+    "Chorizo Argentino": "package",
+    "Salchicha para Asar": "package",
+    "Filete de Tilapia": "kg",
+    "Papa Francesa": "kg",
+    "Papas Gajo": "kg",
+    "Queso Panela": "kg",
+}
+
+
+def catalogue_unit(name, slug):
+    """The price_unit a row of seed.sql has: what its sign says, or else the schema rule."""
+    return UNITS_ON_THE_SIGNS.get(name, schema_rule_unit(name, slug))
+
+
 def schema_rule_row(unit):
     """(price_unit, stock_unit, sale_modes) for a unit: 20261113000001:102-111, no cut specs."""
     if unit == "kg":
@@ -138,12 +155,12 @@ def database_products():
 class SeedSqlReadingTests(TestCase):
     """The independent reading of seed.sql this contract relies on is itself right."""
 
-    def test_seed_sql_has_53_products_in_9_categories(self):
+    def test_seed_sql_has_87_products_in_9_categories(self):
         products = seed_sql_products()
 
-        self.assertEqual(len(products), 53)
+        self.assertEqual(len(products), 87)
         self.assertEqual(len(seed_sql_categories()), 9)
-        bistec = ("carnes-rojas", Decimal("289.00"), "/img/products/res.webp", True)
+        bistec = ("carnes-rojas", Decimal("260.00"), "/img/products/res.webp", True)
         self.assertEqual(products["Bistec de Res"][:4], bistec)
         self.assertEqual(products["Bistec de Res"][5:], (Decimal("80"), Decimal("0.250")))
         self.assertEqual(len({slug for slug, *_ in products.values()}), 9)
@@ -175,13 +192,13 @@ class SeedSqlReadingTests(TestCase):
         for line in SCHEMA_UNIT_RULE:
             self.assertIn(line, text)
 
-    def test_every_seed_sql_row_writes_the_unit_the_schema_rule_gives_it(self):
+    def test_every_seed_sql_row_writes_the_unit_of_its_sign_or_of_the_schema_rule(self):
         units = seed_sql_units()
 
         self.assertEqual(len(units), len(seed_sql_products()))
         for name, (slug, unit) in units.items():
             with self.subTest(product=name):
-                self.assertEqual(unit, schema_rule_unit(name, slug))
+                self.assertEqual(unit, catalogue_unit(name, slug))
 
     def test_the_model_default_of_sale_modes_is_the_schema_default(self):
         from inventory.models import default_sale_modes
@@ -383,6 +400,12 @@ class PreviewCatalogContractTests(TestCase):
             for shape in (f">{escape(name)}<", f'"{escape(name)}"', f" {escape(name)}<"):
                 self.assertNotIn(shape, html, f"{name!r} on {where}")
 
+    def assert_photo(self, product, html):
+        """The page draws the photo of the product, and no broken image when it has none."""
+        if product.image_src:
+            self.assertIn(f'src="{product.image_src}"', html)
+        self.assertNotIn('src=""', html)
+
     # (a) the database
     def test_database_products_are_exactly_the_seed_sql_catalogue(self):
         self.assertEqual(database_products(), seed_sql_products())
@@ -402,7 +425,7 @@ class PreviewCatalogContractTests(TestCase):
     def test_every_product_has_the_unit_stock_unit_and_modes_of_the_schema_rule(self):
         for product in Product.objects.select_related("category"):
             with self.subTest(product=product.name):
-                unit = schema_rule_unit(product.name, product.category.slug)
+                unit = catalogue_unit(product.name, product.category.slug)
                 self.assertEqual(
                     (product.price_unit, product.stock_unit, list(product.sale_modes)),
                     schema_rule_row(unit),
@@ -429,7 +452,7 @@ class PreviewCatalogContractTests(TestCase):
                 shown[product.name] = (product.price_per_kg, product.image_src)
                 self.assertIn(escape(product.name), html)
                 self.assertIn(f"${floatformat(product.price_per_kg, '-2')}", html)
-                self.assertIn(f'src="{product.image_src}"', html)
+                self.assert_photo(product, html)
             self.assert_no_invented_name(response, "/productos/")
 
         self.assertEqual(shown, expected)
@@ -442,7 +465,7 @@ class PreviewCatalogContractTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 modes = {mode for mode, _label in response.context["modes"]}
                 self.assertEqual(modes, set(product.sale_modes))
-                self.assertIn(f'src="{product.image_src}"', response.content.decode())
+                self.assert_photo(product, response.content.decode())
 
     # (c) the panel
     def test_panel_product_list_shows_every_product_with_its_price(self):
@@ -467,7 +490,7 @@ class PreviewCatalogContractTests(TestCase):
 
                 self.assertIn(escape(product.name), html)
                 self.assertIn(f"${floatformat(product.price_per_kg, '2g')}", html)
-                self.assertIn(f'src="{product.image_src}"', html)
+                self.assert_photo(product, html)
 
     def test_panel_counter_sale_lists_the_active_products_with_price_and_modes(self):
         sign_in_preview_admin(self.client)

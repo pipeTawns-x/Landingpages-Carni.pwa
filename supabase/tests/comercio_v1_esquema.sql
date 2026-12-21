@@ -45,11 +45,11 @@ SELECT is((SELECT price_unit FROM public.products WHERE id = 49), 'piece',
           'an otros product is priced per piece');
 SELECT is((SELECT count(*) FROM public.products WHERE price_unit = 'package'), 2::bigint,
           'two package products');
-SELECT is((SELECT count(*) FROM public.products WHERE price_unit = 'piece'), 10::bigint,
-          'ten piece products: 5 merch + 5 otros');
-SELECT is((SELECT count(*) FROM public.products WHERE price_unit = 'kg'), 41::bigint,
-          'the other 41 products stay per kg');
-SELECT is((SELECT count(*) FROM public.products WHERE stock_unit = 'piece'), 12::bigint,
+SELECT is((SELECT count(*) FROM public.products WHERE price_unit = 'piece'), 16::bigint,
+          'sixteen piece products: 5 merch + 11 otros');
+SELECT is((SELECT count(*) FROM public.products WHERE price_unit = 'kg'), 69::bigint,
+          'the other 69 products stay per kg');
+SELECT is((SELECT count(*) FROM public.products WHERE stock_unit = 'piece'), 18::bigint,
           'stock_unit is piece exactly where price_unit is not kg');
 SELECT is((SELECT sale_modes FROM public.products WHERE name = 'Bistec de Res'),
           ARRAY['money', 'weight', 'pieces'],

@@ -14,7 +14,7 @@ import {
 } from '../presentacionProducto';
 
 /**
- * Se prueba contra la copia real del catálogo (la semilla de 53 productos) y no
+ * Se prueba contra la copia real del catálogo (la semilla de 87 productos) y no
  * contra datos inventados: lo que importa es que las listas de la landing caigan
  * en la presentación que el diseño espera.
  */
@@ -47,11 +47,16 @@ describe('elegirPresentacion', () => {
     expect(presentaciones([14, 12, 1, 3])).toEqual(['foto', 'foto', 'ilustrativa', 'ilustrativa']);
   });
 
-  test('los ocho productos de pollo: el recorte con marca de agua es tipográfico, el resto se rotula', () => {
+  test('los productos de pollo: el recorte con marca de agua y los que no tienen foto son tipográficos, el resto se rotula', () => {
     const ids = FILAS.filter((f) => f.category_slug === 'pollo').map((f) => f.id);
-    expect(ids).toHaveLength(8);
+    expect(ids).toHaveLength(13);
     // 21 usa `pollo-detalle.webp` (vetada). 22, 23 y 25-28 son `-ejemplo`. 24 usa `categoria-pollo.webp`.
-    expect(presentaciones(ids)).toEqual(['tipografica', ...Array(7).fill('ilustrativa')]);
+    // Los cinco de los letreros de la tienda (54 a 58) todavía no tienen foto.
+    expect(presentaciones(ids)).toEqual([
+      'tipografica',
+      ...Array(7).fill('ilustrativa'),
+      ...Array(5).fill('tipografica')
+    ]);
   });
 
   test('pollo-detalle.webp es tipográfica: recorte del collage con marca de agua, mismo veto que pollo.webp', () => {
