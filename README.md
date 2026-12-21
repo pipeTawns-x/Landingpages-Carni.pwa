@@ -43,7 +43,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M16 · Vistas | [`ebac-m16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m16) | La venta de mostrador: buscar, agregar al carrito y cobrar. |
 | M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
 | M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
-| M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, en kilos y en pesos. |
+| M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más: tarjetas de estadísticas y un ranking interactivo, con React y Motion. |
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
 
@@ -225,18 +225,32 @@ Queda fuera de esta entrega ver, también en modo de consulta, los pagos, los re
 
 ## Práctica M19 · Gráfica de ventas — dónde se cumple cada punto
 
-El enunciado pide visualizar las ventas con Chart.js: una vista que responda a Ajax, una plantilla con `<canvas>` y JavaScript que pida los datos y los dibuje. En la carnicería la gráfica contesta una pregunta del negocio: «¿Qué cortes se venden más?», en kilos o en pesos, de 7 o 30 días.
+El enunciado pide visualizar las ventas con Chart.js: una vista que responda a Ajax, una plantilla con `<canvas>` y JavaScript que pida los datos y los dibuje. En la carnicería la gráfica contesta una pregunta del negocio: «¿Qué cortes se venden más?», de 7 o 30 días.
+
+El resultado que pide la práctica se cumple igual —una vista con `get()` que responde a Ajax, una URL, una plantilla y JavaScript que pide los datos con un GET y los dibuja, revisado con las herramientas del navegador—, pero **sin Chart.js ni `<canvas>`**: lo que dibuja es una isla de React animada con Motion, que ya estaban en `package.json` (no se agregó ninguna dependencia). En lugar de una gráfica de barras, la página tiene tarjetas de estadísticas con su minigráfica por día y un ranking de cortes interactivo: se elige la medida (kilos, piezas, ingresos o pedidos), el orden (más o menos vendidos) y el periodo, y el detalle de cada corte aparece al pasar el cursor o al enfocarlo con el teclado.
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Incluir Chart.js | `import { BarController, … } from 'chart.js'`, [`grafica-ventas.ts:15`](src/entry/grafica-ventas.ts#L15). Viene de npm con versión fija: la política de seguridad del sitio no admite archivos de un CDN. |
-| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:162`](backend/ventas/views/grafica.py#L162). |
-| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:176`](backend/ventas/views/grafica.py#L176); si la petición es Ajax, contesta `JsonResponse` ([`:190`](backend/ventas/views/grafica.py#L190)). |
+| Incluir Chart.js | No se incluye, a propósito (ver «Qué cambia respecto a Chart.js»). Lo reemplazan React y Motion, de npm con versión fija: la isla se monta en [`grafica-ventas.tsx:6`](src/entry/grafica-ventas.tsx#L6) y [`GraficaVentas.tsx:193`](src/ventas/GraficaVentas.tsx#L193) abre `LazyMotion`. |
+| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:244`](backend/ventas/views/grafica.py#L244). |
+| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:258`](backend/ventas/views/grafica.py#L258); si la petición es Ajax, contesta `JsonResponse` ([`:272`](backend/ventas/views/grafica.py#L272)). |
 | URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:48`](backend/ventas/urls.py#L48). |
-| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:63`](backend/ventas/templates/ventas/grafica_ventas.html#L63). |
-| JavaScript que pide los datos con Ajax por GET | `fetchSales`, [`grafica-ventas.ts:252`](src/entry/grafica-ventas.ts#L252). |
-| Dibujar la gráfica | `new Chart(…)`, [`grafica-ventas.ts:366`](src/entry/grafica-ventas.ts#L366). |
-| Probar y depurar | [`test_grafica.py`](backend/ventas/tests/test_grafica.py): 56 pruebas, y la página revisada con las herramientas del navegador (consola y red). |
+| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:36`](backend/ventas/templates/ventas/grafica_ventas.html#L36): el lugar vacío de la isla, y debajo la tabla con su total ([`:57`](backend/ventas/templates/ventas/grafica_ventas.html#L57)). Ya no hay `<canvas>`. |
+| JavaScript que pide los datos con Ajax por GET | `pedirVentas`, [`api.ts:25`](src/ventas/api.ts#L25) (el `fetch` está en [`:31`](src/ventas/api.ts#L31)); lo llama [`GraficaVentas.tsx:135`](src/ventas/GraficaVentas.tsx#L135). |
+| Dibujar la gráfica | Las tarjetas de estadísticas ([`GraficaVentas.tsx:258`](src/ventas/GraficaVentas.tsx#L258)), su minigráfica ([`Sparkline.tsx:36`](src/ventas/Sparkline.tsx#L36)), el ranking ([`TarjetaCorte.tsx:52`](src/ventas/TarjetaCorte.tsx#L52)) y la tabla ([`TablaDeVentas.tsx:13`](src/ventas/TablaDeVentas.tsx#L13)). |
+| Probar y depurar | [`test_grafica.py`](backend/ventas/tests/test_grafica.py#L1): 85 pruebas del servidor; [`src/ventas/__tests__/`](src/ventas/__tests__/): 71 pruebas de la isla; y la página revisada con las herramientas del navegador (consola y red). |
+
+### Qué cambia respecto a Chart.js, punto por punto
+
+| Con Chart.js | Con React y Motion | Por qué |
+|---|---|---|
+| Un `<canvas>` en la plantilla. | Un lugar vacío (`data-grafica-isla`) donde React monta las tarjetas. | Un canvas es una imagen: no se enfoca con el teclado ni lo lee un lector de pantalla. Las tarjetas son HTML. |
+| `import … from 'chart.js'`. | `import { m, animate } from 'motion/react'`. | Motion ya estaba en el proyecto; no hay dependencia nueva que mantener ni que revisar. |
+| La librería dibuja las barras. | Cada barra es un `div` con `scaleX` animada contra el mejor corte. | Al cambiar de medida o de orden las tarjetas se reacomodan con movimiento, y con «reducir movimiento» del sistema todo aparece de golpe. |
+| Dos botones: kilos y pesos. | Cuatro medidas, dos órdenes y dos periodos, todos botones de radio nativos. | El teclado y las flechas funcionan sin código propio. |
+| El JSON traía los cortes. | Además trae `totales`, `participacion`, `serie` por día y el `id` de cada corte. | Las sumas se hacen en el servidor con `Decimal`; el navegador solo da formato y nunca suma dinero. |
+| La tabla era el respaldo sin JavaScript. | La tabla sigue, ahora con el total al final, y la isla la repite con las mismas cifras. | La tarjeta, la tabla y la suma de los pedidos salen de la misma respuesta, así que dicen lo mismo. |
+| Si algo fallaba, el canvas quedaba en blanco. | Estados de carga, error con «Reintentar» y periodo sin ventas; si la isla no consigue los datos, la página del servidor se queda a la vista. | Nunca hay una pantalla vacía sin explicación. |
 
 ### Cómo viajan los datos
 
@@ -250,35 +264,81 @@ sequenceDiagram
     N->>V: GET
     V->>P: pedidos no cancelados de los últimos 7 días
     P-->>V: sus renglones
-    V-->>N: página con el canvas y la tabla
-    N->>V: GET Ajax con dias=7
-    V-->>N: JSON: kilos, piezas, ingresos y pedidos por corte
-    N->>N: Chart.js dibuja las barras
+    V-->>N: página: el lugar de la isla y la tabla con su total
+    N->>V: GET Ajax con dias=7 (X-Requested-With)
+    V-->>N: JSON: cortes, totales, participaciones y serie por día
+    N->>N: la isla de React escribe las tarjetas, el ranking y las minigráficas
+    A->>N: elige «Kilos» o «Menos vendidos»
+    N->>N: el ranking se reordena, sin pedir nada
     A->>N: elige 30 días
     N->>V: GET Ajax con dias=30
     V-->>N: JSON
-    N->>N: cambia la gráfica y la tabla a la vez
+    N->>N: cambian tarjetas, ranking y tabla a la vez
+```
+
+Cada pieza y el patrón que el código usa de verdad (la evidencia está en la tabla de abajo):
+
+```mermaid
+flowchart LR
+    subgraph Servidor["Servidor (Django)"]
+        D["panel_admin_required<br/><i>Decorator</i>"] --> V["VentasPorCorteView.get"]
+        V -->|"petición Ajax"| J["JsonResponse<br/>cortes, totales, serie"]
+        V -->|"las demás"| T["grafica_ventas.html<br/><i>Template Method</i>"]
+    end
+    subgraph Navegador["Navegador (React y Motion)"]
+        M["montar.tsx<br/><i>mejora progresiva</i>"] --> G["GraficaVentas<br/><i>contenedor</i>"]
+        G --> A["pedirVentas<br/><i>Facade</i>"]
+        G --> P["TarjetaCorte, TarjetaEstadistica,<br/>Sparkline, TablaDeVentas<br/><i>presentacionales</i>"]
+        R["usarMovimientoReducido<br/><i>Observer</i>"] --> G
+        L["LimiteDeError<br/><i>límite de error</i>"] -.-> G
+    end
+    A -->|"GET con X-Requested-With"| V
+    J --> A
+    T --> M
 ```
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Una dirección, dos respuestas | [`views/grafica.py:178`](backend/ventas/views/grafica.py#L178) | JSON para la petición Ajax y página para las demás, con la misma consulta. |
-| Mejora progresiva | [`grafica_ventas.html:69`](backend/ventas/templates/ventas/grafica_ventas.html#L69) | La tabla llega desde el servidor: los datos se leen aunque no corra el JavaScript. |
-| Guardia en `dispatch` | [`views/grafica.py:161`](backend/ventas/views/grafica.py#L161) | Sin sesión del panel no hay página ni JSON. |
+| Decorator (del framework) | [`views/grafica.py:243`](backend/ventas/views/grafica.py#L243) | `panel_admin_required` envuelve `dispatch`: sin sesión del panel no hay página ni JSON. |
+| Template Method (del framework) | [`grafica_ventas.html:1`](backend/ventas/templates/ventas/grafica_ventas.html#L1) | La plantilla hereda el marco del panel y solo rellena sus bloques. |
+| Facade | [`api.ts:25`](src/ventas/api.ts#L25) | `pedirVentas` esconde la dirección, los encabezados, la cancelación, la lectura de la respuesta y los mensajes de error detrás de una sola llamada. |
+| Observer | [`movimiento.ts:23`](src/ventas/movimiento.ts#L23) | La isla se suscribe a `prefers-reduced-motion` y se redibuja si la persona cambia el ajuste con la página abierta. |
+| Contenedor y presentacionales (de React, no del catálogo GoF) | [`GraficaVentas.tsx:102`](src/ventas/GraficaVentas.tsx#L102) | Un componente guarda el estado y pide los datos; las tarjetas, la minigráfica y la tabla solo escriben lo que reciben. |
+| Límite de error (de React, no del catálogo GoF) | [`LimiteDeError.tsx:16`](src/ventas/LimiteDeError.tsx#L16) | Si la isla falla al dibujarse, la página del servidor vuelve a estar a la vista. |
+| Mejora progresiva (una técnica, no un patrón del catálogo) | [`montar.tsx:27`](src/ventas/montar.tsx#L27) | La tabla llega desde el servidor y la isla la esconde solo cuando ya tiene los datos en pantalla. |
+
+Una analogía, no un patrón: `valorDe` ([`ranking.ts:20`](src/ventas/ranking.ts#L20)) elige la medida con un `if`; no hay estrategias intercambiables en tiempo de ejecución.
 
 ### Más allá del mínimo
 
-- El JSON lleva solo sumas por corte: ni nombres, ni teléfonos, ni folios ([`views/grafica.py:78`](backend/ventas/views/grafica.py#L78)).
+- Todo total lo suma el servidor con `Decimal` ([`views/grafica.py:129`](backend/ventas/views/grafica.py#L129)): los totales del periodo, la participación de cada corte y la serie por día. La isla solo escribe los números.
+- El total de pedidos cuenta cada pedido una sola vez, aunque lleve varios cortes: por eso no es la suma de la columna de la tabla, y la página lo dice.
+- El JSON lleva solo sumas por corte: ni nombres de clientes, ni teléfonos, ni folios.
 - Cuenta los mismos pedidos que el inicio del panel: todos menos los cancelados, por día local de la tienda.
-- Los kilos y las piezas no se suman entre sí: un corte por pieza no aparece en la gráfica de kilos.
+- Los kilos y las piezas no se suman entre sí: un corte por pieza no aparece en el ranking de kilos, y el ranking lo dice.
 - Dos consultas, sin importar cuántos pedidos haya.
+- La respuesta se valida antes de dibujar ([`leer.ts:60`](src/ventas/leer.ts#L60)): si no tiene la forma esperada se muestra un aviso y no números inventados.
+- Si llegan dos respuestas en desorden, gana la última que se pidió.
+- Accesible: botones de radio nativos, tarjetas que se enfocan con el teclado, una sola región `role="status"` que anuncia el resultado de cada cambio y `prefers-reduced-motion` respetado en cifras, barras y reacomodo.
+- Sin estilos ni scripts en línea, como pide la política de seguridad del sitio: los estilos de Motion se escriben desde JavaScript.
 
 ### Cómo comprobarlo
 
 ```bash
 cd backend
 uv run python manage.py test ventas.tests.test_grafica
+
+# la isla, siempre dentro de Docker
+docker compose -f .devcontainer/docker-compose.yml run --rm app npm test -- src/ventas
+docker compose -f .devcontainer/docker-compose.yml run --rm app npm run build:django
 ```
+
+Y en el navegador, con una sesión de administradora:
+
+1. Abrir `/panel/ventas/grafica/` y, en las herramientas del navegador, la pestaña Red con el filtro Fetch/XHR: aparece la petición `grafica/?dias=7` con el encabezado `X-Requested-With: XMLHttpRequest` y su respuesta en JSON.
+2. Comparar los números: «Pedidos» de la tarjeta, el total de la tabla y `totales.pedidos` de la respuesta son el mismo; el ingreso de cada tarjeta de corte es el de su renglón de la tabla.
+3. Elegir «Kilos», «Menos vendidos» y «Últimos 30 días»: el ranking se reordena y la pestaña Red muestra una petición nueva solo al cambiar de periodo.
+4. En la consola no debe aparecer ningún error.
 
 ### Funciones futuras
 

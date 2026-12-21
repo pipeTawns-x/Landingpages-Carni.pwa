@@ -33,8 +33,8 @@ export default defineConfig({
         auth: resolve(root, 'src/entry/auth.tsx'),
         dashboard: resolve(root, 'src/entry/dashboard.tsx'),
         shell: resolve(root, 'src/entry/shell.ts'),
-        // The sales chart of the panel. Needs `chart.js`, installed in the devcontainer.
-        grafica: resolve(root, 'src/entry/grafica-ventas.ts')
+        // The sales chart of the panel: a React island animated with Motion (src/ventas).
+        grafica: resolve(root, 'src/entry/grafica-ventas.tsx')
       }
     }
   }

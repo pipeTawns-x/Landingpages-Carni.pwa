@@ -1,11 +1,11 @@
 Práctica M19 · Gráfica de Ventas
 
-Agregué una gráfica de ventas con Chart.js al panel de la carnicería: «¿Qué cortes se venden más?». La vista responde JSON a la petición Ajax y la página dibuja las barras en un canvas, con una tabla que trae los mismos datos.
+Agregué al panel de la carnicería la gráfica de ventas «¿Qué cortes se venden más?». La vista responde JSON a la petición Ajax y la página lo dibuja con React y Motion en lugar de Chart.js: tarjetas de estadísticas con su minigráfica por día y un ranking interactivo de cortes (medida, orden y periodo), con una tabla que trae los mismos datos. Los números de la tarjeta, los de la tabla y la suma de los pedidos son iguales, y en la pestaña Red de las herramientas del navegador se ve la petición con su respuesta.
 
 Versión de esta entrega (etiqueta del repositorio):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19
 
-Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
+Dónde se cumple cada punto del enunciado, qué cambia respecto a Chart.js y qué queda como función futura (README):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/README.md
 
 Vista con get() que responde a Ajax:
@@ -14,13 +14,22 @@ https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/vent
 URL:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/urls.py
 
-Plantilla con el canvas:
+Plantilla con el lugar de la gráfica y la tabla:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/grafica_ventas.html
 
-JavaScript que pide los datos y dibuja la gráfica:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/entry/grafica-ventas.ts
+JavaScript que pide los datos con Ajax por GET:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/api.ts
 
-Pruebas:
+JavaScript que dibuja las tarjetas y el ranking (React y Motion):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/GraficaVentas.tsx
+
+Entrada que monta la gráfica en la página:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/entry/grafica-ventas.tsx
+
+Pruebas del servidor:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/tests/test_grafica.py
+
+Pruebas de la gráfica en el navegador (Jest y Testing Library):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/__tests__/GraficaVentas.test.tsx
 
 Saludos.

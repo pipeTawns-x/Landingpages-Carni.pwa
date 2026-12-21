@@ -1,16 +1,21 @@
 {% extends "panel/base.html" %}
 {% comment %}
   «¿Qué cortes se venden más?» (/panel/ventas/grafica/, ventas:grafica): the sales chart of the panel.
-  Ventas por corte for the last 7 or 30 days, in the frame of the panel. The table is the page: it holds
-  every number, is drawn by the server and works with no script. `src/entry/grafica-ventas.ts`
-  (loaded in the head when the Vite build has it, see `chart_assets`) asks the same address for JSON,
-  draws the bars in the <canvas> and keeps this table in step; the controls that only make sense
-  with it (the kilos / pesos choice, the figure) start hidden and the script shows them.
-  The script finds what it needs by the data-grafica-* hooks and takes its address and period from
-  the data-endpoint and data-dias of the section; no inline script, no inline style (the CSP admits
-  neither). The classes are the ones the panel stylesheet already has: the period links are the chips
-  of the product list, the kilos / pesos choice is a radio group drawn with `peer`.
-  Context: dias, desde, hasta, cortes (the JSON of the view), periodos, aviso, chart_assets, error.
+  Ventas por corte for the last 7 or 30 days, in the frame of the panel. Two layers on one address:
+  1. The page the server draws, in [data-grafica-respaldo]: the period, the table with its totals and
+     the note. It holds every number and works with no script, so it is what a browser without
+     JavaScript, or a build that has not been made yet, shows.
+  2. The island of cards, in [data-grafica-isla] (src/entry/grafica-ventas.tsx, loaded in the head when
+     the Vite build has it, see `chart_assets`): it asks this same address for JSON with an Ajax GET
+     (the header `X-Requested-With: XMLHttpRequest` makes the view answer data and not the page),
+     draws the stat cards and the ranking, and hides the page of layer 1 once it has the data. If it
+     cannot get them, layer 1 stays.
+  The island takes its address and period from data-endpoint and data-dias of the section, the periods
+  the server accepts from data-periodos, and a warning for a period the visitor edited by hand from
+  data-aviso. The note about what the revenue leaves out is under both layers, so it is never hidden.
+  No inline script, no inline style (the CSP admits neither). The classes are the ones the panel stylesheet has; the island's own
+  classes reach it through the @source line of backend/assets/panel.css.
+  Context: dias, desde, hasta, cortes, totales (the JSON of the view), periodos, aviso, chart_assets, error.
 {% endcomment %}
 {% block title %}<title>Ventas por corte · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
 {% block titulo %}Ventas por corte{% endblock %}
@@ -27,79 +32,61 @@
     <a class="inline-flex min-h-11 w-fit items-center text-ui font-semibold text-text underline underline-offset-4 hover:decoration-sand" href="?dias={{ dias }}">Intentar de nuevo</a>
   </section>
   {% else %}
-  <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="grafica-titulo" data-grafica-ventas data-endpoint="{% url 'ventas:grafica' %}" data-dias="{{ dias }}">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex min-w-0 flex-col gap-1">
-        <h2 id="grafica-titulo" class="font-display text-titulo">¿Qué cortes se venden más?</h2>
-        <p class="text-meta text-text-muted tabular-nums">Del <time data-grafica-desde datetime="{{ desde|date:'Y-m-d' }}">{{ desde|date:"d/m/Y" }}</time> al <time data-grafica-hasta datetime="{{ hasta|date:'Y-m-d' }}">{{ hasta|date:"d/m/Y" }}</time></p>
+  <section class="flex min-w-0 flex-col gap-4 lg:gap-6" aria-label="Ventas por corte" data-grafica-ventas data-endpoint="{% url 'ventas:grafica' %}" data-dias="{{ dias }}" data-periodos="{{ periodos|join:',' }}"{% if aviso %} data-aviso="{{ aviso }}"{% endif %}>
+    <div data-grafica-isla></div>
+
+    <div data-grafica-respaldo role="group" aria-labelledby="grafica-titulo" class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex min-w-0 flex-col gap-1">
+          <h2 id="grafica-titulo" class="font-display text-titulo">¿Qué cortes se venden más?</h2>
+          <p class="text-meta text-text-muted tabular-nums">Del <time datetime="{{ desde|date:'Y-m-d' }}">{{ desde|date:"d/m/Y" }}</time> al <time datetime="{{ hasta|date:'Y-m-d' }}">{{ hasta|date:"d/m/Y" }}</time></p>
+        </div>
+        <nav aria-label="Periodo">
+          <ul role="list" class="flex flex-wrap gap-2">
+            {% for option in periodos %}
+            <li><a href="?dias={{ option }}"{% if option == dias %} aria-current="true"{% endif %} class="group inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none aria-[current]:border-red aria-[current]:bg-red aria-[current]:font-semibold aria-[current]:text-white aria-[current]:hover:bg-red-hover">Últimos {{ option }} días</a></li>
+            {% endfor %}
+          </ul>
+        </nav>
       </div>
-      <nav aria-label="Periodo" data-grafica-periodo>
-        <ul role="list" class="flex flex-wrap gap-2">
-          {% for option in periodos %}
-          <li><a href="?dias={{ option }}" data-dias="{{ option }}"{% if option == dias %} aria-current="true"{% endif %} class="group inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none aria-[current]:border-red aria-[current]:bg-red aria-[current]:font-semibold aria-[current]:text-white aria-[current]:hover:bg-red-hover">Últimos {{ option }} días</a></li>
-          {% endfor %}
-        </ul>
-      </nav>
+
+      {% if aviso %}<p role="status" class="rounded-control border border-border bg-surface-2 p-3 text-meta text-text-muted">{{ aviso }} Se muestran los últimos {{ dias }} días.</p>{% endif %}
+
+      <p data-grafica-vacio{% if cortes %} hidden{% endif %} class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Aún no hay ventas en este periodo.</p>
+      <div data-grafica-tabla{% if not cortes %} hidden{% endif %}>
+        <table class="w-full text-left text-meta tabular-nums lg:text-ui">
+          <caption class="sr-only">Ventas por corte en el periodo, del que más ingresos dejó al que menos, con el total del periodo al final</caption>
+          <thead>
+            <tr class="text-text-muted">
+              <th scope="col" class="py-2 pr-3 font-semibold">Corte</th>
+              <th scope="col" class="py-2 pr-3 text-right font-semibold">Vendido</th>
+              <th scope="col" class="py-2 pr-3 text-right font-semibold">Ingresos</th>
+              <th scope="col" class="py-2 text-right font-semibold">Pedidos</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cut in cortes %}
+            <tr class="border-t border-border">
+              <th scope="row" class="py-2 pr-3 text-left font-normal">{{ cut.nombre }}</th>
+              <td class="whitespace-nowrap py-2 pr-3 text-right">{% if cut.kilos is not None %}{{ cut.kilos|floatformat:"3g" }} kg{% else %}{{ cut.piezas }} pieza{{ cut.piezas|pluralize }}{% endif %}</td>
+              <td class="py-2 pr-3 text-right">${{ cut.ingresos_mxn|floatformat:"2g" }}</td>
+              <td class="py-2 text-right">{{ cut.pedidos }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr class="border-t border-border-control font-semibold">
+              <th scope="row" class="py-2 pr-3 text-left">Total</th>
+              <td class="whitespace-nowrap py-2 pr-3 text-right">{{ totales.kilos|floatformat:"3g" }} kg{% if totales.piezas %} y {{ totales.piezas }} pieza{{ totales.piezas|pluralize }}{% endif %}</td>
+              <td class="py-2 pr-3 text-right">${{ totales.ingresos_mxn|floatformat:"2g" }}</td>
+              <td class="py-2 text-right">{{ totales.pedidos }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
 
-    {% if aviso %}<p role="status" class="rounded-control border border-border bg-surface-2 p-3 text-meta text-text-muted">{{ aviso }} Se muestran los últimos {{ dias }} días.</p>{% endif %}
-    <p data-grafica-estado role="status" hidden class="text-meta text-text-muted"></p>
-    <p data-grafica-error role="alert" hidden class="rounded-control border border-danger bg-surface-2 p-3 text-ui text-text"></p>
-
-    <fieldset data-grafica-medida hidden class="flex min-w-0 flex-wrap items-center gap-2">
-      <legend class="sr-only">Medida de la gráfica</legend>
-      <label class="relative">
-        <input class="peer sr-only" type="radio" name="medida" value="kilos" checked>
-        <span class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-white peer-checked:border-red peer-checked:bg-red peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sand">Kilos (kg)</span>
-      </label>
-      <label class="relative">
-        <input class="peer sr-only" type="radio" name="medida" value="pesos">
-        <span class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-white peer-checked:border-red peer-checked:bg-red peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sand">Pesos ($)</span>
-      </label>
-    </fieldset>
-
-    <figure data-grafica-figura hidden class="flex min-w-0 flex-col gap-2">
-      <div data-grafica-lienzo class="relative w-full">
-        <canvas data-grafica-canvas role="img" aria-label="Gráfica de barras horizontales con los cortes más vendidos en los últimos {{ dias }} días, medidos en kilos. Los mismos datos están en la tabla de abajo."></canvas>
-      </div>
-      <figcaption data-grafica-nota class="text-meta text-text-muted"></figcaption>
-    </figure>
-
-    <p data-grafica-vacio{% if cortes %} hidden{% endif %} class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Aún no hay ventas en este periodo.</p>
-    <div data-grafica-tabla{% if not cortes %} hidden{% endif %}>
-      <table class="w-full text-left text-meta tabular-nums lg:text-ui">
-        <caption class="sr-only">Ventas por corte en el periodo, del que más ingresos dejó al que menos</caption>
-        <thead>
-          <tr class="text-text-muted">
-            <th scope="col" class="py-2 pr-3 font-semibold">Corte</th>
-            <th scope="col" class="py-2 pr-3 text-right font-semibold">Vendido</th>
-            <th scope="col" class="py-2 pr-3 text-right font-semibold">Ingresos</th>
-            <th scope="col" class="py-2 text-right font-semibold">Pedidos</th>
-          </tr>
-        </thead>
-        <tbody data-grafica-filas>
-          {% for cut in cortes %}
-          <tr class="border-t border-border">
-            <th scope="row" class="py-2 pr-3 text-left font-normal">{{ cut.nombre }}</th>
-            <td class="whitespace-nowrap py-2 pr-3 text-right">{% if cut.kilos is not None %}{{ cut.kilos|floatformat:"3g" }} kg{% else %}{{ cut.piezas }} pieza{{ cut.piezas|pluralize }}{% endif %}</td>
-            <td class="py-2 pr-3 text-right">${{ cut.ingresos_mxn|floatformat:"2g" }}</td>
-            <td class="py-2 text-right">{{ cut.pedidos }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {# One row, to be copied by the script when it redraws the table for another period. #}
-      <template data-grafica-fila>
-        <tr class="border-t border-border">
-          <th scope="row" class="py-2 pr-3 text-left font-normal"></th>
-          <td class="whitespace-nowrap py-2 pr-3 text-right"></td>
-          <td class="py-2 pr-3 text-right"></td>
-          <td class="py-2 text-right"></td>
-        </tr>
-      </template>
-    </div>
-
-    <p class="text-meta text-text-muted">Los ingresos suman los productos de cada pedido que no está cancelado. No incluyen el envío y no restan reembolsos, porque un reembolso no dice de qué corte fue. Los cortes que se venden por pieza no tienen kilos.</p>
+    <p class="text-meta text-text-muted">Los ingresos suman los productos de cada pedido que no está cancelado. No incluyen el envío y no restan reembolsos, porque un reembolso no dice de qué corte fue. Los cortes que se venden por pieza no tienen kilos. El total cuenta cada pedido una sola vez, aunque lleve varios cortes, y por eso no es la suma de la columna.</p>
   </section>
   {% endif %}
 </div>

@@ -1,9 +1,10 @@
 """Tests of «¿Qué cortes se venden más?» (/panel/ventas/grafica/): the sales chart of the panel.
 
-One view answers two ways. An Ajax request gets JSON with the sales added up per cut; anything
-else gets the page, with a <canvas> for the chart and the same numbers in a table. The tests drive
-it with the Django test client, signed in the way a real panel admin gets in (the handoff of a
-Supabase token), and seed the `panel_orders` mirror the way the database would write it.
+One view answers two ways. An Ajax request gets JSON with the sales added up per cut, their totals
+and the sales of each day; anything else gets the page, with the place of the React island that
+draws the cards and the same numbers in a table that works with no script. The tests drive it with
+the Django test client, signed in the way a real panel admin gets in (the handoff of a Supabase
+token), and seed the `panel_orders` mirror the way the database would write it.
 """
 
 import datetime
@@ -44,8 +45,17 @@ CUSTOMER = {
     "notes": "Tocar el timbre dos veces",
     "line_note": "para la señora Chela",
 }
-CUT_FIELDS = {"nombre", "kilos", "piezas", "ingresos_mxn", "pedidos"}
-PAYLOAD_FIELDS = {"dias", "desde", "hasta", "cortes"}
+# What the JSON had before the cards: these five fields of a cut and these four of the answer keep
+# their meaning, and the tests that pin them look only at them (`old_cuts`).
+OLD_CUT_FIELDS = {"nombre", "kilos", "piezas", "ingresos_mxn", "pedidos"}
+OLD_PAYLOAD_FIELDS = {"dias", "desde", "hasta", "cortes"}
+# What the cards added, and nothing else: the id of the product (a name is not unique), the share
+# of each cut, the totals of the window and the sales of each of its days.
+CUT_FIELDS = OLD_CUT_FIELDS | {"id", "participacion"}
+PAYLOAD_FIELDS = OLD_PAYLOAD_FIELDS | {"totales", "serie"}
+SHARE_FIELDS = {"kilos", "piezas", "ingresos", "pedidos"}
+TOTAL_FIELDS = {"kilos", "piezas", "ingresos_mxn", "pedidos"}
+DAY_FIELDS = {"fecha"} | TOTAL_FIELDS
 
 
 def local(day, hour=12, minute=0, second=0):
@@ -255,6 +265,11 @@ class CutsCase(TestCase):
         """The cuts of the answer by name."""
         return {cut["nombre"]: cut for cut in self.payload(**params)["cortes"]}
 
+    def old_cuts(self, **params):
+        """The cuts as the answer had them before the cards: only their five first fields."""
+        cuts = self.payload(**params)["cortes"]
+        return [{field: cut[field] for field in OLD_CUT_FIELDS} for cut in cuts]
+
 
 BISTEC_7 = {
     "nombre": "Bistec",
@@ -295,7 +310,7 @@ class AjaxAnswerTests(CutsCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/json")
 
-    def test_the_answer_carries_the_window_and_the_cuts_and_nothing_else(self):
+    def test_the_answer_carries_the_window_the_cuts_their_totals_and_the_days_only(self):
         payload = self.payload()
 
         self.assertEqual(set(payload), PAYLOAD_FIELDS)
@@ -304,9 +319,25 @@ class AjaxAnswerTests(CutsCase):
         )
         for cut in payload["cortes"]:
             self.assertEqual(set(cut), CUT_FIELDS)
+            self.assertEqual(set(cut["participacion"]), SHARE_FIELDS)
+        self.assertEqual(set(payload["totales"]), TOTAL_FIELDS)
+        for day in payload["serie"]:
+            self.assertEqual(set(day), DAY_FIELDS)
+
+    def test_the_old_fields_of_the_answer_mean_what_they_always_meant(self):
+        # The cards only added fields: the window and the five fields of each cut, the ones the
+        # table reads, are the numbers worked out by hand for the first version of the chart.
+        payload = self.payload()
+
+        self.assertEqual(
+            {field: payload[field] for field in ("dias", "desde", "hasta")},
+            {"dias": 7, "desde": "2026-12-07", "hasta": "2026-12-13"},
+        )
+        self.assertEqual(self.old_cuts(), [BISTEC_7, MOLIDA, CAMISETA_7])
+        self.assertEqual(self.old_cuts(dias="30"), [BISTEC_7, CAMISETA_30, MOLIDA])
 
     def test_the_seven_days_add_up_to_the_numbers_worked_out_by_hand(self):
-        self.assertEqual(self.payload()["cortes"], [BISTEC_7, MOLIDA, CAMISETA_7])
+        self.assertEqual(self.old_cuts(), [BISTEC_7, MOLIDA, CAMISETA_7])
 
     def test_the_cuts_come_with_the_most_revenue_first(self):
         names = [cut["nombre"] for cut in self.payload()["cortes"]]
@@ -371,7 +402,7 @@ class AjaxAnswerTests(CutsCase):
         self.assertEqual(
             (payload["dias"], payload["desde"], payload["hasta"]), (30, "2026-11-14", "2026-12-13")
         )
-        self.assertEqual(payload["cortes"], [BISTEC_7, CAMISETA_30, MOLIDA])
+        self.assertEqual(self.old_cuts(dias="30"), [BISTEC_7, CAMISETA_30, MOLIDA])
 
     def test_no_name_phone_address_note_or_order_id_leaves_the_server(self):
         body = self.ajax().content.decode()
@@ -404,6 +435,194 @@ class AjaxAnswerTests(CutsCase):
 
         self.assertEqual(payload["cortes"], [])
         self.assertEqual((payload["dias"], payload["hasta"]), (7, "2030-01-01"))
+
+
+def day_of(iso, kilos="0.000", piezas=0, ingresos="0.00", pedidos=0):
+    """A row of `serie`: the sales of one local day. A day with no sales has only zeros."""
+    return {
+        "fecha": iso,
+        "kilos": kilos,
+        "piezas": piezas,
+        "ingresos_mxn": ingresos,
+        "pedidos": pedidos,
+    }
+
+
+# The seven days of CutsCase, worked out by hand from its orders (Monday 7 to Sunday 13):
+# the first instant of Monday, the pending order of Tuesday, the cancelled one of Wednesday (it is
+# in no day), the midweek order of Thursday, and on Sunday the order of noon and the one of 23:30.
+SERIES_7 = [
+    day_of("2026-12-07", kilos="0.500", ingresos="70.00", pedidos=1),
+    day_of("2026-12-08", kilos="0.300", ingresos="60.00", pedidos=1),
+    day_of("2026-12-09"),
+    day_of("2026-12-10", kilos="4.500", ingresos="720.00", pedidos=1),
+    day_of("2026-12-11"),
+    day_of("2026-12-12"),
+    day_of("2026-12-13", kilos="3.500", piezas=2, ingresos="1140.00", pedidos=2),
+]
+TOTALS_7 = {"kilos": "8.800", "piezas": 2, "ingresos_mxn": "1990.00", "pedidos": 5}
+# The thirty days add the Camiseta of 23:59:59 of Saturday 6 December: 1 piece, $250.00, 1 order.
+TOTALS_30 = {"kilos": "8.800", "piezas": 3, "ingresos_mxn": "2240.00", "pedidos": 6}
+SHARES_7 = {
+    "Bistec": {"kilos": "48.9", "piezas": None, "ingresos": "43.2", "pedidos": "60.0"},
+    "Molida": {"kilos": "51.1", "piezas": None, "ingresos": "31.7", "pedidos": "60.0"},
+    "Camiseta": {"kilos": None, "piezas": "100.0", "ingresos": "25.1", "pedidos": "20.0"},
+}
+SHARES_30 = {
+    "Bistec": {"kilos": "48.9", "piezas": None, "ingresos": "38.4", "pedidos": "50.0"},
+    "Molida": {"kilos": "51.1", "piezas": None, "ingresos": "28.1", "pedidos": "50.0"},
+    "Camiseta": {"kilos": None, "piezas": "100.0", "ingresos": "33.5", "pedidos": "33.3"},
+}
+
+
+class TotalsTests(CutsCase):
+    """The totals of the window: what the stat cards show, added up by the server."""
+
+    def test_the_totals_are_the_numbers_worked_out_by_hand(self):
+        self.assertEqual(self.payload()["totales"], TOTALS_7)
+        self.assertEqual(self.payload(dias="30")["totales"], TOTALS_30)
+
+    def test_money_and_kilos_are_text_with_the_decimals_of_the_cuts_and_orders_are_whole(self):
+        totals = self.payload()["totales"]
+
+        self.assertIsInstance(totals["ingresos_mxn"], str)
+        self.assertIsInstance(totals["kilos"], str)
+        self.assertIsInstance(totals["pedidos"], int)
+        self.assertIsInstance(totals["piezas"], int)
+
+    def test_an_order_with_two_cuts_counts_once_in_the_total_and_once_in_each_cut(self):
+        payload = self.payload()
+
+        # Bistec 3 + Molida 3 + Camiseta 1: the order of Sunday noon has Bistec and Camiseta, and
+        # the midweek one has Bistec and Molida, so those two are counted twice by the cuts.
+        self.assertEqual(sum(cut["pedidos"] for cut in payload["cortes"]), 7)
+        self.assertEqual(payload["totales"]["pedidos"], 5)
+
+    def test_the_totals_are_the_sum_of_the_cuts_and_of_the_days(self):
+        payload = self.payload()
+        totals = payload["totales"]
+        cuts, days = payload["cortes"], payload["serie"]
+
+        self.assertEqual(
+            Decimal(totals["ingresos_mxn"]), sum(Decimal(cut["ingresos_mxn"]) for cut in cuts)
+        )
+        self.assertEqual(Decimal(totals["kilos"]), sum(Decimal(cut["kilos"] or 0) for cut in cuts))
+        self.assertEqual(totals["piezas"], sum(cut["piezas"] or 0 for cut in cuts))
+        self.assertEqual(
+            Decimal(totals["ingresos_mxn"]), sum(Decimal(day["ingresos_mxn"]) for day in days)
+        )
+        self.assertEqual(Decimal(totals["kilos"]), sum(Decimal(day["kilos"]) for day in days))
+        self.assertEqual(totals["pedidos"], sum(day["pedidos"] for day in days))
+
+    def test_a_cancelled_order_is_in_no_total(self):
+        # The cancelled order of the week had 100 kg and $20,000.00 in it.
+        totals = self.payload()["totales"]
+
+        self.assertEqual((totals["kilos"], totals["ingresos_mxn"]), ("8.800", "1990.00"))
+
+    def test_a_line_of_a_product_that_is_gone_is_in_no_total_and_its_order_does_not_count(self):
+        seed_order(
+            local(TODAY, 10),
+            [{"product_id": 987654, "quantity_kg": "5.000", "subtotal": "999.00", "pieces": None}],
+            "999.00",
+        )
+
+        payload = self.payload()
+
+        self.assertEqual(payload["totales"], TOTALS_7)
+        self.assertEqual(payload["serie"], SERIES_7)
+
+    def test_a_window_with_no_sales_has_totals_of_zero(self):
+        with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2030, 1, 1)):
+            payload = self.payload()
+
+        empty = {"kilos": "0.000", "piezas": 0, "ingresos_mxn": "0.00", "pedidos": 0}
+        self.assertEqual(payload["totales"], empty)
+
+
+class SeriesTests(CutsCase):
+    """The sales of each day of the window: what the sparklines of the cards draw."""
+
+    def test_the_seven_days_have_a_row_each_with_the_numbers_worked_out_by_hand(self):
+        self.assertEqual(self.payload()["serie"], SERIES_7)
+
+    def test_the_thirty_days_have_thirty_rows_and_the_extra_sale_is_in_its_day(self):
+        series = self.payload(dias="30")["serie"]
+
+        self.assertEqual(len(series), 30)
+        self.assertEqual((series[0]["fecha"], series[-1]["fecha"]), ("2026-11-14", "2026-12-13"))
+        self.assertEqual(series[22], day_of("2026-12-06", piezas=1, ingresos="250.00", pedidos=1))
+        self.assertEqual(series[-7:], SERIES_7)
+
+    def test_a_day_without_sales_is_there_with_zeros(self):
+        series = {day["fecha"]: day for day in self.payload()["serie"]}
+
+        self.assertEqual(series["2026-12-11"], day_of("2026-12-11"))
+
+    def test_the_day_of_an_order_is_the_local_one_and_not_the_utc_one(self):
+        # 23:30 of Sunday in Mexico City is already Monday in UTC: it is Sunday's sale.
+        series = {day["fecha"]: day for day in self.payload()["serie"]}
+
+        self.assertEqual(series["2026-12-13"]["pedidos"], 2)
+        self.assertNotIn("2026-12-14", series)
+
+    def test_a_cancelled_order_is_in_no_day(self):
+        series = {day["fecha"]: day for day in self.payload()["serie"]}
+
+        self.assertEqual(series["2026-12-09"], day_of("2026-12-09"))
+
+    def test_a_window_with_no_sales_still_has_a_row_of_zeros_for_each_day(self):
+        with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2030, 1, 1)):
+            series = self.payload()["serie"]
+
+        self.assertEqual(len(series), 7)
+        self.assertEqual(series[0], day_of("2029-12-26"))
+        self.assertTrue(all(day == day_of(day["fecha"]) for day in series))
+
+
+class ShareTests(CutsCase):
+    """What part of the window each cut is: shown by a card when it is hovered or focused."""
+
+    def test_each_cut_carries_the_id_of_its_product_because_a_name_is_not_unique(self):
+        ids = {cut["nombre"]: cut["id"] for cut in self.payload()["cortes"]}
+
+        self.assertEqual(
+            ids,
+            {
+                "Bistec": self.store["bistec"].pk,
+                "Molida": self.store["molida"].pk,
+                "Camiseta": self.store["camiseta"].pk,
+            },
+        )
+
+    def test_the_shares_of_the_seven_days_are_the_percentages_worked_out_by_hand(self):
+        shares = {cut["nombre"]: cut["participacion"] for cut in self.payload()["cortes"]}
+
+        self.assertEqual(shares, SHARES_7)
+
+    def test_the_shares_of_the_thirty_days_are_the_percentages_worked_out_by_hand(self):
+        shares = {cut["nombre"]: cut["participacion"] for cut in self.payload(dias="30")["cortes"]}
+
+        self.assertEqual(shares, SHARES_30)
+
+    def test_a_share_is_text_with_one_decimal(self):
+        for cut in self.payload()["cortes"]:
+            for measure, share in cut["participacion"].items():
+                with self.subTest(cut=cut["nombre"], measure=measure):
+                    if share is not None:
+                        self.assertIsInstance(share, str)
+                        self.assertRegex(share, r"^\d{1,3}\.\d$")
+
+    def test_a_cut_has_no_share_of_the_measure_it_has_nothing_of(self):
+        cuts = self.cuts()
+
+        self.assertIsNone(cuts["Camiseta"]["participacion"]["kilos"])
+        self.assertIsNone(cuts["Bistec"]["participacion"]["piezas"])
+
+    def test_the_shares_of_the_income_add_up_to_a_hundred(self):
+        shares = [Decimal(cut["participacion"]["ingresos"]) for cut in self.payload()["cortes"]]
+
+        self.assertEqual(sum(shares), Decimal("100.0"))
 
 
 class PeriodTests(CutsCase):
@@ -457,6 +676,13 @@ def table_rows(html):
     return rows
 
 
+def table_foot(html):
+    """The cells of the totals row of the data table, as text."""
+    foot = re.search(r"<tfoot[^>]*>(.*?)</tfoot>", html, re.DOTALL).group(1)
+    cells = re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", foot, re.DOTALL)
+    return [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", cell)).strip() for cell in cells]
+
+
 class PageCase(CutsCase):
     """The orders of CutsCase, asked for as a page."""
 
@@ -504,16 +730,23 @@ class PageTests(PageCase):
 
         self.assertIn(f'href="{reverse("ventas:nueva")}"', html)
 
-    def test_it_has_a_canvas_that_says_what_it_draws(self):
+    def test_it_has_no_canvas_and_leaves_an_empty_place_for_the_island_before_the_table(self):
         _, html = self.page()
 
-        canvases = re.findall(r"<canvas\b[^>]*>", html)
-        self.assertEqual(len(canvases), 1)
-        self.assertIn('role="img"', canvases[0])
-        label = re.search(r'aria-label="([^"]+)"', canvases[0]).group(1)
-        self.assertIn("barras horizontales", label)
-        self.assertIn("últimos 7 días", label)
-        self.assertIn("tabla", label)
+        self.assertNotIn("<canvas", html)
+        places = re.findall(r"<div\b[^>]*data-grafica-isla[^>]*></div>", html)
+        self.assertEqual(len(places), 1)
+        before, after = html.split("data-grafica-respaldo")
+        self.assertIn("data-grafica-isla", before)
+        self.assertNotIn("<table", before)
+        self.assertIn("<table", after)
+
+    def test_the_table_is_what_the_page_shows_until_the_island_has_the_data(self):
+        _, html = self.page()
+
+        fallback = re.search(r"<div\b[^>]*data-grafica-respaldo[^>]*>", html).group(0)
+        self.assertNotIn(" hidden", fallback)
+        self.assertEqual(len(re.findall(r"<table", html)), 1)
 
     def test_the_table_holds_the_same_numbers_as_the_json(self):
         _, html = self.page()
@@ -629,12 +862,62 @@ class PageTests(PageCase):
         self.assertIn('data-endpoint="/panel/ventas/grafica/"', root)
         self.assertIn('data-dias="30"', root)
 
-    def test_the_controls_that_need_script_start_hidden(self):
+    def test_the_page_tells_the_island_which_periods_the_server_accepts(self):
         _, html = self.page()
 
-        for hook in ("data-grafica-medida", "data-grafica-figura"):
-            with self.subTest(hook=hook):
-                self.assertRegex(html, rf"<[a-z]+[^>]*{hook}[^>]* hidden")
+        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
+        self.assertIn('data-periodos="7,30"', root)
+        # The same two the links of the page offer: the server decides, the island only shows them.
+        self.assertEqual(re.findall(r'<a href="\?dias=(\d+)"', html), ["7", "30"])
+
+    def test_the_note_about_the_revenue_is_not_inside_the_table_the_island_hides(self):
+        _, html = self.page()
+
+        # The island hides [data-grafica-respaldo] once it has the data; the note must outlive it.
+        self.assertRegex(
+            html,
+            r"</table>\s*</div>\s*</div>\s*<p[^>]*>Los ingresos suman los productos de cada pedido",
+        )
+
+    def test_the_page_has_no_control_that_does_nothing_without_script(self):
+        _, html = self.page()
+
+        self.assertNotRegex(html, r"<(?:fieldset|input|button)\b[^>]*data-grafica-")
+        self.assertNotRegex(html, r"data-grafica-(?:medida|figura|lienzo|canvas)")
+
+    def test_the_table_ends_with_the_totals_the_server_added_up(self):
+        _, html = self.page()
+
+        self.assertEqual(table_foot(html), ["Total", "8.800 kg y 2 piezas", "$1,990.00", "5"])
+        _, html = self.page(dias="30")
+        self.assertEqual(table_foot(html), ["Total", "8.800 kg y 3 piezas", "$2,240.00", "6"])
+
+    def test_the_total_of_orders_counts_each_order_once_and_the_page_says_so(self):
+        response, html = self.page()
+
+        # The column adds up to 7 (two orders have two cuts) and the total says 5.
+        self.assertEqual(sum(int(row[3]) for row in table_rows(html)), 7)
+        self.assertEqual(table_foot(html)[3], "5")
+        self.assertContains(response, "cada pedido una sola vez")
+
+    def test_the_total_has_no_pieces_when_no_piece_was_sold(self):
+        day = datetime.date(2030, 1, 1)
+        molida = self.store["molida"]
+        seed_order(local(day, 10), [line(molida, "weight", "2.000", "280.00")], "280.00")
+
+        with mock.patch("django.utils.timezone.localdate", return_value=day):
+            _, html = self.page()
+
+        self.assertEqual(table_foot(html), ["Total", "2.000 kg", "$280.00", "1"])
+
+    def test_a_bad_dias_reaches_the_island_as_the_warning_to_show(self):
+        _, html = self.page(dias="14")
+        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
+        self.assertIn('data-aviso="El periodo debe ser de 7 o 30 días."', root)
+
+        _, html = self.page(dias="30")
+        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
+        self.assertNotIn("data-aviso", root)
 
     def test_a_database_failure_keeps_the_frame_and_shows_a_message_not_the_reason(self):
         boom = DatabaseError("connection to server at 10.0.0.5 refused")
@@ -663,7 +946,7 @@ class ScriptTests(PageCase):
     """The chart script is a Vite entry of the site: no inline script, no CDN, and no page
     without its table when the build does not have the entry yet."""
 
-    ENTRY = "src/entry/grafica-ventas.ts"
+    ENTRY = "src/entry/grafica-ventas.tsx"
     TAGS = mark_safe(
         '<link rel="modulepreload" href="/static/vite/assets/chart-1a2b3c.js">'
         '<script type="module" src="/static/vite/assets/grafica-4d5e6f.js"></script>'
@@ -731,7 +1014,7 @@ class AggregationTests(CutsCase):
         seed_order(local(TODAY, 9), broken, "0.00")
         seed_order(local(TODAY, 9), "not even a list", "0.00")
 
-        self.assertEqual(self.payload()["cortes"], [BISTEC_7, MOLIDA, CAMISETA_7])
+        self.assertEqual(self.old_cuts(), [BISTEC_7, MOLIDA, CAMISETA_7])
 
     def test_a_line_with_unreadable_kilos_still_counts_its_money_and_its_order(self):
         molida = self.store["molida"]
@@ -795,3 +1078,25 @@ class ViteEntryTests(SimpleTestCase):
         self.assertTrue((root / CHART_ENTRY).is_file(), f"{CHART_ENTRY} is missing")
         config = (root / "vite.django.config.js").read_text(encoding="utf-8")
         self.assertIn(CHART_ENTRY, config)
+
+    def test_the_chart_is_a_react_island_with_no_charting_library_and_no_canvas(self):
+        root = Path(settings.BASE_DIR).parent
+        sources = [root / CHART_ENTRY, *sorted((root / "src" / "ventas").rglob("*.ts*"))]
+
+        self.assertGreater(len(sources), 1, "src/ventas has no island")
+        for path in sources:
+            text = path.read_text(encoding="utf-8").lower()
+            with self.subTest(path=str(path.relative_to(root))):
+                self.assertNotIn("chart.js", text)
+                self.assertNotIn("<canvas", text)
+        for name in ("package.json", "vite.django.config.js"):
+            with self.subTest(name=name):
+                self.assertNotIn("chart.js", (root / name).read_text(encoding="utf-8").lower())
+
+    def test_the_committed_build_has_the_entry_so_the_page_loads_the_island(self):
+        manifest = Path(settings.BASE_DIR) / "static" / "vite" / ".vite" / "manifest.json"
+
+        entry = json.loads(manifest.read_text(encoding="utf-8")).get(CHART_ENTRY)
+
+        self.assertIsNotNone(entry, f"{CHART_ENTRY} is not in the committed Vite manifest")
+        self.assertTrue(entry["isEntry"])

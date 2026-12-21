@@ -293,6 +293,15 @@
       "assets/redesign-CtazN7YW.css"
     ]
   },
+  "src/entry/grafica-ventas.tsx": {
+    "file": "assets/grafica-BmkmgQAP.js",
+    "name": "grafica",
+    "src": "src/entry/grafica-ventas.tsx",
+    "isEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js"
+    ]
+  },
   "src/entry/home.tsx": {
     "file": "assets/home-DacS1DnV.js",
     "name": "home",
