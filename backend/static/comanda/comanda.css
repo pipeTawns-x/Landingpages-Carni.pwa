@@ -1,0 +1,266 @@
+/* The comanda: the printable sheet of an order, made for the cutting table (ventas/comanda/).
+
+   The CSP of the panel admits styles only from the site (config/middleware.py), so everything the
+   sheet needs is in this file and nothing is inline. It is plain CSS on purpose: a print sheet
+   needs no build step. */
+
+:root {
+  color-scheme: light;
+  --tinta: #000000;
+  --papel: #ffffff;
+  /* The shaded rows. Black text on it keeps a contrast above 16:1, so the shading stays readable
+     on a black and white printer, where a light gray is a few dots of ink and nothing more. */
+  --sombra: #e6e6e6;
+  --linea: #000000;
+  --fondo: #f1f1f1;
+  --foco: #0b57d0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding-block: 1rem 2rem;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+:where(a, button):focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+}
+
+/* The toolbar: on the screen only. */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  max-inline-size: 52rem;
+  margin: 0 auto 1rem;
+  padding-inline: 1rem;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  padding-inline: 1.25rem;
+  border: 2px solid var(--tinta);
+  border-radius: 0.5rem;
+  background: var(--papel);
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton--principal {
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+/* The button ships hidden and comanda.js shows it: this keeps `display` above from undoing it. */
+.boton[hidden] {
+  display: none;
+}
+
+/* The sheet: three stacked bands that read as one page on the screen. */
+.hoja-encabezado,
+.hoja-contenido,
+.hoja-pie {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+  background: var(--papel);
+}
+
+.hoja-encabezado {
+  padding-block: 1.5rem 0.75rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.hoja-contenido {
+  padding-block: 0.5rem;
+}
+
+.hoja-pie {
+  padding-block: 0.75rem 1.5rem;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.folio {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* A cancelled order must not be cut: a heavy black frame says it on paper in black and white. */
+.aviso {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 3px solid var(--tinta);
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+
+.datos-notas {
+  grid-column: 1 / -1;
+}
+
+dt {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+dd {
+  margin: 0;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+/* The lines. A real table: it is data, and a screen reader reads it by row and column. */
+.renglones {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 1.125rem;
+}
+
+.renglones caption {
+  padding-block: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: start;
+}
+
+.renglones th,
+.renglones td {
+  padding: 0.625rem 0.75rem;
+  border-block: 1px solid var(--linea);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.renglones thead th {
+  border-block-end-width: 2px;
+  font-size: 0.875rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.renglones .numero {
+  inline-size: 3.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.renglones .corte {
+  font-weight: 600;
+}
+
+/* "1.250 kg" and "500 g" never break in the middle. */
+.renglones .cantidad {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.renglon--sombreada {
+  background: var(--sombra);
+}
+
+.renglones .vacio td {
+  padding-block: 1.5rem;
+  text-align: center;
+}
+
+.totales {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.totales > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 1.5rem;
+}
+
+.totales dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The page of paper: Letter or A4, whatever the printer has, with a margin the printer can reach. */
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    padding: 0;
+    background: var(--papel);
+    font-size: 12pt;
+  }
+
+  /* The toolbar is for the screen. */
+  .no-imprimir {
+    display: none;
+  }
+
+  .hoja-encabezado,
+  .hoja-contenido,
+  .hoja-pie {
+    max-inline-size: none;
+    margin: 0;
+    padding-inline: 0;
+    border-radius: 0;
+  }
+
+  /* A row never splits between two pages, and the headings come back on the next page. */
+  .renglon {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .renglones thead {
+    display: table-header-group;
+  }
+
+  /* Browsers drop backgrounds when printing unless told otherwise: the shading must survive. */
+  .renglon--sombreada {
+    background: var(--sombra);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

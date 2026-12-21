@@ -45,6 +45,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
 | M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, en kilos y en pesos. |
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
+| M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
 
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
@@ -345,6 +346,65 @@ uv run python manage.py test clientes
 ### Funciones futuras
 
 Quedan fuera de esta entrega ligar la cuenta que se abre con la invitación al registro del mostrador, el historial de compras de cada cliente y el programa de afiliados.
+
+<a id="m21"></a>
+
+## Práctica M21 · Plantillas de Django — dónde se cumple cada punto
+
+El enunciado pide usar filtros, ciclos `for`, herencia e `include` con variables. En la carnicería sirven para una hoja de papel: la comanda que la mesa de corte imprime para preparar el pedido.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Filtros | `date` ([`comanda.html:27`](backend/ventas/templates/ventas/comanda/comanda.html#L27)), `default` ([`:29`](backend/ventas/templates/ventas/comanda/comanda.html#L29)), `floatformat` ([`:57`](backend/ventas/templates/ventas/comanda/comanda.html#L57)), `pluralize` y el filtro propio `kg` ([`_renglon.html:13`](backend/ventas/templates/ventas/comanda/_renglon.html#L13)). |
+| Ciclo `for` | `{% for linea in order.lines %}`, [`comanda.html:46`](backend/ventas/templates/ventas/comanda/comanda.html#L46). |
+| Atributo que dice si la iteración es divisible entre un número | `sombreada=forloop.counter\|divisibleby:2`, [`comanda.html:47`](backend/ventas/templates/ventas/comanda/comanda.html#L47): sombrea uno de cada dos renglones. |
+| Plantilla base | [`base_impresion.html`](backend/ventas/templates/ventas/comanda/base_impresion.html), con sus bloques `titulo`, `acciones`, `encabezado`, `contenido` y `pie`. |
+| Herencia | `{% extends %}`, [`comanda.html:1`](backend/ventas/templates/ventas/comanda/comanda.html#L1). |
+| `include` con variables | `{% include … with renglon=linea numero=… sombreada=… %}`, [`comanda.html:47`](backend/ventas/templates/ventas/comanda/comanda.html#L47). |
+
+### Cómo se arma la hoja
+
+```mermaid
+flowchart LR
+    vista["comanda(request, pk)"] --> hija["comanda.html"]
+    hija -- "extends" --> base["base_impresion.html<br/>la hoja y sus bloques"]
+    hija -- "for: un include por renglón" --> renglon["_renglon.html<br/>renglon, numero, sombreada"]
+    renglon --> kg["filtro kg<br/>0.500 se lee 500 g"]
+    base --> papel(["Hoja impresa"])
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Método plantilla | [`base_impresion.html:26`](backend/ventas/templates/ventas/comanda/base_impresion.html#L26) | La base fija la hoja y cada hija llena los bloques; otra hoja impresa solo escribe los suyos. |
+| Filtro puro | [`medidas.py:37`](backend/ventas/templatetags/medidas.py#L37) | Una función sin base de datos: «500 g» debajo de un kilo y «1.250 kg» de un kilo en adelante. |
+
+### Más allá del mínimo
+
+- La hoja no lleva teléfono ni dirección: un papel se queda olvidado en cualquier lado.
+- Los estilos de impresión ocultan los botones y no parten un renglón entre dos hojas ([`comanda.css:224`](backend/static/comanda/comanda.css#L224)).
+- Todo lo que escribió una persona, nombre, notas e indicaciones, sale escapado.
+
+### El recorrido completo, de la M16 a la M21
+
+Las cinco prácticas son una sola historia, y una prueba la recorre de principio a fin ([`test_recorrido.py:58`](backend/ventas/tests/test_recorrido.py#L58)):
+
+1. **M20.** El mostrador registra a Ana y le manda su invitación.
+2. **M16.** La venta toma sus datos y cobra medio kilo.
+3. **M17.** La venta deja su ticket y su orden.
+4. **M18.** La administradora revisa la orden sin ver el teléfono completo.
+5. **M19.** La gráfica suma ese medio kilo a su corte.
+6. **M21.** La mesa de corte imprime la comanda, que dice «500 g».
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test ventas.tests.test_comanda ventas.tests.test_recorrido
+```
+
+### Funciones futuras
+
+Quedan fuera de esta entrega imprimir desde el tablero al empezar a preparar un pedido y una versión para impresora de tickets.
 
 ## Tienda pública: criterios visuales vigentes
 

@@ -1,0 +1,28 @@
+Práctica M21 · Django Templates
+
+Hice la comanda que imprime la mesa de corte con herencia de plantillas, include con variables, filtros y un ciclo for que sombrea uno de cada dos renglones. Cierra el recorrido de las cinco prácticas: registrar al cliente, vender, guardar la orden, revisarla, verla en la gráfica e imprimirla.
+
+Versión de esta entrega (etiqueta del repositorio):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21
+
+Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/README.md
+
+Plantilla base y plantilla hija:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/base_impresion.html
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html
+
+Renglón incluido con variables:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/_renglon.html
+
+Filtro propio para los kilos:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templatetags/medidas.py
+
+Vista:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/views/comanda.py
+
+Pruebas, con el recorrido completo:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/tests/test_comanda.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/tests/test_recorrido.py
+
+Saludos.

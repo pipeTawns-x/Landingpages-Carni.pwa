@@ -1,0 +1,32 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+  The print base: the skeleton of a sheet made for paper first and for the screen second. A child
+  extends it and fills the blocks: titulo (the <title>), acciones (the toolbar, screen only),
+  encabezado, contenido and pie. It is not a page of the panel, so it has no menu and no tab bar.
+
+  The CSP of the panel admits styles and scripts only from the site (config/middleware.py), so the
+  sheet brings its own two files from static/comanda/ and carries no <style>, no style="" and no
+  on...="" handler.
+{% endcomment %}
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block titulo %}Hoja de impresión{% endblock %} · Carnicería El Señor de La Misericordia</title>
+  <link rel="stylesheet" href="{% static 'comanda/comanda.css' %}">
+  <script src="{% static 'comanda/comanda.js' %}" defer></script>
+</head>
+<body>
+  {% block acciones %}{% endblock %}
+  <header class="hoja-encabezado">
+    {% block encabezado %}{% endblock %}
+  </header>
+  <main class="hoja-contenido">
+    {% block contenido %}{% endblock %}
+  </main>
+  <footer class="hoja-pie">
+    {% block pie %}{% endblock %}
+  </footer>
+</body>
+</html>

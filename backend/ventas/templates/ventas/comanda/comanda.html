@@ -1,0 +1,62 @@
+{% extends "ventas/comanda/base_impresion.html" %}
+{% comment %}
+  The comanda of one order (orders:comanda, /panel/pedidos/<uuid>/comanda/): the sheet the cutting
+  table works from. It only reads the order; the view hands it `order` and nothing else.
+
+  The template tools it uses, and where:
+  - inheritance: {% extends %} above, and the blocks below fill the print base;
+  - a for loop: one row per line, with `forloop.counter|divisibleby:2` to shade every second row;
+  - an include with variables: _renglon.html gets `renglon`, `numero` and `sombreada`;
+  - filters: date, default, floatformat here; kg and pluralize in the row.
+{% endcomment %}
+{% block titulo %}Comanda {{ order.short_id }}{% endblock %}
+
+{% block acciones %}
+  <nav class="acciones no-imprimir" aria-label="Acciones de la comanda">
+    <a class="boton" href="{% url 'ventas:pedido_detalle' order.pk %}">Volver al pedido</a>
+    <button class="boton boton--principal" type="button" data-imprimir hidden>Imprimir</button>
+  </nav>
+{% endblock %}
+
+{% block encabezado %}
+    <h1>Comanda <span class="folio">{{ order.short_id }}</span></h1>
+    {% if order.status == "cancelled" %}
+    <p class="aviso">Pedido cancelado: no preparar.</p>
+    {% endif %}
+    <dl class="datos">
+      <div><dt>Fecha</dt><dd>{{ order.created_at|date:"d/m/Y H:i" }}</dd></div>
+      <div><dt>Entrega</dt><dd>{{ order.delivery_label }}</dd></div>
+      <div><dt>Cliente</dt><dd>{{ order.customer_name|default:"Sin nombre" }}</dd></div>
+      <div class="datos-notas"><dt>Notas</dt><dd>{{ order.notes|default:"Sin notas" }}</dd></div>
+    </dl>
+{% endblock %}
+
+{% block contenido %}
+    <table class="renglones">
+      <caption>Productos del pedido {{ order.short_id }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">N.º</th>
+          <th scope="col">Corte</th>
+          <th scope="col">Cantidad</th>
+          <th scope="col">Indicaciones de preparación</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for linea in order.lines %}
+        {% include "ventas/comanda/_renglon.html" with renglon=linea numero=forloop.counter sombreada=forloop.counter|divisibleby:2 %}
+        {% empty %}
+        <tr class="vacio"><td colspan="4">Este pedido no tiene productos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+{% endblock %}
+
+{% block pie %}
+    <dl class="totales">
+      <div><dt>Total</dt><dd>${{ order.total_mxn|floatformat:2 }} MXN</dd></div>
+      {% if order.currency == "USD" and order.total_usd %}
+      <div><dt>Cobro en USD</dt><dd>US${{ order.total_usd|floatformat:2 }}</dd></div>
+      {% endif %}
+    </dl>
+{% endblock %}

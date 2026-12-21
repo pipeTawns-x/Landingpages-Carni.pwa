@@ -1,0 +1,15 @@
+{% load medidas %}
+{% comment %}
+  One row of the comanda, included by comanda.html once per line with three variables:
+  `renglon` (the line of the order), `numero` (its place, from 1) and `sombreada` (True on every
+  second row). An included template does not inherit the `{% load %}` of its parent, so it loads
+  the filter it uses itself.
+
+  Kilo lines (weight or money) show the quantity with |kg; piece lines show the pieces.
+{% endcomment %}
+<tr class="renglon{% if sombreada %} renglon--sombreada{% endif %}">
+  <td class="numero">{{ numero }}</td>
+  <th class="corte" scope="row">{{ renglon.product_name }}</th>
+  <td class="cantidad">{% if renglon.sale_mode == "pieces" and renglon.pieces %}{{ renglon.pieces }} pieza{{ renglon.pieces|pluralize }}{% else %}{{ renglon.quantity_kg|kg|default:"—" }}{% endif %}</td>
+  <td class="indicaciones">{{ renglon.note|default:"—" }}</td>
+</tr>

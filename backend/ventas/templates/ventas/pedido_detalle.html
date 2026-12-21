@@ -32,6 +32,9 @@
       {% endfor %}
     </div>
     {% endif %}
+    <div class="flex flex-wrap gap-2">
+      <a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="{% url 'orders:comanda' order.pk %}">Imprimir comanda</a>
+    </div>
   </section>
 
   <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="lineas-titulo">
