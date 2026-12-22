@@ -131,7 +131,7 @@ outside its two INSERTs (an UPDATE, a second INSERT), the reader refuses it inst
 
 ## Inventory panel
 
-The `inventory` app is the products section of the panel. Its five views are
+The `inventory` app is the products section of the panel. Its views are all
 wrapped in `panel_admin_required`, so only an admin whose session the Supabase
 handoff opened gets in (see "Panel session handoff"). There is no Django login
 for them: an admin signs in at the store and the store hands the session over,
@@ -144,6 +144,8 @@ and `/admin/login/` opens the Django admin site only.
 | `/panel/productos/nuevo/` | `inventory:create` | `product_create` |
 | `/panel/productos/<id>/editar/` | `inventory:update` | `product_update` |
 | `/panel/productos/<id>/eliminar/` | `inventory:delete` | `product_delete` |
+| `/panel/productos/paquetes/nuevo/` | `inventory:package_create` | `package_create` |
+| `/panel/productos/paquetes/<id>/editar/` | `inventory:package_update` | `package_update` |
 
 The routes are mounted from `config/urls.py` and not from `panel/urls.py`: an
 include inside the `panel` namespace would rename them `panel:inventory:*`, and
@@ -226,6 +228,30 @@ Behaviour worth knowing before touching it:
 - `price_per_lb_for()` in `inventory/models.py` holds the price-per-lb formula
   that `Product.save()` uses. Code that creates products with `bulk_create()`
   skips `save()`, so it has to call the function itself.
+
+### Packages and the landing picks
+
+A package is a product (`price_unit = "package"`) with a row in `packages` and its lines in
+`package_items`. The rules live only in `inventory/packages.py`; the root README explains the
+design ("Paquetes desde el administrador").
+
+- **Deploy order:** apply `supabase/migrations/20261222000001_paquetes_y_portada.sql` before this
+  code. `ventas.catalog.active_products()` joins `packages`, so without the table every page of the
+  store fails. The models are `managed = False`: `migrate` never creates them.
+- The builder posts its lines as JSON in one field, `lineas`. `packages.clean_lines()` checks them
+  again on the server; the browser is never trusted.
+- `landing_picks` holds what the admin shows in the carousel (3), «Lo nuevo» (4) and «Lo que se
+  lleva la gente» (4), for any product with a photo. A product taken out of the store keeps its
+  place and the form says so.
+- A package has no stock (`track_stock = false`, `stock = 0`). `packages.supply()` says what its cuts
+  allow, and both the badge of the store and the warning of the quote read it.
+- A product inside a package is never deleted: `services.delete_or_deactivate()` deactivates it and
+  the panel names the packages it leaves without a cut. It also keeps its stock unit: `ProductForm`
+  names the package, and the trigger `products_packed_unit` refuses the change.
+- `packages.stocked()` is what the panel receives, counts, buys and costs: every product but the
+  packages. Availability and discounts list the packages too, because they are about selling.
+- The island is `src/entry/armar-paquete.tsx` (`src/paquetes/`), in the committed output of
+  `npm run build:django`.
 
 ### EBAC practice M13 — where each requirement lives
 

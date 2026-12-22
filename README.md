@@ -47,6 +47,8 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
 
+Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy es una sola función, con sus propios commits y su etiqueta `paquetes-administrador`: [los paquetes que se arman desde el administrador](#paquetes).
+
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
 El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar productos, agregar al carrito y procesar el pedido, con una plantilla `ventas/ventas.html` que use el lenguaje de plantillas de Django, URLs con nombre, y probar todo con datos dinámicos. En la carnicería, esa app es la venta de mostrador del panel de administración: la persona empleada busca un corte, lo agrega al carrito y registra el pedido del cliente.
@@ -465,6 +467,87 @@ uv run python manage.py test ventas.tests.test_comanda ventas.tests.test_recorri
 ### Funciones futuras
 
 Quedan fuera de esta entrega imprimir desde el tablero al empezar a preparar un pedido y una versión para impresora de tickets.
+
+<a id="paquetes"></a>
+
+## Función nueva, fuera de las entregas · Paquetes desde el administrador
+
+La carnicería ya vende paquetes para asar, con carteles. Ahora la administradora los arma en el panel: busca los productos, pone cantidades, precio y para cuántas personas es, y el paquete aparece en la tienda. Ahí mismo decide qué productos salen en la portada: en el carrusel, en «Lo nuevo» y en «Lo que se lleva la gente». Todo sin tocar código.
+
+| Qué hace | Dónde vive |
+|---|---|
+| Armar y editar un paquete | `package_create` y `package_update`, [`views_packages.py`](backend/inventory/views_packages.py), con el constructor de React en [`src/paquetes/`](src/paquetes/). |
+| Las reglas: qué lleva, para cuántos alcanza y qué sale en la portada | [`inventory/packages.py`](backend/inventory/packages.py). Ningún otro archivo las repite. |
+| Las tablas, la copia por pedido y el inventario por corte | [`20261222000001_paquetes_y_portada.sql`](supabase/migrations/20261222000001_paquetes_y_portada.sql). |
+| Carrusel, «Lo nuevo» y «Lo que se lleva la gente» | `_showcase`, [`landing.py`](backend/ventas/views/landing.py). Lo elegido va primero y los lugares libres se llenan solos; «Lo nuevo» solo aparece si hay algo elegido. |
+| Ficha con lo que trae, carrito y aviso de existencias | [`_ficha.html`](backend/ventas/templates/ventas/parciales/_ficha.html) y `_warned_by_its_cuts`, [`checkout_total.py`](backend/ventas/checkout_total.py). |
+| Comanda con lo que hay que cortar para todos los paquetes del pedido | [`_renglon.html`](backend/ventas/templates/ventas/comanda/_renglon.html). |
+| Página del paquete en el panel: qué trae, para cuántos alcanza y cuánto cuesta por separado | `product_detail`, [`inventory/views.py`](backend/inventory/views.py). |
+
+### Cómo se guardan
+
+```mermaid
+erDiagram
+    PRODUCTS ||--o| PACKAGES : "es un paquete"
+    PACKAGES ||--|{ PACKAGE_ITEMS : "trae"
+    PRODUCTS |o--o{ PACKAGE_ITEMS : "producto, o texto que no se cuenta"
+    PRODUCTS ||--o{ LANDING_PICKS : "sale en la portada"
+    ORDER_ITEMS ||--o{ ORDER_ITEM_COMPONENTS : "copia de lo vendido"
+    PRODUCTS |o--o{ ORDER_ITEM_COMPONENTS : "descuenta su inventario"
+    PACKAGES {
+        int product_id PK
+        smallint serves "para cuántas personas"
+    }
+    PACKAGE_ITEMS {
+        int product_id "vacío si es texto"
+        numeric amount "por paquete"
+        text unit "kg, piece o package"
+        bool is_extra "complemento"
+    }
+    ORDER_ITEM_COMPONENTS {
+        int order_item_id FK
+        numeric amount "por paquete"
+    }
+    LANDING_PICKS {
+        text section "carousel, new o popular"
+        smallint position
+    }
+```
+
+Tres decisiones explican el diseño:
+
+- **Composición.** Un paquete es un producto con renglones, no una copia de sus cortes. El carrito, el cobro y las devoluciones lo tratan como a cualquier producto.
+- **Copia por pedido.** Al crear el pedido, un disparador guarda lo que traía el paquete. Si después cambia el paquete, lo vendido no cambia.
+- **Sin existencias propias.** Al venderse se descuentan sus cortes, y lo que falte se debe por corte. Si un corte está agotado, el paquete no se cobra. Por eso el panel recibe, cuenta y compra cortes, no paquetes.
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test inventory.test_packages inventory.test_views_packages panel.test_packages_in_panel ventas.tests.test_packages_in_store
+cd ..
+
+# el constructor y la ficha, siempre dentro de Docker
+docker compose -f .devcontainer/docker-compose.yml run --rm app npm test -- src/paquetes src/products
+
+# la base de datos, en una desechable
+supabase/tests/correr.sh
+```
+
+Y en el navegador, con `backend/scripts/preview.sh`, que trae los seis paquetes de los carteles como datos de ejemplo: entrar a «Productos y precios», «Armar paquete», guardar uno con la casilla del carrusel y abrir la portada.
+
+### Antes de publicarlo
+
+La migración se aplica **primero** y el código después: el catálogo ya consulta la tabla `packages` y sin ella la tienda no abre. Hasta hoy solo ha corrido en una base desechable y en la vista previa, no en la base real.
+
+### Lo que todavía no hace
+
+- La web cobra el paquete completo. Los carteles piden 50 % de anticipo: falta que la dueña decida si la web también, y con cuánto tiempo de aviso.
+- Un corte que se vende por piezas de un lote descuenta sus kilos, pero no las piezas que quedan del lote. Lo mismo pasa ya con la venta suelta por peso.
+- El costo de los cortes no se congela en el pedido, así que un paquete no entra al cálculo de margen. La gráfica de ventas lo cuenta como un producto, no por sus cortes.
+- El mostrador puede vender un paquete aunque falte un corte, igual que con los cortes sueltos.
+- Si la dueña cambia un paquete mientras alguien lo está pagando, ese pedido lleva el contenido nuevo al precio que vio.
+- «Vendido», en Compras, no suma lo que salió dentro de paquetes.
 
 ## Tienda pública: criterios visuales vigentes
 
