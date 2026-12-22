@@ -13,7 +13,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from inventory import availability, cut, stock
+from inventory import availability, cut, packages, stock
 from inventory.models import Product
 from inventory.sources import InventoryError
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
@@ -83,10 +83,13 @@ def _ledger_mismatches(products):
 
 def inventario(request):
     """Draw the page. Called by `panel.views.inventario`, which guards it."""
-    products = list(Product.objects.order_by("name"))
+    products = list(Product.objects.select_related("package").order_by("name"))
     mismatches = _ledger_mismatches(products)
     context = {
-        "products": _products(products),
+        # What is received, counted and moved; a package only has the stock of its cuts.
+        "products": _products([one for one in products if not packages.is_package(one)]),
+        # What the customer sees as available or not: a package can be paused like the rest.
+        "sellable": [{"id": one.id, "name": one.name} for one in products],
         "movements": _movements(),
         "ledger_ok": not mismatches,
         "ledger_mismatches": mismatches,
@@ -125,9 +128,11 @@ def _apply(request, operation, *args, done):
     return "success", done
 
 
-def _product_or_none(value):
+def _product_or_none(value, products=None):
+    """The product a form names, among those with a stock of their own unless told otherwise."""
     product_id = _id(value)
-    return None if product_id is None else Product.objects.filter(pk=product_id).first()
+    products = packages.stocked() if products is None else products
+    return None if product_id is None else products.filter(pk=product_id).first()
 
 
 @panel_admin_required
@@ -204,7 +209,7 @@ def traspasar(request):
 @require_POST
 def disponibilidad(request):
     """ "Sin stock hasta nuevo aviso" or "disponible a partir de HH:MM" (Mexico City)."""
-    product = _product_or_none(request.POST.get("product_id"))
+    product = _product_or_none(request.POST.get("product_id"), Product.objects)
     if product is None:
         return _back(request, ("error", domain.ERROR_MESSAGES["product_not_found"]))
     return _back(

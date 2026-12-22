@@ -17,7 +17,10 @@
 {% block title %}<title>Productos · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
 {% block titulo %}Productos{% endblock %}
 {% block accion %}
-<a href="{% url 'inventory:create' %}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none shrink-0"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg><span>Nuevo producto</span></a>
+<div class="flex shrink-0 gap-2">
+  <a href="{% url 'inventory:package_create' %}" class="inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-pill border border-sand px-4 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none sm:px-6">Armar paquete</a>
+  <a href="{% url 'inventory:create' %}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red min-w-12 px-3 sm:px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none shrink-0"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg><span class="sr-only sm:not-sr-only">Nuevo producto</span></a>
+</div>
 {% endblock %}
 {% block contenido %}
 <div class="flex flex-col gap-5 lg:gap-6">
@@ -74,13 +77,14 @@
           <tr role="row" class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-card border border-border bg-surface-1 p-4 lg:table-row lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0 lg:hover:bg-surface-2">
             <td role="cell" class="col-start-1 row-start-1 min-w-0 lg:table-cell lg:px-5 lg:py-2">
               <a href="{% url 'inventory:detail' product.id %}" class="inline-flex min-h-11 items-center font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand">{{ product.name }}</a>
+              {% if product.package %}<span class="block text-meta text-text-muted">Paquete{% if product.package.serves %} · {{ product.package.serves }} persona{{ product.package.serves|pluralize }}{% endif %}</span>{% endif %}
             </td>
             <td role="cell" class="col-span-2 row-start-2 text-meta text-text-muted lg:table-cell lg:px-5 lg:py-2 lg:text-ui">{{ product.category.name }}</td>
-            <td role="cell" class="col-start-1 row-start-3 text-ui font-semibold tabular-nums lg:table-cell lg:px-5 lg:py-2 lg:text-right">
+            <td role="cell" class="col-start-1 row-start-3 text-ui font-semibold whitespace-nowrap tabular-nums lg:table-cell lg:px-5 lg:py-2 lg:text-right">
               <span>${{ product.price_per_kg|floatformat:"2g" }}</span> <span class="font-normal text-text-muted">/ {{ product.unit_label }}</span>
             </td>
             <td role="cell" class="col-start-2 row-start-3 text-right text-ui tabular-nums lg:table-cell lg:px-5 lg:py-2">
-              <span class="text-text-muted lg:hidden">Existencia </span><span class="font-semibold">{{ product.stock_display }}</span>
+              <span class="text-text-muted lg:hidden">Existencia </span>{% if product.package %}<span class="text-text-muted">según sus cortes</span>{% else %}<span class="font-semibold">{{ product.stock_display }}</span>{% endif %}
             </td>
             <td role="cell" class="col-start-2 row-start-1 self-center lg:table-cell lg:px-5 lg:py-2">
               {% if product.is_active %}
@@ -92,7 +96,7 @@
             <td role="cell" class="col-span-2 row-start-4 lg:table-cell lg:px-5 lg:py-2">
               <div class="mt-2 flex gap-2 border-t border-border pt-3 lg:mt-0 lg:justify-end lg:border-0 lg:pt-0">
                 <a href="{% url 'inventory:detail' product.id %}" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-pill px-4 text-ui text-text-muted transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 hover:text-text active:scale-[0.97] motion-reduce:transition-none lg:flex-none"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /></svg><span>Ver<span class="sr-only"> {{ product.name }}</span></span></a>
-                <a href="{% url 'inventory:update' product.id %}" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-pill border border-sand px-5 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none lg:flex-none"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z" /></svg><span>Editar<span class="sr-only"> {{ product.name }}</span></span></a>
+                <a href="{% if product.package %}{% url 'inventory:package_update' product.id %}{% else %}{% url 'inventory:update' product.id %}{% endif %}" class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-pill border border-sand px-5 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none lg:flex-none"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z" /></svg><span>Editar<span class="sr-only"> {{ product.name }}</span></span></a>
               </div>
             </td>
           </tr>

@@ -1,7 +1,8 @@
 {% extends "panel/base.html" %}
 {% comment %}
   Inventario (/panel/inventario/, panel:inventario), round 2. Context agreed with `backend`:
-  products [{id, name, unit "kg"|"piece", stock, availability, available_from, is_low}],
+  products [{id, name, unit "kg"|"piece", stock, availability, available_from, is_low}], without the
+  packages (they have no stock of their own), sellable [{id, name}] with them for «Disponibilidad»,
   movements [{product_name, delta, reason, note, staff_ref, created_at, via_product_name}],
   ledger_ok, ledger_mismatches [{name, stock, ledger_sum}] and cut_sources [{id, name, outputs}].
   Five plain POST forms (no script under the panel's CSP), each to its own URL name. The
@@ -209,7 +210,7 @@
       <fieldset class="flex flex-col gap-3"{% if not disponibilidad_url %} disabled{% endif %}>
         <legend class="mb-2 text-meta text-text-muted">Lo que ve el cliente en la tienda.</legend>
         <label class="flex flex-col gap-1 text-meta text-text-muted">Producto
-          <select name="product_id" required class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in products %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
+          <select name="product_id" required class="w-full min-w-0 min-h-11 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text disabled:opacity-60">{% for product in sellable %}<option value="{{ product.id }}">{{ product.name }}</option>{% endfor %}</select>
         </label>
         <label class="flex min-h-11 items-center gap-3 text-ui"><input type="radio" name="availability" value="available" checked class="size-5 accent-red"> Disponible</label>
         <label class="flex min-h-11 items-center gap-3 text-ui"><input type="radio" name="availability" value="out_until_notice" class="size-5 accent-red"> Sin stock hasta nuevo aviso</label>

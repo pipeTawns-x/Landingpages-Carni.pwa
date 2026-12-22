@@ -1,0 +1,102 @@
+{% extends "panel/base.html" %}
+{% comment %}
+  «Armar paquete», create and edit (/panel/productos/paquetes/nuevo/ and .../<id>/editar/). Django
+  draws the form; the island (src/paquetes) draws the contents in [data-package-builder], the live
+  summary in [data-package-summary] and the note about the photo in [data-package-photo-note], and
+  writes the lines in the hidden field `lineas`.
+  Context: form, product (None when new), catalog, landing, photo_upload, builder_assets.
+{% endcomment %}
+{% block title %}<title>{% if product %}Editar paquete{% else %}Armar paquete{% endif %} · Productos · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}{% if product %}Editar paquete{% else %}Armar paquete{% endif %}{% endblock %}
+{% block head_extra %}{{ builder_assets }}{% endblock %}
+{% block contenido %}
+<div class="flex max-w-4xl flex-col gap-5 lg:gap-6">
+  <nav aria-label="Ruta" class="flex flex-wrap items-center gap-x-2 text-ui">
+    <a href="{% url 'inventory:list' %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">Productos</a>
+    <span aria-hidden="true" class="text-text-muted">/</span>
+    <span aria-current="page" class="min-w-0 break-words text-text">{% if product %}{{ product.name }}{% else %}Paquete nuevo{% endif %}</span>
+  </nav>
+
+  <form method="post" class="flex flex-col gap-5 lg:gap-6" data-package-form>
+    {% csrf_token %}
+    {% if form.errors %}
+    <div role="alert" class="flex items-start gap-3 rounded-control border border-danger bg-surface-2 px-4 py-3 text-ui"><svg class="mt-0.5 size-5 shrink-0 text-danger" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7.5v5.5M12 16.5h.01" /></svg><p class="min-w-0 break-words"><span class="font-semibold">No se guardó nada.</span>{% for field in form %}{% for error in field.errors %} {{ error }}{% endfor %}{% endfor %}{% for error in form.non_field_errors %} {{ error }}{% endfor %}</p></div>
+    {% endif %}
+
+    <fieldset class="min-w-0 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <legend class="float-left mb-4 w-full p-0 font-sans text-ui font-semibold">Datos del paquete</legend>
+      <div class="clear-both grid gap-5 lg:grid-cols-2">
+        <div class="flex flex-col gap-2">
+          <label for="{{ form.name.id_for_label }}" class="text-ui font-semibold">Nombre</label>
+          {{ form.name }}
+          {% include "inventory/_field_error.html" with field=form.name %}
+        </div>
+        <div class="flex flex-col gap-2">
+          <label for="{{ form.category.id_for_label }}" class="text-ui font-semibold">Categoría</label>
+          <div class="relative">
+            {{ form.category }}
+            <svg class="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+          </div>
+          {% include "inventory/_field_error.html" with field=form.category %}
+        </div>
+        <div class="flex flex-col gap-2 lg:col-span-2">
+          <label for="{{ form.description.id_for_label }}" class="text-ui font-semibold">Descripción<span class="font-normal text-text-muted"> · opcional</span></label>
+          {{ form.description }}
+          {% include "inventory/_field_error.html" with field=form.description %}
+        </div>
+      </div>
+    </fieldset>
+
+    <section aria-labelledby="contenido-titulo" class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <h2 id="contenido-titulo" class="font-sans text-ui font-semibold">Qué lleva el paquete</h2>
+      {{ form.lineas }}
+      {% include "inventory/_field_error.html" with field=form.lineas %}
+      <div data-package-builder></div>
+      <noscript><p class="text-meta text-text-muted">Para armar el contenido necesitas tener activado JavaScript en tu teléfono.</p></noscript>
+    </section>
+
+    <fieldset class="min-w-0 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <legend class="float-left mb-4 w-full p-0 font-sans text-ui font-semibold">Precio</legend>
+      <div class="clear-both grid gap-5 sm:grid-cols-2">
+        <div class="flex flex-col gap-2">
+          <label for="{{ form.price_per_kg.id_for_label }}" class="text-ui font-semibold">Precio del paquete</label>
+          <div class="relative">
+            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-muted">$</span>
+            {{ form.price_per_kg }}
+          </div>
+          {% include "inventory/_field_error.html" with field=form.price_per_kg %}
+        </div>
+        <div class="flex flex-col gap-2">
+          <label for="{{ form.serves.id_for_label }}" class="text-ui font-semibold">Para cuántas personas</label>
+          {{ form.serves }}
+          {% include "inventory/_field_error.html" with field=form.serves %}
+        </div>
+        <div data-package-summary class="sm:col-span-2"></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="min-w-0 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <legend class="float-left mb-4 w-full p-0 font-sans text-ui font-semibold">Foto y estado</legend>
+      <div class="clear-both grid gap-5 lg:grid-cols-2">
+        <div data-package-photo-note class="lg:col-span-2"></div>
+        {% include "inventory/_photo_field.html" with title="Foto del paquete" noun="paquete" %}
+        <div class="flex flex-col gap-2 lg:col-span-2">
+          <label for="{{ form.is_active.id_for_label }}" class="relative flex min-h-12 items-center justify-between gap-4 rounded-control border border-border-control bg-surface-1 px-4 py-2">
+            <span class="text-ui">Activo: visible en la tienda</span>
+            {{ form.is_active }}
+            <span aria-hidden="true" class="relative h-7 w-12 shrink-0 rounded-control border border-border-control bg-surface-3 transition-[background-color,border-color] duration-160 motion-reduce:transition-none peer-checked:border-red peer-checked:bg-red peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sand after:absolute after:top-1/2 after:left-1 after:size-5 after:-translate-y-1/2 after:rounded-control after:bg-white after:transition-transform after:duration-160 after:ease-out-strong motion-reduce:after:transition-none peer-checked:after:translate-x-5"></span>
+          </label>
+        </div>
+      </div>
+    </fieldset>
+
+    {% include "inventory/_portada.html" %}
+
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Guardar paquete</button>
+      <a href="{% url 'inventory:list' %}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-sand px-6 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">Cancelar</a>
+    </div>
+  </form>
+  {{ catalog|json_script:"package-catalog" }}
+</div>
+{% endblock %}

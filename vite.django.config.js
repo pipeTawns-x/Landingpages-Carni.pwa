@@ -34,7 +34,9 @@ export default defineConfig({
         dashboard: resolve(root, 'src/entry/dashboard.tsx'),
         shell: resolve(root, 'src/entry/shell.ts'),
         // The sales chart of the panel: a React island animated with Motion (src/ventas).
-        grafica: resolve(root, 'src/entry/grafica-ventas.tsx')
+        grafica: resolve(root, 'src/entry/grafica-ventas.tsx'),
+        // «Armar paquete» of the panel: the builder of a package's contents (src/paquetes).
+        paquetes: resolve(root, 'src/entry/armar-paquete.tsx')
       }
     }
   }

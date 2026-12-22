@@ -87,7 +87,7 @@
 
     <form method="post" class="flex flex-col gap-3 sm:flex-row">
       {% csrf_token %}
-      {% for key, value in hidden_fields.items %}
+      {% for key, value in hidden_fields %}
       <input type="hidden" name="{{ key }}" value="{{ value }}" />
       {% endfor %}
       <input type="hidden" name="confirm" value="1" />

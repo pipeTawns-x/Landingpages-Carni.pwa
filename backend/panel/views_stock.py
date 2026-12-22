@@ -10,8 +10,7 @@ apply them. Who did it is the panel session, never a field of the form.
 from django.http import Http404, JsonResponse
 from django.views.decorators.http import require_POST, require_safe
 
-from inventory import stock
-from inventory.models import Product
+from inventory import packages, stock
 from inventory.sources import InventoryError
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import domain, services
@@ -41,7 +40,7 @@ def _text(value):
 @panel_admin_required
 @require_safe
 def stock_list(request):
-    products = Product.objects.order_by("name").values("id", "name", "stock_unit", "stock")
+    products = packages.stocked().order_by("name").values("id", "name", "stock_unit", "stock")
     return JsonResponse(
         {
             "products": [

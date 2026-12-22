@@ -21,6 +21,7 @@ PAGE_ENTRIES = [
     "src/entry/products.tsx",
     "src/entry/auth.tsx",
     "src/entry/dashboard.tsx",
+    "src/entry/armar-paquete.tsx",
 ]
 
 

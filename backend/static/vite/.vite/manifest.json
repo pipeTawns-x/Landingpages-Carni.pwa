@@ -26,6 +26,13 @@
     "file": "assets/client-qoJOnyWg.js",
     "name": "client"
   },
+  "_index-BOhzYGQm.js": {
+    "file": "assets/index-BOhzYGQm.js",
+    "name": "index",
+    "imports": [
+      "_client-qoJOnyWg.js"
+    ]
+  },
   "_montar-B56ykleg.js": {
     "file": "assets/montar-B56ykleg.js",
     "name": "montar",
@@ -257,6 +264,16 @@
       "_client-qoJOnyWg.js",
       "_styles-XRn_ghKH.js",
       "_search-discovery-DOAhzg2m.js"
+    ]
+  },
+  "src/entry/armar-paquete.tsx": {
+    "file": "assets/paquetes-Yw2WVtd5.js",
+    "name": "paquetes",
+    "src": "src/entry/armar-paquete.tsx",
+    "isEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_index-BOhzYGQm.js"
     ]
   },
   "src/entry/auth.tsx": {

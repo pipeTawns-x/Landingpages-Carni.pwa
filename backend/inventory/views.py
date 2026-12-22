@@ -13,13 +13,15 @@ Supabase handoff opened gets in, not just any Django user.
 
 from django.conf import settings
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from inventory import pricing, services, storage, views_sizes
+from inventory import packages, pricing, services, storage, views_sizes
 from inventory.forms import CutSpecForm, ProductForm
-from inventory.models import Category, CutSpec, Product
+from inventory.models import Category, CutSpec, LandingPick, Product
 from inventory.sources import InventoryError
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import services as ventas_services
@@ -86,6 +88,63 @@ def _piece_context(product, spec):
     }
 
 
+def landing_block(form, product=None):
+    """What «Mostrar en la portada» draws: each section, how full it is and who is there."""
+    if form.is_bound:
+        checked = form.data.getlist("portada")
+    else:
+        checked = packages.sections_of(product) if product else []
+    chosen = {}
+    for pick in LandingPick.objects.select_related("product").order_by("position", "pk"):
+        # A product taken out of the store keeps its place without showing: she has to know.
+        name = pick.product.name if pick.product.is_active else f"{pick.product.name} (desactivado)"
+        chosen.setdefault(pick.section, []).append(name)
+    return [
+        {
+            "value": section.value,
+            "label": section.label,
+            "count": len(chosen.get(section.value, [])),
+            "limit": packages.SECTION_LIMITS[section],
+            "names": ", ".join(chosen.get(section.value, [])),
+            "checked": section.value in checked,
+        }
+        for section in LandingPick.Section
+    ]
+
+
+def save_landing(form, product):
+    """Write the sections she marked, when the block was on the page (`LandingFields`)."""
+    if form.cleaned_data["portada_shown"]:
+        packages.save_picks(product, form.cleaned_data["portada"])
+
+
+def _save_product(request, product_form, spec_form):
+    """Save the product and its place on the landing, or neither: the errors stay on the form."""
+    try:
+        with transaction.atomic():
+            product = services.save_product(
+                product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+            )
+            save_landing(product_form, product)
+    except (InventoryError, ventas_services.GatewayError) as error:
+        product_form.add_error("stock", _stock_refusal(error))
+    except ValidationError as error:
+        product_form.add_error("portada", error)
+    else:
+        return product
+    return None
+
+
+def resend_fields(data):
+    """Every value of a form, repeated ones too, for the confirmation page to send again."""
+    return [
+        (key, value)
+        for key, values in data.lists()
+        if key not in ("csrfmiddlewaretoken", "confirm")
+        for value in values
+    ]
+
+
 def _render_form(request, product_form, spec_form, product=None):
     context = {
         "product_form": product_form,
@@ -106,7 +165,7 @@ def product_list(request):
 
     # The pk breaks ties between products with the same name, so a product
     # cannot appear on two pages (or on none) when the list is paginated.
-    products = Product.objects.select_related("category").order_by("name", "pk")
+    products = Product.objects.select_related("category", "package").order_by("name", "pk")
 
     if query:
         products = products.filter(Q(name__icontains=query) | Q(description__icontains=query))
@@ -139,10 +198,18 @@ def product_list(request):
 
 @panel_admin_required
 def product_detail(request, product_id):
-    """Show a single product and its cut spec, if it has one."""
-    product = get_object_or_404(Product.objects.select_related("category"), pk=product_id)
-    spec = CutSpec.objects.filter(product=product).first()
-    return render(request, "inventory/product_detail.html", {"product": product, "spec": spec})
+    """Show a single product and its cut spec, if it has one; of a package, what it brings."""
+    products = Product.objects.select_related("category", "package")
+    product = get_object_or_404(products, pk=product_id)
+    context = {"product": product, "spec": CutSpec.objects.filter(product=product).first()}
+    if packages.is_package(product):
+        contents = packages.contents(product)
+        context |= {
+            "contents": contents,
+            "supply": packages.supply(product),
+            "parts_total": packages.parts_total(contents),
+        }
+    return render(request, "inventory/product_detail.html", context)
 
 
 @panel_admin_required
@@ -153,13 +220,8 @@ def product_create(request):
         spec_form = CutSpecForm(request.POST)
 
         if product_form.is_valid() and spec_form.is_valid():
-            try:
-                product = services.save_product(
-                    product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
-                )
-            except (InventoryError, ventas_services.GatewayError) as error:
-                product_form.add_error("stock", _stock_refusal(error))
-            else:
+            product = _save_product(request, product_form, spec_form)
+            if product:
                 messages.success(request, f'Producto "{product.name}" creado correctamente.')
                 return redirect("inventory:detail", product_id=product.id)
     else:
@@ -171,6 +233,7 @@ def product_create(request):
         "spec_form": spec_form,
         "is_update": False,
         "photo_upload": None,
+        "landing": landing_block(product_form),
         **_piece_context(None, None),
         **views_sizes.sizes_context(None),
     }
@@ -186,6 +249,9 @@ def product_update(request, product_id):
     save only happens once the user resubmits with `confirm=1`.
     """
     product = get_object_or_404(Product, pk=product_id)
+    if packages.is_package(product):
+        # A package is edited in its builder: this form would give it stock of its own.
+        return redirect("inventory:package_update", product_id=product.pk)
     try:
         spec = product.spec
     except CutSpec.DoesNotExist:
@@ -215,11 +281,7 @@ def product_update(request, product_id):
             )
 
             if change.needs_confirmation and request.POST.get("confirm") != "1":
-                hidden_fields = {
-                    key: value
-                    for key, value in request.POST.items()
-                    if key not in ("csrfmiddlewaretoken", "confirm")
-                }
+                hidden_fields = resend_fields(request.POST)
                 context = {
                     "product": product,
                     "price_changed": change.price_changed,
@@ -235,15 +297,10 @@ def product_update(request, product_id):
                 }
                 return render(request, "inventory/product_confirm_price_change.html", context)
 
-            try:
-                product = services.save_product(
-                    product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
-                )
-            except (InventoryError, ventas_services.GatewayError) as error:
-                product_form.add_error("stock", _stock_refusal(error))
-            else:
-                messages.success(request, f'Producto "{product.name}" actualizado correctamente.')
-                return redirect("inventory:detail", product_id=product.id)
+            saved = _save_product(request, product_form, spec_form)
+            if saved:
+                messages.success(request, f'Producto "{saved.name}" actualizado correctamente.')
+                return redirect("inventory:detail", product_id=saved.id)
     else:
         product_form = ProductForm(instance=product)
         spec_form = CutSpecForm(instance=spec)
@@ -254,6 +311,7 @@ def product_update(request, product_id):
         "is_update": True,
         "product": product,
         "photo_upload": _photo_upload(product),
+        "landing": landing_block(product_form, product),
         **_piece_context(product, spec),
         **views_sizes.sizes_context(product),
     }
@@ -262,7 +320,7 @@ def product_update(request, product_id):
 
 @panel_admin_required
 def product_delete(request, product_id):
-    """Delete a product, unless it has order history — then deactivate it.
+    """Delete a product, unless it has order history or goes in a package — then deactivate it.
 
     `services.delete_or_deactivate` decides which of the two happens; this
     view only words the result.
@@ -272,7 +330,18 @@ def product_delete(request, product_id):
     if request.method == "POST":
         outcome = services.delete_or_deactivate(product)
 
-        if outcome.deactivated:
+        if outcome.packages:
+            messages.warning(
+                request,
+                f'"{product.name}" va dentro de {", ".join(outcome.packages)}, así que se '
+                "desactivó en lugar de eliminarse. "
+                + (
+                    "Ese paquete no se vende hasta que lo cambies por otro."
+                    if len(outcome.packages) == 1
+                    else "Esos paquetes no se venden hasta que lo cambies por otro."
+                ),
+            )
+        elif outcome.deactivated:
             messages.warning(
                 request,
                 f'"{product.name}" tiene pedidos registrados, así que se desactivó '
@@ -292,9 +361,12 @@ def product_delete(request, product_id):
         return redirect("inventory:list")
 
     references = services.find_references(product)
+    packages_with_it = packages.brought_by(product)
     context = {
         "product": product,
         "order_count": references.orders,
         "favorite_count": references.favorites,
+        "packages_with_it": packages_with_it,
+        "deactivates": bool(references.orders or packages_with_it),
     }
     return render(request, "inventory/product_confirm_delete.html", context)

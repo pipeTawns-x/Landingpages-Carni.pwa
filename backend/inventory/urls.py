@@ -2,12 +2,18 @@
 
 from django.urls import path
 
-from inventory import views, views_sizes
+from inventory import views, views_packages, views_sizes
 
 app_name = "inventory"
 
 urlpatterns = [
     path("", views.product_list, name="list"),
+    path("paquetes/nuevo/", views_packages.package_create, name="package_create"),
+    path(
+        "paquetes/<int:product_id>/editar/",
+        views_packages.package_update,
+        name="package_update",
+    ),
     path("<int:product_id>/", views.product_detail, name="detail"),
     path("nuevo/", views.product_create, name="create"),
     path("<int:product_id>/editar/", views.product_update, name="update"),

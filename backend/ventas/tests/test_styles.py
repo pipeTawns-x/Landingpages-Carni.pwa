@@ -26,11 +26,13 @@ PANEL_TEMPLATES = sorted(
 )
 V_CLASS = re.compile(r"""class="[^"]*(?<![\w-])v-[a-z]""")
 
-# The React island of the sales chart is drawn inside a panel page, so it is styled by the same
-# committed stylesheet (assets/panel.css lists src/ventas as a source).
+# The React islands of the panel (the sales chart and the package builder) are drawn inside its
+# pages, so they are styled by the same committed stylesheet (assets/panel.css lists their sources).
+ISLAND_FOLDERS = ("ventas", "paquetes")
 ISLAND_COMPONENTS = sorted(
     path
-    for path in (Path(settings.BASE_DIR).parent / "src" / "ventas").rglob("*.tsx")
+    for folder in ISLAND_FOLDERS
+    for path in (Path(settings.BASE_DIR).parent / "src" / folder).rglob("*.tsx")
     if "__tests__" not in path.parts
 )
 CLASS_NAME = re.compile(r"""className=(?:"([^"]*)"|\{`([^`]*)`\})""")
@@ -94,11 +96,14 @@ class SalesStylesTests(SimpleTestCase):
 
 
 class SalesIslandStylesTests(SimpleTestCase):
-    """The chart has no stylesheet of its own: a class the panel's does not define draws nothing."""
+    """An island has no stylesheet of its own: a class the panel's does not define draws nothing."""
 
     def test_every_class_of_every_component_is_defined_in_the_panel_stylesheet(self):
         css = read_static(PANEL_CSS)
-        self.assertGreaterEqual(len(ISLAND_COMPONENTS), 5)
+        for folder in ISLAND_FOLDERS:
+            with self.subTest(folder=folder):
+                found = [path for path in ISLAND_COMPONENTS if folder in path.parts]
+                self.assertGreaterEqual(len(found), 5)
 
         for path in ISLAND_COMPONENTS:
             with self.subTest(component=path.name):

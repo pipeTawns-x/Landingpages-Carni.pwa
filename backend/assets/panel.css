@@ -28,6 +28,8 @@
 @source "../inventory/forms.py";
 /* The sales pages of the panel (the public store templates under ventas/tienda are not listed). */
 @source "../ventas/templates/ventas/*.html";
+/* The React island of «Armar paquete» (inventory/package_form.html). */
+@source "../../src/paquetes";
 /* The React island of the sales chart. */
 @source "../../src/ventas";
 

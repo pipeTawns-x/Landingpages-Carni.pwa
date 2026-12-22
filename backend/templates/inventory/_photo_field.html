@@ -1,0 +1,32 @@
+{% load static %}
+{% comment %}
+  The photo of a product or of a package: what it shows now, the uploader (static/panel/foto.js)
+  and the address it writes. Include with form, title and noun ("producto" or "paquete").
+{% endcomment %}
+        <div class="flex flex-col gap-2 lg:col-span-2">
+          <span class="text-ui font-semibold">{{ title }}</span>
+          {% if form.instance.image_src %}
+          <img src="{{ form.instance.image_src }}" alt="Foto actual de {{ form.instance.name|default:'este producto' }}" class="h-32 rounded-control border border-border object-cover" loading="lazy" data-foto-vista />
+          {% endif %}
+          {% if photo_upload %}
+          <div id="foto-producto" class="flex flex-col gap-2" data-supabase-url="{{ photo_upload.supabase_url }}" data-supabase-key="{{ photo_upload.supabase_key }}" data-supabase-js="{% static 'tienda/vendor/supabase-js.mjs' %}" data-bucket="{{ photo_upload.bucket }}" data-producto="{{ photo_upload.product_id }}" data-max-bytes="{{ photo_upload.max_bytes }}" data-destino="{{ form.image_url.id_for_label }}" hidden>
+            <label for="foto-archivo" class="text-meta text-text-muted">Elige una foto nueva</label>
+            <input type="file" id="foto-archivo" class="min-h-11 w-full py-2 text-ui" accept="{{ photo_upload.accept }}" aria-describedby="help-photo foto-estado" />
+            <progress class="w-full" max="100" value="0" data-foto-progreso hidden></progress>
+            <p id="foto-estado" class="text-ui text-text" role="status" aria-live="polite" data-foto-estado></p>
+          </div>
+          <p id="help-photo" class="text-meta text-text-muted">JPG, PNG, WebP o AVIF de hasta 5 MB. Se sube con tu sesión de administrador y su dirección queda en «Imagen (ruta)»; guarda el {{ noun }} para conservarla.</p>
+          <noscript><p class="text-meta text-text-muted">Sin JavaScript no se puede subir la foto desde aquí. Escribe la ruta de una imagen de la tienda en «Imagen (ruta)».</p></noscript>
+          <script type="module" src="{% static 'panel/foto.js' %}"></script>
+          {% elif form.instance.pk and is_update %}
+          <p id="help-photo" class="text-meta text-text-muted">La subida de fotos no está configurada en este sitio (falta la llave publicable de Supabase). Puedes escribir una ruta de la tienda en «Imagen (ruta)».</p>
+          {% else %}
+          <p id="help-photo" class="text-meta text-text-muted">Guarda el {{ noun }} para poder subir su foto.</p>
+          {% endif %}
+        </div>
+        <div class="flex flex-col gap-2 lg:col-span-2">
+          <label for="{{ form.image_url.id_for_label }}" class="text-ui font-semibold">Imagen (ruta)</label>
+          {{ form.image_url }}
+          {% include "inventory/_field_error.html" with field=form.image_url %}
+          <p id="help-image_url" class="text-meta text-text-muted">Ruta de la imagen en la tienda, por ejemplo /img/products/tomahawk.webp, o la dirección de la foto que subiste aquí.</p>
+        </div>

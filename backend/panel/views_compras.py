@@ -16,8 +16,9 @@ from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from inventory import packages
 from inventory.forms import NUMBER, SELECT, TEXT
-from inventory.models import Product, ProductCost
+from inventory.models import ProductCost
 from inventory.pricing import piece_price
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import domain, services
@@ -28,7 +29,7 @@ MAX_AMOUNT_DIGITS = 10
 def _product_field():
     return forms.ModelChoiceField(
         label="Producto",
-        queryset=Product.objects.order_by("name"),
+        queryset=packages.stocked().order_by("name"),
         empty_label="Elige un producto",
         widget=forms.Select(attrs={"class": SELECT}),
         error_messages={

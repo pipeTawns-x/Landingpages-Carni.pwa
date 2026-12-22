@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from django.db import IntegrityError, transaction
 
-from inventory import stock
+from inventory import packages, stock
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import CutSpec, Favorite, OrderItem, Product, StoreCutSpec
 
@@ -80,23 +80,27 @@ class DeleteOutcome:
     # Favorites that went away with a deleted product. Always 0 when the
     # product was only deactivated, because then nothing was removed.
     favorites_removed: int = 0
+    # The packages that bring a deactivated product, by name: they stop being
+    # sold until the owner changes them, so the panel names them.
+    packages: tuple[str, ...] = ()
 
 
-def _deactivate(product: Product) -> DeleteOutcome:
+def _deactivate(product: Product, packages_with_it: tuple[str, ...] = ()) -> DeleteOutcome:
     """Hide a product from the shop by turning `is_active` off."""
     product.is_active = False
     # Write only that column: a full save would put back every other value
     # as it was read, and overwrite whatever changed in the meantime.
     product.save(update_fields=["is_active"])
-    return DeleteOutcome(deactivated=True)
+    return DeleteOutcome(deactivated=True, packages=packages_with_it)
 
 
 def delete_or_deactivate(product: Product) -> DeleteOutcome:
-    """Delete a product, unless it has order history: then deactivate it instead.
+    """Delete a product, unless it has order history or goes in a package: then deactivate it.
 
     The database refuses to delete a product that an order item points at, and
     an order is history worth keeping, so that product is hidden from the shop
-    by turning `is_active` off.
+    by turning `is_active` off. A product inside a package is kept too: deleting
+    it would leave the package selling something it no longer brings.
 
     Counting the references and deleting are two separate statements, so a
     customer can place an order for the product between them. The database
@@ -105,9 +109,10 @@ def delete_or_deactivate(product: Product) -> DeleteOutcome:
     deactivated instead of the panel failing with a server error.
     """
     references = find_references(product)
+    packages_with_it = tuple(packages.brought_by(product))
 
-    if references.orders:
-        return _deactivate(product)
+    if references.orders or packages_with_it:
+        return _deactivate(product, packages_with_it)
 
     try:
         # A savepoint, not just a try/except: on Postgres a statement that

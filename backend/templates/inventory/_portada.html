@@ -1,0 +1,24 @@
+{% comment %}
+  «Mostrar en la portada», in the product form and in the package builder. Context: form (with the
+  fields of inventory.forms.LandingFields) and landing (inventory.views.landing_block).
+{% endcomment %}
+<fieldset data-landing class="min-w-0 rounded-card border border-border bg-surface-1 p-4 lg:p-6"{% if form.portada.errors %} aria-describedby="error-portada"{% endif %}>
+  <legend class="float-left mb-1 w-full p-0 font-sans text-ui font-semibold">Mostrar en la portada</legend>
+  <p class="clear-both mb-4 text-meta text-text-muted">Marca dónde quieres que salga en la página de inicio.</p>
+  <input type="hidden" name="portada_shown" value="1" />
+  <ul role="list" class="mb-3 grid gap-3 lg:grid-cols-3">
+    {% for section in landing %}
+    <li class="flex min-w-0">
+      <label class="flex min-h-12 w-full cursor-pointer items-start gap-3 rounded-control border border-border-control bg-surface-2 px-4 py-3">
+        <input type="checkbox" name="portada" value="{{ section.value }}"{% if section.checked %} checked{% endif %} class="mt-0.5 size-5 shrink-0 accent-sand" />
+        <span class="flex min-w-0 flex-col gap-1">
+          <span class="flex flex-wrap items-baseline gap-x-2"><span class="text-ui font-semibold">{{ section.label }}</span><span class="text-meta text-text-muted tabular-nums">{{ section.count }} de {{ section.limit }}</span></span>
+          <span class="break-words text-meta text-text-muted">{{ section.names|default:"Nadie todavía" }}</span>
+        </span>
+      </label>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="mb-3 text-meta text-text-muted">Lo que elijas sale primero. En el carrusel y en «Lo que se lleva la gente», los lugares libres se llenan solos; «Lo nuevo» solo aparece si eliges algo.</p>
+  {% include "inventory/_field_error.html" with field=form.portada %}
+</fieldset>

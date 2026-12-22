@@ -6,6 +6,7 @@ Django is the one that draws a widget; `assets/panel.css` lists this file with `
 how Tailwind finds them. A class that is not in the redesign's kit does not belong here.
 """
 
+import json
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -13,8 +14,15 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 
-from inventory import storage
-from inventory.models import CutSpec, Product, price_per_kg_from, store_image_url
+from inventory import packages, storage
+from inventory.models import (
+    Category,
+    CutSpec,
+    LandingPick,
+    Product,
+    price_per_kg_from,
+    store_image_url,
+)
 
 # The shell of every control of the panel: 48 px tall, the control radius, the border of a control
 # (never the decorative one), and text that is larger on a phone so the browser does not zoom.
@@ -42,7 +50,20 @@ SWITCH = (
 )
 
 
-class ProductForm(forms.ModelForm):
+class LandingFields(forms.Form):
+    """«Mostrar en la portada»: the sections a product is shown in (inventory/_portada.html).
+
+    A browser sends nothing for unchecked boxes, so `portada_shown` says the block was on the
+    page: without it (an old or hand-made post) the sections of the product are left as they are.
+    """
+
+    portada = forms.MultipleChoiceField(
+        choices=LandingPick.Section.choices, required=False, label="Mostrar en la portada"
+    )
+    portada_shown = forms.BooleanField(required=False, widget=forms.HiddenInput)
+
+
+class ProductForm(LandingFields, forms.ModelForm):
     """Product data entered by staff.
 
     `price_per_lb` is intentionally excluded: `Product.save()` derives it
@@ -164,7 +185,23 @@ class ProductForm(forms.ModelForm):
         return path
 
     def clean_price_unit(self):
-        return self.cleaned_data["price_unit"] or self.instance.price_unit
+        """Refuse a new unit while a package brings the product: the package counts it in this one.
+
+        `Product.save()` derives `stock_unit` from the price unit, and the store refuses that
+        change too (`products_packed_unit`); here she reads which package it is.
+        """
+        unit = self.cleaned_data["price_unit"] or self.instance.price_unit
+        stock_unit = "kg" if unit == Product.PriceUnit.KG else "piece"
+        if self.instance.pk and stock_unit != self.instance.stock_unit:
+            brought_by = packages.brought_by(self.instance)
+            if brought_by:
+                counted = "kilo" if self.instance.stock_unit == "kg" else "pieza"
+                verb = "cuenta" if len(brought_by) == 1 else "cuentan"
+                raise ValidationError(
+                    f"Va dentro de {', '.join(brought_by)}, que lo {verb} por {counted}. "
+                    "Quítalo de ahí antes de cambiar cómo se vende."
+                )
+        return unit
 
     def clean(self):
         """Turn the price the admin typed into the price per kilo the store keeps.
@@ -248,3 +285,58 @@ class CutSpecForm(forms.ModelForm):
     def has_spec_data(self):
         """True when a field of the spec itself was filled in (a zero counts as filled in)."""
         return any(self.cleaned_data.get(name) not in (None, "", []) for name in self._meta.fields)
+
+
+class PackageForm(LandingFields, forms.ModelForm):
+    """A package: the product the store sells, how many it feeds and what it brings.
+
+    The contents arrive as JSON in `lineas`, written by the builder (src/paquetes), and are
+    checked by `packages.clean_lines`; `packages.save_package` writes them.
+    """
+
+    serves = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=500,
+        label="Personas",
+        widget=forms.NumberInput(attrs={"class": TEXT, "min": "1", "max": "500"}),
+    )
+    lineas = forms.CharField(required=False, strip=False, widget=forms.HiddenInput)
+
+    class Meta:
+        model = Product
+        fields = ["name", "description", "category", "price_per_kg", "image_url", "is_active"]
+        widgets = {
+            name: ProductForm.Meta.widgets[name]
+            for name in ("name", "description", "category", "image_url", "is_active")
+        } | {
+            "price_per_kg": forms.NumberInput(
+                attrs={"class": NUMBER_WITH_CURRENCY, "min": "0.01", "step": "0.01"}
+            )
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.price_unit = Product.PriceUnit.PACKAGE
+        self.fields["category"].empty_label = "Elige una categoría"
+        price = self.fields["price_per_kg"]
+        price.label = "Precio del paquete"
+        price.validators = [
+            MinValueValidator(Decimal("0.01"), message="El precio debe ser mayor que cero.")
+        ]
+        price.error_messages["required"] = "Escribe el precio del paquete."
+        price.error_messages["invalid"] = "Escribe el precio como un número, por ejemplo 1225."
+        if self.instance.pk is None:
+            self.initial.setdefault(
+                "category",
+                Category.objects.filter(slug="ofertas").values_list("pk", flat=True).first(),
+            )
+
+    clean_image_url = ProductForm.clean_image_url
+
+    def clean_lineas(self):
+        try:
+            raw = json.loads(self.cleaned_data["lineas"])
+        except (ValueError, RecursionError):
+            raw = None
+        return packages.clean_lines(raw)

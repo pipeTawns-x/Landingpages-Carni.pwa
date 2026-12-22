@@ -15,7 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils import timezone
 
-from inventory.models import Product
+from inventory import packages
 from ventas.models import PanelOrder
 
 WEEKS = 8
@@ -55,7 +55,7 @@ def weekly_sales(today: datetime.date, weeks: int = WEEKS) -> list[dict]:
 
 
 def _priced_products():
-    return Product.objects.filter(is_active=True, price_per_kg__gt=0)
+    return packages.stocked().filter(is_active=True, price_per_kg__gt=0)
 
 
 def price_margins() -> list[dict]:
@@ -94,9 +94,12 @@ def products_without_cost() -> int:
 
 
 def low_stock(threshold: Decimal = LOW_STOCK_THRESHOLD) -> list[dict]:
-    """The active products whose stock is at or below `threshold`, the emptiest first."""
-    products = Product.objects.filter(is_active=True, stock__lte=threshold).order_by(
-        "stock", "name"
+    """The active products whose stock is at or below `threshold`, the emptiest first.
+
+    A package is not one of them: it has no stock, its cuts do.
+    """
+    products = (
+        packages.stocked().filter(is_active=True, stock__lte=threshold).order_by("stock", "name")
     )
     return [
         {

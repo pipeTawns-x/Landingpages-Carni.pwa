@@ -349,7 +349,7 @@ class ProductUpdateConfirmationTests(TestCase):
             for key, value in data.items()
             if key not in ("csrfmiddlewaretoken", "confirm")
         }
-        self.assertEqual(response.context["hidden_fields"], expected)
+        self.assertEqual(response.context["hidden_fields"], list(expected.items()))
 
     def test_confirming_saves_the_change(self):
         response = self.client.post(self.url, self.post_data(price_per_kg="600.00", confirm="1"))
@@ -1116,7 +1116,11 @@ class ProductListPageTests(TestCase):
         html = self.get().content.decode()
 
         header = html_between(html, "<header", "</header>")
-        self.assertEqual([a["href"] for a in anchors(header)], [reverse("inventory:create")])
+        self.assertEqual(
+            [a["href"] for a in anchors(header)],
+            [reverse("inventory:package_create"), reverse("inventory:create")],
+        )
+        self.assertIn("Armar paquete", header)
         self.assertIn("Nuevo producto", header)
 
     def test_every_product_is_a_row_with_its_data(self):

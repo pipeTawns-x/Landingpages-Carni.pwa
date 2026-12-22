@@ -9,6 +9,10 @@
   pound only means something when it is by the kilo. product.image_src is the picture as an
   address the panel can load: image_url is a path of the store, which Django does not serve.
 
+  A package (product.package) also gets contents (its lines), supply (how many today's cuts allow) and
+  parts_total (its products bought one by one). It has no minimum, stock, cost or cut spec of its own,
+  so those blocks are not drawn for it.
+
   Eliminar and desactivar are the same route (inventory:delete): a product with orders is
   deactivated and any other one is deleted, and that page says which one will happen, which is why
   the button names both.
@@ -56,14 +60,40 @@
           <dt class="text-ui text-text-muted">Categoría</dt>
           <dd class="min-w-0 text-ui"><span>{{ product.category.name }}</span></dd>
         </div>
+        {% if product.package %}
+        <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+          <dt class="text-ui text-text-muted">Se vende por</dt>
+          <dd class="min-w-0 text-ui">Paquete completo{% if product.package.serves %}, para {{ product.package.serves }} persona{{ product.package.serves|pluralize }}{% endif %}</dd>
+        </div>
+        {% else %}
         <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
           <dt class="text-ui text-text-muted">Se vende por</dt>
           <dd class="min-w-0 text-ui"><ul role="list" class="flex flex-wrap gap-1.5">{% for mode in product.sale_modes %}<li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-meta">{% if mode == "weight" %}Peso{% elif mode == "money" %}Monto en pesos{% elif mode == "pieces" %}Pieza entera{% else %}{{ mode }}{% endif %}</li>{% endfor %}</ul><span class="mt-1 block text-meta text-text-muted">Sale de “El precio es”: por kilo se vende por peso o por monto; por pieza o paquete, solo piezas enteras.</span></dd>
         </div>
+        {% endif %}
         <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
           <dt class="text-ui text-text-muted">Descripción</dt>
           <dd class="min-w-0 text-ui"><span class="text-pretty">{{ product.description|default:"Sin descripción" }}</span></dd>
         </div>
+        {% if product.package %}
+        <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+          <dt class="text-ui text-text-muted">Qué trae</dt>
+          <dd class="min-w-0 text-ui">
+            <ul role="list" class="flex flex-col gap-1">
+              {% for line in contents %}
+              <li><span class="font-semibold tabular-nums">{{ line.amount_display }}</span> {{ line.title }}{% if line.detail %} <span class="text-text-muted">({{ line.detail }})</span>{% endif %}{% if line.is_extra %} <span class="text-meta text-text-muted">· complemento</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </dd>
+        </div>
+        <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
+          <dt class="text-ui text-text-muted">Alcanza para</dt>
+          <dd class="min-w-0 text-ui">
+            {% if supply.units is None %}Sin límite{% else %}<span class="font-semibold tabular-nums">{{ supply.units }} paquete{{ supply.units|pluralize }}</span>{% endif %}
+            <span class="mt-1 block text-meta text-text-muted">{% if supply.state != "available" %}Ahora no se vende: uno de sus cortes está desactivado o sin stock.{% elif supply.units is None %}Sus cortes no llevan conteo de stock.{% else %}Con lo que hay hoy: el paquete sale de sus cortes.{% endif %}</span>
+          </dd>
+        </div>
+        {% else %}
         <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
           <dt class="text-ui text-text-muted">Cantidad mínima</dt>
           <dd class="min-w-0 text-ui"><span class="tabular-nums">{{ product.min_quantity_kg|floatformat:"3" }} kg</span></dd>
@@ -72,11 +102,19 @@
           <dt class="text-ui text-text-muted">Existencia</dt>
           <dd class="min-w-0 text-ui"><span class="font-semibold tabular-nums">{{ product.stock_display }}</span><span class="mt-1 block text-meta text-text-muted">El número solo se ve aquí. La tienda muestra Disponible, Pocas piezas o Agotado.</span></dd>
         </div>
+        {% endif %}
       </dl>
     </section>
   </div>
 
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+    {% if product.package %}
+    <section aria-labelledby="partes-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
+      <h2 id="partes-titulo" class="font-sans text-ui font-semibold">Por separado</h2>
+      <p class="flex flex-wrap items-baseline gap-x-2 tabular-nums"><span class="text-seccion font-semibold">${{ parts_total|floatformat:"2g" }}</span><span class="text-ui text-text-muted">comprando cada cosa sola</span></p>
+      <p class="text-meta text-text-muted">Con los precios de hoy y sin lo que no está en el catálogo. El costo se registra en cada corte.</p>
+    </section>
+    {% else %}
     <section aria-labelledby="costo-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
       <h2 id="costo-titulo" class="font-sans text-ui font-semibold">Costo</h2>
       {% if product.cost.cost_per_kg or product.cost.cost_per_piece %}
@@ -87,6 +125,7 @@
       {% endif %}
       <a class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2" href="{% url 'panel:compras' %}">Ir a Compras</a>
     </section>
+    {% endif %}
 
     <section aria-labelledby="promos-titulo" class="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
       <h2 id="promos-titulo" class="font-sans text-ui font-semibold">Descuentos</h2>
@@ -101,6 +140,7 @@
     </section>
   </div>
 
+  {% if not product.package %}
   <section aria-labelledby="spec-titulo" class="flex flex-col gap-2 rounded-card border border-border bg-surface-1 p-4 lg:p-6">
     <h2 id="spec-titulo" class="font-sans text-ui font-semibold">Especificación de corte</h2>
     {% if spec %}
@@ -141,6 +181,7 @@
     </div>
     {% endif %}
   </section>
+  {% endif %}
 
   <div class="flex flex-col gap-3 sm:flex-row">
     <a href="{% url 'inventory:update' product.id %}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z" /></svg><span>Editar</span></a>
