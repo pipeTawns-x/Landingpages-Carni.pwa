@@ -52,25 +52,27 @@ COMPOSE_FILE="$REPO_ROOT/.devcontainer/docker-compose.yml"
 
 # What runs inside the container. The tailwindcss CLI resolves `@import
 # "tailwindcss"` from the folder of the CSS file it compiles, and the repo has no
-# node_modules (the host never runs npm). So the tree is copied to /tmp, the two
-# packages are installed at its root, and the CLI compiles the copy: panel.css
-# finds tailwindcss above it and its `@source` paths resolve as they do in the
-# repo. The copy leaves out the virtualenv, the secrets and the caches. Install
-# scripts are off: the packages need none, and they are the only code that is
-# downloaded.
+# node_modules (the host never runs npm). So backend/ and src/ are copied to /tmp
+# side by side, the two packages are installed above them, and the CLI compiles
+# the copy: panel.css finds tailwindcss above it and its `@source` paths resolve
+# as they do in the repo, `../../src/ventas` (a React island) included. Tailwind
+# does not complain about a `@source` that is missing: it leaves its classes out.
+# The copy leaves out the virtualenv, the secrets and the caches. Install scripts
+# are off: the packages need none, and they are the only code that is downloaded.
 IFS= read -r -d '' CONTAINER_SCRIPT <<'EOF' || true
 set -eu
 version="$1"
 stage=/tmp/panel-css-stage
-mkdir -p "$stage"
+mkdir -p "$stage/backend"
 tar -C /workspace/backend --exclude=.venv --exclude=.env --exclude=staticfiles \
-    --exclude=__pycache__ --exclude=.ruff_cache -cf - . | tar -C "$stage" -xf -
+    --exclude=__pycache__ --exclude=.ruff_cache -cf - . | tar -C "$stage/backend" -xf -
+tar -C /workspace -cf - src | tar -C "$stage" -xf -
 npm install --prefix "$stage" --no-save --no-audit --no-fund --ignore-scripts \
     --loglevel=error "tailwindcss@$version" "@tailwindcss/cli@$version" >&2
 cd "$stage"
 shift
 for entry in "$@"; do
-  ./node_modules/.bin/tailwindcss --input "assets/$entry.css" --output "/out/$entry.css" --minify >&2
+  ./node_modules/.bin/tailwindcss --input "backend/assets/$entry.css" --output "/out/$entry.css" --minify >&2
 done
 EOF
 

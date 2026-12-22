@@ -819,7 +819,7 @@ result is committed.
 | Path | What it is |
 | --- | --- |
 | `assets/tokens.css` | Byte-identical copy of `src/styles/tokens.css` on `pruebas` (contract S1): the one `@theme` that the store and the panel share. Never edited here. |
-| `assets/panel.css` | The Tailwind entry: imports Tailwind and the tokens, scans `templates/` for classes and declares the `@font-face` rules. Sources only. |
+| `assets/panel.css` | The Tailwind entry: imports Tailwind and the tokens, lists what is scanned for classes (`templates/`, the sales pages and the React island in `src/ventas`) and declares the `@font-face` rules. Sources only. |
 | `static/panel/panel.css` | The compiled, minified output. Built by the script, committed, and served by `staticfiles` as `panel/panel.css`. |
 | `static/panel/fonts/` | The self-hosted woff2 files, each with its SIL OFL license next to it. |
 | `scripts/build_panel_css.sh` | Drift check, build and `--check`. |
@@ -871,17 +871,19 @@ docker compose -f .devcontainer/docker-compose.yml run --rm -T \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp -e npm_config_cache=/tmp/.npm -e npm_config_update_notifier=false \
   -v "$OUT_DIR:/out" --workdir /tmp \
-  app sh -euc "$CONTAINER_SCRIPT" sh 4.3.3
+  app sh -euc "$CONTAINER_SCRIPT" sh 4.3.3 panel tienda
 ```
 
-`$OUT_DIR` is an empty temp directory that receives `panel.css`, and
+`$OUT_DIR` is an empty temp directory that receives one file per entry
+(`panel.css`, `tienda.css`), and
 `$CONTAINER_SCRIPT` is the script's own text (the heredoc at the top of
 `build_panel_css.sh`). Inside the container it copies `backend/` (without
-`.venv`, `.env` and the caches) to `/tmp`, installs `tailwindcss@4.3.3` and
-`@tailwindcss/cli@4.3.3` there with install scripts off, and compiles
-`assets/panel.css` with `--minify`. The copy exists because the CLI looks for
-`tailwindcss` from the folder of the CSS file it compiles, and the repo has no
-`node_modules`. The first run builds the `.devcontainer` image if it is missing.
+`.venv`, `.env` and the caches) and `src/` to `/tmp`, side by side as in the
+repo, installs `tailwindcss@4.3.3` and `@tailwindcss/cli@4.3.3` above them with
+install scripts off, and compiles each entry of `backend/assets/` with
+`--minify`. The copy exists because the CLI looks for `tailwindcss` from the
+folder of the CSS file it compiles, and the repo has no `node_modules`. The
+first run builds the `.devcontainer` image if it is missing.
 
 ### When the redesign changes the tokens
 
@@ -923,8 +925,11 @@ package version and rebuild.
   A template can read `var(--color-sand)` from its own CSS.
 - Tailwind only scans `templates/` and the files `assets/panel.css` lists with
   `@source`. A class that lives anywhere else (a message tag in Python, a template
-  inside an app) is not seen: add its file there. `inventory/forms.py` is already
-  listed, because the classes of the product form's controls live in it.
+  inside an app, a React island) is not seen: add its file there.
+  `inventory/forms.py` is already listed, because the classes of the product
+  form's controls live in it, and so is `src/ventas`, the island of the sales
+  chart. Tailwind does not report a path that does not exist; for the island,
+  `ventas/tests/test_styles.py` fails when one of its classes has no rule.
 - The `url()` paths in `assets/panel.css` are relative to the compiled file
   (`static/panel/`), not to the source.
 - Do not edit `static/panel/panel.css` by hand: `--check` fails and the next

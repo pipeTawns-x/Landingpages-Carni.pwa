@@ -59,10 +59,10 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
 | T0 | Worktree, etiqueta `ebac-m16`, base 2156 OK | inline | hecho | |
 | T1 | M17: modelos, migraciones y pruebas; servicio de la orden del mostrador | delegada: data-architect (Sonnet), en paralelo con T5 | hecho | |
 | T2 | M18: admin de las cinco apps y `PanelOrder` de solo lectura | la misma, después de T1; el orquestador cerró tickets y órdenes cobradas | hecho | |
-| T3 | M19: gráfica «¿Qué cortes se venden más?» | dashboard-builder hizo la vista; el orquestador cerró lint y TypeScript | reabierta: vista y datos hechos; la gráfica se rehace con tarjetas interactivas, sin Chart.js (L15) | |
+| T3 | M19: gráfica «¿Qué cortes se venden más?» | dashboard-builder hizo la vista; el orquestador cerró lint y TypeScript | hecho: tarjetas interactivas de React y Motion con sus estilos compilados (L40, L41); falta que Eduardo vea la página (L15) | b51f570d, 6a0d89ab y el de L41 |
 | T4 | M21: comanda imprimible | carni-frontend-specialist | funciona, 42 pruebas; falta pasar sus estilos a Tailwind (L14) y decidir el corte de caja (L15) | |
 | T5 | M20: alta de clientes en el mostrador e invitación | delegada: carni-frontend-specialist (Sonnet), en paralelo con T1 | mostrador hecho; falta unirlo con el registro de la web (L15) | |
-| T6 | Compilar en el devcontainer la gráfica nueva y los estilos de la comanda; `chart.js` ya no se instala | Eduardo, un solo bloque | pendiente; espera a T3 y T4 | |
+| T6 | Compilar en el devcontainer la gráfica nueva y los estilos de la comanda; `chart.js` ya no se instala | la gráfica y su CSS los compiló el orquestador, con permiso de Eduardo (L41) | gráfica hecha; los estilos de la comanda esperan a T4 | |
 | T7 | Unir: venta de M16 con M17 y M20, prueba del recorrido, suite, ruff, `makemigrations --check` | inline | hecho | |
 | T8 | Verificación independiente: seguridad y datos; prueba en el navegador con la vista previa | delegada (seguridad y datos) e inline (navegador) | hecho: tres fallas, corregidas y comprobadas con las pruebas del propio revisor (L13) | |
 | T9 | README, diagramas, mensajes del LMS, commits y etiquetas | inline | commits rehechos y etiquetas locales (L37); faltan PDF y Word, diagramas Archify y que Eduardo vea la web (L15) | 91970e8c, c49c2db1, a650551c, f0d78ad9, c950856a |
@@ -213,3 +213,39 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
   - GGA no arrancaba: el bash 3.2 de macOS no carga `source <(…)`. Con `/opt/homebrew/bin` primero en el PATH sí lee `.gga`. GGA pidió corregir dos docstrings que ya no eran ciertos (`mostrador.py`, `address/models.py`): corregidos.
   - Suite del árbol completo 2382 OK; ruff limpio; gitleaks sin fugas en los 7 commits y en los 2 de `pruebas`. Sin correr: Jest, pgTAP y el build de Vite, porque Docker está apagado.
   - Push: `practicas-ebac` bf1829ed..3497cc5f y `pruebas` 43879824..6c1eec56; el remoto quedó igual al local. Las etiquetas siguen locales hasta cada envío.
+- **L38** (2026-12-21) A la pregunta «¿La M19 la entregamos con Chart.js, como pide el enunciado, o con la versión en React que habías decidido?», Eduardo eligió el botón «React version». Confirma L15: la M19 no usa Chart.js.
+  - Se quedan la vista con `get()` y Ajax, la URL y la plantilla con su tabla.
+  - Cambia solo el dibujo: en lugar de Chart.js sobre `<canvas>`, una isla de React con Motion que hace el mismo GET.
+  - Hoy `src/entry/grafica-ventas.ts:15` importa `chart.js`, pero `package.json` no lo trae.
+  - Siguiente paso: explicarle el plan y construir cuando dé el sí (`propuestas-antes-de-construir`).
+- **L39** (2026-12-21) Eduardo: «pues ibas a tener unas cards stats y mas todo esto no basta pues agrega lo de react entrega las mejoras !!! prioriza esto ya habiamos habalado de cuales como las ibamos a adaptar solo ponte a chambera haz tu parte claro»
+  - T3 va primero. La M19 lleva tarjetas de estadísticas y un ranking interactivo, en React y Motion, según L15 y la escena 4 del guion.
+  - Los totales los calcula el servidor. Las tarjetas, la tabla y la suma de los pedidos deben dar lo mismo.
+  - La hace un escritor delegado, carni-frontend-specialist con Sonnet. Motivo: el contexto del orquestador ya pasó de los 150k (get_usage marcó 273k).
+  - Al lanzarlo, la ventana de 5 horas iba en 44 %.
+- **L40** (2026-12-21) T3 tiene su commit, b51f570d `feat(sales): turn the sales chart into interactive React cards`. GGA lo aprobó. No está subido ni etiquetado.
+  - Qué hace: tarjetas de estadísticas con minigráficas y un ranking que cambia por medida, orden y periodo (`?dias=30`), con la participación de cada corte. El servidor calcula `totales`, `serie`, `participacion` e `id`. Ya no quedan ni Chart.js ni el `<canvas>`.
+  - Pruebas:
+    - Django completo: 2411 OK; antes eran 2382.
+    - `ventas.tests.test_grafica`: 85, y el orquestador las volvió a correr.
+    - Jest en Docker: 40 suites con 441 pruebas.
+    - ruff: limpio.
+    - `tsc`: 5 errores que ya existían, todos en `src/acceso/__tests__/medidor-clave.test.tsx`.
+  - Solo se compiló la isla: `grafica-BmkmgQAP.js`, su entrada en el manifiesto y el chunk compartido que importa, que sí existe. Una compilación completa reescribía 13 archivos ajenos, porque los paquetes de la tienda ya iban atrasados respecto al código.
+  - Falta:
+    - `@source "../../src/ventas";` ya está en `backend/assets/panel.css`, sin commit. Mientras Eduardo no corra `backend/scripts/build_panel_css.sh`, que usa la red, 17 clases de la isla no tienen regla.
+    - Después: el commit del CSS, mover `ebac-m19`, correr `gentle-ai review assess` (RDD está sin configurar, así que cuenta como encendido) y que Eduardo vea la página en Brave.
+    - Para la vista previa: el chip elegido y la barra líder van en rojo lleno, que AGENTS.md reserva para «Pagar» en la ficha.
+  - Pausa por la regla del 90: la ventana de 5 horas marcó 90 % y se reinicia a las 13:00Z. El espejo en Engram queda pendiente hasta entonces.
+- **L41** (2026-12-22) Eduardo: «hey encargate de todo tu corre comando trabaja de amnera autonoma y segura !!1». Con eso el orquestador corre también los comandos con red.
+  - Falla encontrada antes de compilar: `build_panel_css.sh` copiaba solo `backend/` al contenedor, así que `../../src/ventas` quedaba fuera de la copia y Tailwind no avisa cuando falta una fuente. Ahora copia también `src/`, junto a `backend/`.
+  - ROJO: `test_styles` falló en `GraficaVentas.tsx`, `Opciones.tsx` y `TarjetaCorte.tsx`, que usaban clases sin regla. VERDE: 112 pruebas de estilos, gráfica y compilación de Vite.
+  - El script detectó que `tokens.css` iba atrasado respecto a `pruebas`. Se sincronizó en un commit aparte, 6a0d89ab: tres colores decorativos nuevos y ningún valor cambiado. `tienda.css` perdió 56 clases de plantillas borradas en 70ee87f0; el carrito y la página de privacidad calculan los mismos estilos con la hoja vieja y con la nueva, en 1440 y 390 px.
+  - Suite de Django completa, en tres partes: 1020 + 701 + 692 = 2413 OK. ruff limpio.
+  - En un Brave sin ventana, con la vista previa local:
+    - 9 tarjetas y 3 minigráficas; la barra líder en rojo y las demás en arena.
+    - Medida, orden y periodo cambian el ranking; el porcentaje aparece al pasar el mouse.
+    - Con el teclado, el anillo de foco se ve en los botones y en las tarjetas.
+    - Sin desborde horizontal en 390 y 768 px, y sin errores en la consola.
+  - El rojo lleno del botón elegido es el patrón que ya usa `inventory/product_form.html` en el panel; por eso se queda.
+- **L42** (2026-12-22) Eduardo pidió paquetes configurables desde el administrador, a partir de diez imágenes de su hermana. Es trabajo de producto y lleva su propio documento: `odd/tasks/paquetes-desde-el-administrador.md`.

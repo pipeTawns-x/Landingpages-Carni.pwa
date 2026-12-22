@@ -26,12 +26,39 @@ PANEL_TEMPLATES = sorted(
 )
 V_CLASS = re.compile(r"""class="[^"]*(?<![\w-])v-[a-z]""")
 
+# The React island of the sales chart is drawn inside a panel page, so it is styled by the same
+# committed stylesheet (assets/panel.css lists src/ventas as a source).
+ISLAND_COMPONENTS = sorted(
+    path
+    for path in (Path(settings.BASE_DIR).parent / "src" / "ventas").rglob("*.tsx")
+    if "__tests__" not in path.parts
+)
+CLASS_NAME = re.compile(r"""className=(?:"([^"]*)"|\{`([^`]*)`\})""")
+EXPRESSION = re.compile(r"\$\{([^}]*)\}")
+QUOTED = re.compile(r"""(?:'([^']*)'|"([^"]*)")""")
+# Tailwind writes no rule for these two: `group-*` and `peer-*` only look for them.
+TAILWIND_MARKERS = {"group", "peer"}
+
 
 def read_static(path):
     found = finders.find(path)
     if found is None:
         raise AssertionError(f"{path} is not served by the static finders")
     return Path(found).read_text(encoding="utf-8")
+
+
+def class_attributes(component):
+    """Rewrite each `className` of a component as the `class` that `classes_missing_from` reads.
+
+    A template literal keeps its fixed classes and every quoted class inside its `${...}`, so both
+    sides of a condition are checked.
+    """
+    values = [
+        plain
+        or EXPRESSION.sub(lambda found: " ".join(map("".join, QUOTED.findall(found[1]))), template)
+        for plain, template in CLASS_NAME.findall(component)
+    ]
+    return "".join(f'<p class="{value}">' for value in values)
 
 
 class SalesStylesTests(SimpleTestCase):
@@ -64,6 +91,30 @@ class SalesStylesTests(SimpleTestCase):
                 with self.subTest(template=template, step=step):
                     name = f".{prefix}-\\[{step * 10}\\%\\]"
                     self.assertIn(name, css)
+
+
+class SalesIslandStylesTests(SimpleTestCase):
+    """The chart has no stylesheet of its own: a class the panel's does not define draws nothing."""
+
+    def test_every_class_of_every_component_is_defined_in_the_panel_stylesheet(self):
+        css = read_static(PANEL_CSS)
+        self.assertGreaterEqual(len(ISLAND_COMPONENTS), 5)
+
+        for path in ISLAND_COMPONENTS:
+            with self.subTest(component=path.name):
+                component = path.read_text(encoding="utf-8")
+                # A className written in a way the pattern cannot read would go unchecked.
+                self.assertEqual(len(CLASS_NAME.findall(component)), component.count("className="))
+                missing = classes_missing_from(css, class_attributes(component))
+                self.assertEqual([name for name in missing if name not in TAILWIND_MARKERS], [])
+
+    def test_both_sides_of_a_condition_are_read_with_either_quote(self):
+        for component in (
+            "<p className={`h-full ${first ? 'bg-red' : 'bg-sand'}`} />",
+            '<p className={`h-full ${first ? "bg-red" : "bg-sand"}`} />',
+        ):
+            with self.subTest(component=component):
+                self.assertEqual(class_attributes(component), '<p class="h-full bg-red bg-sand">')
 
 
 # despedida.html is styled by the Vite shell (css/pages/despedida.css, checked by
