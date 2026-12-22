@@ -12,6 +12,10 @@ from their models, then writes:
 - delivery zones, orders in every status and the profile of the synthetic admin. Only the
   customers and their orders are invented; their lines name real products at their real price.
 
+With `--packages` it also writes the six packages of the shop's own posters and shows some on the
+landing page. Only scripts/preview.sh asks for them: the static site is exported from this same
+command, and what the shop publishes is decided by its owner in the panel.
+
 Nothing else that changes how a product looks (discounts, standard sizes, piece weights) is
 seeded. Every row has a fixed key: a second run updates the catalogue and the zones and leaves the
 orders it already wrote as they are. A database that holds products seed.sql does not know (an
@@ -31,6 +35,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, models, transaction
 from django.utils import timezone
 
+from inventory import packages
 from inventory.models import Category, Product
 from panel.models import Profile
 from panel.preview_catalog import load_catalog
@@ -69,6 +74,60 @@ ORDERS = [
      [("Chuleta de Cerdo", "1.000")]),
 ]  # fmt: skip
 
+# The packages of the shop's posters (2026-12-22): (name, people, price, cuts, complements). A cut
+# is (product of seed.sql, kilos); a complement adds its detail, and a name seed.sql does not have
+# is a text, counted in kilos and never taken from the stock.
+PACKAGES = [
+    ("Paquete Mini", 8, "930",
+     [("Alas Adobadas", 1), ("Rib Eye", 1), ("Arrachera", 1), ("Costilla de Cerdo Marinada", 1)],
+     [("Queso Asadero Chico", 1, "220 g"), ("Salchicha para Asar", 1, "800 g")]),
+    ("Paquete Uno", 10, "1225",
+     [("T-Bone", 1), ("Rib Eye", 1), ("Arrachera", 1), ("Costilla de Cerdo Marinada", 1)],
+     [("Queso Asadero Grande", 1, "450 g"), ("Salchicha para Asar", 1, "800 g"),
+      ("Chistorra", 1, "500 g"), ("Cebolla Cambray", 1, "")]),
+    ("Paquete Dos", 15, "1835",
+     [("T-Bone", 1), ("Rib Eye", 1), ("Arrachera", 1), ("Alas Adobadas", 1),
+      ("Costilla de Cerdo Marinada", 2)],
+     [("Chorizo Rojo", "0.5", ""), ("Salchicha para Asar", 2, "800 g"),
+      ("Queso Asadero Grande", 1, "450 g"), ("Chistorra", 1, "500 g"), ("Cebolla Cambray", 2, ""),
+      ("Carbón de Mezquite", 1, "5 kg")]),
+    ("Paquete Tres", 20, "2280",
+     [("T-Bone", 1), ("Rib Eye", 2), ("Arrachera", 1), ("Alas Adobadas", 1),
+      ("Costilla de Cerdo Marinada", 2)],
+     [("Chorizo Rojo", "0.75", ""), ("Salchicha para Asar", 2, "800 g"),
+      ("Queso Asadero Grande", 2, "450 g"), ("Chistorra", 2, "500 g"), ("Cebolla Cambray", 2, ""),
+      ("Carbón de Mezquite", 1, "5 kg")]),
+    ("Paquete Cuatro", 30, "3475",
+     [("New York Strip", 2), ("Arrachera", 2), ("Rib Eye", 3), ("Costilla de Cerdo Marinada", 3),
+      ("Alas Adobadas", 1)],
+     [("Chorizo Rojo", 1, ""), ("Salchicha para Asar", 3, "800 g"),
+      ("Queso Asadero Grande", 2, "450 g"), ("Chistorra", 2, "500 g"), ("Cebolla Cambray", 3, ""),
+      ("Chile güero", 1, ""), ("Carbón de Mezquite", 2, "3.5 kg")]),
+    ("Paquete Cinco", 40, "4845",
+     [("T-Bone", 3), ("Arrachera", 3), ("Rib Eye", 3), ("New York Strip", 2), ("Alas Adobadas", 1),
+      ("Costilla de Cerdo Marinada", 4)],
+     [("Chorizo Rojo", 1, ""), ("Salchicha para Asar", 3, "800 g"),
+      ("Queso Asadero Grande", 3, "450 g"), ("Chistorra", 2, "500 g"), ("Cebolla Cambray", 4, ""),
+      ("Chile güero", 1, ""), ("Limón", 1, ""), ("Carbón de Mezquite", 2, "")]),
+]  # fmt: skip
+PACKAGE_NAMES = {name for name, *_ in PACKAGES}
+# What it brings lends its photo until it has its own: a different one each, as the real page will.
+PACKAGE_PHOTOS = {
+    "Paquete Mini": "Alas Adobadas",
+    "Paquete Uno": "Rib Eye",
+    "Paquete Dos": "Arrachera",
+    "Paquete Tres": "T-Bone",
+    "Paquete Cuatro": "Chistorra",
+    "Paquete Cinco": "New York Strip",
+}
+LANDING = {
+    "Paquete Cinco": ["carousel"],
+    "Paquete Mini": ["new"],
+    "Paquete Uno": ["new"],
+    "Paquete Dos": ["new"],
+    "Paquete Tres": ["new"],
+}
+
 
 def ensure_tables():
     """Create the tables that are missing: managed ones by `migrate`, mirrors from their models."""
@@ -92,7 +151,7 @@ def ensure_tables():
 
 def refuse_foreign_products(catalog):
     """Stop when the database already holds products or categories seed.sql does not have."""
-    names = {product.name for product in catalog.products}
+    names = {product.name for product in catalog.products} | PACKAGE_NAMES
     foreign = sorted(set(Product.objects.values_list("name", flat=True)) - names)
     expected = {position: c.slug for position, c in enumerate(catalog.categories, start=1)}
     foreign += sorted(
@@ -256,6 +315,84 @@ OPENING_NOTE = "saldo inicial: stock que existía antes del libro"
 OPENING_STAFF = "seed"
 
 
+def seed_packages(products):
+    """Write the packages of the posters through the same rules the panel uses."""
+    category = Category.objects.get(slug="ofertas")
+    for name, serves, price, cuts, extras in PACKAGES:
+        raw = [{"product": products[cut].pk, "amount": amount} for cut, amount in cuts]
+        for extra, amount, detail in extras:
+            product = products.get(extra)
+            raw.append(
+                {
+                    "product": product.pk if product else None,
+                    "name": extra,
+                    "amount": amount,
+                    "unit": "kg",
+                    "detail": detail,
+                    "is_extra": True,
+                }
+            )
+        package = Product.objects.filter(name=name).first() or Product(name=name)
+        package.category = category
+        package.price_per_kg = Decimal(price)
+        package.description = f"Todo para asar: {', '.join(cut.lower() for cut, _ in cuts)}."
+        package.image_url = products[PACKAGE_PHOTOS[name]].image_url
+        packages.save_package(package, serves, packages.clean_lines(raw))
+        packages.save_picks(package, LANDING.get(name, []))
+
+
+PACKAGE_ORDER_KEY = "ejemplo-paquete"
+
+
+def seed_package_order(now):
+    """One paid order of two packages, with the copy of what they bring, as the store writes it."""
+    order_id = uuid.uuid5(ORDER_NAMESPACE, PACKAGE_ORDER_KEY)
+    if PanelOrder.objects.filter(pk=order_id).exists():
+        return
+    package = Product.objects.get(name="Paquete Uno")
+    subtotal = 2 * package.price_per_kg
+    row = PanelOrder(
+        order_id=order_id,
+        status="confirmed",
+        channel="web",
+        customer_name="Ejemplo · Paquete",
+        customer_phone="+52 444 000 0198",
+        delivery_type="pickup",
+        delivery_address={},
+        notes="Pedido de ejemplo: la comanda dice qué cortar para los dos paquetes.",
+        payment_method="tarjeta",
+        currency="MXN",
+        total_mxn=subtotal,
+        created_at=now - timedelta(minutes=30),
+        updated_at=now - timedelta(minutes=30),
+        lines=[
+            {
+                "product_id": package.pk,
+                "product_name": package.name,
+                "sale_mode": "pieces",
+                "quantity_kg": "0.000",
+                "pieces": 2,
+                "unit_price": str(package.price_per_kg),
+                "discount": "0.00",
+                "subtotal": str(subtotal),
+                "note": "Todo para asar el sábado",
+                "components": [
+                    {
+                        "product_id": line.product_id,
+                        "name": line.title,
+                        "amount": f"{line.amount:.3f}",
+                        "unit": line.unit,
+                        "detail": line.detail,
+                        "is_extra": line.is_extra,
+                    }
+                    for line in packages.contents(package)
+                ],
+            }
+        ],
+    )
+    models.Model.save(row, force_insert=True)
+
+
 def seed_ledger():
     """One opening-balance row per product whose ledger does not add up to its stock (rule 4:
     products.stock = sum(stock_movements)). A second run finds it adding up and writes nothing."""
@@ -284,6 +421,13 @@ def seed_ledger():
 class Command(BaseCommand):
     help = "Create the preview tables and fill them with the real catalogue (preview only)."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--packages",
+            action="store_true",
+            help="Also write the packages of the shop's posters (local preview only).",
+        )
+
     def handle(self, *args, **options):
         if not getattr(settings, "CARNI_PREVIEW", False) or connection.vendor != "sqlite":
             raise CommandError(
@@ -298,6 +442,9 @@ class Command(BaseCommand):
             seed_zones()
             seed_orders(products, now)
             seed_second_batch_example(products, now)
+            if options["packages"]:
+                seed_packages(products)
+                seed_package_order(now)
             seed_ledger()
             seed_admin()
         if options["verbosity"]:

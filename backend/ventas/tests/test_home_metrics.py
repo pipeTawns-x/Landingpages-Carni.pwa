@@ -23,6 +23,22 @@ class LeastSoldTests(SalesTestCase):
         self.assertEqual(response.context["metrics"]["bottom5"], [])
 
 
+class TopProductsTests(SalesTestCase):
+    def test_what_is_not_sold_by_weight_shows_no_kilos(self):
+        self.gateway.kpis = {
+            **KPIS,
+            "top5": [
+                {"producto": "Paquete Uno", "ingreso": "2450.00", "kg": "0.000"},
+                {"producto": "Rib Eye", "ingreso": "230.00", "kg": "1.250"},
+            ],
+        }
+
+        html = self.client.get(reverse("panel:inicio")).content.decode()
+
+        self.assertIn("1.250 kg", html)
+        self.assertNotIn("0.000 kg", html)
+
+
 class NoVClassesTests(SalesTestCase):
     """GGA: the bars use the panel step partials, never generated `v-` classes."""
 

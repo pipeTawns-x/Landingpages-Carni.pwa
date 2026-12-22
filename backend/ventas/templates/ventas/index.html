@@ -121,8 +121,8 @@
       </div>
     </section>
 
-    <!-- SECCIÓN 3: VITRINA — carrusel + cuatro fichas, con producto real de la base: los cortes
-         más caros con foto, solo de las categorías que se venden por kilo. -->
+    <!-- SECCIÓN 3: VITRINA — carrusel + cuatro fichas, con producto real de la base: primero lo que
+         el administrador eligió en el panel y luego los cortes por kilo más caros con foto. -->
     <div id="showcaseReactRoot" data-server-rendered>
       {% if diapositivas %}
       <section class="showcase" aria-labelledby="showcase-title">
@@ -146,9 +146,9 @@
                   <span class="showcase__edition-total" aria-hidden="true">/ {{ diapositivas|length|stringformat:"02d" }}</span>
                 </p>
                 <h3 class="showcase__slide-title">{{ producto.name }}</h3>
-                <p class="showcase__slide-price">${{ producto.price_per_kg }}<span class="showcase__slide-unit">/ kg</span></p>
+                <p class="showcase__slide-price">${{ producto.price_per_kg|floatformat:"2g" }}<span class="showcase__slide-unit">/ {{ producto.unit_label }}{% if producto.package.serves %} para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}{% endif %}</span></p>
                 <p class="showcase__slide-desc">{{ producto.description|default:"" }}</p>
-                <a class="btn showcase__slide-cta" href="{% url 'ventas:producto' producto.pk %}">Conocer el corte <span aria-hidden="true">&rarr;</span></a>
+                <a class="btn showcase__slide-cta" href="{% url 'ventas:producto' producto.pk %}">{% if producto.package %}Ver qué trae{% else %}Conocer el corte{% endif %} <span aria-hidden="true">&rarr;</span></a>
               </div>
             </div>
             {% endfor %}
@@ -173,18 +173,21 @@
 
         <ul class="showcase__cards">
           {% for producto in fichas %}
-          <li class="showcase-card" data-rise>
-            <a class="showcase-card__link" href="{% url 'ventas:producto' producto.pk %}">
-              <div class="showcase-card__frame">
-                <img src="{{ producto.image_src }}" class="showcase-card__img" alt="{{ producto.name }}" width="640" height="480" loading="lazy" decoding="async">
-                {% include "ventas/parciales/_existencias.html" %}
-              </div>
-              <div class="showcase-card__body">
-                <h3 class="showcase-card__name">{{ producto.name }}</h3>
-                <p class="showcase-card__price">${{ producto.price_per_kg }}<span class="showcase-card__unit"> / kg</span></p>
-              </div>
-            </a>
-          </li>
+          {% include "ventas/parciales/_ficha_vitrina.html" %}
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+      {# Only what the admin picked: without picks there is no section, never an empty heading. #}
+      {% if novedades %}
+      <section class="showcase pt-0" id="lo-nuevo" aria-labelledby="nuevo-titulo">
+        <div class="showcase__head">
+          <p class="showcase__eyebrow">Recién llegado</p>
+          <h2 class="showcase__title" id="nuevo-titulo">Lo nuevo</h2>
+        </div>
+        <ul class="showcase__cards">
+          {% for producto in novedades %}
+          {% include "ventas/parciales/_ficha_vitrina.html" %}
           {% endfor %}
         </ul>
       </section>
@@ -213,8 +216,8 @@
             {% if oferta.producto.image_src %}<img class="landing-offer__img" src="{{ oferta.producto.image_src }}" alt="" width="640" height="480" loading="lazy" decoding="async">{% endif %}
             <span class="landing-offer__body">
               <span class="landing-offer__name">{{ oferta.producto.name }}</span>
-              <span class="landing-offer__price">${{ oferta.precio }}<span class="landing-offer__unit"> / {{ oferta.producto.unit_label }}</span></span>
-              {% if oferta.antes %}<s class="landing-offer__before">Antes ${{ oferta.antes }}</s>{% endif %}
+              <span class="landing-offer__price">${{ oferta.precio|floatformat:"2g" }}<span class="landing-offer__unit"> / {{ oferta.producto.unit_label }}</span></span>
+              {% if oferta.antes %}<s class="landing-offer__before">Antes ${{ oferta.antes|floatformat:"2g" }}</s>{% endif %}
               {% if oferta.hasta %}<span class="landing-offer__until">Hasta el {{ oferta.hasta|date:"j \d\e F" }}</span>{% endif %}
             </span>
           </a>

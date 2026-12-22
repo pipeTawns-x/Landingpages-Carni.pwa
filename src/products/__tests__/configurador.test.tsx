@@ -59,6 +59,18 @@ const settle = async (): Promise<void> => {
   for (let i = 0; i < 4; i += 1) await Promise.resolve();
 };
 
+/** The sheet of a package: one way to order, no slider, and the word it is counted with. */
+const PACKAGE_FORM = `
+  <form data-configurador data-cotizar="/productos/9/cotizar/" data-cuenta="paquete" method="post">
+    <div hidden><input type="radio" name="mode" value="pieces" data-modo checked></div>
+    <label for="cantidad">¿Cuántos paquetes?</label>
+    <input id="cantidad" name="amount" type="number" data-cantidad>
+    <div data-resumen aria-live="polite">
+      <strong data-resumen-precio></strong>
+      <p data-resumen-texto>Escribe la cantidad para ver tu subtotal.</p>
+    </div>
+  </form>`;
+
 describe('wireConfigurador', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -85,6 +97,25 @@ describe('wireConfigurador', () => {
     expect(q('[data-etiqueta-cantidad]').textContent).toBe('¿Cuántas piezas?');
     expect(q<HTMLInputElement>('[data-cantidad]').step).toBe('1');
     expect(q<HTMLInputElement>('[data-cantidad]').inputMode).toBe('numeric');
+  });
+
+  test('a package starts at one and is counted in packages, never in pieces', async () => {
+    document.body.innerHTML = PACKAGE_FORM;
+    answer({ total: '1225.00', kg: '0.000' });
+    wireConfigurador();
+
+    expect(q<HTMLInputElement>('[data-cantidad]').value).toBe('1');
+    await settle();
+    expect(q('[data-resumen-texto]').textContent).toBe('1 paquete');
+    expect(q('[data-resumen-precio]').textContent).toBe('$1,225.00');
+
+    answer({ total: '2450.00', kg: '0.000' });
+    type('2');
+    await settle();
+    expect(q('[data-resumen-texto]').textContent).toBe('2 paquetes');
+
+    type('2.5');
+    expect(q('[data-resumen-texto]').textContent).toBe('Solo paquetes enteros: escribe 2 o 3.');
   });
 
   test('money is asked in pesos, with the step of money', () => {

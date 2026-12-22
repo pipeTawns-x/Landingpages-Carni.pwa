@@ -2,7 +2,8 @@
 
 The template (ventas/index.html) keeps the design, the texts and the sections of index.html. The
 two parts that were React islands reading Supabase from the browser are painted here instead, from
-the real catalogue (`ventas.catalog`): the nine category tiles and the showcase. Nothing private
+the real catalogue (`ventas.catalog`): the nine category tiles and the showcase, where the admin
+chooses in the panel what goes first (`inventory.packages.picks`). Nothing private
 reaches the template (no cost, no inactive product). The reviews stay an island of the page, as
 index.html mounts them, because their texts live in src/data/resenas.ts. The FAQ is the only
 section index.html did not have: the menus and the footers of the other pages link to it.
@@ -11,7 +12,8 @@ section index.html did not have: the menus and the footers of the other pages li
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
 
-from inventory.models import Category, store_image_url
+from inventory import packages
+from inventory.models import Category, LandingPick, store_image_url
 from ventas import catalog
 from ventas.models import StoreSettings
 from ventas.views.comun import moved_to
@@ -36,12 +38,13 @@ CATEGORY_PRESENTATION = {
 FALLBACK_PRESENTATION = ("shop", "Productos de la carnicería")
 FALLBACK_PHOTO = "/img/products/otrosproductos.webp"
 
-# The showcase of src/components/Showcase/Showcase.tsx: a carousel of three cuts and four cards
-# under it. Only the categories sold by weight qualify, because the cards print "/ kg": merch
+# The showcase of src/components/Showcase/Showcase.tsx: a carousel of three products and four cards
+# under it. What the admin picked in the panel goes first (`inventory.packages.picks`); the places
+# left are filled with the cuts sold by weight of these categories, the dearest first: merch
 # carries a price per piece in the same column and `ofertas` are whole packages.
 SELLABLE_BY_WEIGHT = frozenset({"cortes-especiales", "carnes-rojas", "cerdo", "pollo"})
-SLIDE_COUNT = 3
-CARD_COUNT = 4
+SLIDE_COUNT = packages.SECTION_LIMITS[LandingPick.Section.CAROUSEL]
+CARD_COUNT = packages.SECTION_LIMITS[LandingPick.Section.POPULAR]
 
 # The three questions the business can answer today. Two more of the design (weight policy and
 # payment) are not published until the butcher shop validates them: an answer it cannot keep is
@@ -84,17 +87,32 @@ def _bento(categorias):
 
 
 def _showcase():
-    """The slides and the cards: the dearest photographed cuts sold by weight, slides first."""
-    candidates = sorted(
+    """The slides, the cards and what is new: the admin's picks first, then the dearest cuts.
+
+    A cut that was picked for a section never fills a place of another one by itself. «Lo nuevo»
+    has no automatic rule: it holds the picks and nothing else.
+    """
+    picked = {
+        section: [product for product in packages.picks(section) if product.image_src]
+        for section in LandingPick.Section
+    }
+    chosen = {product.pk for products in picked.values() for product in products}
+    dearest = sorted(
         (
             product
             for product in catalog.active_products()
-            if product.image_src and product.category.slug in SELLABLE_BY_WEIGHT
+            if product.image_src
+            and product.unit_label == "kg"
+            and product.category.slug in SELLABLE_BY_WEIGHT
+            and product.pk not in chosen
         ),
         key=lambda product: product.price_per_kg,
         reverse=True,
     )
-    return candidates[:SLIDE_COUNT], candidates[SLIDE_COUNT : SLIDE_COUNT + CARD_COUNT]
+    slides = picked[LandingPick.Section.CAROUSEL]
+    free = max(SLIDE_COUNT - len(slides), 0)
+    cards = picked[LandingPick.Section.POPULAR] + dearest[free:]
+    return slides + dearest[:free], cards[:CARD_COUNT], picked[LandingPick.Section.NEW]
 
 
 def _pesos(amount):
@@ -127,11 +145,12 @@ def faq():
 @require_safe
 def landing(request):
     """The landing page of the store."""
-    diapositivas, fichas = _showcase()
+    diapositivas, fichas, novedades = _showcase()
     context = {
         "bento": _bento(Category.objects.filter(is_active=True).order_by("order", "name")),
         "diapositivas": diapositivas,
         "fichas": fichas,
+        "novedades": novedades,
         "preguntas": faq(),
         "ofertas": catalog.running_offers(),
     }

@@ -71,7 +71,13 @@ def _home_metrics(kpis):
             for day, total in days
         ],
         "top5": [
-            {**row, "width_step": _scale(Decimal(row["ingreso"]), best_product)} for row in top
+            {
+                **row,
+                "width_step": _scale(Decimal(row["ingreso"]), best_product),
+                # What is sold by the piece or the package has no kilos to show.
+                "has_kilos": Decimal(str(row.get("kg") or 0)) > 0,
+            }
+            for row in top
         ],
         # The least sold products, same shape as top5; empty until `panel_kpis` gives them.
         "bottom5": kpis.get("bottom5") or [],

@@ -181,6 +181,36 @@ dd {
   font-weight: 600;
 }
 
+/* What a package brings: a row of its own under its package, with no line between the two. One
+   thing per line, the amount first, so it can be ticked off by hand. */
+.renglones .renglon--paquete > * {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.renglones .renglon--trae > * {
+  padding-block-start: 0.375rem;
+  border-block-start: 0;
+}
+
+.renglones .trae {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.renglones .trae li {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.5rem;
+  padding-block: 0.125rem;
+}
+
+.renglones .trae-cantidad {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
 /* "1.250 kg" and "500 g" never break in the middle. */
 .renglones .cantidad {
   font-variant-numeric: tabular-nums;
@@ -190,6 +220,37 @@ dd {
 
 .renglon--sombreada {
   background: var(--sombra);
+}
+
+/* On a phone the four columns share about 340 px: smaller gaps, so a word is not split in two. */
+@media screen and (max-width: 40rem) {
+  .hoja-encabezado,
+  .hoja-contenido,
+  .hoja-pie {
+    padding-inline: 1rem;
+  }
+
+  .renglones {
+    font-size: 1rem;
+  }
+
+  .renglones th,
+  .renglones td {
+    padding-inline: 0.25rem;
+  }
+
+  .renglones thead th {
+    font-size: 0.75rem;
+    letter-spacing: 0;
+  }
+
+  .renglones .numero {
+    inline-size: 2rem;
+  }
+
+  .renglones .trae li {
+    grid-template-columns: 5.75rem 1fr;
+  }
 }
 
 .renglones .vacio td {
@@ -242,10 +303,16 @@ dd {
     border-radius: 0;
   }
 
-  /* A row never splits between two pages, and the headings come back on the next page. */
+  /* A row never splits between two pages, and the headings come back on the next page. What a
+     package brings stays on the page of its package. */
   .renglon {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .renglon--trae {
+    break-before: avoid;
+    page-break-before: avoid;
   }
 
   .renglones thead {

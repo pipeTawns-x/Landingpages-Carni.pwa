@@ -105,8 +105,8 @@ class SheetTests(StoreCase):
 
 class OneImplementationTests(TestCase):
     def test_the_rule_is_written_once(self):
-        for name in ("parciales/_tarjeta_producto.html", "parciales/_ficha.html", "index.html"):
-            source = (TEMPLATES / name).read_text(encoding="utf-8")
+        for name in ("_tarjeta_producto.html", "_ficha.html", "_ficha_vitrina.html"):
+            source = (TEMPLATES / "parciales" / name).read_text(encoding="utf-8")
             with self.subTest(template=name):
                 self.assertIn("parciales/_existencias.html", source)
                 self.assertNotIn("Quedan", source)

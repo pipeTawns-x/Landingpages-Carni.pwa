@@ -1,0 +1,15 @@
+{% comment %}
+  One card of the showcase of the landing, for «Lo que se lleva la gente» and «Lo nuevo». Pass
+  `producto`. A package says for how many people it is after its unit.
+{% endcomment %}<li class="showcase-card" data-rise>
+  <a class="showcase-card__link" href="{% url 'ventas:producto' producto.pk %}">
+    <div class="showcase-card__frame">
+      <img src="{{ producto.image_src }}" class="showcase-card__img" alt="{{ producto.name }}" width="640" height="480" loading="lazy" decoding="async">
+      {% include "ventas/parciales/_existencias.html" %}
+    </div>
+    <div class="showcase-card__body">
+      <h3 class="showcase-card__name">{{ producto.name }}</h3>
+      <p class="showcase-card__price">${{ producto.price_per_kg|floatformat:"2g" }}<span class="showcase-card__unit"> / {{ producto.unit_label }}{% if producto.package.serves %} para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}{% endif %}</span></p>
+    </div>
+  </a>
+</li>

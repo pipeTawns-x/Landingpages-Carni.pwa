@@ -26,12 +26,12 @@ quote that is not `payable`.
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.utils import timezone
 
-from inventory import pricing, sources
+from inventory import packages, pricing, sources
 from inventory.models import Product, Promotion, StoreCutSpec
 from inventory.pricing import CENT, ClosedPrice, PieceVariant, PricingError, StandardPiece
 from ventas import catalog, domain, services, shipping
@@ -388,16 +388,15 @@ def quote_order(
             if amount_currency == "USD":
                 pesos = sources.mxn_for_usd(_usd_amount(line.get("amount")), house_rate)
                 line = {**line, "amount": format(pesos, "f")}
-            closed.append(
-                pricing.close_price(
-                    product,
-                    line,
-                    sizes=sizes,
-                    whole_pieces=whole.get(product.id, ()),
-                    price_per_kg=promo_prices.get(product.id),
-                    standard_piece=standard.get(product.id),
-                )
+            price = pricing.close_price(
+                product,
+                line,
+                sizes=sizes,
+                whole_pieces=whole.get(product.id, ()),
+                price_per_kg=promo_prices.get(product.id),
+                standard_piece=standard.get(product.id),
             )
+            closed.append(_warned_by_its_cuts(product, price))
         except (PricingError, sources.InventoryError) as error:
             raise QuoteRefused(error.code, index, error.detail) from None
         names.append(product.name)
@@ -429,6 +428,16 @@ def quote_order(
             closed, subtotal, total_mxn, total_usd, currency, delivery_type, settings
         ),
     )
+
+
+def _warned_by_its_cuts(product, price: ClosedPrice) -> ClosedPrice:
+    """A package has no stock of its own (always 0), so the rule of a piece would call it short
+    every time. What its cuts allow decides instead; when none is counted there is no warning."""
+    supply = packages.supply(product)
+    if supply is None:
+        return price
+    short = supply.units is not None and price.quantity > supply.units
+    return replace(price, warnings=["low_stock"] if short else [])
 
 
 def _is_estimated_cut(product, line) -> bool:

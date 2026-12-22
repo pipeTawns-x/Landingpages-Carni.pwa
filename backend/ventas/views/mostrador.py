@@ -20,7 +20,14 @@ from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import cart, catalog, checkout_total, domain, services
 from ventas.forms import CartLineForm, OrderForm
 from ventas.models import PanelOrder
-from ventas.views.comun import currency_of, listing, modes_of, store_quote_rows, with_labels
+from ventas.views.comun import (
+    currency_of,
+    listing,
+    modes_of,
+    store_quote_rows,
+    with_contents,
+    with_labels,
+)
 
 SALE_PER_PAGE = 30
 
@@ -208,7 +215,7 @@ def _lots_by_line(request, order_id):
 @panel_admin_required
 @require_safe
 def pedido_detalle(request, pk):
-    order = with_labels(get_object_or_404(PanelOrder, pk=pk))
+    order = with_contents(with_labels(get_object_or_404(PanelOrder, pk=pk)))
     lots = _lots_by_line(request, order.pk)
     for number, line in enumerate(order.lines, start=1):
         line["lots"] = lots.get(number, [])

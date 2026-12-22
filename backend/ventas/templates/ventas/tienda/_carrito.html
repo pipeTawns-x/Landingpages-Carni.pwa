@@ -31,7 +31,7 @@
             {% if row.quote %}<p class="text-ui font-medium tabular-nums text-sand">${{ row.quote.line_total_mxn }} MXN{% if row.quote.line_total_usd is not None %} · US${{ row.quote.line_total_usd }} USD{% endif %}</p>{% endif %}
           </div>
           <p class="text-ui text-text-muted">
-            {% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.quote and row.line.mode != "weight" %} · aprox. {{ row.quote.quantity_kg }} kg{% endif %}
+            {% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% elif row.product.unit_label == "paquete" %}{{ row.line.amount }} paquete{{ row.line.amount|pluralize }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.quote and row.line.mode != "weight" and row.product.unit_label != "paquete" %} · aprox. {{ row.quote.quantity_kg }} kg{% endif %}
           </p>
           {% if row.line.note %}<p class="text-meta text-text-muted">Observaciones: “{{ row.line.note }}”</p>{% endif %}
           {% if row.error %}<p role="alert" class="text-ui text-red-text">{{ row.error }}</p>{% endif %}

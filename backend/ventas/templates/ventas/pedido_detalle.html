@@ -46,7 +46,15 @@
           <span class="min-w-0 font-semibold text-text">{{ line.product_name }}</span>
           <span class="font-semibold tabular-nums">${{ line.subtotal }}</span>
         </div>
+        {% if line.contents %}
+        <p class="text-meta text-text-muted">{{ line.pieces }} paquete{{ line.pieces|pluralize }} · ${{ line.unit_price }} cada uno</p>
+        <ul role="list" class="flex flex-col text-meta text-text-muted" aria-label="Qué lleva {{ line.product_name }}">
+          {% for part in line.contents %}<li>{{ part.amount }} {{ part.name }}{% if part.detail %} ({{ part.detail }}){% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
         <p class="text-meta text-text-muted">{{ line.quantity_kg }} kg{% if line.pieces %} · {{ line.pieces }} piezas{% endif %} · ${{ line.unit_price }} el kilo</p>
+        {% endif %}
         {% if line.note %}<p class="text-meta text-text-muted">Nota: {{ line.note }}</p>{% endif %}
       </li>
       {% endfor %}

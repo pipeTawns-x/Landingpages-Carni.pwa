@@ -33,12 +33,6 @@ const MONEY_HELP: Record<Currency, string> = {
 const NO_RATE = 'sin tipo de cambio: se cobra en pesos';
 
 const PROMPT = 'Escribe la cantidad para ver tu subtotal.';
-/** Pieces are whole (the store refuses 2.5 with invalid_amount): the sheet never asks for one. */
-const wholePieces = (value: number): string => {
-  const lower = Math.max(1, Math.floor(value));
-  return `Solo piezas enteras: escribe ${lower} o ${lower + 1}.`;
-};
-const piecesText = (value: string): string => `${value} ${value === '1' ? 'pieza' : 'piezas'}`;
 const UNAVAILABLE = 'No pudimos calcularlo ahora.';
 const UNREACHABLE = `${UNAVAILABLE} El subtotal exacto lo ves en tu carrito.`;
 /** Long enough that typing "150" asks once, short enough that the number feels live. */
@@ -66,6 +60,16 @@ export function wireConfigurador(): void {
   if (!form || !amount || !summaryText || !summaryPrice) {
     return;
   }
+
+  // What the box counts: pieces of a cut or whole packages, as Django says in [data-cuenta].
+  const byPackage = form.dataset.cuenta === 'paquete';
+  const piecesText = (value: string): string =>
+    `${value} ${byPackage ? 'paquete' : 'pieza'}${value === '1' ? '' : 's'}`;
+  /** Pieces are whole (the store refuses 2.5 with invalid_amount): the sheet never asks for one. */
+  const wholePieces = (value: number): string => {
+    const lower = Math.max(1, Math.floor(value));
+    return `Solo ${byPackage ? 'paquetes enteros' : 'piezas enteras'}: escribe ${lower} o ${lower + 1}.`;
+  };
 
   const label = form.querySelector<HTMLElement>('[data-etiqueta-cantidad]');
   const help = form.querySelector<HTMLElement>('[data-ayuda]');

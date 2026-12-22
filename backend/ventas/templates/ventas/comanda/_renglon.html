@@ -5,11 +5,19 @@
   second row). An included template does not inherit the `{% load %}` of its parent, so it loads
   the filter it uses itself.
 
-  Kilo lines (weight or money) show the quantity with |kg; piece lines show the pieces.
+  Kilo lines (weight or money) show the quantity with |kg; piece lines show the pieces. A package
+  has a second row, as wide as the sheet, with what to cut and gather for all the packages of the
+  line (`contents`): inside the «Corte» column the list has no room on a phone.
 {% endcomment %}
-<tr class="renglon{% if sombreada %} renglon--sombreada{% endif %}">
+<tr class="renglon{% if renglon.contents %} renglon--paquete{% endif %}{% if sombreada %} renglon--sombreada{% endif %}">
   <td class="numero">{{ numero }}</td>
   <th class="corte" scope="row">{{ renglon.product_name }}</th>
-  <td class="cantidad">{% if renglon.sale_mode == "pieces" and renglon.pieces %}{{ renglon.pieces }} pieza{{ renglon.pieces|pluralize }}{% else %}{{ renglon.quantity_kg|kg|default:"—" }}{% endif %}</td>
+  <td class="cantidad">{% if renglon.sale_mode == "pieces" and renglon.pieces %}{{ renglon.pieces }} {% if renglon.contents %}paquete{% else %}pieza{% endif %}{{ renglon.pieces|pluralize }}{% else %}{{ renglon.quantity_kg|kg|default:"—" }}{% endif %}</td>
   <td class="indicaciones">{{ renglon.note|default:"—" }}</td>
-</tr>
+</tr>{% if renglon.contents %}
+<tr class="renglon renglon--trae{% if sombreada %} renglon--sombreada{% endif %}">
+  <td></td>
+  <td colspan="3"><ul class="trae" aria-label="Qué lleva {{ renglon.product_name }}">{% for parte in renglon.contents %}
+    <li><span class="trae-cantidad">{{ parte.amount }}</span> <span>{{ parte.name }}{% if parte.detail %} ({{ parte.detail }}){% endif %}</span></li>{% endfor %}
+  </ul></td>
+</tr>{% endif %}

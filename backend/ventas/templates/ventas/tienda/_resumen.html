@@ -29,7 +29,7 @@
             <p class="text-ui font-medium">{{ row.product.name|default:"Producto" }}</p>
             {% if row.quote %}<p class="text-ui tabular-nums text-sand">${{ row.quote.line_total_mxn }} MXN{% if row.quote.line_total_usd is not None %} · US${{ row.quote.line_total_usd }} USD{% endif %}</p>{% endif %}
           </div>
-          <p class="text-meta text-text-muted">{% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.line.note %} · “{{ row.line.note }}”{% endif %}</p>
+          <p class="text-meta text-text-muted">{% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% elif row.product.unit_label == "paquete" %}{{ row.line.amount }} paquete{{ row.line.amount|pluralize }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.line.note %} · “{{ row.line.note }}”{% endif %}</p>
           {% if row.error %}<p role="alert" class="col-start-2 text-ui text-red-text">{{ row.error }}</p>{% endif %}
           {% include "ventas/tienda/_aviso_stock.html" %}
         </li>

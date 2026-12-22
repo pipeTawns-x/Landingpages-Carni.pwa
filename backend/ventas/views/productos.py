@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_safe
 
+from inventory import packages
 from inventory.models import store_image_url
 from ventas import catalog, checkout_total, domain, services, throttle
 from ventas.forms import CartLineForm
@@ -85,6 +86,7 @@ def producto(request, pk):
     modes = dict(modes_of(product))
     context = {
         "product": product,
+        "contents": packages.contents(product),
         "photos": gallery,
         "distinct_photo_count": len(available_photos),
         "sku": metadata.get("sku") or f"CR-{product.pk}",

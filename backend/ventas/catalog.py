@@ -45,10 +45,15 @@ def asks_thickness(product):
 
 
 def active_products():
-    """The products the store sells now: active, in an active category."""
+    """The products the store sells now: active, in an active category.
+
+    A package comes with what it brings (`inventory.packages`): one more query for the whole list
+    when there is a package in it, and none when there is not.
+    """
     return (
         Product.objects.filter(is_active=True, category__is_active=True)
-        .select_related("category", "spec")
+        .select_related("category", "spec", "package")
+        .prefetch_related("package__items")
         .order_by("name", "pk")
     )
 

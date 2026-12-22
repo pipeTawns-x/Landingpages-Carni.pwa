@@ -15,7 +15,16 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from config.urls_preview import PreviewGateway, install_preview_gateway
-from inventory.models import Category, CutSpec, Product, Promotion, StoreCutSpec
+from inventory import packages
+from inventory.models import (
+    Category,
+    CutSpec,
+    LandingPick,
+    Package,
+    Product,
+    Promotion,
+    StoreCutSpec,
+)
 from panel.management.commands.preview_seed import PREVIEW_ADMIN_ID
 from panel.models import Profile
 from ventas import services
@@ -231,6 +240,62 @@ class PreviewSeedDataTests(TestCase):
             call_command("preview_seed", verbosity=0)
 
         self.assertEqual(seeded_counts(), before)
+
+
+@override_settings(CARNI_PREVIEW=True)
+class PreviewPackagesTests(TestCase):
+    """The packages of the posters: only for the local preview, never for the exported site."""
+
+    def test_the_command_writes_no_package_unless_asked(self):
+        call_command("preview_seed", verbosity=0)
+
+        self.assertEqual(Package.objects.count(), 0)
+        self.assertEqual(LandingPick.objects.count(), 0)
+
+    def test_the_six_packages_are_written_once_with_their_posters_prices(self):
+        for _ in range(2):
+            call_command("preview_seed", "--packages", verbosity=0)
+
+        prices = dict(
+            Product.objects.filter(package__isnull=False).values_list("name", "price_per_kg")
+        )
+        self.assertEqual(
+            {name: int(price) for name, price in prices.items()},
+            {
+                "Paquete Mini": 930,
+                "Paquete Uno": 1225,
+                "Paquete Dos": 1835,
+                "Paquete Tres": 2280,
+                "Paquete Cuatro": 3475,
+                "Paquete Cinco": 4845,
+            },
+        )
+        uno = Product.objects.get(name="Paquete Uno")
+        lines = packages.contents(uno)
+        self.assertEqual(len(lines), 8)
+        self.assertEqual(sum(line.is_extra for line in lines), 4)
+        self.assertEqual(packages.parts_total(lines), 1245)
+        self.assertTrue(uno.image_url)
+
+    def test_one_order_carries_the_copy_of_its_packages_once(self):
+        call_command("preview_seed", verbosity=0)
+        before = PanelOrder.objects.count()
+
+        for _ in range(2):
+            call_command("preview_seed", "--packages", verbosity=0)
+
+        self.assertEqual(PanelOrder.objects.count(), before + 1)
+        [line] = PanelOrder.objects.get(customer_name="Ejemplo · Paquete").lines
+        self.assertEqual((line["pieces"], line["subtotal"]), (2, "2450.00"))
+        self.assertEqual(len(line["components"]), 8)
+        self.assertEqual(line["components"][0]["amount"], "1.000")
+
+    def test_the_landing_shows_some_of_them(self):
+        call_command("preview_seed", "--packages", verbosity=0)
+
+        self.assertEqual([p.name for p in packages.picks("carousel")], ["Paquete Cinco"])
+        self.assertEqual(len(packages.picks("new")), 4)
+        self.assertEqual(packages.picks("popular"), [])
 
 
 @override_settings(

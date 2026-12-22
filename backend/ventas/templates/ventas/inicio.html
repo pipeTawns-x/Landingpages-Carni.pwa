@@ -113,7 +113,7 @@
             <span class="font-semibold tabular-nums">${{ row.ingreso }}</span>
           </div>
           <span class="block h-2 w-full rounded-pill bg-surface-2">{% include "ventas/_step_w.html" with step=row.width_step|stringformat:"d" %}</span>
-          <span class="text-meta text-text-muted">{{ row.kg }} kg</span>
+          {% if row.has_kilos %}<span class="text-meta text-text-muted">{{ row.kg }} kg</span>{% endif %}
         </li>
         {% endfor %}
       </ol>

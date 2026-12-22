@@ -94,8 +94,8 @@
           </div>
           {% if row.quote %}
           <p class="text-meta text-text-muted">
-            {{ row.quote.quantity_kg }} kg{% if row.quote.pieces %} · {{ row.quote.pieces }} piezas{% endif %}
-            · ${{ row.quote.unit_price }} el kilo
+            {% if row.product.unit_label == "paquete" %}{{ row.quote.pieces }} paquete{{ row.quote.pieces|pluralize }} · ${{ row.quote.unit_price }} cada uno{% else %}{{ row.quote.quantity_kg }} kg{% if row.quote.pieces %} · {{ row.quote.pieces }} piezas{% endif %}
+            · ${{ row.quote.unit_price }} el kilo{% endif %}
             {% if row.quote.discount_mxn %} · descuento ${{ row.quote.discount_mxn }}{% endif %}
             {% if currency == "USD" and row.quote.line_total_usd %} · US${{ row.quote.line_total_usd }}{% endif %}
           </p>

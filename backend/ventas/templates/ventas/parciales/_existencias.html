@@ -1,10 +1,11 @@
-{% comment %}
+{% load escaparate %}{% comment %}
   The stock of a cut in words, the ONE place the rule is written: «Quedan 8 kg», «Quedan 5
   piezas», and «Queda 1 kg» / «Queda 1 pieza» for the last one (Spanish agrees in number). The
   owner's availability goes first (out until notice, or orderable from a time: those are refused
   at payment with product_unavailable), then the live stock; at zero the cut still sells, in a
-  second batch (rule 2: shown, never a block). Pieces are whole; kilos keep one decimal. Pass
-  `producto` and, optionally, `clase` (the base class; the empty state adds `<clase>--out`), by
-  default the badge of the cards. Used by the catalogue card, the cards of the landing and the
-  sheet of a product.
-{% endcomment %}{% with clase=clase|default:"tw-card-shell__stock-badge" %}<span class="{{ clase }}{% if producto.availability != "available" or producto.stock <= 0 %} {{ clase }}--out{% endif %}">{% if producto.availability == "out_until_notice" %}Sin stock hasta nuevo aviso{% elif producto.availability == "available_from" %}Disponible a partir de {{ producto.available_from|time:"H:i" }}{% elif producto.stock <= 0 %}Sin stock: sale en segundo lote{% elif producto.stock == 1 %}Queda 1 {% if producto.stock_unit == "piece" %}pieza{% else %}kg{% endif %}{% elif producto.stock_unit == "piece" %}Quedan {{ producto.stock|floatformat:0 }} pieza{{ producto.stock|floatformat:0|pluralize }}{% else %}Quedan {{ producto.stock|floatformat:"-1" }} kg{% endif %}</span>{% endwith %}
+  second batch (rule 2: shown, never a block). Pieces are whole; kilos keep one decimal. A package
+  has no stock of its own: the tag answers with what its products allow («Quedan 3 paquetes»), and
+  when nobody counts them the badge only says how it is made. Pass `producto` and, optionally,
+  `clase` (the base class; the empty state adds `<clase>--out`), by default the badge of the cards.
+  Used by the catalogue card, the cards of the landing and the sheet of a product.
+{% endcomment %}{% existencias producto as hay %}{% with clase=clase|default:"tw-card-shell__stock-badge" %}<span class="{{ clase }}{% if hay.state != "available" or hay.amount is not None and hay.amount <= 0 %} {{ clase }}--out{% endif %}">{% if hay.state == "out_until_notice" %}Sin stock hasta nuevo aviso{% elif hay.state == "available_from" %}Disponible a partir de {{ hay.available_from|time:"H:i" }}{% elif hay.amount is None %}Se arma al pedirlo{% elif hay.amount <= 0 %}Sin stock: sale en segundo lote{% elif hay.amount == 1 %}Queda 1 {% if hay.unit == "package" %}paquete{% elif hay.unit == "piece" %}pieza{% else %}kg{% endif %}{% elif hay.unit == "package" %}Quedan {{ hay.amount }} paquetes{% elif hay.unit == "piece" %}Quedan {{ hay.amount|floatformat:0 }} pieza{{ hay.amount|floatformat:0|pluralize }}{% else %}Quedan {{ hay.amount|floatformat:"-1" }} kg{% endif %}</span>{% endwith %}

@@ -24,18 +24,36 @@
         <button hidden type="button" class="store-heart ficha__corazon" aria-label="Favorito: {{ product.name }}" aria-pressed="false" data-store-favorite="{% url 'ventas:producto' product.pk %}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.4-9.3C1.2 7.7 3.4 4.5 6.6 4.5c2.1 0 3.8 1.2 5.4 3.2 1.6-2 3.3-3.2 5.4-3.2 3.2 0 5.4 3.2 4 6.7-1.9 4.7-9.4 9.3-9.4 9.3Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.5"/></svg></button></div>
       <h1 class="ficha__titulo" id="ficha-titulo">{{ product.name }}</h1>
 
-      <p class="ficha__precio">${{ product.price_per_kg }}<span class="ficha__unidad"> / {{ product.unit_label }}</span>{% if product.unit_label == "kg" %}<span class="ficha__libra">${{ product.price_per_lb }} / lb</span>{% endif %}</p>
+      <p class="ficha__precio">${{ product.price_per_kg|floatformat:"2g" }}<span class="ficha__unidad"> / {{ product.unit_label }}</span>{% if product.unit_label == "kg" %}<span class="ficha__libra">${{ product.price_per_lb }} / lb</span>{% endif %}</p>
       <p class="ficha__stock">{% include "ventas/parciales/_existencias.html" with producto=product clase="ficha__existencias" %}</p>
 
-      <form id="ficha-form" method="post" action="{% url 'ventas:tienda_agregar' product.pk %}" data-configurador data-cotizar="{% url 'ventas:producto_cotizar' product.pk %}" class="ficha__formulario">
+      {# A package: what it brings, before asking how many. The rows reuse the line of the subtotal. #}
+      {% if contents %}
+      <section class="ficha__contenido mb-4" aria-labelledby="contenido-titulo">
+        <h2 class="ficha__pregunta" id="contenido-titulo">Qué trae{% if product.package.serves %}, para {{ product.package.serves }} persona{{ product.package.serves|pluralize }}{% endif %}</h2>
+        <ul class="list-unstyled mb-0" role="list">
+          {% for part in contents %}<li class="ficha__resumen-linea"><span>{{ part.title }}{% if part.detail %} ({{ part.detail }}){% endif %}</span><span>{{ part.amount_display }}</span></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      <form id="ficha-form" method="post" action="{% url 'ventas:tienda_agregar' product.pk %}" data-configurador data-cotizar="{% url 'ventas:producto_cotizar' product.pk %}" data-cuenta="{% if product.unit_label == "paquete" %}paquete{% else %}pieza{% endif %}" class="ficha__formulario">
         {% csrf_token %}
         <input type="hidden" name="next" value="{% url 'ventas:producto' product.pk %}">
 
+        {% if product.unit_label == "paquete" %}
+        {# One way to order it, so there is no question: the script and the form still read the way. #}
+        <div class="d-none">
+          {% for value, label in modes %}<input type="radio" name="mode" value="{{ value }}" data-modo{% if forloop.first %} checked{% endif %}>{% endfor %}
+        </div>
+        {% else %}
         <h2 class="ficha__pregunta">¿Cómo lo quieres?</h2>
         <div class="ficha__modos" role="radiogroup" aria-label="Forma de compra">
           {% for value, label in modes %}<label class="ficha__modo"><input type="radio" name="mode" value="{{ value }}" data-modo{% if forloop.first %} checked{% endif %} class="visually-hidden"><span>{{ label }}</span></label>
           {% endfor %}
         </div>
+        {% endif %}
 
         <fieldset class="ficha__modos" data-moneda>
           <legend class="visually-hidden">Moneda</legend>
@@ -45,7 +63,7 @@
 
         <div class="ficha__campos">
           <div class="ficha__campo ficha__campo--cantidad">
-            <label for="cantidad" class="ficha__etiqueta" data-etiqueta-cantidad>Cantidad</label>
+            <label for="cantidad" class="ficha__etiqueta"{% if product.unit_label != "paquete" %} data-etiqueta-cantidad{% endif %}>{% if product.unit_label == "paquete" %}¿Cuántos paquetes?{% else %}Cantidad{% endif %}</label>
             <span class="ficha__fila">
               <input id="cantidad" type="number" name="amount" min="0.001" step="any" inputmode="decimal" required placeholder="0" data-cantidad>
               <fieldset data-grupo="weight" class="ficha__unidades">
@@ -54,10 +72,10 @@
                 {% endfor %}
               </fieldset>
             </span>
-            <p class="ficha__nota ficha__nota--tenue" data-ayuda>Por peso: elige kilos, gramos o libras. Por dinero: cuánto quieres gastar. Por piezas: cuántas.</p>
+            {% if product.unit_label == "paquete" %}<p class="ficha__nota ficha__nota--tenue">El precio es por paquete completo.</p>{% else %}<p class="ficha__nota ficha__nota--tenue" data-ayuda>Por peso: elige kilos, gramos o libras. Por dinero: cuánto quieres gastar. Por piezas: cuántas.</p>{% endif %}
           </div>
 
-          {% for value, label in modes %}{% if value == "pieces" %}
+          {% for value, label in modes %}{% if value == "pieces" and product.unit_label != "paquete" %}
           {# Whole pieces: the slider and the box above move together (src/products/configurador.ts). #}
           <div class="ficha__campo" data-grupo="pieces" hidden>
             <input type="range" min="1" max="24" step="1" value="1" data-piezas class="ficha__piezas" aria-label="Piezas" aria-valuetext="1 pieza">
@@ -109,8 +127,8 @@
       </form>
 
       <div class="ficha__servicio">
-        <p>Recoge en tienda o recíbelo a domicilio en San Luis Potosí. El total final lo pesa la báscula con el precio del día.</p>
-        <p>¿Dudas sobre este corte? Escríbenos por <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
+        <p>Recoge en tienda o recíbelo a domicilio en San Luis Potosí.{% if product.unit_label == "kg" %} El total final lo pesa la báscula con el precio del día.{% endif %}</p>
+        <p>¿Dudas sobre este {% if product.unit_label == "paquete" %}paquete{% else %}corte{% endif %}? Escríbenos por <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
       </div>
 
       {% if product.description %}

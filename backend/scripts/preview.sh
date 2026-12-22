@@ -34,7 +34,7 @@ cd "$backend_dir"
 # tempfile.gettempdir()/carni-preview (which follows TMPDIR).
 preview_db="${CARNI_PREVIEW_DB:-${TMPDIR:-/tmp}/carni-preview/preview.sqlite3}"
 rm -f "$(dirname "$preview_db")/webhook-secret"
-"$python" manage.py preview_seed --settings=config.settings_preview
+"$python" manage.py preview_seed --packages --settings=config.settings_preview
 "$python" manage.py issue_review_invite --settings=config.settings_preview \
   --supabase-user "$admin_id" --label "Local preview" --days 1 \
   --base-url "http://127.0.0.1:$port"

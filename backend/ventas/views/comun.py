@@ -5,6 +5,8 @@ catalogue and quote with the one quote of the server (`checkout_total.quote_orde
 live here once.
 """
 
+from decimal import Decimal
+
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import HttpResponsePermanentRedirect
@@ -12,7 +14,7 @@ from django.urls import reverse
 from django.utils.timesince import timesince
 from django.views.decorators.http import require_safe
 
-from inventory.models import Category
+from inventory.models import Category, amount_text
 from ventas import catalog, checkout_total, domain, services
 
 
@@ -97,7 +99,10 @@ def store_quote_rows(request, lines, currency):
 
 
 def modes_of(product):
-    return [(mode, domain.MODE_LABELS[mode]) for mode in catalog.sale_modes(product)]
+    labels = domain.MODE_LABELS
+    if product.unit_label == "paquete":
+        labels = {**labels, "pieces": "Por paquete"}
+    return [(mode, labels[mode]) for mode in catalog.sale_modes(product)]
 
 
 def currency_of(value):
@@ -149,6 +154,26 @@ def with_labels(order):
         (to, domain.move_label(to, order.delivery_type))
         for to in domain.allowed_moves(order.status, order.delivery_type)
     ]
+    return order
+
+
+def with_contents(order):
+    """Give each package line of the order `contents`: what it brings, for the whole line.
+
+    The order keeps the amounts of one package (`components`, the copy the store took when the
+    order was born). Whoever prepares it needs the total, so the amounts are multiplied here by the
+    packages of the line. A line that is not a package gets an empty list.
+    """
+    for line in order.lines:
+        packages = line.get("pieces") or 1
+        line["contents"] = [
+            {
+                "name": part["name"],
+                "amount": amount_text(Decimal(str(part["amount"])) * packages, part["unit"]),
+                "detail": part.get("detail", ""),
+            }
+            for part in line.get("components") or ()
+        ]
     return order
 
 

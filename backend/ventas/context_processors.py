@@ -14,14 +14,16 @@ def negocio(request):
     return {"negocio": NEGOCIO, "horario": HORARIO}
 
 
-def _amount_of(line):
-    """How the customer asked for a line, in words: "0.5 kg", "$150", "4 piezas · 1.25 in"."""
+def _amount_of(line, product):
+    """How the customer asked for a line, in words: "0.5 kg", "$150", "4 piezas · 1.25 in",
+    "2 paquetes"."""
     amount, mode = line["amount"], line["mode"]
     if mode == "money":
         return f"${amount}"
     if mode == "weight":
         return f"{amount} {line['unit'] or 'kg'}"
-    pieces = "pieza" if amount == "1" else "piezas"
+    word = "paquete" if product.unit_label == "paquete" else "pieza"
+    pieces = word if amount == "1" else f"{word}s"
     thickness = f" · {line['thickness_in']} in" if line.get("thickness_in") else ""
     return f"{amount} {pieces}{thickness}"
 
@@ -40,7 +42,7 @@ def _bag(request):
     return [
         {
             "product": products[line["product_id"]],
-            "amount": _amount_of(line),
+            "amount": _amount_of(line, products[line["product_id"]]),
             "note": line["note"],
             "line": line,
         }

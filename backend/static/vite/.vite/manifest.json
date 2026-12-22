@@ -344,7 +344,7 @@
     ]
   },
   "src/entry/products.tsx": {
-    "file": "assets/products-f6mTnJ3l.js",
+    "file": "assets/products-9t6LNXWC.js",
     "name": "products",
     "src": "src/entry/products.tsx",
     "isEntry": true,
@@ -436,7 +436,7 @@
     ]
   },
   "src/products/server-products.ts": {
-    "file": "assets/server-products-C-1Et981.js",
+    "file": "assets/server-products-hR6dHAMB.js",
     "name": "server-products",
     "src": "src/products/server-products.ts",
     "isDynamicEntry": true,
