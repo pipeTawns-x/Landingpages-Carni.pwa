@@ -4,7 +4,9 @@
 `public.categories` and `public.products` (Django must never emit DDL for
 them). `Promotion`, `ProductCost` and `StoreCutSpec` mirror
 `public.product_promotions`, `public.product_costs` and
-`public.product_cut_specs` the same way. `OrderItem` and `Favorite` mirror
+`public.product_cut_specs` the same way, and `Package`, `PackageItem` and `LandingPick`
+mirror `public.packages`, `public.package_items` and `public.landing_picks`: what a package
+brings and what the admin puts on the landing page. `OrderItem` and `Favorite` mirror
 `public.order_items` and `public.favorites` read-only: the panel only counts the
 rows that point at a product. `CutSpec` is the only Django-managed table in this
 app and lives in the `django` schema, linked to `Product` without a DB-level
@@ -18,7 +20,7 @@ from typing import NoReturn
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import CheckConstraint, F, Q
 
@@ -598,3 +600,145 @@ class StoreCutSpec(models.Model):
 
     def __str__(self) -> str:
         return f"store spec of {self.product_id}"
+
+
+class Package(models.Model):
+    """What makes a product a package: the row says it has contents, and how many it feeds.
+
+    A package is an ordinary product with `price_unit = "package"`, so the catalogue, the bag, the
+    quote and the payment treat it like any other. It has no stock of its own: what is counted are
+    the products it brings (`PackageItem`), and the store takes those from the stock when the
+    package is paid. Owned by Supabase (`public.packages`).
+    """
+
+    product = models.OneToOneField(
+        Product,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="package",
+        db_column="product_id",
+    )
+    serves = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(500)],
+        verbose_name="personas",
+    )
+
+    class Meta:
+        managed = False
+        db_table = "packages"
+        verbose_name = "paquete"
+        verbose_name_plural = "paquetes"
+
+    def __str__(self) -> str:
+        return f"package {self.product_id}"
+
+
+def amount_text(amount: Decimal, unit: str) -> str:
+    """An amount the way people say it: "1 kg", "500 g", "1.5 kg", "1 pieza", "2 paquetes"."""
+    amount = Decimal(amount)
+    if unit == PackageItem.Unit.KG:
+        if amount < 1:
+            return f"{format((amount * 1000).normalize(), 'f')} g"
+        return f"{format(amount.normalize(), 'f')} kg"
+    word = PackageItem.Unit(unit).label
+    return f"{format(amount.normalize(), 'f')} {word}{'' if amount == 1 else 's'}"
+
+
+class PackageItemManager(models.Manager):
+    """A line is always read with its product: without it there is no name and no stock to show."""
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("product__source_product")
+
+
+class PackageItem(models.Model):
+    """One line of a package. Owned by Supabase (`public.package_items`).
+
+    `product` is what the line takes from the stock, in its own unit: kilos for a product counted
+    in kilos, whole pieces for the rest. A line without a product is a text the store does not
+    count (a sauce of the house); it carries its own `name` and takes nothing.
+    """
+
+    class Unit(models.TextChoices):
+        KG = "kg", "kg"
+        PIECE = "piece", "pieza"
+        PACKAGE = "package", "paquete"
+
+    package = models.ForeignKey(
+        Package, on_delete=models.CASCADE, related_name="items", db_column="package_id"
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="in_packages",
+        db_column="product_id",
+    )
+    name = models.TextField(blank=True, default="", verbose_name="nombre")
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=3,
+        validators=[MinValueValidator(Decimal("0.001"))],
+        verbose_name="cantidad",
+    )
+    unit = models.TextField(choices=Unit.choices, default=Unit.KG, verbose_name="unidad")
+    detail = models.TextField(blank=True, default="", verbose_name="detalle")
+    is_extra = models.BooleanField(default=False, verbose_name="complemento")
+    position = models.PositiveSmallIntegerField(default=0, verbose_name="orden")
+
+    objects = PackageItemManager()
+
+    class Meta:
+        managed = False
+        db_table = "package_items"
+        ordering = ["position", "pk"]
+        verbose_name = "contenido del paquete"
+        verbose_name_plural = "contenido del paquete"
+
+    def __str__(self) -> str:
+        return f"{self.amount_display} {self.title}"
+
+    @property
+    def title(self) -> str:
+        """What the line is called: the product's name today, or the text of the line."""
+        return self.product.name if self.product_id else self.name
+
+    @property
+    def amount_display(self) -> str:
+        return amount_text(self.amount, self.unit)
+
+
+class LandingPick(models.Model):
+    """A product the admin puts in a section of the landing page (`public.landing_picks`).
+
+    A section with no active pick keeps its automatic rule (`ventas.views.landing`).
+    """
+
+    class Section(models.TextChoices):
+        CAROUSEL = "carousel", "Carrusel"
+        NEW = "new", "Lo nuevo"
+        POPULAR = "popular", "Lo que se lleva la gente"
+
+    section = models.TextField(choices=Section.choices)
+    product = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="landing_picks", db_column="product_id"
+    )
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        managed = False
+        db_table = "landing_picks"
+        ordering = ["section", "position", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["section", "product"], name="landing_picks_section_product_key"
+            )
+        ]
+        verbose_name = "producto de la portada"
+        verbose_name_plural = "productos de la portada"
+
+    def __str__(self) -> str:
+        return f"{self.section}: {self.product_id}"
