@@ -1,0 +1,6 @@
+{# Section «Cuenta» of Ajustes: who is using the panel, and the way out. #}
+<div class="aj-cuenta">
+  <span class="aj-cuenta__foto" aria-hidden="true">{% if user.email %}{{ user.email|first|upper }}{% else %}A{% endif %}</span>
+  <p><strong>{{ user.email|default:"Administrador" }}</strong><small>Administrador: puede cambiar precios, dar descuentos y cancelar pedidos.</small></p>
+  <form method="post" action="{% url 'panel:salir' %}">{% csrf_token %}<button type="submit" class="boton-vidrio">Cerrar sesión</button></form>
+</div>

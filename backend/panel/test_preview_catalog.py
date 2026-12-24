@@ -285,8 +285,8 @@ class SeedParserTests(TestCase):
             SMALL_SEED.replace("    v.imagen,\n    v.stock,", "    v.stock,\n    v.imagen,"),
             SMALL_SEED.replace("stock_unit, sale_modes)", "stock_unit)"),
         ]
-        for text in changed:
-            with self.subTest(text=text[:0]), self.assertRaises(SeedFormatError):
+        for place, text in enumerate(changed):
+            with self.subTest(change=place), self.assertRaises(SeedFormatError):
                 parse_seed(text)
 
     def test_it_refuses_a_row_with_the_wrong_number_of_values(self):
@@ -451,7 +451,7 @@ class PreviewCatalogContractTests(TestCase):
             for product in products:
                 shown[product.name] = (product.price_per_kg, product.image_src)
                 self.assertIn(escape(product.name), html)
-                self.assertIn(f"${floatformat(product.price_per_kg, '-2')}", html)
+                self.assertIn(f"${floatformat(product.price_per_kg, '-2g')}", html)
                 self.assert_photo(product, html)
             self.assert_no_invented_name(response, "/productos/")
 
@@ -472,13 +472,14 @@ class PreviewCatalogContractTests(TestCase):
         sign_in_preview_admin(self.client)
         expected = {p.name: p.price_per_kg for p in Product.objects.all()}
         shown = {}
-        for response, products in self.pages("/panel/productos/"):
+        for response, products in self.pages("/panel/inventario/"):
             html = response.content.decode()
             for product in products:
                 shown[product.name] = product.price_per_kg
                 self.assertIn(escape(product.name), html)
-                self.assertIn(f"${floatformat(product.price_per_kg, '2g')}", html)
-            self.assert_no_invented_name(response, "/panel/productos/")
+                # Round 2: Inventario edits the price in the row, so it is the input's value.
+                self.assertIn(f'value="{product.price_per_kg}"', html)
+            self.assert_no_invented_name(response, "/panel/inventario/")
 
         self.assertEqual(shown, expected)
 
@@ -509,21 +510,20 @@ class PreviewCatalogContractTests(TestCase):
     def test_panel_discount_form_offers_every_product(self):
         sign_in_preview_admin(self.client)
 
-        response = self.client.get("/panel/descuentos/")
+        response = self.client.get("/panel/inventario/?seccion=descuentos")
 
         offered = {p.name for p in response.context["form"].fields["product"].queryset}
         self.assertEqual(offered, set(seed_sql_products()))
-        self.assert_no_invented_name(response, "/panel/descuentos/")
+        self.assert_no_invented_name(response, "/panel/inventario/?seccion=descuentos")
 
     def test_panel_pages_that_name_products_only_name_real_ones(self):
         sign_in_preview_admin(self.client)
         real = set(seed_sql_products())
-        home = self.client.get("/panel/")
-        purchases = self.client.get("/panel/compras/")
+        rows = self.client.get("/panel/inventario/").context["products"]
 
-        self.assertTrue({row["producto"] for row in home.context["metrics"]["top5"]} <= real)
-        self.assertTrue({row["product_name"] for row in purchases.context["lots"]} <= real)
-        for path in ("/panel/", "/panel/compras/", "/panel/pedidos/", "/panel/mas/"):
+        self.assertTrue({row["name"] for row in rows} <= real)
+        history = "/panel/inventario/?seccion=historial"
+        for path in ("/panel/", "/panel/pedidos/", "/panel/mas/", history):
             with self.subTest(path=path):
                 self.assert_no_invented_name(self.client.get(path), path)
 

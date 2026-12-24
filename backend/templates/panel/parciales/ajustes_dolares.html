@@ -1,0 +1,43 @@
+{# Section «Dólares» of Ajustes. Context: form (ManualRateForm), url, fx (or None) and fx_automatic_connected. #}
+<div class="aj-doble">
+  <div class="aj-filas">
+    {% if fx and fx.status != "missing" %}
+    <p class="aj-tasa"><strong>${{ fx.house_rate|floatformat:"2" }}</strong><span>es a lo que cobras cada dólar</span>{% if fx.status == "stale" %}<em>Vencida</em>{% endif %}</p>
+    {% if fx.status == "stale" %}<p class="aj-error">Tiene más de cuatro días: captura una nueva para poder cobrar en dólares.</p>{% endif %}
+    {% elif fx %}
+    <p class="text-ui">Todavía no hay tipo de cambio. Captura uno para poder cobrar en dólares.</p>
+    {% else %}
+    <p class="text-ui">No se pudo leer el tipo de cambio vigente.</p>
+    {% endif %}
+    <form method="post" action="{{ url }}" novalidate class="aj-forma" data-aj-forma{% if form.is_bound %} data-cambios{% endif %}>
+      {% csrf_token %}
+      <div class="aj-fila">
+        <label class="aj-fila__texto" for="{{ form.rate.id_for_label }}"><strong>Tasa de hoy</strong><small>Si ya capturaste una hoy, se reemplaza.</small></label>
+        <div class="aj-fila__control">
+          <span class="vidrio-campo aj-campo"><span class="aj-campo__lado" aria-hidden="true">$</span>{{ form.rate }}</span>
+          {% include "inventory/_field_error.html" with field=form.rate %}
+        </div>
+      </div>
+      {% include "panel/parciales/ajustes_guardar.html" %}
+    </form>
+    <p class="nota">{% if fx_automatic_connected %}La tasa manual manda sobre la automática mientras no tenga más de cuatro días.{% else %}La actualización automática todavía no está conectada: la tasa se captura aquí a mano. Cuando la actualización automática esté conectada, la tasa manual mandará sobre ella mientras no tenga más de cuatro días.{% endif %}</p>
+  </div>
+  {% if fx and fx.status != "missing" %}
+  <aside class="aj-vista" aria-label="Calculadora de dólares">
+    <div data-aj-cambio="{{ fx.house_rate|stringformat:'s' }}" data-aj-margen="{{ fx.buffer_pct|stringformat:'s' }}" hidden>
+      <p class="aj-vista__titulo">Calculadora</p>
+      <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">Pesos</span><input type="text" inputmode="decimal" class="aj-entrada" value="1000" data-aj-pesos /></label>
+      <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">Dólares</span><input type="text" inputmode="decimal" class="aj-entrada" data-aj-dolares /></label>
+      <p class="nota" data-aj-cuenta></p>
+    </div>
+    <dl>
+      <div><dt>Tasa registrada</dt><dd>${{ fx.rate|floatformat:"2" }}</dd></div>
+      <div><dt>Margen de seguridad</dt><dd>{{ fx.buffer_pct|floatformat:"2" }} %</dd></div>
+      <div><dt>Modo de la tasa</dt><dd>{% if fx.source == "manual" %}Manual{% elif fx.source == "banxico" or fx.source == "fallback" %}Automático{% else %}Desconocido{% endif %}</dd></div>
+      <div><dt>Fuente</dt><dd>{% if fx.source == "manual" %}Captura del administrador{% elif fx.source == "banxico" %}Banco de México{% elif fx.source == "fallback" %}Fuente de respaldo{% else %}Desconocida{% endif %}</dd></div>
+      <div><dt>Registrada el</dt><dd>{{ fx.fetched_on|date:"d/m/Y" }}</dd></div>
+      {% if fx.updated_at %}<div><dt>Actualizada el</dt><dd>{{ fx.updated_at|date:"d/m/Y H:i" }}</dd></div>{% endif %}
+    </dl>
+  </aside>
+  {% endif %}
+</div>

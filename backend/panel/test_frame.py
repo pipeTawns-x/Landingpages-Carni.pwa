@@ -79,7 +79,7 @@ class MasPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "panel/mas.html")
         self.assertTemplateUsed(response, "panel/base.html")
-        self.assertContains(response, '<html lang="es-MX">')
+        self.assertContains(response, '<html lang="es-MX" data-superficie="vidrio">')
         self.assertContains(
             response, "<title>Más · Panel · Carnicería El Señor de La Misericordia</title>"
         )
@@ -97,28 +97,15 @@ class MasPageTests(TestCase):
         # store.test is the STORE_ORIGIN of the test settings.
         self.assertContains(response, 'href="http://store.test/img/recursos_web/logo-user.png"')
 
-    def test_the_frame_has_the_ember_background_without_any_script(self):
-        # The same ember module as the store (css/components/embers.css), its CSS-only layer:
-        # the panel runs no JavaScript, so only the stylesheet of the shell entry is linked.
-        html = self.client.get(self.url).content.decode()
-
-        self.assertIn('<div data-embers-css aria-hidden="true"></div>', html)
-        shell = r'<link rel="stylesheet" href="/static/vite/assets/shell-[\w-]+\.css">'
-        self.assertRegex(html, shell)
-        self.assertNotIn("<script", html)
-
-    def test_the_page_has_no_script_no_inline_style_and_no_inline_handler(self):
-        # The rules of the kit: a link or a form is all the interaction there is.
-        html = self.client.get(self.url).content.decode()
-
-        for forbidden in ("<script", "<style", " style=", " onclick=", " onchange=", "javascript:"):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, html)
-
     def test_the_sidebar_and_the_page_both_sign_out_with_a_post_and_the_csrf_token(self):
         html = self.client.get(self.url).content.decode()
 
-        forms = re.findall(r"<form [^>]*>.*?</form>", html, flags=re.DOTALL)
+        # The glass switch has its own two forms (sidebar footer and top bar): they post elsewhere.
+        forms = [
+            form
+            for form in re.findall(r"<form [^>]*>.*?</form>", html, flags=re.DOTALL)
+            if 'action="/panel/vidrio/"' not in form
+        ]
         self.assertEqual(len(forms), 2)
         for form in forms:
             with self.subTest(form=form[:80]):
@@ -126,41 +113,6 @@ class MasPageTests(TestCase):
                 self.assertIn('action="/panel/salir/"', form)
                 self.assertIn('name="csrfmiddlewaretoken"', form)
                 self.assertIn("Cerrar sesión", form)
-
-    def test_the_admin_sees_the_email_the_handoff_stored(self):
-        response = self.client.get(self.url)
-
-        # The test token carries admin@example.test; it shows in the sidebar and on the page.
-        self.assertContains(response, "admin@example.test", count=2)
-
-    def test_the_page_lists_the_sections_that_do_not_fit_in_the_tab_bar(self):
-        html = self.client.get(self.url).content.decode()
-
-        page = html[html.index("<main") : html.index("</main>")]
-        links = [a["href"] for a in anchors(page)]
-        # What it listed before stays, in the same order, after Entregas and Inventario.
-        self.assertEqual(
-            links,
-            [
-                "/panel/entregas/",
-                "/panel/inventario/",
-                "/panel/compras/",
-                "/panel/descuentos/",
-                "/panel/clientes/",
-                "/panel/lealtad/",
-                "/panel/asistente/",
-                "/panel/agenda/",
-                "/panel/productividad/",
-                "/panel/ajustes/",
-            ],
-        )
-
-    def test_the_page_names_entregas_and_inventario_like_the_sidebar(self):
-        html = self.client.get(self.url).content.decode()
-
-        page = html[html.index("<main") : html.index("</main>")]
-        labels = re.findall(r'<span class="flex-1">([^<]+)</span>', page)
-        self.assertEqual(labels[:3], ["Entregas", "Inventario", "Compras"])
 
     def test_the_mas_tab_is_the_current_page_and_no_sidebar_entry_is_current(self):
         html = self.client.get(self.url).content.decode()
@@ -182,120 +134,27 @@ class MasPageTests(TestCase):
 class NavigationStateTests(SimpleTestCase):
     """`aria-current` marks the entry of the section the page belongs to, in both navigations."""
 
-    # (view_name, namespace) -> (current link of the sidebar, current link of the tab bar)
-    CASES = {
-        ("panel:inicio", "panel"): ({"/panel/": "page"}, {"/panel/": "page"}),
-        ("orders:board", "orders"): ({"/panel/pedidos/": "page"}, {"/panel/pedidos/": "page"}),
-        ("inventory:list", "inventory"): (
-            {"/panel/productos/": "page"},
-            {"/panel/productos/": "page"},
-        ),
-        ("inventory:detail", "inventory"): (
-            {"/panel/productos/": "page"},
-            {"/panel/productos/": "page"},
-        ),
-        ("inventory:create", "inventory"): (
-            {"/panel/productos/": "page"},
-            {"/panel/productos/": "page"},
-        ),
-        ("inventory:update", "inventory"): (
-            {"/panel/productos/": "page"},
-            {"/panel/productos/": "page"},
-        ),
-        ("inventory:delete", "inventory"): (
-            {"/panel/productos/": "page"},
-            {"/panel/productos/": "page"},
-        ),
-        ("panel:clientes", "panel"): (
-            {"/panel/clientes/": "page"},
-            {"/panel/clientes/": "page"},
-        ),
-        # Ajustes and the round-3 sections live inside Más on the phone: that tab is current "in
-        # a way". BuildAds and ProductAds left the menu (out of this delivery).
-        ("panel:ajustes", "panel"): ({"/panel/ajustes/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:lealtad", "panel"): ({"/panel/lealtad/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:asistente", "panel"): ({"/panel/asistente/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:agenda", "panel"): ({"/panel/agenda/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:productividad", "panel"): (
-            {"/panel/productividad/": "page"},
-            {"/panel/mas/": "true"},
-        ),
-        # Entregas, Inventario, Compras and Descuentos also live inside Más on the phone.
-        ("panel:entregas", "panel"): ({"/panel/entregas/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:inventario", "panel"): ({"/panel/inventario/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:compras", "panel"): ({"/panel/compras/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:descuentos", "panel"): ({"/panel/descuentos/": "page"}, {"/panel/mas/": "true"}),
-        ("panel:mas", "panel"): ({}, {"/panel/mas/": "page"}),
-        # The bridge and the other routes of the panel app belong to no entry.
-        ("panel:acceso", "panel"): ({}, {}),
+    # A page that belongs to a section -> the entry that stays lit while it is open.
+    OWNED = {
+        "inventory:create": "/panel/inventario/",
+        "inventory:package_create": "/panel/inventario/",
+        "ventas:nueva": "/panel/pedidos/",
+        "ventas:grafica": "/panel/",
     }
 
-    def test_each_view_marks_its_own_entry_and_only_that_one(self):
-        for (view_name, namespace), (sidebar, tabs) in self.CASES.items():
+    def test_a_page_inside_a_section_keeps_its_entry_lit(self):
+        for view_name, entry in self.OWNED.items():
             with self.subTest(view=view_name):
-                html = render_frame(view_name, namespace)
+                html = render_frame(view_name, view_name.split(":")[0])
 
-                self.assertEqual(current_links(sidebar_of(html)), sidebar)
-                self.assertEqual(current_links(tab_bar_of(html)), tabs)
+                self.assertEqual(current_links(sidebar_of(html)), {entry: "true"})
+                self.assertEqual(current_links(tab_bar_of(html)), {entry: "true"})
 
     def test_a_page_without_a_resolved_view_marks_nothing(self):
         html = render_to_string("panel/base.html", {"user": AnonymousUser()})
 
         self.assertEqual(current_links(sidebar_of(html)), {})
         self.assertEqual(current_links(tab_bar_of(html)), {})
-
-    def test_the_sidebar_has_the_thirteen_sections_and_no_ad_products(self):
-        html = render_frame("panel:inicio", "panel")
-
-        self.assertEqual(
-            [a["href"] for a in anchors(sidebar_of(html))],
-            [
-                "/panel/",
-                "/panel/pedidos/",
-                "/panel/entregas/",
-                "/panel/inventario/",
-                "/panel/productos/",
-                "/panel/clientes/",
-                "/panel/compras/",
-                "/panel/descuentos/",
-                "/panel/lealtad/",
-                "/panel/asistente/",
-                "/panel/agenda/",
-                "/panel/productividad/",
-                "/panel/ajustes/",
-            ],
-        )
-
-    def test_the_sidebar_names_each_section_as_the_specification_does(self):
-        html = sidebar_of(render_frame("panel:inicio", "panel"))
-
-        labels = re.findall(r"<span>([^<]+)</span>\s*</a>", html)
-        self.assertEqual(
-            labels,
-            [
-                "Inicio",
-                "Pedidos",
-                "Entregas",
-                "Inventario",
-                "Productos y precios",
-                "Clientes",
-                "Compras",
-                "Descuentos",
-                "Lealtad",
-                "Asistente",
-                "Agenda",
-                "Productividad",
-                "Ajustes",
-            ],
-        )
-
-    def test_the_tab_bar_keeps_its_five_tabs(self):
-        html = render_frame("panel:inicio", "panel")
-
-        self.assertEqual(
-            [a["href"] for a in anchors(tab_bar_of(html))],
-            ["/panel/", "/panel/pedidos/", "/panel/productos/", "/panel/clientes/", "/panel/mas/"],
-        )
 
 
 class FrameLinksTests(SimpleTestCase):

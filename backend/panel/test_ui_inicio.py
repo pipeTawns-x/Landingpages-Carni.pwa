@@ -1,18 +1,22 @@
 """UI tests of the Inicio of the panel (/panel/, panel:inicio), round 2 of the redesign.
 
 Rule 1 of the owner: an order exists only once it is paid, so the home never speaks of
-"pending" orders. Where the data does not exist yet (the products that sell the least), the card
-is drawn with example rows that say they are an example.
+"pending" orders. A card is drawn only with real data: the products that sell the least have none
+while nothing has been sold.
 """
 
+import datetime
 import re
 from decimal import Decimal
+from types import SimpleNamespace
 
-from django.urls import reverse
+from django.template.loader import render_to_string
+from django.test import RequestFactory
+from django.urls import resolve, reverse
 from django.utils import timezone
 
 from panel.test_ui_tablero import make_order
-from ventas.tests.support import SalesTestCase
+from ventas.tests.support import SalesTestCase, inline_code
 
 KPIS = {
     "ventas_hoy": {"total": "450.00", "pedidos": 3},
@@ -44,23 +48,32 @@ class InicioUiTests(SalesTestCase):
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
 
-    def test_the_orders_tile_counts_paid_orders_to_prepare_not_pending_ones(self):
-        html = self.html()
+    def test_the_open_orders_are_the_paid_ones_that_have_not_been_delivered(self):
+        for status in ("pending", "confirmed", "preparing", "delivered", "cancelled"):
+            make_order(status)
 
-        self.assertIn("Por preparar", html)
-        self.assertNotIn(">Pendientes<", html)
+        card = section(self.html(), "curso-titulo")
+
+        self.assertIn(">Pedidos en curso</h2>", card)
+        self.assertIn(">2</span>", card)
+        self.assertNotIn(">Pendientes<", card)
 
     def test_the_least_sold_products_have_their_own_card(self):
+        least = [{"producto": "Pierna y Muslo", "ingreso": "400.00", "kg": "5.000"}]
+        self.gateway.kpis = {**KPIS, "bottom5": least}
+
         card = section(self.html(), "menos-titulo")
 
         self.assertIn(">Lo que menos se vende</h2>", card)
+        self.assertIn("Pierna y Muslo", card)
+        self.assertIn("$400.00", card)
 
-    def test_without_least_sold_data_the_card_is_an_example_and_says_so(self):
-        card = section(self.html(), "menos-titulo")
+    def test_without_least_sold_data_there_is_no_card_and_no_invented_row(self):
+        html = self.html()
 
-        self.assertIn("Ejemplo", card)
-        self.assertIn("Datos de ejemplo", card)
-        self.assertIn('data-example="true"', card)
+        self.assertEqual(section(html, "menos-titulo"), "")
+        self.assertNotIn("Datos de ejemplo", html)
+        self.assertNotIn("data-example", html)
 
     def test_the_best_sellers_card_stays_real_data(self):
         card = section(self.html(), "top-titulo")
@@ -80,12 +93,16 @@ class InicioUiTests(SalesTestCase):
         self.assertNotIn("Confirmado", card)
         self.assertNotIn("Pendiente", card)
 
-    def test_the_home_still_has_no_script_or_inline_style(self):
-        html = self.html()
+    def test_a_phone_gets_five_recent_orders_and_a_wide_screen_seven(self):
+        for number in range(9):
+            make_order("confirmed", name=f"Clienta {number}")
 
-        for forbidden in ("<script", "<style", " style=", " onclick=", "javascript:"):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, html)
+        rows = re.findall(r"<li([^>]*)>\s*<a", section(self.html(), "recientes-titulo"))
+
+        self.assertEqual(rows, [""] * 5 + [' class="hidden xl:block"'] * 2)
+
+    def test_the_home_still_has_no_inline_script_or_style(self):
+        self.assertEqual(inline_code(self.html()), [])
 
 
 class WeekBarHeightTests(SalesTestCase):
@@ -112,13 +129,6 @@ class PaymentAlertsTests(SalesTestCase):
     """`payment_alerts`: a customer was charged and no order was born (CheckoutMismatch rows)."""
 
     def render(self, alerts):
-        import datetime
-        from types import SimpleNamespace
-
-        from django.template.loader import render_to_string
-        from django.test import RequestFactory
-        from django.urls import resolve
-
         rows = [
             SimpleNamespace(
                 reason="amount_mismatch",
@@ -130,7 +140,7 @@ class PaymentAlertsTests(SalesTestCase):
                 payment_intent_id="pi_fixture_123",
                 created_at=timezone.make_aware(datetime.datetime(2026, 11, 28, 9, 15)),
             )
-        ][: len(alerts)]
+        ][:alerts]
         request = RequestFactory().get(reverse("panel:inicio"))
         request.resolver_match = resolve(reverse("panel:inicio"))
         request.user = None
@@ -138,7 +148,7 @@ class PaymentAlertsTests(SalesTestCase):
         return render_to_string("ventas/inicio.html", context, request=request)
 
     def test_a_charge_without_order_shows_an_alert_with_its_amounts(self):
-        html = self.render(alerts=[1])
+        html = self.render(alerts=1)
 
         alert = re.search(
             r'<section[^>]*aria-labelledby="cobros-titulo".*?</section>', html, flags=re.S
@@ -155,4 +165,4 @@ class PaymentAlertsTests(SalesTestCase):
         self.assertIn('role="alert"', alert.group(0))
 
     def test_without_alerts_there_is_no_card(self):
-        self.assertNotIn("cobros-titulo", self.render(alerts=[]))
+        self.assertNotIn("cobros-titulo", self.render(alerts=0))

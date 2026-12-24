@@ -1,29 +1,48 @@
 {% comment %}
-  Products with low stock: at or below inicio.low_stock_threshold (5 kg, or 5 pieces; a
-  provisional threshold, assumption A6, until a field holds a minimum per product), the
-  emptiest first, each linked to its product. An empty one says "Agotado" next to its icon.
-  The stock per source arrives with T7b. Context: inicio.low_stock, inicio.low_stock_threshold.
+  The stock of the store: how many products have enough, little or nothing, in one bar, and which of
+  the ones people do buy are running out, the best seller of the month first. Little is at or below
+  the threshold of panel.metrics (5 kg or 5 pieces, until a field holds a minimum per product).
+  What nobody bought in the month is only counted: an empty shelf nobody asks for is not an alarm.
+  The bar is an SVG: its widths are attributes, and the CSP admits no inline style.
+  Context: estantes ({levels, selling, resting}, or None when the database failed).
 {% endcomment %}
-<section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="stock-titulo">
-  <div class="flex items-baseline justify-between gap-3">
-    <h2 id="stock-titulo" class="font-display text-titulo">Stock bajo</h2>
-    <span class="text-meta text-text-muted">{{ inicio.low_stock_threshold }} kg o piezas, o menos (umbral provisional)</span>
+<section id="se-acaba" class="flex min-w-0 flex-1 scroll-mt-20 flex-col gap-4 vidrio p-4 lg:p-6" aria-labelledby="stock-titulo">
+  <div class="flex items-start justify-between gap-3">
+    <h2 id="stock-titulo" class="font-display text-titulo">Tu inventario</h2>
+    <a class="grid size-11 shrink-0 place-items-center rounded-pill border border-border-control text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.94] motion-reduce:transition-none" href="{% url 'panel:inventario' %}" aria-label="Inventario"><svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 14 14 6M7.5 6H14v6.5" /></svg></a>
   </div>
-  {% if inicio.low_stock %}
-  <ul role="list" class="flex flex-col divide-y divide-border">
-    {% for row in inicio.low_stock|slice:":8" %}
-    <li class="flex items-center justify-between gap-3 py-3">
-      <a class="min-w-0 truncate font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'inventory:detail' row.id %}">{{ row.name }}</a>
-      {% if row.is_out %}
-      <span class="inline-flex shrink-0 items-center gap-1 font-semibold text-red-text"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 2.5 20h19L12 4ZM12 10v4M12 17h.01" /></svg>Agotado</span>
-      {% else %}
-      <span class="shrink-0 font-semibold text-sand tabular-nums">{{ row.stock }} {{ row.unit }}</span>
-      {% endif %}
+  {% if not estantes %}
+  <p class="text-ui text-text-muted">No se pudo cargar el inventario. Inténtalo de nuevo en un momento.</p>
+  {% else %}
+  <svg class="w-full" viewBox="0 0 1000 60" aria-hidden="true" focusable="false">
+    {% for level in estantes.levels %}{% if level.count %}<rect x="{{ level.x }}" y="0" width="{{ level.width }}" height="60" rx="30" fill="{{ level.color }}" />{% endif %}{% endfor %}
+  </svg>
+  <ul role="list" class="flex flex-wrap gap-x-6 gap-y-1 text-ui">
+    {% for level in estantes.levels %}
+    <li class="flex items-center gap-2"><svg class="size-3" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="6" fill="{{ level.color }}" /></svg><span class="text-text-muted">{{ level.label }}</span><span class="font-semibold tabular-nums">{{ level.count }}</span></li>
+    {% endfor %}
+  </ul>
+  <h3 class="border-t border-border pt-4 font-sans text-ui font-semibold">Se vende y se está acabando</h3>
+  {% if estantes.selling %}
+  <ul role="list" class="-my-2 flex flex-col divide-y divide-border">
+    {% for row in estantes.selling|slice:":5" %}
+    <li>
+      <a href="{% url 'inventory:detail' row.id %}" class="group flex min-h-16 items-center gap-3 py-2">
+        {% if row.photo %}<img src="{{ row.photo }}" alt="" width="48" height="48" loading="lazy" class="size-12 shrink-0 rounded-control object-cover" />{% else %}<span aria-hidden="true" class="rayado grid size-12 shrink-0 place-items-center rounded-control bg-surface-1 font-display text-titulo text-text-muted">{{ row.name|slice:":1" }}</span>{% endif %}
+        <span class="flex min-w-0 flex-1 flex-col"><span class="truncate font-semibold text-text decoration-sand underline-offset-4 group-hover:underline">{{ row.name }}</span><span class="text-meta text-text-muted tabular-nums">Vendiste {{ row.sold }} en 30 días</span></span>
+        {% if row.is_out %}
+        <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-red px-1.5 font-semibold text-white"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 2.5 20h19L12 4ZM12 10v4M12 17h.01" /></svg>Agotado</span>
+        {% else %}
+        <span class="shrink-0 font-semibold text-sand tabular-nums">Quedan {{ row.stock }} {{ row.unit }}</span>
+        {% endif %}
+      </a>
     </li>
     {% endfor %}
   </ul>
-  {% if inicio.low_stock|length > 8 %}<a class="text-meta font-semibold text-text underline underline-offset-4 hover:decoration-sand" href="{% url 'inventory:list' %}">Ver los {{ inicio.low_stock|length }} productos</a>{% endif %}
+  {% if estantes.selling|length > 5 %}<a class="inline-flex min-h-11 items-center text-meta font-semibold text-text underline underline-offset-4 hover:decoration-sand" href="{% url 'panel:inventario' %}">Ver los {{ estantes.selling|length }}</a>{% endif %}
   {% else %}
-  <p class="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">Todos los productos tienen existencias suficientes.</p>
+  <p class="text-ui text-text-muted">Nada: lo que la gente compra tiene existencias suficientes.</p>
+  {% endif %}
+  {% if estantes.resting %}<p class="text-meta text-text-muted">Otros {{ estantes.resting }} producto{{ estantes.resting|pluralize }} con poco o nada no se {{ estantes.resting|pluralize:"ha vendido,han vendido" }} en 30 días.</p>{% endif %}
   {% endif %}
 </section>

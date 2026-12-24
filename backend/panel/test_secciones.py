@@ -1,28 +1,26 @@
 """Tests of the sections the frame links: Clientes, Ajustes, and the two products in development.
 
-Clientes reads the `panel_orders` mirror and groups it by customer. Ajustes shows the data of the
-business and writes the exchange rate through the gateway (the Postgres function decides; the
-double here applies its range). BuildAds and ProductAds are one page that says they are under
-development, and Publicidad is gone: it answers 404.
+Clientes is the affiliate plan (test_clientes_plan): here, only that it is read. Ajustes shows the
+data of the business and writes the exchange rate through the gateway (the Postgres function
+decides; the double here applies its range). BuildAds and ProductAds are one page that says they
+are under development, with Don Carlos building something, and Publicidad is gone: it answers 404.
 """
 
 import re
-import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.messages import get_messages
-from django.db import models
+from django.contrib.staticfiles import finders
 from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
 
 from panel.tests import sign_in_as_panel_admin
-from ventas.models import PanelOrder
 from ventas.negocio import HORARIO, NEGOCIO
 from ventas.services import GatewayError, GatewayUnavailable
-from ventas.tests.support import FakeGateway
+from ventas.tests.support import FakeGateway, without_scene_script
 
 FORBIDDEN_IN_HTML = ("<script", "<style", " style=", " onclick=", " onchange=", "javascript:")
 
@@ -36,32 +34,8 @@ class FxGateway(FakeGateway):
         )
 
 
-def add_order(name, phone, total, *, days_ago=0, status="delivered"):
-    """Insert one row in the mirror, the way the database would.
-
-    `models.Model.save` skips the write guard of the mirror on purpose: this is a test double of
-    the database, which is the only writer of that table in production.
-    """
-    when = timezone.now() - timedelta(days=days_ago)
-    row = PanelOrder(
-        order_id=uuid.uuid4(),
-        status=status,
-        channel="counter",
-        customer_name=name,
-        customer_phone=phone,
-        delivery_type="pickup",
-        delivery_address={},
-        currency="MXN",
-        total_mxn=Decimal(total),
-        created_at=when,
-        updated_at=when,
-        lines=[],
-    )
-    models.Model.save(row, force_insert=True)
-    return row
-
-
 def assert_clean(test, html):
+    html = without_scene_script(html)
     for forbidden in FORBIDDEN_IN_HTML:
         test.assertNotIn(forbidden, html, forbidden)
 
@@ -84,20 +58,28 @@ class SectionAccessTests(TestCase):
                     response, reverse("panel:acceso"), fetch_redirect_response=False
                 )
 
-    def test_a_panel_admin_gets_every_page_without_script_or_inline_style(self):
-        sign_in_as_panel_admin(self.client)
-        with mock.patch("ventas.services.get_gateway", return_value=FxGateway()):
-            for name in self.NAMES:
-                with self.subTest(name=name):
-                    response = self.client.get(reverse(name))
-
-                    self.assertEqual(response.status_code, 200)
-                    assert_clean(self, response.content.decode())
-
     def test_publicidad_is_gone(self):
         sign_in_as_panel_admin(self.client)
 
         self.assertEqual(self.client.get("/panel/publicidad/").status_code, 404)
+
+    def test_inventario_is_still_guarded_and_read_only(self):
+        sign_in_as_panel_admin(self.client)
+
+        path = reverse("panel:inventario")
+        self.assertEqual(path, "/panel/inventario/")
+        self.assertEqual(self.client.post(path).status_code, 405)
+        anonymous = self.client_class().get(path)
+        self.assertRedirects(anonymous, reverse("panel:acceso"), fetch_redirect_response=False)
+
+    def test_the_current_one_is_marked(self):
+        sign_in_as_panel_admin(self.client)
+
+        html = self.client.get(reverse("panel:asistente")).content.decode()
+        sidebar = re.search(r"<aside.*?</aside>", html, flags=re.DOTALL).group(0)
+
+        self.assertRegex(sidebar, r'href="/panel/asistente/" aria-current="page"')
+        self.assertNotRegex(sidebar, r'href="/panel/inventario/" aria-current')
 
 
 class InDevelopmentTests(TestCase):
@@ -119,46 +101,35 @@ class InDevelopmentTests(TestCase):
                     "Página en desarrollo",
                 )
                 self.assertNotContains(response, "Próximamente")
-                self.assertIn('viewBox="0 0 24 24"', html.split('id="proximamente-titulo"')[0])
-                self.assertContains(response, product, count=html.count(product))
 
-    def test_entregas_is_a_real_guarded_read_only_page(self):
-        # It left this class when it got its own page (panel/test_entregas.py).
-        path = reverse("panel:entregas")
-        self.assertEqual(path, "/panel/entregas/")
+    def test_don_carlos_is_building_something_above_the_line_and_he_does_not_move(self):
+        # Eduardo: a static picture of Don Carlos building something, centred, and under it
+        # "Página en desarrollo". No animation.
+        for name in ("panel:buildads", "panel:productads"):
+            with self.subTest(name=name):
+                html = self.client.get(reverse(name)).content.decode()
+                page = html.split("<main", 1)[1].split("</main>")[0]
+                picture = re.search(r"<img[^>]*>", page).group(0)
 
-        response = self.client.get(path)
+                self.assertLess(page.index("<img"), page.index("Página en desarrollo"))
+                self.assertIn("panel/don-carlos-armando", picture)
+                self.assertIn("2x", picture)
+                self.assertRegex(picture, r'alt="Don Carlos[^"]+"')
+                # The room of the picture is kept while it loads.
+                self.assertRegex(picture, r'width="\d+"')
+                self.assertRegex(picture, r'height="\d+"')
+                self.assertNotIn("animate-", page)
 
-        self.assertTemplateUsed(response, "panel/entregas.html")
-        self.assertTemplateNotUsed(response, "panel/proximamente.html")
-        self.assertEqual(self.client.post(path).status_code, 405)
-        anonymous = self.client_class().get(path)
-        self.assertRedirects(anonymous, reverse("panel:acceso"), fetch_redirect_response=False)
+    def test_the_picture_exists_in_both_sizes_and_is_light(self):
+        for name, limit in (
+            ("panel/don-carlos-armando.webp", 60_000),
+            ("panel/don-carlos-armando@2x.webp", 120_000),
+        ):
+            with self.subTest(name=name):
+                path = finders.find(name)
 
-    def test_inventario_is_still_guarded_and_read_only(self):
-        path = reverse("panel:inventario")
-        self.assertEqual(path, "/panel/inventario/")
-        self.assertEqual(self.client.post(path).status_code, 405)
-        anonymous = self.client_class().get(path)
-        self.assertRedirects(anonymous, reverse("panel:acceso"), fetch_redirect_response=False)
-
-    def test_the_sidebar_and_the_phone_menu_list_them_and_not_publicidad(self):
-        html = self.client.get(reverse("panel:mas")).content.decode()
-
-        self.assertNotIn("Publicidad", html)
-        self.assertNotIn("/panel/publicidad/", html)
-        # BuildAds and ProductAds are out of this delivery: no menu links them any more.
-        self.assertNotIn('href="/panel/buildads/"', html)
-        self.assertNotIn('href="/panel/productads/"', html)
-        for path in ("/panel/lealtad/", "/panel/asistente/", "/panel/agenda/"):
-            self.assertIn(f'href="{path}"', html)
-
-    def test_the_current_one_is_marked(self):
-        html = self.client.get(reverse("panel:lealtad")).content.decode()
-        sidebar = re.search(r"<aside.*?</aside>", html, flags=re.DOTALL).group(0)
-
-        self.assertRegex(sidebar, r'href="/panel/lealtad/" aria-current="page"')
-        self.assertNotRegex(sidebar, r'href="/panel/agenda/" aria-current')
+                self.assertIsNotNone(path)
+                self.assertLess(Path(path).stat().st_size, limit)
 
 
 class ClientesTests(TestCase):
@@ -166,76 +137,8 @@ class ClientesTests(TestCase):
         sign_in_as_panel_admin(self.client)
         self.url = reverse("panel:clientes")
 
-    def test_without_orders_it_says_so(self):
-        response = self.client.get(self.url)
-
-        self.assertContains(response, "Todavía no hay clientes")
-        self.assertEqual(
-            re.findall(r"<h1[^>]*>(.*?)</h1>", response.content.decode(), flags=re.DOTALL)[
-                0
-            ].strip(),
-            "Clientes",
-        )
-
-    def test_orders_are_grouped_by_customer_with_count_total_and_last_date(self):
-        add_order("Ana", "4441112233", "100.50", days_ago=5)
-        latest = add_order("Ana", "4441112233", "200.00", days_ago=1)
-        add_order("Beto", None, "50.00", days_ago=3)
-
-        response = self.client.get(self.url)
-
-        customers = response.context["page_obj"].object_list
-        self.assertEqual([c["name"] for c in customers], ["Ana", "Beto"])
-        ana = customers[0]
-        self.assertEqual(ana["orders"], 2)
-        self.assertEqual(ana["total_mxn"], Decimal("300.50"))
-        self.assertEqual(ana["phone"], "4441112233")
-        self.assertEqual(ana["last_order_id"], latest.pk)
-        self.assertContains(response, reverse("ventas:pedido_detalle", args=[latest.pk]))
-        self.assertContains(response, "$300.50")
-        self.assertContains(response, "4441112233")
-
-    def test_the_same_name_with_another_phone_is_another_customer(self):
-        add_order("Ana", "111", "10")
-        add_order("Ana", "222", "10")
-
-        self.assertEqual(len(self.client.get(self.url).context["page_obj"].object_list), 2)
-
-    def test_a_cancelled_order_counts_as_an_order_but_not_as_money_spent(self):
-        add_order("Ana", "111", "100", status="delivered")
-        add_order("Ana", "111", "999", status="cancelled")
-
-        ana = self.client.get(self.url).context["page_obj"].object_list[0]
-
-        self.assertEqual(ana["orders"], 2)
-        self.assertEqual(ana["total_mxn"], Decimal("100.00"))
-
-    def test_an_order_without_a_name_is_listed_as_sin_nombre(self):
-        add_order(None, None, "10")
-
-        response = self.client.get(self.url)
-
-        self.assertContains(response, "Sin nombre")
-
-    def test_the_list_is_paginated_and_the_newest_customer_comes_first(self):
-        for number in range(25):
-            add_order(f"Cliente {number:02d}", f"{number:010d}", "10", days_ago=30 - number)
-
-        first = self.client.get(self.url)
-        second = self.client.get(self.url, {"page": 2})
-
-        self.assertEqual(first.context["page_obj"].paginator.num_pages, 2)
-        self.assertEqual(first.context["page_obj"].object_list[0]["name"], "Cliente 24")
-        self.assertEqual(len(second.context["page_obj"].object_list), 5)
-        assert_clean(self, first.content.decode())
-
     def test_a_post_is_refused(self):
         self.assertEqual(self.client.post(self.url).status_code, 405)
-
-    def test_the_current_entry_is_marked_in_both_navigations(self):
-        html = self.client.get(self.url).content.decode()
-
-        self.assertEqual(html.count('href="/panel/clientes/" aria-current="page"'), 2)
 
 
 class AjustesTests(TestCase):
@@ -246,11 +149,12 @@ class AjustesTests(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.url = reverse("panel:ajustes")
+        self.dollars = f"{self.url}?seccion=dolares"
 
     def post(self, rate):
-        return self.client.post(self.url, {"rate": rate})
+        return self.client.post(self.dollars, {"rate": rate})
 
-    def test_it_shows_the_business_data_read_only(self):
+    def test_it_shows_the_data_of_the_store(self):
         response = self.client.get(self.url)
 
         for text in (
@@ -318,7 +222,7 @@ class AjustesTests(TestCase):
         )
 
     def test_the_notice_goes_away_once_the_automatic_update_is_connected(self):
-        with mock.patch("panel.views.AUTOMATIC_FX_CONNECTED", True):
+        with mock.patch("panel.views_ajustes.AUTOMATIC_FX_CONNECTED", True):
             response = self.client.get(self.url)
 
         self.assertNotContains(response, "todavía no está conectada")
@@ -337,21 +241,10 @@ class AjustesTests(TestCase):
 
         self.assertContains(self.client.get(self.url), "Todavía no hay tipo de cambio")
 
-    def test_the_form_is_a_post_with_the_csrf_token(self):
-        html = self.client.get(self.url).content.decode()
-        main = html[html.index("<main") : html.index("</main>")]
-
-        forms = re.findall(r"<form [^>]*>.*?</form>", main, flags=re.DOTALL)
-        self.assertEqual(len(forms), 1)
-        self.assertIn('method="post"', forms[0])
-        self.assertIn('name="csrfmiddlewaretoken"', forms[0])
-        self.assertIn('name="rate"', forms[0])
-        assert_clean(self, html)
-
     def test_a_valid_rate_is_saved_and_the_page_is_reloaded_with_a_success_message(self):
         response = self.post("19.25")
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(response, self.dollars, fetch_redirect_response=False)
         self.assertEqual(self.gateway.manual_rates, [(Decimal("19.25"), None, str(self.admin_id))])
         self.assertEqual(
             [m.message for m in get_messages(response.wsgi_request)],
@@ -361,14 +254,14 @@ class AjustesTests(TestCase):
 
     def test_zero_negative_text_and_empty_are_rejected_with_a_spanish_error(self):
         cases = {
-            "0": "mayor que cero",
-            "-3": "mayor que cero",
+            "0": "entre $5 y $50",
+            "-3": "entre $5 y $50",
             "abc": "número",
             "": "obligatorio",
             "NaN": "número",
             "Infinity": "número",
             "-Infinity": "número",
-            "1001": "1,000",
+            "1001": "entre $5 y $50",
         }
         for value, expected in cases.items():
             with self.subTest(value=value):

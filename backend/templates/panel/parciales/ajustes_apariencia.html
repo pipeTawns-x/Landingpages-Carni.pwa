@@ -1,0 +1,13 @@
+{# Section «Apariencia» of Ajustes: the look of the panel, chosen with two drawings. Context: look, look_url. #}
+<form method="post" action="{% url 'panel:superficie' %}" class="aj-miradas">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ look_url }}" />
+  <button type="submit" name="superficie" value="vidrio" aria-pressed="{% if look == 'solido' %}false{% else %}true{% endif %}" class="aj-mirada aj-mirada--vidrio">
+    <svg viewBox="0 0 240 150" aria-hidden="true" focusable="false"><rect class="aj-mirada__fondo" width="240" height="150" /><path class="aj-mirada__luz" d="M0 96c40-26 74-30 118-12s86 12 122-14v80H0Z" /><circle class="aj-mirada__foco" cx="60" cy="26" r="11" /><circle class="aj-mirada__foco" cx="124" cy="18" r="8" /><circle class="aj-mirada__foco" cx="188" cy="28" r="12" /><rect class="aj-mirada__hoja" x="10" y="10" width="48" height="130" rx="10" /><rect class="aj-mirada__hoja" x="66" y="10" width="164" height="24" rx="10" /><rect class="aj-mirada__hoja" x="66" y="42" width="78" height="46" rx="10" /><rect class="aj-mirada__hoja" x="152" y="42" width="78" height="46" rx="10" /><rect class="aj-mirada__hoja" x="66" y="96" width="164" height="44" rx="10" /></svg>
+    <strong>Vidrio</strong><small>Se ve la tienda en movimiento.</small>
+  </button>
+  <button type="submit" name="superficie" value="solido" aria-pressed="{% if look == 'solido' %}true{% else %}false{% endif %}" class="aj-mirada aj-mirada--solido">
+    <svg viewBox="0 0 240 150" aria-hidden="true" focusable="false"><rect class="aj-mirada__fondo" width="240" height="150" /><rect class="aj-mirada__hoja" x="10" y="10" width="48" height="130" rx="10" /><rect class="aj-mirada__hoja" x="66" y="10" width="164" height="24" rx="10" /><rect class="aj-mirada__hoja" x="66" y="42" width="78" height="46" rx="10" /><rect class="aj-mirada__hoja" x="152" y="42" width="78" height="46" rx="10" /><rect class="aj-mirada__hoja" x="66" y="96" width="164" height="44" rx="10" /></svg>
+    <strong>Sólido</strong><small>Fondo quieto; gasta menos batería.</small>
+  </button>
+</form>

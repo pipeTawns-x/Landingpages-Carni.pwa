@@ -1,0 +1,8 @@
+{# One setting: what it is, then its control. Context: field, and antes or despues (what goes beside the value). #}
+<div class="aj-fila">
+  <label class="aj-fila__texto" for="{{ field.id_for_label }}"><strong>{{ field.label }}</strong>{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</label>
+  <div class="aj-fila__control">
+    <span class="vidrio-campo aj-campo">{% if antes %}<span class="aj-campo__lado" aria-hidden="true">{{ antes }}</span>{% endif %}{{ field }}{% if despues %}<span class="aj-campo__lado" aria-hidden="true">{{ despues }}</span>{% endif %}</span>
+    {% include "inventory/_field_error.html" with field=field %}
+  </div>
+</div>

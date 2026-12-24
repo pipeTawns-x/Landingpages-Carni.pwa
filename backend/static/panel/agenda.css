@@ -1,0 +1,9 @@
+/* The bell of the frame: the reminders of the Agenda that are due (templates/panel/base.html). */
+[data-campana] {position:relative}
+[data-campana-boton] {position:relative; display:inline-grid; place-items:center; width:2.5rem; height:2.5rem; cursor:pointer}
+[data-campana-cuenta] {position:absolute; top:-.2rem; right:-.2rem; min-width:1.1rem; padding:0 .25rem; border-radius:999px; background:var(--color-red); color:#fff; font-size:.65rem; line-height:1.1rem; text-align:center}
+[data-campana-lista] {inset:auto; top:4rem; right:1rem; width:min(22rem, calc(100vw - 2rem)); margin:0; padding:.75rem; border:0; color:inherit; max-height:70dvh; overflow:auto}
+[data-campana-lista] ul {display:flex; flex-direction:column; gap:.25rem; margin:0; padding:0; list-style:none}
+[data-campana-lista] a {display:block; padding:.5rem .6rem; border-radius:.5rem; color:inherit; text-decoration:none}
+[data-campana-lista] a:hover {background:rgb(38 16 6 / .07)}
+[data-campana-titulo] {margin:0 0 .5rem; font-weight:600}

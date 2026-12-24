@@ -1,0 +1,103 @@
+{% comment %}
+  The Agenda: the phrase box, the month with what each day holds, and the chosen day with its form.
+  Everything is a link or a plain form, so it works with no script. Context: agenda
+  (panel.agenda.month).
+{% endcomment %}
+<section id="agenda" aria-labelledby="agenda-titulo" class="agenda">
+  <div class="vidrio vidrio--denso bloque">
+    <header class="bloque__cabeza">
+      <h2 id="agenda-titulo" class="font-display text-titulo">Agenda</h2>
+      <form method="get" action="{% url 'panel:asistente' %}#agenda" class="agenda__frase">
+        <label for="frase" class="sr-only">Dilo como lo dirías y se llena el pendiente</label>
+        <input id="frase" name="frase" value="{{ agenda.phrase }}" maxlength="200" required autocomplete="off" enterkeyhint="go" placeholder="2 kg rib eye, jueves" class="vidrio-campo" />
+        <button type="submit" class="boton-vidrio boton-vidrio--primario">Agendar</button>
+      </form>
+    </header>
+    <nav aria-label="Mes de la agenda" class="agenda__mes">
+      <a class="boton-vidrio" href="{{ agenda.prev_url }}" aria-label="Mes anterior"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></a>
+      <p>{{ agenda.label }}</p>
+      <a class="boton-vidrio" href="{{ agenda.next_url }}" aria-label="Mes siguiente"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>
+      <a class="boton-vidrio agenda__hoy" href="{{ agenda.today_url }}">Hoy</a>
+    </nav>
+    <table class="calendario">
+      <caption class="sr-only">{{ agenda.label }}</caption>
+      <thead><tr>{% for name in agenda.weekdays %}<th scope="col"><abbr title="{{ name }}">{{ name|slice:":3" }}</abbr></th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for week in agenda.weeks %}
+        <tr>
+          {% for day in week %}
+          <td{% if not day.in_month %} class="calendario__fuera"{% endif %}>
+            <a href="{{ day.url }}"{% if day.is_today %} aria-current="date"{% endif %}{% if day.is_selected %} data-elegido{% endif %} aria-label="{{ day.date|date:'j \d\e F' }}{% if day.count %}, {{ day.count }} pendiente{{ day.count|pluralize }}{% endif %}">
+              <span class="calendario__num tabular-nums">{{ day.date.day }}</span>
+              {% if day.entries %}<span class="calendario__citas">{% for one in day.entries %}<span class="cita" data-tipo="{{ one.kind }}" title="{{ one.title }}"{% if one.done %} data-hecha{% endif %}>{% if one.time %}<span class="cita__hora tabular-nums">{{ one.time|time:"H:i" }}</span> {% endif %}{{ one.short|default:one.title }}</span>{% endfor %}</span>{% endif %}
+              {% if day.more %}<span class="calendario__mas">+{{ day.more }}<span class="solo-amplio"> más</span></span>{% endif %}
+            </a>
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <ul role="list" aria-label="Colores" class="agenda__leyenda">{% for key, label in agenda.kinds %}<li data-tipo="{{ key }}">{{ label }}</li>{% endfor %}</ul>
+  </div>
+
+  <div class="agenda__lado">
+    {% if agenda.draft %}
+    <p role="status" class="vidrio-tira text-meta">Esto fue lo que entendí. Revísalo y guárdalo.</p>
+    {% endif %}
+    <section aria-labelledby="dia-titulo" class="vidrio vidrio--denso bloque">
+      <h3 id="dia-titulo" class="bloque__titulo agenda__dia">{{ agenda.selected_label|default:"Elige un día" }}</h3>
+      {% if agenda.entries %}
+      <ul role="list" class="citas">
+        {% for one in agenda.entries %}
+        <li data-tipo="{{ one.kind }}"{% if one.done %} data-hecha{% endif %}>
+          <span class="citas__hora tabular-nums">{% if one.time %}{{ one.time|time:"H:i" }}{% else %}Día{% endif %}</span>
+          <div>
+            <p class="font-semibold">{{ one.title }}</p>
+            {% if one.body %}<p class="nota">{{ one.body }}</p>{% endif %}
+            {% if one.order %}
+            <p class="nota">Pedido de la tienda, {% if one.order.delivery_type == "delivery" %}a domicilio{% else %}para recoger{% endif %}. <a class="enlace" href="{% url 'ventas:pedido_detalle' one.order.pk %}">Ver pedido</a></p>
+            {% else %}
+            {% if one.note.remind_at and not one.done %}<p class="nota">Te aviso el {{ one.note.remind_at|date:"j/m, H:i" }}{% if one.note.whatsapp %} y por WhatsApp{% endif %}</p>{% endif %}
+            <div class="citas__botones">
+              <form method="post" action="{% url 'panel:agenda_hecha' one.note.pk %}">{% csrf_token %}<input type="hidden" name="mes" value="{{ agenda.mes }}" /><input type="hidden" name="dia" value="{{ agenda.dia }}" /><button type="submit" class="boton-vidrio boton-chico">{% if one.done %}Reabrir{% else %}Ya quedó{% endif %}<span class="sr-only">: {{ one.title }}</span></button></form>
+              <form method="post" action="{% url 'panel:agenda_borrar' one.note.pk %}">{% csrf_token %}<input type="hidden" name="mes" value="{{ agenda.mes }}" /><input type="hidden" name="dia" value="{{ agenda.dia }}" /><button type="submit" class="boton-vidrio boton-chico">Borrar<span class="sr-only"> {{ one.title }}</span></button></form>
+              {% if not one.done %}
+              <details class="citas__mover">
+                <summary class="boton-vidrio boton-chico">Mover<span class="sr-only">: {{ one.title }}</span></summary>
+                <form method="post" action="{% url 'panel:agenda_mover' one.note.pk %}">
+                  {% csrf_token %}<input type="hidden" name="mes" value="{{ agenda.mes }}" /><input type="hidden" name="dia" value="{{ agenda.dia }}" />
+                  <div class="campo"><label for="mover-dia-{{ one.note.pk }}">Día</label><input id="mover-dia-{{ one.note.pk }}" type="date" name="date" value="{{ one.note.date|date:'Y-m-d' }}" required class="vidrio-campo" /></div>
+                  <div class="campo"><label for="mover-hora-{{ one.note.pk }}">Hora</label><input id="mover-hora-{{ one.note.pk }}" type="time" name="time" value="{{ one.note.time|time:'H:i' }}" class="vidrio-campo" /></div>
+                  <button type="submit" class="boton-vidrio boton-vidrio--primario">Mover</button>
+                </form>
+              </details>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-meta">Nada en la agenda este día.</p>
+      {% endif %}
+
+      <details class="agenda__nuevo"{% if agenda.draft %} open{% endif %}>
+        <summary class="boton-vidrio">Agregar pendiente</summary>
+        <form method="post" action="{% url 'panel:agenda_crear' %}" class="forma">
+          {% csrf_token %}
+          <input type="hidden" name="mes" value="{{ agenda.mes }}" /><input type="hidden" name="dia" value="{{ agenda.dia }}" />
+          <div class="campo forma__ancho"><label for="agenda-titulo-nuevo">Qué hay que hacer</label><input id="agenda-titulo-nuevo" name="title" value="{{ agenda.form.title }}" maxlength="120" required class="vidrio-campo" /></div>
+          <fieldset class="agenda__tipos forma__ancho"><legend class="sr-only">Tipo</legend>{% for key, label in agenda.kinds %}<label data-tipo="{{ key }}"><input type="radio" name="kind" value="{{ key }}"{% if key == agenda.form.kind %} checked{% endif %} /> {{ label }}</label>{% endfor %}</fieldset>
+          <div class="campo"><label for="agenda-dia">Día</label><input id="agenda-dia" type="date" name="date" value="{{ agenda.form.date|date:'Y-m-d' }}" required class="vidrio-campo" /></div>
+          <div class="campo"><label for="agenda-hora">Hora <span class="font-normal">(opcional)</span></label><input id="agenda-hora" type="time" name="time" value="{{ agenda.form.time|time:'H:i' }}" class="vidrio-campo" /></div>
+          <div class="campo forma__ancho"><label for="agenda-avisar">Avisarme</label><select id="agenda-avisar" name="avisar" class="vidrio-campo">{% for key, label in agenda.reminders %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+          <div class="campo forma__ancho"><label for="agenda-nota">Nota <span class="font-normal">(opcional)</span></label><textarea id="agenda-nota" name="body" rows="2" maxlength="1000" class="vidrio-campo"></textarea></div>
+          {% if agenda.whatsapp_connected %}<label class="agenda__whatsapp forma__ancho"><input type="checkbox" name="whatsapp" /> Avisar también por WhatsApp</label>{% endif %}
+          <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Guardar en la agenda</button></p>
+        </form>
+      </details>
+    </section>
+  </div>
+</section>

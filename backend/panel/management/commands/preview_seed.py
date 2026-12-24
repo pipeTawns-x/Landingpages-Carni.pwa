@@ -13,8 +13,10 @@ from their models, then writes:
   customers and their orders are invented; their lines name real products at their real price.
 
 With `--packages` it also writes the six packages of the shop's own posters and shows some on the
-landing page. Only scripts/preview.sh asks for them: the static site is exported from this same
-command, and what the shop publishes is decided by its owner in the panel.
+landing page, and with `--sales` four months of invented sales from the counter, the store and
+WhatsApp (five years of them with `--history`), so the boards of the panel have something to draw.
+Only scripts/preview.sh asks for them: the static site is exported from this same command, and what
+the shop publishes is decided by its owner in the panel.
 
 Nothing else that changes how a product looks (discounts, standard sizes, piece weights) is
 seeded. Every row has a fixed key: a second run updates the catalogue and the zones and leaves the
@@ -24,8 +26,9 @@ older preview) is refused: delete the preview database file and run again.
 Every person and phone number is invented; nothing comes from Supabase.
 """
 
+import random
 import uuid
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.apps import apps
@@ -37,9 +40,20 @@ from django.utils import timezone
 
 from inventory import packages
 from inventory.models import Category, Product
+from panel.ajustes import DEFAULT_MAX_KILOS, DEFAULT_MAX_ORDER
 from panel.models import Profile
 from panel.preview_catalog import load_catalog
-from ventas.models import DeliveryZone, PanelOrder
+from ventas.models import (
+    DeliveryZone,
+    LoyaltyCustomer,
+    LoyaltySettings,
+    LoyaltyTier,
+    OrderRefund,
+    PanelOrder,
+    ShopSettings,
+    claim_order,
+    finish_order,
+)
 
 # The Supabase user id of the synthetic admin the preview entry signs in.
 PREVIEW_ADMIN_ID = uuid.UUID("00000000-0000-4000-8000-0000000000ad")
@@ -54,25 +68,60 @@ ZONES = [
     ("Lejana", "10", "15", "210.00"),
 ]
 
+# Written under the key the online store uses (ventas/payments/checkout.py).
+SAMPLE_ADDRESS = "Calle Ficticia 123, Centro"
+
 # (key, status, days ago, customer, phone, delivery type, [(product of seed.sql, kilos)])
 ORDERS = [
-    ("o1", "pending", 0, "Lucía Ramírez Test", "+52 444 000 0101", "delivery",
+    ("o1", "pending", 0, "Lucía Ramírez", "+52 444 000 0101", "delivery",
      [("Bistec de Res", "1.000")]),
-    ("o2", "pending", 0, "Mateo Ortega Test", "+52 444 000 0102", "pickup",
+    ("o2", "pending", 0, "Chuy Villanueva", "+52 444 000 0102", "pickup",
      [("Arrachera", "0.750")]),
-    ("o3", "confirmed", 1, "Sofía Torres Test", "+52 444 000 0103", "delivery",
+    ("o3", "confirmed", 1, "Doña Carmen Ortiz", "+52 444 000 0103", "delivery",
      [("Molida de Res Especial", "2.000"), ("Pollo Entero", "1.800")]),
-    ("o4", "preparing", 1, "Diego Herrera Test", "+52 444 000 0104", "pickup",
+    ("o4", "preparing", 1, "Rafa Montoya", "+52 444 000 0104", "pickup",
      [("Rib Eye", "0.600")]),
-    ("o5", "ready", 2, "Valeria Cruz Test", "+52 444 000 0105", "delivery",
+    ("o5", "ready", 2, "Paty Domínguez", "+52 444 000 0105", "delivery",
      [("Chorizo Rojo", "0.500"), ("Pierna y Muslo", "1.500")]),
-    ("o6", "delivered", 3, "Lucía Ramírez Test", "+52 444 000 0101", "delivery",
+    ("o6", "delivered", 3, "Lucía Ramírez", "+52 444 000 0101", "delivery",
      [("Pierna de Cerdo sin Hueso", "3.000")]),
-    ("o7", "delivered", 5, "Andrés Molina Test", "+52 444 000 0106", "pickup",
+    ("o7", "delivered", 5, "Andrés Molina", "+52 444 000 0106", "pickup",
      [("Bistec de Res", "0.500"), ("Costilla de Cerdo", "1.000")]),
-    ("o8", "cancelled", 6, "Mateo Ortega Test", "+52 444 000 0102", "pickup",
+    ("o8", "cancelled", 6, "Chuy Villanueva", "+52 444 000 0102", "pickup",
      [("Chuleta de Cerdo", "1.000")]),
 ]  # fmt: skip
+
+# The invented sales of `--sales`: how many days back they go (seventeen weeks: the board compares
+# eight weeks with the eight before), how much each cut, channel, hour and way out weighs in the
+# draw, and the orders of each day of the week, Monday first.
+SALES_DAYS = 119
+SALES_CUTS = {
+    "Bistec de Res": 9,
+    "Molida de Res Especial": 8,
+    "Arrachera": 6,
+    "Costilla de Cerdo": 5,
+    "Pollo Entero": 5,
+    "Pierna de Cerdo sin Hueso": 4,
+    "Chuleta de Cerdo": 3,
+    "Chorizo Rojo": 3,
+    "Rib Eye": 2,
+    "Pierna y Muslo": 2,
+    "T-Bone": 1,
+}
+SALES_CHANNELS = {"mostrador": 6, "web": 3, "whatsapp": 1}
+SALES_PER_WEEKDAY = (3, 3, 4, 4, 6, 8, 7)
+SALES_HOURS = {9: 2, 10: 4, 11: 7, 12: 9, 13: 8, 14: 5, 15: 2, 16: 2, 17: 4, 18: 6, 19: 3}
+SALES_WAYS = {"delivery": 3, "pickup": 2}
+# A new customer shows up every day and may come back during the next weeks. At the counter most of
+# them leave no phone.
+SALES_COMES_BACK_DAYS = 45
+SALES_WITHOUT_PHONE = 0.6
+SALES_REFUNDED = 0.05
+# The older sales of `--history`, for the boards by the month, the half and the year: five calendar
+# years up to this one. A shop that grows (how much of this year each past one sold, the last one
+# first) and sells more in some months: the carne asada of September, the posadas of December.
+HISTORY_GROWTH = (1, 0.8, 0.62, 0.45, 0.3)
+HISTORY_MONTHS = {3: 0.75, 5: 1.15, 9: 1.25, 12: 1.5}
 
 # The packages of the shop's posters (2026-12-22): (name, people, price, cuts, complements). A cut
 # is (product of seed.sql, kilos); a complement adds its detail, and a name seed.sql does not have
@@ -212,92 +261,274 @@ def seed_zones():
         )
 
 
+def _line(product, kilos):
+    """One line of an order sold by weight, as the SQL view writes it: money and kilos as text."""
+    subtotal = (Decimal(kilos) * product.price_per_kg).quantize(Decimal("0.01"))
+    return {
+        "product_id": product.pk,
+        "product_name": product.name,
+        "sale_mode": "weight",
+        "quantity_kg": kilos,
+        "pieces": None,
+        "unit_price": str(product.price_per_kg),
+        "discount": "0.00",
+        "subtotal": str(subtotal),
+        "note": None,
+    }
+
+
+def _save_order(*, order_id, created, lines, delivery_address=None, **fields):
+    """Write an order in the mirror. It refuses writes from Django on purpose; the preview database
+    stands in for the one that writes it in production."""
+    row = PanelOrder(
+        order_id=order_id,
+        delivery_address=delivery_address or {},
+        notes="",
+        currency="MXN",
+        total_mxn=sum(Decimal(line["subtotal"]) for line in lines),
+        created_at=created,
+        updated_at=created,
+        lines=lines,
+        **fields,
+    )
+    models.Model.save(row, force_insert=True)
+
+
 def seed_orders(products, now):
     for key, status, days_ago, customer, phone, delivery, items in ORDERS:
         order_id = uuid.uuid5(ORDER_NAMESPACE, key)
         if PanelOrder.objects.filter(pk=order_id).exists():
             continue
-        lines = []
-        for name, kilos in items:
-            product = products[name]
-            subtotal = (Decimal(kilos) * product.price_per_kg).quantize(Decimal("0.01"))
-            lines.append({
-                "product_id": product.pk,
-                "product_name": product.name,
-                "sale_mode": "weight",
-                "quantity_kg": kilos,
-                "pieces": None,
-                "unit_price": str(product.price_per_kg),
-                "discount": "0.00",
-                "subtotal": str(subtotal),
-                "note": None,
-            })  # fmt: skip
-        created = now - timedelta(days=days_ago, hours=1)
-        row = PanelOrder(
+        _save_order(
             order_id=order_id,
             status=status,
             channel="web",
             customer_name=customer,
             customer_phone=phone,
             delivery_type=delivery,
-            delivery_address={"street": "Calle Ficticia 123", "zone": "Centro"}
-            if delivery == "delivery"
-            else {},
-            notes="",
+            delivery_address={"text": SAMPLE_ADDRESS} if delivery == "delivery" else None,
             payment_method="card",
+            created=now - timedelta(days=days_ago, hours=1),
+            lines=[_line(products[name], kilos) for name, kilos in items],
+        )
+
+
+def _pick(draw, weights):
+    return draw.choices(list(weights), list(weights.values()))[0]
+
+
+def _draw_sale(draw, day, products, names):
+    """One invented sale of a day. It always takes the same draws, whether it is written or not."""
+    cuts = draw.choices(names, [SALES_CUTS[name] for name in names], k=draw.randint(1, 3))
+    channel = _pick(draw, SALES_CHANNELS)
+    at_the_counter = channel == "mostrador"
+    customer = day.toordinal() - int(draw.triangular(0, SALES_COMES_BACK_DAYS, 0))
+    phone = f"+52 444 000 {customer % 10000:04d}"
+    leaves_phone = draw.random() >= SALES_WITHOUT_PHONE
+    way = _pick(draw, SALES_WAYS)
+    return {
+        "created": timezone.make_aware(
+            datetime.combine(day, time(_pick(draw, SALES_HOURS), draw.randint(0, 59)))
+        ),
+        "channel": channel,
+        "customer_phone": None if at_the_counter and not leaves_phone else phone,
+        "delivery_type": "pickup" if at_the_counter else way,
+        "payment_method": "efectivo" if at_the_counter else "card",
+        # In the order of the draw: a set of names comes out in a different one on every run.
+        "lines": [
+            _line(products[name], str(Decimal(draw.randint(2, 10)) / 4))
+            for name in dict.fromkeys(cuts)
+        ],
+    }, draw.random() < SALES_REFUNDED
+
+
+def _save_refund(order_id, created, line):
+    """The refund of one line that could not be delivered, as Stripe confirms it: in cents."""
+    refund = OrderRefund(
+        id=OrderRefund.objects.count() + 1,
+        order_id=order_id,
+        payment_id=0,
+        amount_minor=int(Decimal(line["subtotal"]) * 100),
+        currency="mxn",
+        reason="Faltó producto",
+        requested_by="Vista previa",
+        status="succeeded",
+        created_at=created,
+        updated_at=created,
+    )
+    models.Model.save(refund, force_insert=True)
+
+
+def _sales_of_history(day, today):
+    """How many sales an old day had: fewer the older it is, and more in the strong months."""
+    growth = HISTORY_GROWTH[today.year - day.year] * HISTORY_MONTHS.get(day.month, 1)
+    return max(round(SALES_PER_WEEKDAY[day.weekday()] * growth), 1)
+
+
+def seed_sales(products, now, history=False):
+    """Four months of delivered sales, the same ones for the same day: every day draws from its own
+    date, so a second run finds its orders and a later one only adds what has happened since. With
+    `history`, five years of them."""
+    names = [name for name in SALES_CUTS if name in products]
+    known = set(PanelOrder.objects.values_list("order_id", flat=True))
+    today = timezone.localtime(now).date()
+    recent = today - timedelta(days=SALES_DAYS)
+    first = date(today.year - len(HISTORY_GROWTH) + 1, 1, 1) if history else recent
+    for days_ago in range((today - first).days, -1, -1):
+        day = today - timedelta(days=days_ago)
+        draw = random.Random(day.toordinal())  # noqa: S311 - invented sales, not a secret
+        many = _sales_of_history(day, today) if day < recent else SALES_PER_WEEKDAY[day.weekday()]
+        for number in range(many):
+            order_id = uuid.uuid5(ORDER_NAMESPACE, f"venta-{day.isoformat()}-{number}")
+            sale, is_refunded = _draw_sale(draw, day, products, names)
+            if order_id in known or sale["created"] > now:
+                continue
+            _save_order(
+                order_id=order_id, status="delivered", customer_name="Venta de ejemplo", **sale
+            )
+            if is_refunded:
+                _save_refund(order_id, sale["created"], sale["lines"][0])
+
+
+# What older seeds wrote and the preview database may still hold (it lives on between runs).
+LEGACY_CUSTOMERS = {
+    "Lucía Ramírez Test": "Lucía Ramírez",
+    "Mateo Ortega Test": "Chuy Villanueva",
+    "Sofía Torres Test": "Doña Carmen Ortiz",
+    "Diego Herrera Test": "Rafa Montoya",
+    "Valeria Cruz Test": "Paty Domínguez",
+    "Andrés Molina Test": "Andrés Molina",
+}
+LEGACY_COLLABORATORS = {
+    "Ana Prueba": "Ana Ruiz",
+    "Luis Prueba": "Luis Mora",
+    "Marta Prueba": "Marta Salinas",
+}
+LEGACY_EXAMPLE_KEY = "ejemplo-segundo-lote"
+
+
+def retire_legacy_names():
+    """Rename the customers and collaborators an older seed named «Test» or «Prueba», and drop
+    its «Ejemplo» order: Eduardo, 2026-12-10, «no le pongas cliente de ejemplo, ponle un nombre»."""
+    from ventas.models import OrderAssignment
+
+    with connection.cursor() as cursor:
+        for old, new in LEGACY_CUSTOMERS.items():
+            cursor.execute(
+                "UPDATE panel_orders SET customer_name = %s WHERE customer_name = %s", [new, old]
+            )
+        cursor.execute(
+            "DELETE FROM panel_orders WHERE order_id = %s",
+            [uuid.uuid5(ORDER_NAMESPACE, LEGACY_EXAMPLE_KEY).hex],
+        )
+    for old, new in LEGACY_COLLABORATORS.items():
+        OrderAssignment.objects.filter(staff_name=old).update(staff_name=new)
+
+
+# Synthetic collaborators for the ranking of the board (T5). Names are invented, never real staff.
+COLLABORATORS = {
+    "preview-colab-ana": "Ana Ruiz",
+    "preview-colab-luis": "Luis Mora",
+    "preview-colab-marta": "Marta Salinas",
+}
+# (key, collaborator, lines, kilos, hours ago it finished, minutes it took)
+DISPATCHES = [
+    ("d1", "preview-colab-ana", 4, "3.500", 2, 22),
+    ("d2", "preview-colab-ana", 2, "1.250", 5, 18),
+    ("d3", "preview-colab-ana", 6, "4.800", 30, 35),
+    ("d4", "preview-colab-luis", 3, "2.000", 3, 41),
+    ("d5", "preview-colab-luis", 5, "3.200", 28, 38),
+    ("d6", "preview-colab-marta", 1, "0.750", 4, 12),
+    ("d7", "preview-colab-marta", 2, "1.500", 76, 25),
+    ("d8", "preview-colab-luis", 4, "2.900", 120, 44),
+]
+
+
+def seed_dispatches(now):
+    """A few finished dispatches, and the preparing order of the seed held by one of them."""
+    for key, staff, lines, kilos, hours_ago, minutes in DISPATCHES:
+        order_id = uuid.uuid5(ORDER_NAMESPACE, f"despacho-{key}")
+        finished = now - timedelta(hours=hours_ago)
+        claim_order(
+            order_id,
+            staff,
+            staff_name=COLLABORATORS[staff],
+            lines_count=lines,
+            kilos=Decimal(kilos),
+            now=finished - timedelta(minutes=minutes),
+        )
+        finish_order(order_id, now=finished)
+    claim_order(
+        uuid.uuid5(ORDER_NAMESPACE, "o4"),
+        "preview-colab-ana",
+        staff_name=COLLABORATORS["preview-colab-ana"],
+        lines_count=1,
+        kilos=Decimal("0.600"),
+        now=now - timedelta(minutes=15),
+    )
+
+
+# Rule 2 in the preview: paid orders short of stock, with real-sounding customers (Eduardo,
+# 2026-12-10: never "cliente de ejemplo"). The stock decides where each one shows, as in the
+# store: Mariana's order is covered by the stock on hand and sits on the kanban; Don Toño and
+# Lupita ask for more than the shelf holds, so they wait in «Monitoreo del segundo lote».
+# (key, customer, phone, delivery, product, kilos ordered, kilos short, hours ago)
+SECOND_BATCH = [
+    ("segundo-lote-mariana", "Mariana Cázares", "+52 444 000 0201", "pickup",
+     "Rib Eye", "1.500", "0.750", 1),
+    ("segundo-lote-don-tono", "Don Toño Ramírez", "+52 444 000 0202", "delivery",
+     "Chamorro de Cerdo", "8.000", "8.000", 7),
+    ("segundo-lote-lupita", "Lupita Hernández", "+52 444 000 0203", "pickup",
+     "Espinazo de Cerdo", "6.000", "6.000", 3),
+]  # fmt: skip
+
+
+def seed_second_batch(products, now):
+    """Paid orders flagged second batch. The store only flags a product that tracks its stock, so
+    the preview turns that on for the products these orders name (their stock is left as is)."""
+    Product.objects.filter(pk__in=[products[row[4]].pk for row in SECOND_BATCH]).update(
+        track_stock=True
+    )
+    for key, customer, phone, delivery, name, kilos, short, hours_ago in SECOND_BATCH:
+        order_id = uuid.uuid5(ORDER_NAMESPACE, key)
+        if PanelOrder.objects.filter(pk=order_id).exists():
+            continue
+        product = products[name]
+        subtotal = (Decimal(kilos) * product.price_per_kg).quantize(Decimal("0.01"))
+        created = now - timedelta(hours=hours_ago)
+        row = PanelOrder(
+            order_id=order_id,
+            status="confirmed",
+            channel="web",
+            customer_name=customer,
+            customer_phone=phone,
+            delivery_type=delivery,
+            delivery_address={"text": SAMPLE_ADDRESS} if delivery == "delivery" else {},
+            notes="",
+            payment_method="tarjeta",
             currency="MXN",
-            total_mxn=sum(Decimal(line["subtotal"]) for line in lines),
+            total_mxn=subtotal,
             created_at=created,
             updated_at=created,
-            lines=lines,
+            lines=[
+                {
+                    "product_id": product.pk,
+                    "product_name": product.name,
+                    "sale_mode": "weight",
+                    "quantity_kg": kilos,
+                    "pieces": None,
+                    "unit_price": str(product.price_per_kg),
+                    "discount": "0.00",
+                    "subtotal": str(subtotal),
+                    "note": None,
+                }
+            ],
+            second_batch=True,
+            shortfalls=[
+                {"product_id": product.pk, "product_name": product.name, "short_qty": short}
+            ],
         )
-        # The mirror refuses writes from Django on purpose; the preview database stands in for
-        # the one that writes it in production.
         models.Model.save(row, force_insert=True)
-
-
-SECOND_BATCH_KEY = "ejemplo-segundo-lote"
-
-
-def seed_second_batch_example(products, now):
-    """Rule 2 in the preview: one paid order short of stock, its customer marked as an example."""
-    order_id = uuid.uuid5(ORDER_NAMESPACE, SECOND_BATCH_KEY)
-    if PanelOrder.objects.filter(pk=order_id).exists():
-        return
-    product = products["Arrachera"]
-    kilos = Decimal("1.500")
-    subtotal = (kilos * product.price_per_kg).quantize(Decimal("0.01"))
-    row = PanelOrder(
-        order_id=order_id,
-        status="confirmed",
-        channel="web",
-        customer_name="Ejemplo · Segundo lote",
-        customer_phone="+52 444 000 0199",
-        delivery_type="pickup",
-        delivery_address={},
-        notes="Pedido de ejemplo: se pagó con stock corto y sale en el segundo lote.",
-        payment_method="tarjeta",
-        currency="MXN",
-        total_mxn=subtotal,
-        created_at=now - timedelta(hours=1),
-        updated_at=now - timedelta(hours=1),
-        lines=[
-            {
-                "product_id": product.pk,
-                "product_name": product.name,
-                "sale_mode": "weight",
-                "quantity_kg": format(kilos, "f"),
-                "pieces": None,
-                "unit_price": str(product.price_per_kg),
-                "discount": "0.00",
-                "subtotal": str(subtotal),
-                "note": None,
-            }
-        ],
-        second_batch=True,
-        shortfalls=[{"product_id": product.pk, "product_name": product.name, "short_qty": "0.750"}],
-    )
-    models.Model.save(row, force_insert=True)
 
 
 def seed_admin():
@@ -313,6 +544,42 @@ def seed_admin():
 OPENING_REASON = "adjustment"
 OPENING_NOTE = "saldo inicial: stock que existía antes del libro"
 OPENING_STAFF = "seed"
+# The purchases of the preview: this many lots of this many kilos.
+SAMPLE_LOTS, SAMPLE_LOT = 12, Decimal("10.000")
+
+
+# The affiliate plan of the preview: off, with the three levels Eduardo named by their spend. The
+# points of each one are an example until the owner answers the form.
+SAMPLE_LEVELS = (("Nivel 1", "0", "1"), ("Nivel 2", "5000", "2"), ("Nivel 3", "10000", "3"))
+SAMPLE_ACCOUNTS = (("Lucía Herrera", 1240), ("Mateo Rangel", 85), ("Rosa Elena Cruz", 0))
+
+
+def seed_shop_rules():
+    """The row the real table is born with, so the counter asks about a slip here too."""
+    ShopSettings.objects.get_or_create(
+        pk=True,
+        defaults={
+            "order_min_mxn": Decimal("50"),
+            "order_max_mxn": DEFAULT_MAX_ORDER,
+            "max_line_weight_kg": DEFAULT_MAX_KILOS,
+        },
+    )
+
+
+def seed_affiliate_plan():
+    """Write the plan once, so a change made by hand in the preview stays."""
+    if LoyaltySettings.objects.exists():
+        return
+    models.Model.save(LoyaltySettings(pk=True, is_active=False), force_insert=True)
+    for number, (name, spend, percent) in enumerate(SAMPLE_LEVELS, start=1):
+        tier = LoyaltyTier(
+            pk=number, name=name, min_spend_mxn=Decimal(spend), earn_pct=Decimal(percent)
+        )
+        models.Model.save(tier, force_insert=True)
+    for name, points in SAMPLE_ACCOUNTS:
+        user_id = uuid.uuid5(ORDER_NAMESPACE, f"cuenta-{name}")
+        account = LoyaltyCustomer(user_id=user_id, full_name=name, points=points)
+        models.Model.save(account, force_insert=True)
 
 
 def seed_packages(products):
@@ -405,17 +672,36 @@ def seed_ledger():
         .annotate(total=Sum("delta"))
         .values_list("product_id", "total")
     )
-    StockMovement.objects.bulk_create(
-        StockMovement(
-            product_id=product.pk,
-            delta=product.stock - sums.get(product.pk, 0),
-            reason=OPENING_REASON,
-            note=OPENING_NOTE,
-            staff_ref=OPENING_STAFF,
-        )
-        for product in Product.objects.order_by("pk")
-        if product.stock != sums.get(product.pk, 0)
-    )
+    now, rows, lots = timezone.now(), [], 0
+    for product in Product.objects.order_by("pk"):
+        missing = product.stock - sums.get(product.pk, 0)
+        if missing > SAMPLE_LOT and lots < SAMPLE_LOTS and product.stock_unit != "piece":
+            # Part of the stock came in a lot, so the history has purchases with their cost.
+            lots += 1
+            missing -= SAMPLE_LOT
+            rows.append(
+                StockMovement(
+                    product_id=product.pk,
+                    delta=SAMPLE_LOT,
+                    reason="purchase",
+                    lot_id=lots,
+                    note="Compra de ejemplo",
+                    staff_ref=OPENING_STAFF,
+                    created_at=now - timedelta(days=2 * lots, hours=3),
+                )
+            )
+        if missing:
+            rows.append(
+                StockMovement(
+                    product_id=product.pk,
+                    delta=missing,
+                    reason=OPENING_REASON,
+                    note=OPENING_NOTE,
+                    staff_ref=OPENING_STAFF,
+                    created_at=now - timedelta(days=60),
+                )
+            )
+    StockMovement.objects.bulk_create(rows)
 
 
 class Command(BaseCommand):
@@ -426,6 +712,16 @@ class Command(BaseCommand):
             "--packages",
             action="store_true",
             help="Also write the packages of the shop's posters (local preview only).",
+        )
+        parser.add_argument(
+            "--sales",
+            action="store_true",
+            help="Also write four months of invented sales for the boards (local preview only).",
+        )
+        parser.add_argument(
+            "--history",
+            action="store_true",
+            help="With --sales, write five years of them (local preview only).",
         )
 
     def handle(self, *args, **options):
@@ -440,12 +736,18 @@ class Command(BaseCommand):
         with transaction.atomic():
             products = seed_catalog(catalog)
             seed_zones()
+            retire_legacy_names()
             seed_orders(products, now)
-            seed_second_batch_example(products, now)
+            seed_second_batch(products, now)
             if options["packages"]:
                 seed_packages(products)
                 seed_package_order(now)
+            if options["sales"]:
+                seed_sales(products, now, options["history"])
+            seed_dispatches(now)
             seed_ledger()
+            seed_shop_rules()
+            seed_affiliate_plan()
             seed_admin()
         if options["verbosity"]:
             self.stdout.write(

@@ -25,10 +25,16 @@ from inventory.models import (
     Promotion,
     StoreCutSpec,
 )
-from panel.management.commands.preview_seed import PREVIEW_ADMIN_ID
+from panel.management.commands.preview_seed import (
+    PREVIEW_ADMIN_ID,
+    SALES_DAYS,
+    SALES_PER_WEEKDAY,
+    SAMPLE_LOTS,
+)
 from panel.models import Profile
-from ventas import services
-from ventas.models import DeliveryZone, PanelOrder, ProductSize
+from ventas import services, temporalidades
+from ventas.models import DeliveryZone, LoyaltyCustomer, PanelOrder, ProductSize, ShopSettings
+from ventas.views.grafica import sales_by_cut, sales_in
 
 ORDER_STATUSES = {"pending", "confirmed", "preparing", "ready", "delivered", "cancelled"}
 
@@ -41,15 +47,19 @@ PAGES = [
     "/panel/",
     "/panel/mas/",
     "/panel/clientes/",
-    "/panel/compras/",
-    "/panel/descuentos/",
+    "/panel/asistente/",
+    "/panel/productividad/",
     "/panel/ajustes/",
     "/panel/pedidos/",
-    "/panel/productos/",
+    "/panel/inventario/",
     "/panel/ventas/nueva/",
     "/panel/buildads/",
     "/panel/productads/",
 ]
+
+
+# Retired in round 3: they redirect (301) and their content lives in the board and in Inicio.
+RETIRED_PAGES = ["/panel/compras/", "/panel/entregas/", "/panel/descuentos/", "/panel/lealtad/"]
 
 
 def sign_in_preview_admin(client):
@@ -151,22 +161,80 @@ class PreviewSeedDataTests(TestCase):
             with self.subTest(product=product.name):
                 self.assertEqual(sums.get(product.pk, 0), product.stock)
 
-    def test_there_is_one_example_order_flagged_second_batch(self):
-        # Rule 2 seen in the panel: a paid order short of stock, marked as an example.
-        flagged = PanelOrder.objects.filter(second_batch=True)
+    def test_second_lot_orders_are_real_looking_one_waits_and_one_is_covered_by_stock(self):
+        # Rule 2 seen in the panel: paid orders short of stock. Eduardo, 2026-12-10: never
+        # "cliente de ejemplo"; one the stock covers (on the kanban) and one it does not (waiting).
+        from ventas import segundo_lote
 
-        self.assertEqual(flagged.count(), 1)
-        order = flagged.get()
-        self.assertTrue(order.customer_name.startswith("Ejemplo"))
-        self.assertEqual(order.status, "confirmed")
-        self.assertEqual(len(order.shortfalls), 1)
-        self.assertEqual(order.shortfalls[0]["product_name"], order.lines[0]["product_name"])
+        flagged = list(PanelOrder.objects.filter(second_batch=True))
+
+        self.assertGreaterEqual(len(flagged), 2)
+        for order in flagged:
+            self.assertEqual(order.status, "confirmed")
+            self.assertTrue(order.shortfalls)
+            self.assertNotIn("ejemplo", order.customer_name.lower())
+            self.assertNotIn("test", order.customer_name.lower())
+            self.assertNotIn("ejemplo", (order.notes or "").lower())
+        waiting = segundo_lote.monitor().waiting_ids
+        self.assertTrue(waiting, "no seeded order waits for stock")
+        self.assertTrue(
+            {order.pk for order in flagged} - waiting, "no seeded second-lot order is covered"
+        )
+
+    def test_customers_have_didactic_names_never_test_or_example(self):
+        names = set(PanelOrder.objects.values_list("customer_name", flat=True))
+
+        self.assertTrue({"Lupita Hernández", "Don Toño Ramírez", "Mariana Cázares"} <= names)
+        for name in names:
+            self.assertFalse(name.endswith("Test"), name)
+            self.assertNotIn("ejemplo", name.lower(), name)
+
+    def test_collaborators_have_real_names_never_prueba(self):
+        from ventas.models import OrderAssignment
+
+        names = set(OrderAssignment.objects.values_list("staff_name", flat=True))
+
+        self.assertTrue(names)
+        for name in names:
+            for word in ("prueba", "test", "ejemplo"):
+                self.assertNotIn(word, name.lower(), name)
+
+    def test_a_database_seeded_before_loses_the_test_wording_on_the_next_run(self):
+        # The preview database lives on between runs: rows an older seed wrote with «Ejemplo»,
+        # «Test» and «Prueba» are renamed, and the old example order goes away.
+        from ventas.models import OrderAssignment
+
+        legacy_id = uuid.uuid5(
+            uuid.UUID("6f1c3c1e-9a3b-4b7a-9d0e-5c0a7e1f2b3c"), "ejemplo-segundo-lote"
+        )
+        old = PanelOrder.objects.first()
+        row = PanelOrder(
+            **{f.attname: getattr(old, f.attname) for f in PanelOrder._meta.concrete_fields}
+        )
+        row.order_id = legacy_id
+        row.customer_name = "Ejemplo · Segundo lote"
+        models.Model.save(row, force_insert=True)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE panel_orders SET customer_name = 'Mateo Ortega Test' "
+                "WHERE customer_name = 'Chuy Villanueva'"
+            )
+        OrderAssignment.objects.filter(staff_name="Ana Ruiz").update(staff_name="Ana Prueba")
+
+        call_command("preview_seed", verbosity=0)
+
+        self.assertFalse(PanelOrder.objects.filter(pk=legacy_id).exists())
+        for name in PanelOrder.objects.values_list("customer_name", flat=True):
+            for word in ("prueba", "test", "ejemplo"):
+                self.assertNotIn(word, name.lower(), name)
+        for name in OrderAssignment.objects.values_list("staff_name", flat=True):
+            self.assertNotIn("prueba", name.lower(), name)
 
     def test_the_opening_balance_is_written_like_seed_sql(self):
         # datos, 2026-11-28: the same row seed.sql and the migration write.
         from ventas.models import StockMovement
 
-        rows = StockMovement.objects.all()
+        rows = StockMovement.objects.exclude(note="Compra de ejemplo")
         self.assertTrue(rows.exists())
         for row in rows:
             with self.subTest(product=row.product_id):
@@ -177,6 +245,11 @@ class PreviewSeedDataTests(TestCase):
                 self.assertIsNone(row.lot_id)
                 self.assertIsNone(row.via_product_id)
                 self.assertNotEqual(row.delta, 0)
+
+    def test_the_counter_has_the_limits_the_real_table_is_born_with(self):
+        rules = ShopSettings.objects.get()
+
+        self.assertEqual((rules.order_max_mxn, rules.max_line_weight_kg), (20000, 30))
 
     def test_a_second_run_writes_no_second_opening_balance(self):
         from ventas.models import StockMovement
@@ -240,6 +313,91 @@ class PreviewSeedDataTests(TestCase):
             call_command("preview_seed", verbosity=0)
 
         self.assertEqual(seeded_counts(), before)
+
+
+@override_settings(CARNI_PREVIEW=True)
+class PreviewSalesTests(TestCase):
+    """The invented sales of the boards: only for the local preview, never for the exported site."""
+
+    def test_the_command_writes_no_sale_unless_asked(self):
+        call_command("preview_seed", verbosity=0)
+
+        self.assertFalse(PanelOrder.objects.filter(customer_name="Venta de ejemplo").exists())
+
+    def test_there_are_sales_every_past_day_and_a_second_run_repeats_none(self):
+        for _ in range(2):
+            call_command("preview_seed", "--sales", verbosity=0)
+
+        sales = PanelOrder.objects.filter(customer_name="Venta de ejemplo")
+        days = {
+            timezone.localdate(created) for created in sales.values_list("created_at", flat=True)
+        }
+        today = timezone.localdate()
+        past = {today - timedelta(days=ago) for ago in range(1, SALES_DAYS + 1)}
+        # Of today, only what has already happened: that depends on the hour of the run.
+        self.assertEqual(days - {today}, past)
+        self.assertFalse(sales.filter(created_at__gt=timezone.now()).exists())
+        midnight = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+        self.assertEqual(
+            sales.filter(created_at__lt=midnight).count(),
+            sum(SALES_PER_WEEKDAY[day.weekday()] for day in past),
+        )
+
+    def test_they_come_from_the_three_channels_and_their_phones_are_synthetic(self):
+        call_command("preview_seed", "--sales", verbosity=0)
+
+        sales = PanelOrder.objects.filter(customer_name="Venta de ejemplo")
+        self.assertEqual(
+            set(sales.values_list("channel", flat=True)), {"mostrador", "web", "whatsapp"}
+        )
+        for phone in set(sales.values_list("customer_phone", flat=True)) - {None}:
+            self.assertTrue(phone.startswith("+52 444 000"), phone)
+
+    def test_every_chart_of_the_home_has_something_to_draw(self):
+        call_command("preview_seed", "--sales", verbosity=0)
+
+        board = sales_by_cut(timezone.localdate(), 30)
+
+        for kind in ("nuevos", "regresan", "sin_telefono"):
+            with self.subTest(kind=kind):
+                self.assertGreater(board["clientes"][kind], 0)
+        self.assertEqual(
+            {row["tipo"] for row in board["entregas"]}, {"mostrador", "pickup", "delivery"}
+        )
+        self.assertGreater(len(board["horas"]), 20)
+        self.assertGreater(board["reembolsos"]["cuantos"], 0)
+
+    def test_the_board_can_compare_each_of_its_periods_with_the_one_before(self):
+        call_command("preview_seed", "--sales", verbosity=0)
+
+        for days in (7, 30, 56):
+            with self.subTest(days=days):
+                board = sales_by_cut(timezone.localdate(), days)
+
+                self.assertIsNotNone(board["cambio"]["ingresos"])
+                self.assertGreater(len(board["cortes"]), 5)
+
+    def test_the_history_reaches_five_years_and_each_one_sold_more_than_the_last(self):
+        call_command("preview_seed", "--sales", "--history", verbosity=0)
+
+        years = sales_in(temporalidades.window("anio"))["serie"]
+        # This year is not over, so it is not compared.
+        orders = [year["pedidos"] for year in years][:-1]
+        self.assertGreater(orders[0], 100)
+        self.assertEqual(orders, sorted(orders))
+        for frame in ("mes", "semestre"):
+            with self.subTest(frame=frame):
+                bars = sales_in(temporalidades.window(frame))["serie"]
+                self.assertTrue(all(bar["pedidos"] for bar in bars))
+
+    def test_the_home_of_the_preview_names_what_sells_the_least(self):
+        call_command("preview_seed", "--sales", verbosity=0)
+
+        kpis = PreviewGateway().panel_kpis()
+
+        least = [Decimal(row["ingreso"]) for row in kpis["bottom5"]]
+        self.assertEqual(least, sorted(least))
+        self.assertLessEqual(least[-1], Decimal(kpis["top5"][-1]["ingreso"]))
 
 
 @override_settings(CARNI_PREVIEW=True)
@@ -315,17 +473,44 @@ class PreviewPagesTests(TestCase):
             with self.subTest(page=page):
                 self.assertEqual(self.client.get(page).status_code, 200)
 
-    def test_panel_home_shows_the_pending_orders_of_the_seed(self):
-        pending = PanelOrder.objects.filter(status="pending").count()
+    def test_somebody_has_points_to_move_in_clientes(self):
+        html = self.client.get("/panel/clientes/").content.decode()
 
-        response = self.client.get("/panel/")
+        self.assertIn("Lucía Herrera (1,240 puntos)</option>", html)
+        self.assertIn('name="movimiento"', html)
 
-        self.assertEqual(response.context["metrics"]["pendientes"], pending)
+    def test_the_retired_pages_answer_a_redirect(self):
+        for page in RETIRED_PAGES:
+            with self.subTest(page=page):
+                self.assertEqual(self.client.get(page).status_code, 301)
 
-    def test_purchases_page_lists_the_synthetic_lots(self):
-        response = self.client.get("/panel/compras/")
+    def test_the_double_counts_the_paid_orders_as_postgres_does(self):
+        paid = PanelOrder.objects.filter(status__in=("confirmed", "preparing")).count()
 
-        self.assertTrue(response.context["lots"])
+        kpis = PreviewGateway().panel_kpis()
+
+        self.assertGreater(paid, 0)
+        self.assertEqual(kpis["pendientes"], paid)
+        # Lucía and Mateo have not paid: what they asked for today is not a sale.
+        today = timezone.localdate()
+        unpaid = PanelOrder.objects.filter(status="pending")
+        self.assertTrue(unpaid.exists())
+        self.assertEqual(
+            Decimal(kpis["ventas_hoy"]["total"]),
+            sum(
+                (
+                    order.total_mxn
+                    for order in PanelOrder.objects.exclude(status__in=("pending", "cancelled"))
+                    if timezone.localtime(order.created_at).date() == today
+                ),
+                Decimal(0),
+            ),
+        )
+
+    def test_the_history_shows_the_synthetic_lots(self):
+        history = self.client.get("/panel/inventario/?seccion=historial&tipo=entradas")
+
+        self.assertContains(history, "Compra de ejemplo", count=SAMPLE_LOTS)
 
 
 @override_settings(CARNI_PREVIEW=True)
@@ -363,6 +548,16 @@ class PreviewGatewayTests(TestCase):
         self.assertTrue(Product.objects.exclude(price_unit="kg").exists())
 
         self.assertEqual(PreviewGateway().open_lots(), [])
+
+    def test_points_are_redeemed_up_to_the_balance_as_postgres_does(self):
+        lucia = LoyaltyCustomer.objects.get(full_name="Lucía Herrera")
+
+        PreviewGateway().adjust_loyalty_points(lucia.user_id, -1240, "Canje", "panel")
+        self.assertEqual(LoyaltyCustomer.objects.get(pk=lucia.pk).points, 0)
+        with self.assertRaises(services.GatewayError) as refused:
+            PreviewGateway().adjust_loyalty_points(lucia.user_id, -1, "Canje", "panel")
+
+        self.assertEqual(refused.exception.code, "insufficient_points")
 
     def test_exchange_rate_is_available(self):
         self.assertEqual(PreviewGateway().current_fx()["status"], "ok")

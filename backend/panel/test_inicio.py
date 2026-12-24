@@ -1,10 +1,9 @@
 """Tests for the Inicio of the panel (/panel/, panel:inicio), slice 1 of T7d.
 
-The page keeps everything the previous home drew (ventas/inicio.html: today, pending, ticket,
-margin of the last 30 days, the week and the latest orders) and adds what panel.metrics reads:
-the sales of the last eight weeks, the margin of each product (cost against price) and the
-products with low stock. Shrinkage and the stock per source arrive with T7b: nothing about them
-is drawn yet.
+The page (ventas/inicio.html) shows what was sold today, the open orders and what needs a person,
+the board of the sales, and what panel.metrics reads: the stock, which of what people buy is
+running out and the margin of each product (cost against price). Shrinkage and the stock per
+source arrive with T7b: nothing about them is drawn yet.
 """
 
 import datetime
@@ -12,6 +11,7 @@ import re
 import uuid
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import models
 from django.test import Client
 from django.urls import resolve, reverse
@@ -19,7 +19,9 @@ from django.utils import timezone
 
 from inventory.models import Product, ProductCost
 from ventas.models import PanelOrder
-from ventas.tests.support import SalesTestCase
+from ventas.tests.support import SalesTestCase, inline_code
+from ventas.tests.test_activity import sale
+from ventas.tests.test_comanda import luminance
 
 
 def make_order(total, days_ago=0, status="delivered"):
@@ -61,7 +63,7 @@ class InicioTests(SalesTestCase):
         # One page, improved in place: ventas/inicio.html, no parallel template on top of it.
         self.assertTemplateUsed(response, "ventas/inicio.html")
         self.assertTemplateNotUsed(response, "panel/inicio.html")
-        self.assertContains(response, "Pedidos recientes")
+        self.assertContains(response, "Últimos pedidos")
         self.assertContains(
             response, "<title>Inicio · Panel · Carnicería El Señor de La Misericordia</title>"
         )
@@ -76,68 +78,32 @@ class InicioTests(SalesTestCase):
 
         self.assertEqual(response.status_code, 200)
 
-    def test_the_low_stock_threshold_is_marked_as_provisional(self):
-        section = re.search(r'aria-labelledby="stock-titulo".*?</section>', self.html(), re.DOTALL)
+    def assert_contrast(self, over, under, least):
+        """WCAG 1.4.3 and 1.4.11, with the colors the compiled stylesheet really has."""
+        css = (settings.BASE_DIR / "static" / "panel" / "panel.css").read_text(encoding="utf-8")
 
-        self.assertIn("provisional", section.group(0))
+        def shine(name):
+            value = re.search(rf"--color-{name}:#([0-9a-f]+)\b", css).group(1)
+            return luminance(value if len(value) == 6 else "".join(digit * 2 for digit in value))
 
-    def test_the_weekly_chart_has_eight_bars_scaled_to_the_best_week(self):
-        make_order("300.00", days_ago=0)
-        make_order("150.00", days_ago=14)
+        darker, lighter = sorted((shine(over), shine(under)))
+        self.assertGreaterEqual((lighter + 0.05) / (darker + 0.05), least)
 
-        html = self.html()
-
-        chart = re.search(r'<svg[^>]*data-chart="weekly".*?</svg>', html, flags=re.DOTALL).group(0)
-        heights = [float(h) for h in re.findall(r'data-week="[^"]+"[^>]*height="([\d.]+)"', chart)]
-        self.assertEqual(len(heights), 8)
-        self.assertEqual(max(heights), heights[-1])
-        self.assertAlmostEqual(heights[-3], heights[-1] / 2, places=1)
-        self.assertIn('role="img"', chart)
-        self.assertIn("aria-labelledby=", chart)
-
-    def test_the_two_sales_charts_have_headings_that_tell_them_apart(self):
-        make_order("120.00")
-
-        html = self.html()
-
-        self.assertIn(">Esta semana por día</h2>", html)
-        self.assertIn(">Últimas 8 semanas</h2>", html)
-        self.assertNotIn(">Ventas por semana</h2>", html)
-
-    def test_the_week_labels_of_the_chart_are_readable_on_a_phone(self):
-        make_order("120.00")
-
-        chart = re.search(r'<svg[^>]*data-chart="weekly".*?</svg>', self.html(), re.DOTALL).group(0)
-        sizes = [int(size) for size in re.findall(r'<text[^>]*font-size="(\d+)"', chart)]
-        # The viewBox is 320 wide and the card is about 326 px on a 390 px phone: 1 unit ~ 1 px.
-        self.assertEqual(len(sizes), 8)
-        self.assertTrue(all(size >= 12 for size in sizes), sizes)
-
-    def test_the_past_weeks_keep_3_to_1_against_the_card(self):
-        make_order("120.00", days_ago=7)
-        make_order("120.00")
-
-        chart = re.search(r'<svg[^>]*data-chart="weekly".*?</svg>', self.html(), re.DOTALL).group(0)
-        opacities = [float(value) for value in re.findall(r'fill-opacity="([\d.]+)"', chart)]
-        # text-muted (#A8A29B) over surface-1 (#151517): 0.45 gives 2.43:1, 0.6 gives 3.4:1
-        # (WCAG 1.4.11, non-text contrast).
-        self.assertEqual(len(opacities), 7)
-        self.assertTrue(all(value >= 0.6 for value in opacities), opacities)
-
-    def test_the_weekly_numbers_are_also_a_table(self):
-        make_order("300.00")
-
-        html = self.html()
-
-        table = re.search(r'<table[^>]*id="semanas-tabla".*?</table>', html, flags=re.DOTALL)
-        self.assertIsNotNone(table)
-        self.assertEqual(table.group(0).count("<tr"), 9)  # The header row and eight weeks.
-        self.assertIn("$300.00", table.group(0))
-        self.assertIn("<caption", table.group(0))
-        self.assertIn("<thead", table.group(0))
-
-    def test_without_sales_the_weekly_chart_says_so(self):
-        self.assertContains(self.get(), "Aún no hay ventas en las últimas 8 semanas")
+    def test_the_colors_of_the_board_keep_3_to_1_and_a_rise_reads_as_text(self):
+        for color in ("chart-quiet", "red", "sand", "chart-blue", "chart-copper"):
+            with self.subTest(color=color):
+                self.assert_contrast(color, "surface-2", 3)
+        self.assert_contrast("up", "surface-2", 4.5)
+        # What is written on each tile of the mosaic.
+        for ink, tile in (
+            ("bg", "sand"),
+            ("bg", "chart-copper"),
+            ("white", "red"),
+            ("white", "chart-blue"),
+            ("white", "chart-rest"),
+        ):
+            with self.subTest(ink=ink, tile=tile):
+                self.assert_contrast(ink, tile, 4.5)
 
     def test_the_margin_of_each_product_thinnest_first_with_the_loss_marked(self):
         for name, price, cost in (("Arrachera", "400.00", "200.00"), ("Molida", "180", "200")):
@@ -158,15 +124,21 @@ class InicioTests(SalesTestCase):
     def test_without_costs_the_margin_points_to_compras(self):
         html = self.html()
 
-        section = re.search(r'aria-labelledby="margen-titulo".*?</section>', html, re.DOTALL)
-        self.assertIn("Sin costos registrados", section.group(0))
-        self.assertIn(reverse("panel:compras"), section.group(0))
+        self.assertNotIn('id="margen-titulo"', html)
+        note = re.search(r"<p[^>]*>Registra lo que te cuesta.*?</p>", html, re.DOTALL).group(0)
+        self.assertIn(reverse("panel:compras"), note)
 
-    def test_low_stock_lists_the_products_and_links_to_each_one(self):
+    def test_it_says_how_much_is_little(self):
+        section = re.search(r'aria-labelledby="stock-titulo".*?</section>', self.html(), re.DOTALL)
+
+        self.assertIn("Con poco (5 o menos)", section.group(0))
+
+    def test_what_sells_and_is_running_out_is_listed_and_links_to_each_product(self):
         Product.objects.update(stock=Decimal("50"))
         product = Product.objects.create(
             category=self.category, name="Costilla", price_per_kg=Decimal("100"), stock=Decimal("2")
         )
+        sale(product, timezone.now())
 
         html = self.html()
 
@@ -178,7 +150,7 @@ class InicioTests(SalesTestCase):
     def test_with_enough_stock_it_says_so(self):
         Product.objects.update(stock=Decimal("50"))
 
-        self.assertContains(self.get(), "Todos los productos tienen existencias suficientes")
+        self.assertContains(self.get(), "lo que la gente compra tiene existencias suficientes")
 
     def test_shrinkage_and_stock_per_source_are_not_drawn_before_t7b(self):
         html = self.html()
@@ -188,13 +160,12 @@ class InicioTests(SalesTestCase):
         self.assertNotIn("por fuente", html)
 
     def test_it_works_without_javascript_or_inline_styles(self):
-        make_order("120.00")
+        make_order("120.00")  # with a sale the chart and its fallback are drawn
 
         html = self.html()
 
-        for forbidden in ("<script", "<style", " style=", " onclick=", "javascript:"):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, html)
+        self.assertEqual(inline_code(html), [])
+        self.assertIn("data-grafica-respaldo", html)
 
     def test_names_from_the_database_are_drawn_as_text(self):
         product = Product.objects.create(

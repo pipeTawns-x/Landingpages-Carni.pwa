@@ -847,9 +847,12 @@ class PanelAccessTests(TestCase):
                 self.assertEqual(guarded, path not in public)
 
         # A walk that found nothing under panel/productos/ would pass for the wrong reason.
-        products = [path for path in panel_routes if path.startswith("panel/productos/")]
-        # list, detail, create, update, delete, 3 for sizes, 2 to build a package
-        self.assertEqual(len(products), 10)
+        for path in (
+            "panel/productos/",
+            "panel/productos/nuevo/",
+            "panel/productos/<int:product_id>/",
+        ):
+            self.assertIn(path, panel_routes)
 
 
 class RoleRevalidationTests(TestCase):

@@ -1,0 +1,48 @@
+{% load static %}{% comment %}
+  The chat of the Asistente (panel/asistente.py). A plain form that answers with the whole page;
+  static/panel/asistente.js turns it into a conversation that stays on the screen and is not kept.
+  Context: greeting, start (icon, name, question), suggestions (views_secciones), agenda,
+  question_max and, once something was asked, question and reply.
+{% endcomment %}
+<section id="chat" class="chat vidrio vidrio--denso" aria-labelledby="chat-titulo" data-chat>
+  <div class="chat__hilo" data-chat-hilo role="log" aria-label="Conversación" tabindex="0">
+    <div class="chat__saludo">
+      <img class="chat__avatar" src="{% static 'panel/don-carlos-avatar.webp' %}" alt="Don Carlos" width="76" height="76" />
+      <h2 id="chat-titulo"><span>{{ greeting }}</span> ¿Qué quieres saber?</h2>
+      {% if open_orders is not None %}<p class="chat__hoy">{% if open_orders %}Tienes <strong>{{ open_orders }} pedido{{ open_orders|pluralize }}</strong> por entregar{% if late %}, <strong>{{ late }} atrasado{{ late|pluralize }}</strong>{% if agenda.today_notes %},{% endif %}{% endif %}{% else %}No hay pedidos por entregar{% endif %}{% if agenda.today_notes %} y <strong>{{ agenda.today_notes }} pendiente{{ agenda.today_notes|pluralize }}</strong> hoy en la agenda{% endif %}.</p>{% endif %}
+      <div class="chat__inicio">
+        {% for icon, name, ask in start %}
+        <button type="submit" form="chat-forma" formnovalidate name="sugerida" value="{{ ask }}" class="vidrio-chip" data-tono="{{ icon }}">{% include "panel/parciales/icono_vivo.html" with icono=icon chico=True %}{{ name }}</button>
+        {% endfor %}
+      </div>
+      {% if suggestions %}
+      <ul role="list" class="chat__avisos" aria-label="Sugerencias de hoy">
+        {% for one in suggestions %}
+        <li>
+          <a href="{{ one.url }}" data-tono="{% if one.kind == 'low_stock' %}stock{% elif one.kind == 'late' %}reloj{% else %}etiqueta{% endif %}">
+            {% if one.kind == "low_stock" %}{% include "panel/parciales/icono_vivo.html" with icono="stock" %}{% elif one.kind == "late" %}{% include "panel/parciales/icono_vivo.html" with icono="reloj" %}{% else %}{% include "panel/parciales/icono_vivo.html" with icono="etiqueta" %}{% endif %}
+            <span><strong>{{ one.title }}</strong><small>{{ one.text }}</small></span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif suggestions is None %}
+      <p role="status" class="chat__hoy">No se pudieron leer las sugerencias. Vuelve a cargar la página.</p>
+      {% endif %}
+    </div>
+    {% if reply %}
+    {% if question %}<p class="chat__yo">{{ question }}</p>{% endif %}
+    {% include "panel/parciales/chat_respuesta.html" %}
+    {% endif %}
+  </div>
+  <form id="chat-forma" method="post" action="{% url 'panel:asistente_mensaje' %}#chat" class="chat__caja">
+    {% csrf_token %}
+    <input type="hidden" name="antes" value="{{ reply.about }}" />
+    <label for="chat-pregunta" class="sr-only">Pregúntale al asistente</label>
+    <textarea id="chat-pregunta" name="pregunta" rows="1" maxlength="{{ question_max }}" required autocomplete="off" enterkeyhint="send" placeholder="Pregunta o apunta un pedido"></textarea>
+    <div class="chat__barra">
+      <a class="vidrio-chip" href="#agenda">{% include "panel/parciales/icono_vivo.html" with icono="calendario" chico=True %}Agenda</a>
+      <button type="submit" class="chat__enviar" aria-label="Enviar">{% include "panel/parciales/icono_vivo.html" with icono="enviar" %}</button>
+    </div>
+  </form>
+</section>

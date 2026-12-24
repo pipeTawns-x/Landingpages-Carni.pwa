@@ -1,0 +1,87 @@
+/*
+ * Asistente: the Agenda, over vidrio.css and piezas.css. Each kind of entry has
+ * its colour as a bar or a dot beside the text; the legend under the month names them.
+ */
+[data-tipo] {--tipo: var(--color-chart-other)}
+[data-tipo="pedido"] {--tipo: var(--color-red)}
+[data-tipo="personal"] {--tipo: var(--color-chart-blue)}
+[data-tipo="anuncio"] {--tipo: var(--color-chart-copper)}
+
+@layer components {
+  .asistente, .agenda, .agenda__lado {display: grid; min-width: 0; align-content: start; gap: .75rem}
+  .agenda__frase {display: flex; min-width: 0; flex: 1 1 min(100%, 22rem); gap: .5rem; max-width: 40rem}
+  .agenda__frase .vidrio-campo {min-width: 0; flex: 1; font-size: 1rem}
+  .agenda__mes {display: flex; align-items: center; gap: .375rem}
+  .agenda__mes p {min-width: 0; flex: 0 1 9.5rem; margin: 0; font-size: 1.0625rem; font-weight: 650; text-align: center}
+  .agenda__mes p::first-letter {text-transform: uppercase}
+  .agenda__mes .boton-vidrio {min-width: 2.75rem; padding: 0 .75rem}
+  .agenda__mes .agenda__hoy {margin-left: auto; padding: 0 1rem}
+  @media (max-width: 23.49rem) {
+    .agenda__mes {gap: .125rem}
+    .agenda__mes p {font-size: .9375rem}
+    .agenda__mes .agenda__hoy {padding-inline: .75rem}
+  }
+  .agenda__leyenda {display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; padding: 0; font-size: .8125rem; list-style: none}
+  .agenda__leyenda li, .agenda__tipos label {display: flex; align-items: center; gap: .375rem}
+  .agenda__leyenda li::before {content: ""; width: .5625rem; height: .5625rem; border-radius: 9999px; background: var(--tipo)}
+  .agenda__dia::first-letter {text-transform: uppercase}
+
+  /* The month: a phone shows a dot for each entry, a desktop its hour and its name. */
+  .calendario {width: 100%; border-spacing: .125rem; border-collapse: separate; table-layout: fixed}
+  .calendario th {padding: .25rem 0; font-size: .75rem; font-weight: 550; color: var(--color-text-muted)}
+  .calendario abbr {text-decoration: none}
+  .calendario td {padding: 0; vertical-align: top}
+  .calendario a {display: flex; min-height: 3.25rem; flex-direction: column; align-items: center; gap: .1875rem; padding: .25rem; border-radius: .75rem; color: var(--color-text); text-decoration: none; background: rgb(255 255 255 / .3)}
+  .calendario__fuera a {background: none; color: var(--color-text-muted)}
+  .calendario a[data-elegido] {background: #fff; box-shadow: 0 0 0 2px var(--color-text)}
+  .calendario__num {display: grid; min-width: 1.625rem; height: 1.625rem; place-items: center; border-radius: 9999px; font-size: .875rem; font-weight: 600}
+  .calendario a[aria-current] .calendario__num {color: #fff; background: var(--color-red)}
+  .cita {width: .4375rem; height: .4375rem; overflow: hidden; border-radius: 9999px; font-size: 0; background: var(--tipo)}
+  .calendario__citas {display: flex; gap: .1875rem}
+  .calendario__mas {font-size: .6875rem; line-height: 1}
+
+  .citas {margin: 0; padding: 0; list-style: none}
+  .citas li {display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: .625rem; padding: .75rem 0; border-top: 1px solid var(--color-border)}
+  .citas li > div {padding-left: .75rem; border-left: .1875rem solid var(--tipo); overflow-wrap: anywhere}
+  .citas p {margin: 0}
+  .citas__hora {font-size: .875rem; font-weight: 650}
+  .citas__botones {display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .5rem}
+  .citas__mover[open] {flex: 1 0 100%}
+  .citas__mover > summary {width: fit-content; list-style: none}
+  .citas__mover > summary::-webkit-details-marker {display: none}
+  /* A date with its icon needs 10rem: the day and the hour share a row only where both fit. */
+  .citas__mover form {display: grid; gap: .5rem; margin-top: .5rem}
+  :is(.citas__mover form, .agenda__nuevo .forma) {grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr))}
+  .citas__mover .boton-vidrio--primario {grid-column: 1 / -1}
+  [data-hecha] .font-semibold, .cita[data-hecha] {text-decoration: line-through}
+  .agenda__nuevo > summary {list-style: none; width: 100%}
+  .agenda__nuevo > summary::-webkit-details-marker {display: none}
+  .agenda__nuevo[open] > summary {margin-bottom: 1rem}
+  .agenda__nuevo textarea {padding-block: .625rem}
+  .agenda__tipos {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; border: 0}
+  .agenda__tipos label, .agenda__whatsapp {min-height: 2.75rem}
+  .agenda__tipos input, .agenda__whatsapp input {width: 1.25rem; height: 1.25rem; accent-color: var(--tipo, var(--color-red))}
+  .agenda__whatsapp {display: flex; align-items: center; gap: .625rem}
+
+  @media (min-width: 64rem) {
+    .asistente, .agenda {gap: 1rem}
+    .agenda {grid-template-columns: minmax(0, 1fr) 21rem; align-items: start}
+    .agenda__lado {position: sticky; top: 6.5rem}
+    .calendario {border-spacing: .25rem}
+    .calendario a {min-height: 6.25rem; align-items: stretch; padding: .375rem}
+    .calendario__citas {flex-direction: column}
+    .calendario__num {align-self: flex-start; margin-bottom: .125rem}
+    .cita {display: block; width: 100%; height: auto; padding: .125rem .25rem .125rem .375rem; border-left: .1875rem solid var(--tipo); border-radius: .25rem; font-size: .75rem; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; background: rgb(255 255 255 / .62)}
+    /* Who fits whole or the hour does: the hour is in the day beside the month. */
+    .cita__hora {display: none; font-weight: 650}
+    .calendario__mas {padding-left: .375rem; font-size: .75rem; line-height: 1.3}
+  }
+}
+
+@layer components {
+  @media (min-width: 100rem) {.cita__hora {display: inline}}
+}
+
+.calendario a:focus-visible {outline: 2px solid var(--vidrio-foco); outline-offset: 2px}
+@media (hover: hover) {.calendario a:not([data-elegido]):hover {background: rgb(255 255 255 / .62)}}
+@media (prefers-reduced-motion: no-preference) {.calendario a {transition: background-color 160ms ease-out}}

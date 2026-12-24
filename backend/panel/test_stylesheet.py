@@ -9,6 +9,7 @@ self-hosted fonts. Whether the CSS is up to date with its sources is what
 `build_panel_css.sh --check` answers.
 """
 
+import json
 import posixpath
 import re
 from pathlib import Path
@@ -18,6 +19,8 @@ from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
 
 STYLESHEET = "panel/panel.css"
+GLASS_STYLESHEET = "panel/vidrio.css"
+GLASS_EXTRA = ("panel/piezas.css", "panel/marco.css", "panel/agenda.css", "panel/ajustes.css")
 # The family each @font-face has to declare, and the file it has to load.
 FONTS = {
     "Geist Variable": "panel/fonts/geist/geist-latin-wght-normal.woff2",
@@ -72,9 +75,14 @@ def undefined_classes(template_name):
     """Return the classes of a template that the compiled stylesheet does not define.
 
     Tailwind only compiles the classes it finds in the templates when the script runs, so a
-    class added to a page without rebuilding the stylesheet silently has no style.
+    class added to a page without rebuilding the stylesheet silently has no style. The glass
+    sheet (`panel/vidrio.css`) is plain CSS that `panel/base.html` links on every panel page,
+    so its classes count as defined too.
     """
-    css = Path(finders.find(STYLESHEET)).read_text(encoding="utf-8")
+    css = "\n".join(
+        Path(finders.find(name)).read_text(encoding="utf-8")
+        for name in (STYLESHEET, GLASS_STYLESHEET, *GLASS_EXTRA)
+    )
     html = (Path(settings.BASE_DIR) / "templates" / template_name).read_text(encoding="utf-8")
     return classes_missing_from(css, html)
 
@@ -146,7 +154,7 @@ class CompiledStylesheetTests(SimpleTestCase):
         # relies on: the page background and type, the heading font and the sand focus ring.
         css = squash(self.css)
         for rule in (
-            "html{color-scheme:dark;scrollbar-gutter:stable;",
+            "html{color-scheme:light;scrollbar-gutter:stable;",
             "body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans);",
             "font-size:var(--text-ui);line-height:var(--text-ui--line-height);",
             "h1,h2,h3{font-family:var(--font-display);",
@@ -202,6 +210,25 @@ class CompiledStylesheetTests(SimpleTestCase):
                     self.assertIsNotNone(finders.find(path))
                     served.add(path)
         self.assertLessEqual(set(FONTS.values()), served)
+
+
+class IslandStylesTests(SimpleTestCase):
+    """The islands use the classes of panel.css and bring no copy of them.
+
+    A copy is loaded after panel.css and wins over it: the `.hidden` of the counter's own sheet
+    beat the `lg:flex` of the sidebar, and Nueva venta had no menu on a computer.
+    """
+
+    def test_no_island_of_the_panel_brings_utilities_of_its_own(self):
+        built = Path(settings.BASE_DIR) / "static" / "vite"
+        manifest = json.loads((built / ".vite" / "manifest.json").read_text())
+        islands = {name: chunk for name, chunk in manifest.items() if "/panel-" in name}
+
+        self.assertIn("src/entry/panel-caja.tsx", islands)
+        for name, chunk in islands.items():
+            for sheet in chunk.get("css", []):
+                with self.subTest(island=name, sheet=sheet):
+                    self.assertNotIn("@layer utilities", (built / sheet).read_text())
 
 
 class ClassesMissingFromTests(SimpleTestCase):

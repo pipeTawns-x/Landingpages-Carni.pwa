@@ -1,0 +1,49 @@
+{# Section «Tienda» of Ajustes. Context: form (StoreForm), url, negocio and horario in force. #}
+<form method="post" action="{{ url }}" novalidate class="aj-forma" data-aj-forma{% if form.is_bound %} data-cambios{% endif %}>
+  {% csrf_token %}
+  <div class="aj-doble">
+    <div class="aj-filas">
+      {% include "panel/parciales/ajustes_fila.html" with field=form.phone antes="+52" %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.whatsapp antes="+52" %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.email %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.street %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.city %}
+      <fieldset class="aj-fila">
+        <legend class="aj-fila__texto"><strong>{{ form.open_days.label }}</strong></legend>
+        <div class="aj-fila__control">
+          <div class="aj-dias">
+            {% for value, name, letter, chosen in form.days %}<label title="{{ name|capfirst }}"><input type="checkbox" name="open_days" value="{{ value }}" aria-label="{{ name|capfirst }}"{% if chosen %} checked{% endif %} /><span aria-hidden="true">{{ letter }}</span></label>{% endfor %}
+          </div>
+          {% include "inventory/_field_error.html" with field=form.open_days %}
+        </div>
+      </fieldset>
+      <div class="aj-fila">
+        <span class="aj-fila__texto"><strong>Horario</strong></span>
+        <div class="aj-fila__control">
+          <div class="aj-horas">
+            <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">de</span>{{ form.opens }}</label>
+            <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">a</span>{{ form.closes }}</label>
+          </div>
+          {% include "inventory/_field_error.html" with field=form.opens %}
+          {% include "inventory/_field_error.html" with field=form.closes %}
+        </div>
+      </div>
+      <label class="aj-fila aj-fila--corta">
+        <span class="aj-fila__texto"><strong>{{ form.closed_on_holidays.label }}</strong></span>
+        <span class="llave"><input type="checkbox" role="switch" name="closed_on_holidays"{% if form.closed_on_holidays.value %} checked{% endif %} /><span aria-hidden="true"></span></span>
+      </label>
+    </div>
+    <aside class="aj-vista" aria-label="Así se lee en la tienda">
+      <p class="aj-vista__titulo">Así se lee en la tienda</p>
+      <p class="aj-vista__nombre">{{ negocio.nombre }}</p>
+      <dl>
+        <div><dt>Teléfono</dt><dd data-aj-ver="phone">{{ negocio.telefono }}</dd></div>
+        <div><dt>WhatsApp</dt><dd><span data-aj-ver="whatsapp">+52 {{ form.whatsapp.value }}</span> <a href="{{ negocio.whatsapp_href }}" target="_blank" rel="noopener" data-aj-probar>Probar</a></dd></div>
+        <div><dt>Correo</dt><dd data-aj-ver="email">{{ negocio.correo }}</dd></div>
+        <div><dt>Dirección</dt><dd><span data-aj-ver="street">{{ negocio.direccion.0 }}</span><br /><span data-aj-ver="city">{{ negocio.direccion.1 }}</span></dd></div>
+        <div><dt>Horario</dt><dd><span data-aj-ver="dias">{{ horario.dias }}</span>, de <span data-aj-ver="opens">{{ horario.abre }}</span> a <span data-aj-ver="closes">{{ horario.cierra }}</span><br /><span data-aj-ver="cerrado">{{ horario.cerrado }}</span></dd></div>
+      </dl>
+    </aside>
+  </div>
+  {% include "panel/parciales/ajustes_guardar.html" %}
+</form>

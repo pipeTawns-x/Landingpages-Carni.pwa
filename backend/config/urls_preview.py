@@ -14,13 +14,21 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import models, transaction
 from django.http import Http404
 from django.utils import timezone
 
 from config.urls import urlpatterns as real_urlpatterns
 from inventory.models import Product, StoreCutSpec
-from ventas import services
-from ventas.models import PanelOrder
+from ventas import domain, services
+from ventas.models import (
+    LoyaltyCustomer,
+    LoyaltySettings,
+    LoyaltyTier,
+    PanelOrder,
+    StockMovement,
+    StoreSettings,
+)
 from ventas.tests.support import FakeGateway
 
 EXCHANGE_RATE = {"rate": Decimal("18.50"), "buffer_pct": Decimal("2"), "age_days": 0}
@@ -29,12 +37,88 @@ EXCHANGE_RATE = {"rate": Decimal("18.50"), "buffer_pct": Decimal("2"), "age_days
 class PreviewGateway(FakeGateway):
     """`FakeGateway` with the products, orders and purchases of the preview database.
 
-    Open lots are those of `FakeGateway`: none. seed.sql has no lots and no piece weights, and an
-    invented weight per piece would show a product as something it is not (S17).
+    What the admin saves in Inventario and in the affiliate plan stays in that database, so the
+    next page shows it. Open lots are those of `FakeGateway`: none. seed.sql has no lots and no
+    piece weights, and an invented weight per piece would show a product as something it is not.
     """
 
     def __init__(self):
         super().__init__(products={}, fx=dict(EXCHANGE_RATE))
+        # What each lot saved by hand cost; the ledger does not keep it. Lost on a restart.
+        self.costs = {}
+
+    def register_purchase(self, product_id, qty, total_cost, note=None, staff_ref=None):
+        return self._receive(product_id, qty, total_cost, note, staff_ref)
+
+    def register_lot(
+        self, product_id, pieces, piece_weight_kg, total_cost, note=None, staff_ref=None
+    ):
+        qty = pieces * piece_weight_kg
+        return self._receive(product_id, qty, total_cost, note, staff_ref)
+
+    @transaction.atomic
+    def _receive(self, product_id, qty, total_cost, note, staff_ref):
+        """Add the lot to the stock and to the ledger; return its id."""
+        last = StockMovement.objects.aggregate(last=models.Max("lot_id"))["last"]
+        lot_id = (last or 0) + 1
+        self._move(product_id, qty, "purchase", note, staff_ref, lot_id)
+        self.costs[lot_id] = total_cost
+        return lot_id
+
+    @transaction.atomic
+    def adjust_stock(self, product_id, new_stock, reason, staff_ref=None):
+        delta = new_stock - Product.objects.get(pk=product_id).stock
+        if delta:
+            self._move(product_id, delta, "count", reason, staff_ref)
+        return new_stock
+
+    @staticmethod
+    def _move(product_id, delta, reason, note, staff_ref, lot_id=None):
+        product = Product.objects.get(pk=product_id)
+        product.stock += delta
+        product.save(update_fields=["stock"])
+        StockMovement.objects.create(
+            product=product,
+            delta=delta,
+            reason=reason,
+            note=note,
+            staff_ref=staff_ref,
+            lot_id=lot_id,
+        )
+
+    def set_store_minimums(self, pickup, delivery, staff_ref):
+        row = StoreSettings.current()
+        row.min_order_pickup, row.min_order_delivery = pickup, delivery
+        row.save()
+
+    def set_loyalty_settings(self, point_value_mxn, min_order_mxn, is_active, staff_ref):
+        row = LoyaltySettings.objects.filter(pk=True).first() or LoyaltySettings(pk=True)
+        row.point_value_mxn, row.min_order_mxn = point_value_mxn, min_order_mxn
+        row.is_active, row.updated_by_staff = is_active, staff_ref
+        models.Model.save(row)
+
+    def save_loyalty_tier(self, tier_id, name, min_spend_mxn, earn_pct, staff_ref):
+        last = LoyaltyTier.objects.aggregate(last=models.Max("pk"))["last"]
+        row = LoyaltyTier(
+            pk=tier_id or (last or 0) + 1,
+            name=name,
+            min_spend_mxn=min_spend_mxn,
+            earn_pct=earn_pct,
+            updated_by_staff=staff_ref,
+        )
+        models.Model.save(row)
+        return row.pk
+
+    def delete_loyalty_tier(self, tier_id, staff_ref):
+        models.Model.delete(LoyaltyTier.objects.get(pk=tier_id))
+
+    def adjust_loyalty_points(self, user_id, points, note, staff_ref):
+        account = LoyaltyCustomer.objects.get(pk=user_id)
+        account.points += points
+        if account.points < 0:
+            raise services.GatewayError("insufficient_points")
+        models.Model.save(account)
+        return account.points
 
     def recent_purchases(self, limit=20):
         return self._synthetic_purchases()[:limit]
@@ -57,23 +141,29 @@ class PreviewGateway(FakeGateway):
             for product in Product.objects.filter(is_active=True)
         }
 
-    @staticmethod
-    def _synthetic_purchases():
+    def _synthetic_purchases(self):
+        """The lots of the ledger with what each one cost.
+
+        Two figures are invented, only for this preview: the cost of a lot nobody wrote, 60 % of
+        its price today, and the 4 kg sold of every lot. The store reads both from its database.
+        """
         rows = []
-        for lot_id, product in enumerate(Product.objects.filter(price_unit="kg"), start=1):
-            qty = Decimal("10.000")
-            cost = (product.price_per_kg * Decimal("0.6") * qty).quantize(Decimal("0.01"))
+        lots = StockMovement.objects.filter(reason="purchase", lot_id__isnull=False)
+        for lot in lots.select_related("product").order_by("-created_at"):
+            lot_id, product, qty = lot.lot_id, lot.product, lot.delta
             revenue = (product.price_per_kg * qty).quantize(Decimal("0.01"))
+            cost = self.costs.get(lot_id) or (revenue * Decimal("0.6")).quantize(Decimal("0.01"))
+            margin = revenue - cost
             rows.append({
                 "lot_id": lot_id,
                 "product_name": product.name,
-                "created_at": timezone.now() - timedelta(days=lot_id),
+                "created_at": lot.created_at,
                 "qty": qty,
                 "total_cost": cost,
                 "unit_cost": (cost / qty).quantize(Decimal("0.0001")),
                 "expected_revenue": revenue,
-                "expected_margin": revenue - cost,
-                "expected_margin_pct": Decimal("40.00"),
+                "expected_margin": margin,
+                "expected_margin_pct": (margin * 100 / revenue).quantize(Decimal("0.01")),
                 "sold_qty": Decimal("4.000"),
                 "sold_revenue": (product.price_per_kg * 4).quantize(Decimal("0.01")),
             })  # fmt: skip
@@ -83,11 +173,9 @@ class PreviewGateway(FakeGateway):
         """The metrics of the panel home from the preview orders of the last 30 days (shape D4)."""
         today = timezone.localdate()
         since = timezone.now() - timedelta(days=30)
-        orders = [
-            order
-            for order in PanelOrder.objects.filter(created_at__gte=since)
-            if order.status != "cancelled"
-        ]
+        orders = list(
+            PanelOrder.objects.filter(created_at__gte=since, status__in=domain.SALE_STATUSES)
+        )
         today_orders = [o for o in orders if timezone.localtime(o.created_at).date() == today]
         by_day = {today - timedelta(days=n): Decimal("0") for n in range(6, -1, -1)}
         by_product = {}
@@ -100,21 +188,26 @@ class PreviewGateway(FakeGateway):
                 entry[0] += Decimal(line["subtotal"])
                 entry[1] += Decimal(line["quantity_kg"])
         total = sum((order.total_mxn for order in orders), Decimal("0"))
-        top = sorted(by_product.items(), key=lambda item: item[1][0], reverse=True)[:5]
+        by_income = sorted(by_product.items(), key=lambda item: item[1][0], reverse=True)
+
+        def rows(products):
+            return [
+                {"producto": name, "ingreso": str(income), "kg": str(kilos)}
+                for name, (income, kilos) in products
+            ]
+
         return {
             "ventas_hoy": {
                 "total": str(sum((o.total_mxn for o in today_orders), Decimal("0"))),
                 "pedidos": len(today_orders),
             },
-            "pendientes": sum(1 for order in orders if order.status == "pending"),
+            "pendientes": sum(order.status in ("confirmed", "preparing") for order in orders),
             "ticket_promedio_30d": str((total / len(orders)).quantize(Decimal("0.01")))
             if orders
             else "0.00",
             "margen_30d": None,
-            "top5": [
-                {"producto": name, "ingreso": str(income), "kg": str(kilos)}
-                for name, (income, kilos) in top
-            ],
+            "top5": rows(by_income[:5]),
+            "bottom5": rows(by_income[::-1][:5]),
             "serie_7d": [{"dia": day.isoformat(), "total": str(t)} for day, t in by_day.items()],
         }
 

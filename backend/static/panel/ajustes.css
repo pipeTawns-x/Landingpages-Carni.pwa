@@ -1,0 +1,210 @@
+/*
+ * Ajustes: an index of six sections and the settings of each one.
+ *
+ * A phone shows the index or one section; from 64rem they stand side by side. The look follows two
+ * settings pages of the references: side tabs with the data on the right, and options chosen with
+ * drawings. Each icon has the color of its section, and the open one is red like the menu. «Más»
+ * (/panel/mas/) uses the same list.
+ */
+@layer components {
+  .aj {display: grid; gap: .75rem; align-items: start}
+  .aj-indice {padding: .375rem}
+  .aj-lista {display: grid; margin: 0; padding: 0; list-style: none}
+  .aj-lista a {display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 1.125rem; align-items: center; gap: .75rem; min-height: 4rem; padding: .5rem .625rem; border-radius: 1rem; color: var(--color-text); text-decoration: none}
+  .aj-lista li + li {border-top: 1px solid rgb(38 16 6 / .1)}
+  .aj-lista__texto {display: grid; min-width: 0; gap: .0625rem}
+  .aj-lista__texto strong {font-size: 1rem; font-weight: 600}
+  .aj-lista__texto small {overflow: hidden; font-size: .8125rem; color: var(--color-text-muted); text-overflow: ellipsis; white-space: nowrap}
+  .aj-lista__sigue {width: 1.125rem; height: 1.125rem; opacity: .55}
+  [data-tono="rojo"] {--tono: #b91c1c}
+  [data-tono="cobre"] {--tono: #8a4b1f}
+  [data-tono="azul"] {--tono: #1e40af}
+  [data-tono="verde"] {--tono: #17633a}
+  [data-tono="morado"] {--tono: #6d28a8}
+  [data-tono="tinta"] {--tono: #2b1c14}
+
+  .aj-tienda {display: flex; align-items: center; gap: .75rem; padding: .75rem .875rem}
+  .aj-tienda img {flex: none; width: 3.5rem; height: 3.5rem; border-radius: 9999px; background: #fff}
+  .aj-tienda p {display: grid; min-width: 0; margin: 0; gap: .125rem}
+  .aj-tienda strong {font-family: var(--font-display); font-size: 1.125rem; font-weight: 500; line-height: 1.2}
+  .aj-tienda small {font-size: .8125rem; color: var(--color-text-muted); overflow-wrap: anywhere}
+
+  .aj-seccion {padding: 1rem}
+  .aj-seccion[hidden] {display: none}
+  .aj-cabeza {display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem}
+  .aj-cabeza h2 {margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 500; line-height: 1.15; outline: none}
+  .aj-cabeza p {margin: .125rem 0 0; font-size: .875rem; color: var(--color-text-muted)}
+  .aj-volver {display: grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 9999px; color: var(--color-text); background: rgb(255 255 255 / .56)}
+  .aj-volver svg {width: 1.25rem; height: 1.25rem}
+  .aj:not([data-seccion=""]) > .aj-indice, .aj[data-seccion=""] > .aj-secciones {display: none}
+
+  /* ---------- One setting: its name on the left, its control on the right ---------- */
+  .aj-forma, .aj-filas, .aj-doble {display: grid; min-width: 0; align-content: start}
+  .aj-doble {gap: 1rem}
+  .aj-fila {display: grid; min-width: 0; gap: .375rem 1.5rem; margin: 0; padding: .75rem 0; border: 0; border-top: 1px solid rgb(38 16 6 / .12)}
+  .aj-filas > .aj-fila:first-child {border-top: 0}
+  .aj-fila__texto {display: grid; gap: .125rem; padding: 0; line-height: 1.3}
+  .aj-fila__texto strong {font-size: .9375rem; font-weight: 600}
+  .aj-fila__texto small {font-size: .8125rem; color: var(--color-text-muted)}
+  .aj-fila__control {display: grid; min-width: 0; gap: .375rem}
+  .aj-fila--corta {grid-template-columns: minmax(0, 1fr) auto; align-items: center; cursor: pointer}
+  .aj-campo {display: flex; min-width: 0; min-height: 2.75rem; align-items: center; gap: .375rem; padding-inline: .75rem}
+  .aj-campo__lado {flex: none; font-size: .875rem; color: var(--color-text-muted)}
+  .aj-entrada {width: 100%; min-width: 0; min-height: 2.75rem; flex: 1; padding: 0; border: 0; outline: 0; font: inherit; font-size: 1rem; font-weight: 550; color: var(--color-text); background: transparent; font-variant-numeric: tabular-nums}
+  .aj-entrada[type="time"] {appearance: none}
+  .aj-entrada[type="email"] {letter-spacing: -.02em}
+  .aj-entrada::placeholder {font-weight: 400; color: #5b4c42; opacity: 1}
+  .aj-horas {display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem}
+  .aj-error {margin: 0; padding: .625rem .75rem; border-radius: .75rem; font-size: .875rem; font-weight: 550; background: rgb(255 255 255 / .72); box-shadow: inset 3px 0 0 var(--color-danger)}
+
+  /* The seven days, round like a calendar; a day that opens is red. */
+  .aj-dias {display: grid; max-width: 22rem; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .375rem}
+  .aj-dias label {position: relative; aspect-ratio: 1; cursor: pointer}
+  .aj-dias input, .aj-quitar input {position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer}
+  .aj-dias span {display: grid; width: 100%; height: 100%; place-items: center; border-radius: 9999px; font-size: .9375rem; font-weight: 600; background: rgb(255 255 255 / .6); box-shadow: inset 0 0 0 1px rgb(38 16 6 / .2)}
+  .aj-dias input:checked + span {color: #fff; background: var(--vidrio-rojo); box-shadow: none}
+
+
+  .aj-pasos {padding-inline: .3125rem}
+  .aj-pasos:has(button[hidden]) {padding-inline: .75rem}
+  .aj-pasos button {display: grid; flex: none; width: 2.25rem; height: 2.25rem; place-items: center; border: 0; border-radius: .625rem; font-size: 1.25rem; line-height: 1; color: var(--color-text); background: rgb(38 16 6 / .08); cursor: pointer}
+  .aj-pasos button[hidden] {display: none}
+  .aj-pasos .aj-entrada {text-align: right}
+  .aj-pasos:has(button[hidden]) .aj-entrada {text-align: left}
+
+  /* ---------- The paper beside the settings: how it reads, or a try ---------- */
+  .aj-vista {display: grid; align-self: start; align-content: start; gap: .5rem; padding: .875rem; border-radius: 1rem; background: #fff; box-shadow: 0 10px 24px -14px rgb(38 16 6 / .6)}
+  .aj-vista[hidden], .aj-vista > [hidden] {display: none}
+  .aj-vista p {margin: 0}
+  .aj-vista__titulo {font-size: .8125rem; font-weight: 600; color: #5b4c42}
+  .aj-vista__nombre {font-family: var(--font-display); font-size: 1.125rem; line-height: 1.2}
+  .aj-vista dl {display: grid; margin: 0}
+  .aj-vista dl > div {display: grid; grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr); gap: .5rem; padding: .5rem 0; border-top: 1px solid rgb(38 16 6 / .1); font-size: .875rem; line-height: 1.35}
+  .aj-vista dt {color: #5b4c42}
+  .aj-vista dd {margin: 0; font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere}
+  .aj-vista a {font-weight: 600; color: #b91c1c}
+  .aj-vista > div {display: grid; gap: .5rem}
+  .aj-pasa {display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none}
+  .aj-pasa li {display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .5rem; padding-inline: .75rem; border-radius: .75rem; font-size: .875rem; background: #fbe9e7}
+  .aj-pasa strong {font-weight: 600}
+  .aj-pasa li[data-bien] {background: #e3f3e8}
+
+  /* ---------- Envío: the rings around the shop ---------- */
+  .aj-zonas {display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; counter-reset: zona}
+  .aj-zona {display: grid; grid-template-columns: 1.75rem minmax(0, 1.35fr) minmax(0, 1fr) 2.75rem; align-items: center; gap: .375rem; padding: .5rem; border-radius: 1rem; background: rgb(255 255 255 / .34); counter-increment: zona}
+  .aj-zona__punto {display: grid; width: 1.5rem; height: 1.5rem; place-items: center; border-radius: 9999px; font-size: .75rem; font-weight: 650; color: var(--letra, #1d1410); background: var(--lugar, #fbe9d9)}
+  .aj-zona__punto::before {content: counter(zona)}
+  .aj-zona .aj-zona__nombre {grid-column: 2 / 4}
+  .aj-zona .aj-quitar {grid-column: 4; grid-row: 1}
+  .aj-zona > .aj-campo:not(.aj-zona__nombre) {grid-row: 2}
+  .aj-zona > .aj-campo:not(.aj-zona__nombre):nth-last-of-type(3) {grid-column: 1 / 3}
+  .aj-zona > .aj-campo:not(.aj-zona__nombre):nth-last-of-type(2) {grid-column: 3 / 5}
+  .aj-zona > p {grid-column: 1 / -1}
+  .aj-zona:has(.aj-quitar input:checked) {opacity: .5}
+  .aj-zona:has(.aj-quitar input:checked) .aj-entrada {text-decoration: line-through}
+  .aj-quitar {position: relative; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: .75rem; color: #b91c1c; background: rgb(255 255 255 / .56); cursor: pointer}
+  .aj-quitar span {display: grid}
+  .aj-quitar input:checked + span {color: var(--color-text)}
+  .aj-agregar {justify-self: start; margin-top: .5rem}
+  .aj-anillos {display: grid; order: -1; place-items: center}
+  .aj-anillos svg {width: 100%; max-width: 11rem; height: auto}
+  .aj-anillos g circle {stroke: #fff; stroke-width: 1.5}
+  .aj-anillos__centro {fill: #fff}
+  .aj-anillos__tienda {fill: none; stroke: #1d1410; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round}
+  :is(.aj-anillos circle, .aj-zona)[data-lugar="1"] {--lugar: #7f1d1d; --letra: #fff}
+  :is(.aj-anillos circle, .aj-zona)[data-lugar="2"] {--lugar: #b91c1c; --letra: #fff}
+  :is(.aj-anillos circle, .aj-zona)[data-lugar="3"] {--lugar: #dc6a48; --letra: #1d1410}
+  :is(.aj-anillos circle, .aj-zona)[data-lugar="4"] {--lugar: #eba982; --letra: #1d1410}
+  :is(.aj-anillos circle, .aj-zona)[data-lugar="5"] {--lugar: #f5d2b3; --letra: #1d1410}
+  .aj-anillos g circle {fill: var(--lugar, #fbe9d9); fill-opacity: .92}
+
+  /* ---------- Dólares ---------- */
+  .aj-tasa {display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .625rem; margin: 0 0 .5rem}
+  .aj-tasa strong {font-family: var(--font-display); font-size: 2.75rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums}
+  .aj-forma + .nota {margin-top: .75rem}
+  .aj-tasa em {padding: .25rem .625rem; border-radius: 9999px; font-size: .8125rem; font-style: normal; font-weight: 600; color: #fff; background: #b91c1c}
+
+  /* ---------- Apariencia: two drawings of the panel ---------- */
+  .aj-miradas {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem}
+  .aj-mirada {display: grid; justify-items: start; gap: .125rem; padding: .5rem .5rem .75rem; border: 2px solid transparent; border-radius: 1.25rem; font: inherit; text-align: left; color: var(--color-text); background: rgb(255 255 255 / .5); cursor: pointer}
+  .aj-mirada svg {width: 100%; height: auto; margin-bottom: .5rem; border-radius: .875rem}
+  .aj-mirada strong {padding-inline: .375rem; font-size: 1rem; font-weight: 600}
+  .aj-mirada small {padding-inline: .375rem; font-size: .8125rem; color: var(--color-text-muted)}
+  .aj-mirada[aria-pressed="true"] {border-color: #b91c1c; background: rgb(255 255 255 / .78)}
+  .aj-mirada[aria-pressed="true"] strong::after {content: " · en uso"; font-weight: 500}
+  .aj-mirada--vidrio .aj-mirada__fondo {fill: #b4642c}
+  .aj-mirada__luz {fill: #e9b67c}
+  .aj-mirada__foco {fill: #ffe4b0}
+  .aj-mirada--vidrio .aj-mirada__hoja {fill: #fff; fill-opacity: .48; stroke: #fff; stroke-opacity: .8}
+  .aj-mirada--solido .aj-mirada__fondo {fill: #e7d9c6}
+  .aj-mirada--solido .aj-mirada__hoja {fill: #fffaf3; stroke: #cbb89f}
+
+  .aj-cuenta {display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .875rem}
+  .aj-cuenta__foto {display: grid; width: 3.5rem; height: 3.5rem; place-items: center; border-radius: 9999px; font-family: var(--font-display); font-size: 1.5rem; color: #fff; background: #2b1c14}
+  .aj-cuenta p {display: grid; margin: 0; gap: .125rem}
+  .aj-cuenta strong {font-size: 1rem; font-weight: 600; overflow-wrap: anywhere}
+  .aj-cuenta small {font-size: .875rem; color: var(--color-text-muted)}
+  .aj-cuenta form {grid-column: 1 / -1}
+
+  /* ---------- Saving ---------- */
+  .aj-guardar {display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid rgb(38 16 6 / .12)}
+  .aj-guardar .nota {margin-right: auto}
+  .aj-guardar .boton-vidrio:disabled {opacity: .45; cursor: default}
+  .aj[data-vivo] form:not([data-cambios]) .aj-descartar {display: none}
+
+  @media (min-width: 40rem) {
+    .aj-seccion {padding: 1.25rem 1.5rem 1.5rem}
+    .aj-fila:not(.aj-fila--corta) {grid-template-columns: minmax(0, 1fr) minmax(0, 18rem); align-items: center}
+    /* A legend is not laid out by the grid: float puts it back in its column. */
+    fieldset.aj-fila > legend {float: left}
+    .aj-zona {grid-template-columns: 1.75rem minmax(0, 1.3fr) minmax(0, 1.15fr) minmax(0, .9fr) 2.75rem}
+    .aj-zona .aj-zona__nombre {grid-column: 2}
+    .aj-zona > .aj-campo:not(.aj-zona__nombre):nth-last-of-type(3) {grid-column: 3; grid-row: 1}
+    .aj-zona > .aj-campo:not(.aj-zona__nombre):nth-last-of-type(2) {grid-column: 4; grid-row: 1}
+    .aj-zona .aj-quitar {grid-column: 5}
+  }
+  @media (min-width: 64rem) {
+    .aj {grid-template-columns: 17rem minmax(0, 1fr)}
+    .aj:not([data-seccion=""]) > .aj-indice {display: block}
+    .aj-indice {position: sticky; top: 5.25rem}
+    .aj-lista a[aria-current], .aj[data-seccion=""] li:first-child > a {color: #fff; background: var(--vidrio-rojo)}
+    :is(.aj-lista a[aria-current], .aj[data-seccion=""] li:first-child > a) small {color: #fff}
+    .aj[data-seccion=""] > .aj-secciones {display: block}
+    .aj-volver {display: none}
+  }
+  @media (min-width: 80rem) {
+    .aj-doble {grid-template-columns: minmax(0, 1fr) 16.5rem; gap: 1.5rem}
+    .aj-doble--dibujo {align-items: center}
+    .aj-doble .aj-fila:not(.aj-fila--corta) {grid-template-columns: minmax(0, 1fr) minmax(0, 20rem)}
+    .aj-entrada {font-size: .9375rem}
+    .aj-anillos {order: 0}
+    .aj-anillos svg {max-width: 16.5rem}
+  }
+}
+
+/* The tile of each section is its own icon (marco.css gives .vivo its size outside any layer). */
+.aj-lista a > svg:first-child {width: 2.5rem; height: 2.5rem; padding: .5rem; border-radius: .75rem; color: #fff; background: var(--tono)}
+@media (min-width: 64rem) {
+  :is(.aj-lista a[aria-current], .aj[data-seccion=""] li:first-child > a) > svg:first-child {color: var(--tono); background: #fff}
+}
+
+/* The field is the box around the input, so the box shows the focus and the error. */
+.aj-campo:focus-within {outline: 2px solid var(--vidrio-foco); outline-offset: 1px}
+.aj-campo:has([aria-invalid="true"]) {border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger)}
+:is(.aj-dias, .aj-quitar) input:focus-visible + span, :is(.aj-lista a, .aj-volver, .aj-mirada, .aj-pasos button):focus-visible {outline: 2px solid var(--vidrio-foco); outline-offset: 2px}
+
+@media (hover: hover) {
+  .aj-lista a:not([aria-current]):hover {background: rgb(255 255 255 / .5)}
+  .aj-mirada:hover {background: rgb(255 255 255 / .78)}
+  .aj-quitar:hover {background: #fff}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aj-dias span, .aj-lista a, .aj-mirada, .aj-pasa li {transition: background-color 180ms ease-out, border-color 180ms ease-out}
+  .aj-anillos g circle {transition: r 360ms cubic-bezier(.23, 1, .32, 1)}
+  .aj-dias label:active span, .aj-pasos button:active, .aj-mirada:active {transform: scale(.96)}
+  .aj[data-vivo] .aj-seccion.aj-entra > * {animation: aj-entra 260ms cubic-bezier(.23, 1, .32, 1) backwards}
+  .aj[data-vivo] .aj-seccion.aj-entra > :nth-child(2) {animation-delay: 50ms}
+  .aj-zona.aj-entra {animation: aj-entra 260ms cubic-bezier(.23, 1, .32, 1) backwards}
+}
+@keyframes aj-entra {from {opacity: 0; transform: translateY(.5rem)}}

@@ -32,6 +32,23 @@
 @source "../../src/paquetes";
 /* The React island of the sales chart. */
 @source "../../src/ventas";
+/* The islands of the orders board and of the counter sale. */
+@source "../../src/panel";
+
+/*
+ * The colours only a board needs, added to the shared tokens above (it extends that theme, it does
+ * not start another one): the quiet bar of a day that is neither the best nor today, the third and
+ * fourth cut of the mosaic, the gray of the ones after them, a channel nobody named, and a change
+ * for the better. The bars and the tiles keep 3:1 or more against --color-surface-2.
+ */
+@theme static {
+  --color-chart-quiet: #94897a;
+  --color-chart-blue: #3f63d6;
+  --color-chart-copper: #b9733f;
+  --color-chart-rest: #47474d;
+  --color-chart-other: #8b8780;
+  --color-up: #34d399;
+}
 
 /*
  * Base layer of the panel pages: the page background, the type of the body and of the headings, the
@@ -43,7 +60,7 @@
  */
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     scrollbar-gutter: stable;
     -webkit-text-size-adjust: 100%;
   }
@@ -112,4 +129,74 @@
   src: url("./fonts/fraunces/fraunces-latin-opsz-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * The textures of the boards (home and sales, templates and island alike).
+ *
+ * `rayado`: the diagonal lines of what is not filled, the rest of a bar or of a mosaic.
+ * `rayado-claro`: the same lines in white, over the black bar of a day that has not ended.
+ * `tarjeta-roja`: the one filled card of a row, the red of the shop darkening to a corner with the
+ * rings of a butcher's block. White text on it is 4.8:1 or more at every point.
+ * `tarjeta-arena`: the same card in sand, for what was sold today: it is the brightest thing of the
+ * home, so it cannot be taken for the measure chosen in the board, which is red.
+ */
+/*
+ * What the server draws for an island, while a script can run. `isla-espera` is the shape of what is
+ * coming and `isla-respaldo` the server's own version, with every number. The first three seconds
+ * belong to the wait; if nobody has taken its place by then, the server's version shows, so a bundle
+ * that never loads leaves no empty page. The island puts it in sight at once when it fails
+ * (`data-a-la-vista`). Without a script the wait never shows and the server's version always does.
+ */
+@utility isla-espera {
+  animation: isla-cede 1ms 3s both;
+  @media (scripting: none) {
+    display: none;
+  }
+}
+
+@utility isla-respaldo {
+  @media (scripting: enabled) {
+    animation: isla-cede 1ms 3s reverse both;
+    &[data-a-la-vista] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes isla-cede {
+  from {
+    max-height: 500rem;
+    visibility: visible;
+  }
+  to {
+    max-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
+@utility rayado {
+  background-image: repeating-linear-gradient(135deg, rgb(11 11 12 / 0.16) 0 2px, transparent 2px 8px);
+}
+
+@utility rayado-claro {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.42) 0 2px, transparent 2px 8px);
+}
+
+@utility tarjeta-roja {
+  background-color: var(--color-red);
+  background-image:
+    repeating-radial-gradient(circle at 100% 100%, transparent 0 17px, rgb(255 255 255 / 0.08) 17px 18px),
+    linear-gradient(145deg, var(--color-red) 0%, #b91c1c 45%, #7f1016 100%);
+}
+
+@utility tarjeta-arena {
+  /* On light glass the sand of the shop is written in black: here it is still sand. */
+  --color-sand: #e4d1b0;
+  --color-bg: #0b0b0c;
+  background-image:
+    repeating-radial-gradient(circle at 100% 100%, transparent 0 17px, rgb(11 11 12 / 0.06) 17px 18px),
+    linear-gradient(145deg, rgb(246 234 211 / 0.9) 0%, rgb(232 214 182 / 0.86) 45%, rgb(214 192 154 / 0.86) 100%);
+  backdrop-filter: blur(5px);
 }

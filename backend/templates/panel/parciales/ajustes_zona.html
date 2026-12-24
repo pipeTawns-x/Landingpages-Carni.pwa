@@ -1,0 +1,12 @@
+{# One ring of «Envío». Context: zona (ZoneForm). The row is a card on a phone. #}
+<li class="aj-zona" data-aj-zona{% if zona.is_blank %} data-vacia{% endif %}>
+  <input type="hidden" name="zona" value="{{ zona.number }}" />{{ zona.id }}
+  <span class="aj-zona__punto" aria-hidden="true"></span>
+  <label class="vidrio-campo aj-campo aj-zona__nombre"><span class="sr-only">Zona</span>{{ zona.name }}</label>
+  <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">hasta</span>{{ zona.to_km }}<span class="aj-campo__lado">km</span></label>
+  <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">$</span><span class="sr-only">Costo</span>{{ zona.fee }}</label>
+  <label class="aj-quitar" title="Quitar zona"><input type="checkbox" name="{{ zona.prefix }}-quitar" aria-label="Quitar zona"{% if zona.removed %} checked{% endif %} /><span aria-hidden="true">{% include "panel/parciales/icono_vivo.html" with icono="basura" chico=True %}</span></label>
+  {% include "inventory/_field_error.html" with field=zona.name %}
+  {% include "inventory/_field_error.html" with field=zona.to_km %}
+  {% include "inventory/_field_error.html" with field=zona.fee %}
+</li>

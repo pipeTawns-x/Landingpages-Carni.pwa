@@ -1,10 +1,6 @@
-"""The panel sections: Entregas, Lealtad, Asistente, Agenda and Productividad.
+"""Asistente, Productividad and the forms of the affiliate plan of Clientes.
 
-Each is a guarded page of its own. Where the store has the data, the context carries it:
-loyalty shows the real program when its settings, tiers and customers exist. Where it does not
-(an empty loyalty program, worker accounts), the templates draw example cards marked as
-examples, never a "coming soon" page. No chatbot, no n8n, no AI call: the assistant's
-suggestions are rules over real data.
+No n8n and no AI call: what the assistant suggests and answers are rules over real data.
 """
 
 from datetime import timedelta
@@ -16,213 +12,141 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
 from inventory.models import Product
-from panel import metrics
+from panel import agenda, metrics
+from panel import asistente as chat
+from panel import inventario as pages
 from panel.access import panel_admin_required
-from ventas.models import (
-    LoyaltyCustomer,
-    LoyaltySettings,
-    LoyaltyTier,
-    PanelOrder,
-    StockMovement,
-)
-from ventas.views.comun import with_labels
-from ventas.views.tablero import (
-    BOARD_LABELS,
-    BOARD_STATUSES,
-    is_late,
-    late_after_minutes,
-    today_start,
-)
+from ventas import productividad as team
+from ventas.models import StockMovement
+from ventas.numeros import ungroup
+from ventas.ventana import DeliveryWindow
+from ventas.views.grafica import is_ajax, sales_by_cut
 
-OPEN = ("confirmed", "preparing", "ready", "out_for_delivery")
 SLOW_DAYS = 10
-SLOW_LIMIT = 5
+# From how many products the ones to restock share a card.
+LOW_CARDS = 2
+# What fits in the two lines of a card on the narrowest phone, with «y 32 más» after it.
+NAMES_LENGTH = 40
 
 
-def threshold_words(minutes):
-    """The board's wording of the late threshold: "más de 4 h", or "más de 90 min"."""
-    if minutes % 60 == 0:
-        return f"más de {minutes // 60} h"
-    return f"más de {minutes} min"
+def name_some(names, total):
+    """The names that fit in a card and how many are left: «Alas, Bistec y 32 más»."""
+    shown = names[:1]
+    for name in names[1:]:
+        if len(", ".join([*shown, name])) > NAMES_LENGTH:
+            break
+        shown.append(name)
+    if rest := total - len(shown):
+        return f"{', '.join(shown)} y {rest} más"
+    return " y ".join(filter(None, (", ".join(shown[:-1]), shown[-1])))
 
 
-def _late_orders():
-    since = timezone.now() - timedelta(minutes=late_after_minutes())
-    return PanelOrder.objects.filter(status__in=OPEN, created_at__lt=since)
-
-
-@panel_admin_required
-@require_safe
-def entregas(request):
-    """Entregas: the paid orders that have not left the store, by how they leave, oldest first.
-
-    "Paid and not delivered" is `OPEN` (the statuses of the board before Entregado); each order
-    carries the labels of the board and `is_late`, past the store's delivery window.
-    """
-    late_after = late_after_minutes()
-    late_since = timezone.now() - timedelta(minutes=late_after)
-    domicilio, recoger = [], []
-    for order in PanelOrder.objects.filter(status__in=OPEN).order_by("created_at"):
-        order = with_labels(order)
-        order.is_late = is_late(order, late_since)
-        (domicilio if order.delivery_type == "delivery" else recoger).append(order)
-    context = {
-        "domicilio": domicilio,
-        "recoger": recoger,
-        "late_after_minutes": late_after,
-        "late_count": sum(1 for order in (*domicilio, *recoger) if order.is_late),
-    }
-    return render(request, "panel/entregas.html", context)
-
-
-def _productivity():
-    paid = PanelOrder.objects.filter(status__in=BOARD_STATUSES)
-    today = paid.filter(created_at__gte=today_start())
-    counts = {status: paid.filter(status=status).count() for status in BOARD_STATUSES}
-    return {
-        "avg_paid_to_ready_min": _avg_paid_to_ready(paid),
-        "late_count": _late_orders().count(),
-        "late_after_minutes": late_after_minutes(),
-        "orders_today": today.count(),
-        "delivered_today": today.filter(status="delivered").count(),
-        "by_status": [
-            {"status": status, "label": BOARD_LABELS[status], "count": counts[status]}
-            for status in BOARD_STATUSES
-        ],
-    }
-
-
-def _avg_paid_to_ready(paid):
-    """Minutes from paid to ready (20261128000009 `ready_at`). A card order is born paid, so its
-    paid moment is `created_at`; None when no order has reached ready yet."""
-    spans = [
-        (ready - created).total_seconds() / 60
-        for created, ready in paid.filter(ready_at__isnull=False).values_list(
-            "created_at", "ready_at"
-        )
-    ]
-    return round(sum(spans) / len(spans)) if spans else None
-
-
-def _agenda_today():
-    """Today's paid orders still to hand over. Orders carry no scheduled time yet, so `at` is
-    when the order was paid (it is born paid)."""
-    orders = PanelOrder.objects.filter(status__in=OPEN, created_at__gte=today_start()).order_by(
-        "created_at"
-    )
-    return [
-        {
-            "at": timezone.localtime(order.created_at),
-            "label": order.customer_name or str(order.pk)[:8],
-            "kind": order.delivery_type,
-            "order_url": reverse("ventas:pedido_detalle", args=[order.pk]),
-        }
-        for order in orders
-    ]
-
-
-def _suggestions():
+def _suggestions(late):
+    """What the data suggests doing today, the late orders (`late` of them) among it."""
     found = []
-    for row in metrics.low_stock():
+    low = metrics.low_stock()
+    if len(low) > LOW_CARDS:
+        # Many at once are one errand, not a wall of cards.
+        found.append(
+            {
+                "kind": "low_stock",
+                "title": f"{len(low)} productos por reponer",
+                "text": name_some([row["name"] for row in low], len(low)) + ".",
+                "url": pages.address(estado="agotado" if low[-1]["is_out"] else ""),
+            }
+        )
+        low = []
+    for row in low:
         found.append(
             {
                 "kind": "low_stock",
                 "title": f"Stock bajo: {row['name']}",
-                "text": f"Quedan {row['stock']} {row['unit']}. Registra lo que llegue en Recibí.",
+                "text": f"Quedan {row['stock']} {row['unit']}. Anota lo que llegue con «Stock +».",
                 "url": reverse("panel:inventario"),
             }
         )
-    late = _late_orders().count()
     plural = "" if late == 1 else "s"
     if late:
         found.append(
             {
                 "kind": "late",
                 "title": f"{late} pedido{plural} atrasado{plural}",
-                "text": f"Llevan {threshold_words(late_after_minutes())} pagados y sin entregar.",
+                "text": "Ya pasó su hora de entrega.",
                 "url": reverse("orders:board"),
             }
         )
     since = timezone.now() - timedelta(days=SLOW_DAYS)
-    sold = StockMovement.objects.filter(reason="sale", created_at__gte=since).values("product_id")
+    # Sold by itself is in the orders; sold inside a package, only in the book of the stock.
+    sold = [cut["id"] for cut in sales_by_cut(timezone.localdate(), SLOW_DAYS)["cortes"]]
+    left = StockMovement.objects.filter(reason="sale", created_at__gte=since).values("product_id")
     idle = Product.objects.filter(is_active=True, stock__gt=0).exclude(pk__in=sold)
-    names = list(idle.order_by("-stock", "name").values_list("name", flat=True)[:SLOW_LIMIT])
+    idle = idle.exclude(pk__in=left)
+    names = list(idle.order_by("-stock", "name").values_list("name", flat=True))
     if names:
         found.append(
             {
                 "kind": "slow_mover",
                 "title": f"Sin ventas en {SLOW_DAYS} días",
-                "text": "Considera una promoción para: " + ", ".join(names) + ".",
-                "url": reverse("panel:descuentos"),
+                "text": name_some(names, len(names)) + ". Prueba con un descuento.",
+                "url": pages.address("descuentos"),
             }
         )
     return found
 
 
-def _section(template, build=None):
-    @panel_admin_required
-    @require_safe
-    def view(request):
-        context = {}
-        if build is not None:
-            try:
-                context = build()
-            except DatabaseError:
-                context = {}  # the template draws its example cards
-        return render(request, template, context)
-
-    view.__name__ = template.rsplit("/", 1)[-1].removesuffix(".html")
-    return view
+def _greeting():
+    hour = timezone.localtime().hour
+    if 5 <= hour < 12:
+        return "Buenos días"
+    return "Buenas tardes" if 12 <= hour < 19 else "Buenas noches"
 
 
-TOP_CUSTOMERS = 20
-
-
-def _loyalty():
-    """The program as the panel shows it (20261128000010), in panel-ui's shape. Without its row
-    (the migration not applied yet) the page keeps its example cards."""
-    settings = LoyaltySettings.objects.filter(pk=True).first()
-    if settings is None:
-        return {}
-    customers = LoyaltyCustomer.objects.order_by("-points", "full_name")
-    return {
-        "loyalty": {
-            "settings": {
-                "point_value_mxn": settings.point_value_mxn,
-                "min_order_mxn": settings.min_order_mxn,
-                "is_active": settings.is_active,
-            },
-            "tiers": [
-                {
-                    "id": tier.id,
-                    "name": tier.name,
-                    "min_spend_mxn": tier.min_spend_mxn,
-                    "earn_pct": tier.earn_pct,
-                }
-                for tier in LoyaltyTier.objects.order_by("min_spend_mxn")
-            ],
-            "customers": [
-                {
-                    "user_id": c.user_id,
-                    "full_name": c.full_name,
-                    "points": c.points,
-                    "lifetime_spend_mxn": c.lifetime_spend_mxn,
-                    "tier_name": c.tier_name,
-                }
-                for c in customers[:TOP_CUSTOMERS]
-            ],
-            "stats": {
-                "customers": customers.count(),
-                "points_total": sum(customers.values_list("points", flat=True)),
-            },
-        }
+def _asistente(request, **answered):
+    try:
+        open_orders, late = DeliveryWindow.current().count()
+        suggestions = _suggestions(late)
+    except DatabaseError:
+        open_orders = late = suggestions = None  # the page says they could not be read
+    context = {
+        "greeting": _greeting(),
+        "open_orders": open_orders,
+        "late": late,
+        "start": chat.START,
+        "question_max": chat.QUESTION_MAX,
+        "suggestions": suggestions,
+        "agenda": agenda.month(request.GET),
+        **answered,
     }
+    return render(request, "panel/asistente.html", context)
 
 
-lealtad = _section("panel/lealtad.html", _loyalty)
-asistente = _section("panel/asistente.html", lambda: {"suggestions": _suggestions()})
-agenda = _section("panel/agenda.html", lambda: {"agenda_today": _agenda_today()})
-productividad = _section("panel/productividad.html", lambda: {"productivity": _productivity()})
+@panel_admin_required
+@require_safe
+def asistente(request):
+    """Asistente: the chat, what the data suggests doing today, and the Agenda."""
+    return _asistente(request)
+
+
+@panel_admin_required
+@require_POST
+def asistente_mensaje(request):
+    """One question of the chat: the script gets the answer alone, a plain form the whole page.
+
+    By POST, so what is asked (the phone of a customer, for one) never stays in an address.
+    """
+    question = (request.POST.get("sugerida") or request.POST.get("pregunta", "")).strip()
+    question = question[: chat.QUESTION_MAX]
+    reply = chat.reply(question, request.POST.get("antes", ""))
+    if is_ajax(request):
+        return render(request, "panel/parciales/chat_respuesta.html", {"reply": reply})
+    return _asistente(request, question=question, reply=reply)
+
+
+@panel_admin_required
+@require_safe
+def productividad(request):
+    """Productividad: who dispatches, how long an order takes and what holds the rest back."""
+    return render(request, "panel/productividad.html", team.page_context(request.GET))
 
 
 # The forms of Lealtad: plain POST through the doors of 20261128000010, back with a message.
@@ -230,15 +154,31 @@ def _decimal(value):
     from decimal import Decimal, InvalidOperation
 
     try:
-        number = Decimal((value or "").strip())
+        number = Decimal(ungroup(value or ""))
     except InvalidOperation:
         return None
     return number if number.is_finite() else None
 
 
+def _between(value, low, high):
+    """A number of a form between two limits, in cents: the ranges the store accepts."""
+    from decimal import Decimal
+
+    number = _decimal(value)
+    if number is None or not Decimal(low) <= number <= Decimal(high):
+        return None
+    return number if number == round(number, 2) else None
+
+
+def _back(request):
+    """Back to Clientes, where the forms of the program live."""
+    from django.shortcuts import redirect
+
+    return redirect("panel:clientes")
+
+
 def _loyalty_door(request, call, done):
     from django.contrib import messages
-    from django.shortcuts import redirect
 
     from panel.access import PANEL_SESSION_KEY
     from ventas import domain, services
@@ -251,26 +191,27 @@ def _loyalty_door(request, call, done):
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
     else:
         messages.success(request, done)
-    return redirect("panel:lealtad")
+    return _back(request)
 
 
 def _refuse(request, text):
     from django.contrib import messages
-    from django.shortcuts import redirect
 
     messages.error(request, text)
-    return redirect("panel:lealtad")
+    return _back(request)
 
 
 @panel_admin_required
 @require_POST
 def lealtad_ajustes(request):
-    value, minimum = (
-        _decimal(request.POST.get("point_value_mxn")),
-        _decimal(request.POST.get("min_order_mxn")),
-    )
-    if value is None or minimum is None:
-        return _refuse(request, "Escribe el valor del punto y el mínimo en pesos.")
+    value = _between(request.POST.get("point_value_mxn"), "0.01", "999999.99")
+    if value is None:
+        return _refuse(request, "Cada punto vale más de $0, con dos decimales como máximo.")
+    minimum = _between(request.POST.get("min_order_mxn"), "0", "999999.99")
+    if minimum is None:
+        return _refuse(
+            request, "La compra mínima va de $0 en adelante, con dos decimales como máximo."
+        )
     active = request.POST.get("is_active") in ("1", "on", "true")
     return _loyalty_door(
         request,
@@ -284,12 +225,19 @@ def lealtad_ajustes(request):
 def lealtad_nivel(request):
     raw_id = (request.POST.get("id") or "").strip()
     tier_id = int(raw_id) if raw_id.isdecimal() else None
-    spend, pct = (
-        _decimal(request.POST.get("min_spend_mxn")),
-        _decimal(request.POST.get("earn_pct")),
-    )
-    if spend is None or pct is None or (raw_id and tier_id is None):
-        return _refuse(request, "Escribe el gasto mínimo y el porcentaje del nivel.")
+    if raw_id and tier_id is None:
+        return _refuse(request, "Ese nivel ya no existe.")
+    spend = _between(request.POST.get("min_spend_mxn"), "0", "9999999999.99")
+    if spend is None:
+        return _refuse(
+            request,
+            "El gasto mínimo del nivel va de $0 en adelante, con dos decimales como máximo.",
+        )
+    pct = _between(request.POST.get("earn_pct"), "0.01", "100")
+    if pct is None:
+        return _refuse(
+            request, "El porcentaje en puntos va de 0.01 a 100, con dos decimales como máximo."
+        )
     name = (request.POST.get("name") or "").strip()
     return _loyalty_door(
         request,
@@ -318,9 +266,11 @@ def lealtad_puntos(request):
 
     try:
         user_id = uuid.UUID(request.POST.get("user_id", ""))
-        points = int((request.POST.get("points") or "").strip())
+        points = int(ungroup(request.POST.get("points") or ""))
     except ValueError:
         return _refuse(request, "Elige un cliente y escribe los puntos (enteros).")
+    if request.POST.get("movimiento") == "canje":
+        points = -abs(points)
     note = (request.POST.get("note") or "").strip()
     if not note:
         return _refuse(request, "Escribe el motivo del ajuste de puntos.")

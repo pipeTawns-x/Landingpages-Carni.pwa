@@ -1,0 +1,75 @@
+/*
+ * The frame of the panel on a phone or a tablet, and the icons that move.
+ *
+ * Below 64rem the top bar, the page and the tabs are three parts of the screen, one under the
+ * other: the page scrolls in its own pane (`data-desliza`), so nothing passes under the bars
+ * (Eduardo, 2026-12-22: it has to look like sections, never like one thing over another). From
+ * 64rem the window scrolls and the top bar floats, as in vidrio.css.
+ *
+ * Not in a layer: it changes the look of .vidrio-barra, which is not in one either.
+ */
+@media (max-width: 63.99rem) {
+  .marco {display: flex; flex-direction: column; height: 100dvh; overflow: hidden}
+  .marco__cabeza, .marco__pie {flex: none; border-radius: 0; box-shadow: none}
+  .marco__cabeza {min-height: calc(3.75rem + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-bottom: 1px solid rgb(255 255 255 / .7)}
+  .marco__pie {padding: .25rem .25rem calc(.25rem + env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / .7)}
+  /* The lens of the edges is drawn for a floating pane: a bar from side to side keeps the plain one. */
+  .marco__cabeza::before, .marco__pie::before {-webkit-backdrop-filter: var(--vidrio-lente); backdrop-filter: var(--vidrio-lente)}
+  /* `position` holds the hidden labels inside: without it their focus would scroll the body. */
+  .marco__desliza {position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior-y: contain}
+  main [id] {scroll-margin-top: .75rem}
+  .marco__pie .menu-pestana {min-width: 0; padding-inline: .125rem}
+  .marco__pie .menu-pestana > span {max-width: 100%; font-size: .6875rem; line-height: 1.15; white-space: nowrap}
+}
+@media (min-width: 23.5rem) and (max-width: 63.99rem) {
+  .marco__pie .menu-pestana > span {font-size: .75rem}
+}
+
+/* ---------- The action of the top bar: an icon and one word; a phone keeps the icon and the «+» ---------- */
+.accion {flex: none; gap: .4375rem; min-height: 2.75rem; padding-inline: 1.125rem}
+.accion__mas {font-size: 1.1875rem; font-weight: 500; line-height: 1}
+@media (max-width: 39.99rem) {
+  .accion {gap: .1875rem; padding-inline: .8125rem}
+  .accion__texto {display: none}
+}
+
+/* ---------- Icons that move: once when the page opens, and under the pointer, the focus or the finger ---------- */
+.vivo {flex: none; width: 1.375rem; height: 1.375rem; overflow: visible}
+.vivo--chico {width: 1.125rem; height: 1.125rem}
+.vivo :is(g, path) {transform-box: fill-box}
+.vivo__asa, .vivo__tapa {transform-origin: 50% 100%}
+.vivo__bote {transform-origin: 6% 100%}
+.vivo__corte {transform-origin: 50% 70%}
+.vivo__lapiz {transform-origin: 0 100%}
+.vivo__campana {transform-origin: 50% 0}
+.vivo__barra {transform-origin: 50% 100%}
+.vivo__astro, .vivo__aguja {transform-origin: 50% 50%}
+.vivo__renglon {transform-origin: 0 50%}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vivo :is(g, path) {transition: transform 280ms cubic-bezier(.23, 1, .32, 1)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__asa {transform: scaleY(1.28)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__tapa {transform: translateY(-14%) rotate(-7deg)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__bote {transform: rotate(-22deg)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__corte {transform: translateY(-9%) rotate(-14deg)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__lapiz {transform: rotate(-9deg)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__flecha {transform: translateY(16%)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__campana {transform: rotate(13deg)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__barra {transform: scaleY(1.2)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__barra + .vivo__barra {transform: scaleY(.72)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__astro {transform: rotate(36deg) scale(1.08)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__aguja {transform: rotate(60deg)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__renglon {transform: scaleX(.6)}
+  :is(a, button, summary):is(:hover, :focus-visible, :active) > .vivo .vivo__sube {transform: translateY(-14%)}
+
+  .accion .vivo__asa {animation: vivo-asa 640ms 280ms cubic-bezier(.23, 1, .32, 1) backwards}
+  .accion .vivo__tapa {animation: vivo-tapa 760ms 280ms cubic-bezier(.23, 1, .32, 1) backwards}
+  .accion .vivo__corte {animation: vivo-corte 760ms 280ms cubic-bezier(.23, 1, .32, 1) backwards}
+  .vivo--suena .vivo__campana {animation: vivo-suena 900ms 500ms ease-in-out backwards}
+  .menu-pestana[aria-current] > svg {animation: vivo-salta 460ms 120ms cubic-bezier(.23, 1, .32, 1) backwards}
+}
+@keyframes vivo-asa {0% {transform: scaleY(1)} 40% {transform: scaleY(1.45)} 100% {transform: scaleY(1)}}
+@keyframes vivo-tapa {0% {transform: none} 45% {transform: translateY(-26%) rotate(-12deg)} 100% {transform: none}}
+@keyframes vivo-corte {0% {transform: none} 45% {transform: translateY(-18%) rotate(-24deg)} 100% {transform: none}}
+@keyframes vivo-suena {0%, 100% {transform: none} 20% {transform: rotate(15deg)} 45% {transform: rotate(-12deg)} 70% {transform: rotate(7deg)}}
+@keyframes vivo-salta {0% {transform: scale(.72)} 60% {transform: scale(1.12)} 100% {transform: none}}

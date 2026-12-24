@@ -5,86 +5,15 @@ the tests write them the way the database would and only read them back through 
 """
 
 import datetime
-import uuid
 from decimal import Decimal
 
-from django.db import models
 from django.test import TestCase
-from django.utils import timezone
 
 from inventory.models import Product, ProductCost
 from panel import metrics
-from ventas.models import PanelOrder
 from ventas.tests.support import make_store
 
 TODAY = datetime.date(2026, 11, 25)  # A Wednesday.
-
-
-def at(day, hour=12):
-    """An aware datetime at `hour` of `day` in the time zone of the store."""
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time(hour)))
-
-
-def make_order(created_at, total, status="delivered"):
-    row = PanelOrder(
-        order_id=uuid.uuid4(),
-        status=status,
-        channel="mostrador",
-        customer_name="Cliente",
-        delivery_type="pickup",
-        delivery_address={},
-        currency="MXN",
-        total_mxn=Decimal(total),
-        created_at=created_at,
-        updated_at=created_at,
-        lines=[],
-    )
-    # The mirror is read-only for Django: write it the way the database would.
-    models.Model.save(row, force_insert=True)
-    return row
-
-
-class WeeklySalesTests(TestCase):
-    def test_eight_weeks_oldest_first_each_starting_on_monday(self):
-        weeks = metrics.weekly_sales(TODAY)
-
-        self.assertEqual(len(weeks), 8)
-        self.assertEqual(weeks[-1]["start"], datetime.date(2026, 11, 23))
-        self.assertEqual(weeks[0]["start"], datetime.date(2026, 10, 5))
-        self.assertTrue(all(week["start"].weekday() == 0 for week in weeks))
-
-    def test_it_adds_the_orders_of_each_week_and_leaves_out_the_cancelled(self):
-        make_order(at(datetime.date(2026, 11, 23)), "100.50")
-        make_order(at(datetime.date(2026, 11, 25)), "200.25", status="pending")
-        make_order(at(datetime.date(2026, 11, 24)), "999.00", status="cancelled")
-        make_order(at(datetime.date(2026, 11, 16)), "40.00")
-
-        weeks = metrics.weekly_sales(TODAY)
-
-        self.assertEqual(weeks[-1]["total"], Decimal("300.75"))
-        self.assertEqual(weeks[-1]["orders"], 2)
-        self.assertEqual(weeks[-2]["total"], Decimal("40.00"))
-        self.assertIsInstance(weeks[-1]["total"], Decimal)
-
-    def test_a_week_without_sales_is_zero_not_missing(self):
-        weeks = metrics.weekly_sales(TODAY)
-
-        self.assertEqual({week["total"] for week in weeks}, {Decimal("0")})
-
-    def test_the_day_is_the_local_day_of_the_store(self):
-        # 23:30 on Sunday in Mexico City is already Monday in UTC: it belongs to the old week.
-        sunday_night = timezone.make_aware(datetime.datetime(2026, 11, 22, 23, 30))
-        make_order(sunday_night, "50.00")
-
-        weeks = metrics.weekly_sales(TODAY)
-
-        self.assertEqual(weeks[-1]["total"], Decimal("0"))
-        self.assertEqual(weeks[-2]["total"], Decimal("50.00"))
-
-    def test_orders_older_than_the_window_are_not_counted(self):
-        make_order(at(datetime.date(2026, 10, 4)), "70.00")
-
-        self.assertEqual(sum(week["total"] for week in metrics.weekly_sales(TODAY)), 0)
 
 
 class PriceMarginTests(TestCase):

@@ -1,0 +1,20 @@
+/* Clientes: the affiliate plan (templates/panel/clientes.html), over vidrio.css and piezas.css. */
+@layer components {
+  .plan, .plan__bloque {display: flex; min-width: 0; flex-direction: column; gap: .75rem}
+  .plan__reglas {align-items: end}
+  .plan__reglas > button {justify-self: start}
+  .plan__activo {display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-weight: 600}
+  .plan__niveles {display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none}
+  .plan__niveles > li {position: relative}
+  .plan__regresa {margin: .125rem 0 0; font-size: 1.75rem; font-weight: 650; line-height: 1.15; letter-spacing: -.02em}
+  .plan__borrar {position: absolute; right: 1rem; bottom: 1rem}
+  .plan__puntos {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  .plan__puntos > :is(.plan__cliente, .forma__ancho) {grid-column: 1 / -1}
+  @media (min-width: 64rem) {
+    .plan, .plan__bloque, .plan__niveles {gap: 1rem}
+    .plan__reglas {grid-template-columns: 1fr 1fr auto auto}
+    .plan__puntos {grid-template-columns: 2fr 1fr 1fr}
+    .plan__puntos > .plan__cliente {grid-column: auto}
+    .plan__borrar {right: 1.5rem; bottom: 1.25rem}
+  }
+}

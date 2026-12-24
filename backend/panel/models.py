@@ -208,3 +208,43 @@ class ReviewInvite(models.Model):
         self.use_count += 1
         self.last_used_at = now or timezone.now()
         self.save(update_fields=["use_count", "last_used_at"])
+
+
+class AgendaNote(models.Model):
+    """A note of the Agenda calendar, with an optional reminder.
+
+    `remind_at` is when the reminder is due; the bell of the panel counts it from then on until
+    the note is `done`. `sent_at` is stamped by `enviar_recordatorios` once every channel the
+    note asked for delivered it, so the command sends each reminder once. `created_by` is the
+    staff ref the panel keeps in its session (the Supabase user id), as plain text.
+    """
+
+    class Kind(models.TextChoices):
+        ORDER = "pedido", "Pedido"
+        STAFF = "personal", "Personal"
+        AD = "anuncio", "Anuncio"
+        NOTE = "nota", "Nota"
+
+    title = models.CharField(max_length=120, verbose_name="título")
+    kind = models.CharField(
+        max_length=10, choices=Kind.choices, default=Kind.NOTE, verbose_name="tipo"
+    )
+    body = models.TextField(max_length=1000, blank=True, verbose_name="nota")
+    date = models.DateField(db_index=True, verbose_name="día")
+    time = models.TimeField(null=True, blank=True, verbose_name="hora")
+    remind_at = models.DateTimeField(null=True, blank=True, verbose_name="recordar el")
+    done = models.BooleanField(default=False, verbose_name="hecha")
+    whatsapp = models.BooleanField(default=False, verbose_name="avisar también por WhatsApp")
+    sent_at = models.DateTimeField(null=True, blank=True, verbose_name="enviado el")
+    created_by = models.CharField(max_length=64, blank=True, verbose_name="creada por")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["date", "time", "id"]
+        verbose_name = "nota de agenda"
+        verbose_name_plural = "notas de agenda"
+        indexes = [models.Index(fields=["remind_at", "done"], name="agenda_due_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.date} {self.title}"

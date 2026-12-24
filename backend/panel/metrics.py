@@ -1,11 +1,7 @@
 """Read-only numbers for the Inicio of the panel (T7d, slice 1).
 
-Everything here reads tables that already exist: the `panel_orders` mirror, `products` and
-`product_costs`. Nothing writes. Money stays Decimal from the database to the template.
-
-The sales follow the definitions of `panel_kpis` (supabase/migrations/
-20261113000003_comercio_v1_panel.sql): a cancelled order is not a sale, and the day is the local
-day of the store (settings.TIME_ZONE, America/Mexico_City).
+Everything here reads tables that already exist: `products` and `product_costs`. Nothing writes.
+Money stays Decimal from the database to the template. The sales are in `ventas.views.grafica`.
 
 Shrinkage and the stock per source come with T7b; this module does not guess them.
 """
@@ -16,9 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.utils import timezone
 
 from inventory import packages
-from ventas.models import PanelOrder
 
-WEEKS = 8
 # Provisional threshold (assumption A6 of slice 1, not decided by the owner): no field holds a
 # minimum per product yet, so low stock is 5 kg or less, or 5 pieces or less for a piece product.
 LOW_STOCK_THRESHOLD = Decimal("5")
@@ -28,30 +22,6 @@ TENTH = Decimal("0.1")
 
 def _start_of_local_day(day: datetime.date) -> datetime.datetime:
     return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
-
-
-def weekly_sales(today: datetime.date, weeks: int = WEEKS) -> list[dict]:
-    """The sales of the last `weeks` weeks (Monday to Sunday), oldest first, the current last.
-
-    Each week is `{start, total, orders}`; a week without sales is there with a total of 0.
-    """
-    current_monday = today - datetime.timedelta(days=today.weekday())
-    first_monday = current_monday - datetime.timedelta(weeks=weeks - 1)
-    starts = [first_monday + datetime.timedelta(weeks=n) for n in range(weeks)]
-    buckets = {start: {"start": start, "total": Decimal("0"), "orders": 0} for start in starts}
-
-    rows = (
-        PanelOrder.objects.exclude(status="cancelled")
-        .filter(created_at__gte=_start_of_local_day(first_monday))
-        .values_list("created_at", "total_mxn")
-    )
-    for created_at, total in rows:
-        day = timezone.localtime(created_at).date()
-        bucket = buckets.get(day - datetime.timedelta(days=day.weekday()))
-        if bucket is not None:
-            bucket["total"] += total
-            bucket["orders"] += 1
-    return [buckets[start] for start in starts]
 
 
 def _priced_products():
@@ -111,3 +81,61 @@ def low_stock(threshold: Decimal = LOW_STOCK_THRESHOLD) -> list[dict]:
         }
         for product in products
     ]
+
+
+# The bar of the stock on the home: its length, the space between its parts, and the shortest one
+# that still reads as a pill.
+SHELF_BAR, SHELF_GAP, SHELF_MIN = 1000, 8, 60
+
+
+def _stock_levels(stocks, threshold: Decimal) -> list[dict]:
+    """How many products have enough, little and nothing, with the place of each in the bar."""
+    little = f"Con poco ({threshold.normalize():f} o menos)"
+    levels = [
+        ("Con suficiente", "var(--color-sand)", sum(stock > threshold for stock in stocks)),
+        (
+            little,
+            "var(--color-chart-copper)",
+            sum(0 < stock <= threshold for stock in stocks),
+        ),
+        ("Agotados", "var(--color-red)", sum(stock <= 0 for stock in stocks)),
+    ]
+    drawn = [count for _, _, count in levels if count]
+    free = SHELF_BAR - SHELF_GAP * (len(drawn) - 1) - SHELF_MIN * len(drawn)
+    rows, x = [], 0
+    for label, color, count in levels:
+        width = SHELF_MIN + round(free * count / len(stocks)) if count else 0
+        rows.append({"label": label, "color": color, "count": count, "x": x, "width": width})
+        x += width + SHELF_GAP if count else 0
+    return rows
+
+
+def shelves(cuts, threshold: Decimal = LOW_STOCK_THRESHOLD) -> dict:
+    """The stock of the active products, and which of the ones people buy are running out.
+
+    `cuts` are the sales of the last days (`cortes` of `sales_by_cut`), the best seller first, and
+    so is `selling`. A product nobody bought in them is not an alarm: those are only counted
+    (`resting`). A package is not one of them: it has no stock, its cuts do.
+    """
+    products = {product.pk: product for product in packages.stocked().filter(is_active=True)}
+    low = {pk for pk, product in products.items() if product.stock <= threshold}
+    selling = [
+        {
+            "id": cut["id"],
+            "name": products[cut["id"]].name,
+            "photo": cut["foto"],
+            "stock": products[cut["id"]].stock_display,
+            "unit": "pz" if products[cut["id"]].stock_unit == "piece" else "kg",
+            "is_out": products[cut["id"]].stock <= 0,
+            "sold": f"{Decimal(cut['kilos']).normalize():f} kg"
+            if cut["kilos"]
+            else f"{cut['piezas']} pz",
+        }
+        for cut in cuts
+        if cut["id"] in low
+    ]
+    return {
+        "levels": _stock_levels([product.stock for product in products.values()], threshold),
+        "selling": selling,
+        "resting": len(low) - len(selling),
+    }

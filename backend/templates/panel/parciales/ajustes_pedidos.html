@@ -1,0 +1,29 @@
+{# Section «Pedidos» of Ajustes. Context: form (RulesForm) and url. #}
+<form method="post" action="{{ url }}" novalidate class="aj-forma" data-aj-forma{% if form.is_bound %} data-cambios{% endif %}>
+  {% csrf_token %}
+  <div class="aj-doble">
+    <div class="aj-filas">
+      {% include "panel/parciales/ajustes_fila.html" with field=form.min_pickup antes="$" %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.min_delivery antes="$" %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.order_max_mxn antes="$" %}
+      {% include "panel/parciales/ajustes_fila.html" with field=form.max_line_weight_kg despues="kg" %}
+      <div class="aj-fila">
+        <label class="aj-fila__texto" for="{{ form.delivery_window_hours.id_for_label }}"><strong>{{ form.delivery_window_hours.label }}</strong><small data-aj-tarde>Horas con la tienda abierta. Después, el pedido se marca atrasado.</small></label>
+        <div class="aj-fila__control">
+          <span class="vidrio-campo aj-campo aj-pasos" data-aj-pasos><button type="button" data-aj-paso="-1" aria-label="Una hora menos" hidden>−</button>{{ form.delivery_window_hours }}<span class="aj-campo__lado" aria-hidden="true">h</span><button type="button" data-aj-paso="1" aria-label="Una hora más" hidden>+</button></span>
+          {% include "inventory/_field_error.html" with field=form.delivery_window_hours %}
+        </div>
+      </div>
+      {% include "panel/parciales/ajustes_fila.html" with field=form.checkout_minutes %}
+    </div>
+    <aside class="aj-vista" aria-label="Prueba un pedido" data-aj-prueba hidden>
+      <p class="aj-vista__titulo">Prueba un pedido</p>
+      <label class="vidrio-campo aj-campo"><span class="aj-campo__lado">De $</span><input type="text" inputmode="decimal" class="aj-entrada" value="120" data-aj-monto /></label>
+      <ul role="list" class="aj-pasa" aria-live="polite">
+        <li data-aj-pasa="min_pickup"><strong>Recoger</strong><span></span></li>
+        <li data-aj-pasa="min_delivery"><strong>A domicilio</strong><span></span></li>
+      </ul>
+    </aside>
+  </div>
+  {% include "panel/parciales/ajustes_guardar.html" %}
+</form>

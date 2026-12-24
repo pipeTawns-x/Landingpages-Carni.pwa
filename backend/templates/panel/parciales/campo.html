@@ -1,0 +1,7 @@
+{# One field of a Django form: label, control, error and help. Context: field; wide takes the two columns. #}
+<div class="campo{% if wide %} forma__ancho{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="font-normal">(opcional)</span>{% endif %}</label>
+  {{ field }}
+  {% include "inventory/_field_error.html" with field=field %}
+  {% if field.help_text %}<p class="nota">{{ field.help_text }}</p>{% endif %}
+</div>

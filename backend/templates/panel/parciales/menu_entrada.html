@@ -1,0 +1,4 @@
+{# One section in the sidebar. Context: `entry` of the menu_panel tag (label, url, icon, current). #}<a href="{{ entry.url }}"{% if entry.current %} aria-current="{{ entry.current }}"{% endif %} class="menu-entrada group flex min-h-11 items-center gap-3 rounded-control px-3 text-ui text-text transition-transform duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none aria-[current]:font-semibold">
+  <svg class="size-5 shrink-0 group-aria-[current]:text-red" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ entry.icon }}" /></svg>
+  <span>{{ entry.label }}</span>
+</a>

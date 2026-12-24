@@ -1,0 +1,39 @@
+{% load static %}{% comment %}
+  One answer of the chat (panel.asistente.Reply), in the page or on its own for the script.
+  Context: reply and, when a note was just written, saved.
+{% endcomment %}<div class="chat__turno" data-antes="{{ reply.about }}"{% if saved %} data-guardado{% endif %}>
+  <img class="chat__cara" src="{% static 'panel/don-carlos-avatar.webp' %}" alt="" width="36" height="36" />
+  <div class="chat__globo">
+    <p>{{ reply.text }}</p>
+    {% if reply.rows %}
+    <ul role="list" class="chat__filas">
+      {% for row in reply.rows %}
+      <li{% if row.alert %} data-alerta{% endif %}>
+        {% if row.url %}<a href="{{ row.url }}">{% else %}<div>{% endif %}
+          <span>{{ row.name }}{% if row.note %}<small>{{ row.note }}</small>{% endif %}</span>
+          {% if row.value %}<strong class="tabular-nums">{{ row.value }}</strong>{% endif %}
+        {% if row.url %}</a>{% else %}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if reply.more %}<p class="chat__mas">y {{ reply.more }} más</p>{% endif %}
+    {% endif %}
+    {% if reply.draft %}
+    <form method="post" action="{{ reply.draft.action }}" class="chat__borrador" data-tipo="{{ reply.draft.kind }}" data-chat-borrador>
+      {% csrf_token %}
+      {% for name, value in reply.draft.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}" />{% endfor %}
+      <p><strong>{{ reply.draft.title }}</strong><small>{{ reply.draft.detail }}</small></p>
+      <div class="chat__enlaces">
+        <button type="submit" class="boton-vidrio boton-vidrio--primario boton-chico">{{ reply.draft.button }}</button>
+        <button type="button" class="boton-vidrio boton-chico chat__cambiar" data-chat-cambiar="{{ reply.draft.phrase }}">Escribirlo de nuevo</button>
+      </div>
+    </form>
+    {% endif %}
+    {% if reply.links %}
+    <p class="chat__enlaces">{% for text, url in reply.links %}<a class="boton-vidrio boton-chico" href="{{ url }}">{{ text }}</a>{% endfor %}</p>
+    {% endif %}
+    {% if reply.asks %}
+    <div class="chat__siguen">{% for ask in reply.asks %}<button type="submit" form="chat-forma" formnovalidate name="sugerida" value="{{ ask }}" class="vidrio-chip">{{ ask }}</button>{% endfor %}</div>
+    {% endif %}
+  </div>
+</div>
