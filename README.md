@@ -43,11 +43,11 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M16 · Vistas | [`ebac-m16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m16) | La venta de mostrador: buscar, agregar al carrito y cobrar. |
 | M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
 | M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
-| M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más: tarjetas de estadísticas y un ranking interactivo, con React y Motion. |
+| M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, por hora, día, semana, mes, seis meses o año: tarjetas, barras, media luna y mosaico, con React y Motion. |
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
 
-Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy es una sola función, con sus propios commits y su etiqueta `paquetes-administrador`: [los paquetes que se arman desde el administrador](#paquetes).
+Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
@@ -56,23 +56,23 @@ El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | `views.py` dentro de la app `ventas` | [`backend/ventas/views/`](backend/ventas/views/), un módulo por tema; la venta está en `mostrador.py`. |
-| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:82`](backend/ventas/views/mostrador.py#L82): responde con `render` y `ventas/ventas.html`. |
-| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:115`](backend/ventas/views/mostrador.py#L115): guarda la línea y hace `redirect("ventas:nueva")`. |
-| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:123`](backend/ventas/views/mostrador.py#L123)) y `carrito_quitar` ([`:134`](backend/ventas/views/mostrador.py#L134)). |
-| Vista que procesa el pedido | `procesar`, [`mostrador.py:159`](backend/ventas/views/mostrador.py#L159): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
-| `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:44`](backend/ventas/views/comun.py#L44). |
+| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:137`](backend/ventas/views/mostrador.py#L137): responde con `render` y `ventas/ventas.html`. |
+| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:170`](backend/ventas/views/mostrador.py#L170): guarda la línea y hace `redirect("ventas:nueva")`. |
+| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:178`](backend/ventas/views/mostrador.py#L178)) y `carrito_quitar` ([`:189`](backend/ventas/views/mostrador.py#L189)). |
+| Vista que procesa el pedido | `procesar`, [`mostrador.py:214`](backend/ventas/views/mostrador.py#L214): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
+| `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:76`](backend/ventas/views/comun.py#L76). |
 | Plantilla `templates/ventas/ventas.html` | [`backend/ventas/templates/ventas/ventas.html`](backend/ventas/templates/ventas/ventas.html). |
-| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:35`](backend/ventas/templates/ventas/ventas.html#L35). |
-| Carrito de compras | `{% for row in rows %}`, [`ventas.html:89`](backend/ventas/templates/ventas/ventas.html#L89). |
-| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:164`](backend/ventas/templates/ventas/ventas.html#L164). |
+| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:48`](backend/ventas/templates/ventas/ventas.html#L48). |
+| Carrito de compras | `{% for row in rows %}`, [`ventas.html:102`](backend/ventas/templates/ventas/ventas.html#L102). |
+| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:177`](backend/ventas/templates/ventas/ventas.html#L177). |
 | `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 41). |
-| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:41`](backend/ventas/templates/ventas/ventas.html#L41). |
-| Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 59 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
+| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:54`](backend/ventas/templates/ventas/ventas.html#L54). |
+| Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 61 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
 
 ### Más allá del mínimo
 
 - El precio nunca lo decide la pantalla. El carrito de sesión guarda solo lo pedido (producto, modo y cantidad); los precios y el total los calcula Postgres a través de [`backend/ventas/services.py`](backend/ventas/services.py).
-- Cada POST lleva `{% csrf_token %}` ([`ventas.html:42`](backend/ventas/templates/ventas/ventas.html#L42)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:80`](backend/ventas/views/mostrador.py#L80)).
+- Cada POST lleva `{% csrf_token %}` ([`ventas.html:55`](backend/ventas/templates/ventas/ventas.html#L55)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:135`](backend/ventas/views/mostrador.py#L135)).
 - La misma app también sirve la tienda pública: el catálogo en `/productos/`, la ficha en `/productos/<id>/` y la bolsa del cliente, en [`views/productos.py`](backend/ventas/views/productos.py) y [`views/carrito.py`](backend/ventas/views/carrito.py).
 
 ### Cómo comprobarlo
@@ -97,7 +97,7 @@ El enunciado pide cinco aplicaciones, `order_manager`, `address`, `billing_profi
 | `Order`: `total` decimal (10, 2) y `created_at` automático | [`order_manager/models.py:19`](backend/order_manager/models.py#L19) y [`:25`](backend/order_manager/models.py#L25). |
 | `Cart`: un usuario y varios productos | `user` ([`cart/models.py:38`](backend/cart/models.py#L38)) y `products`, muchos a muchos ([`:41`](backend/cart/models.py#L41)). |
 | `Product`: `name`, `description` y `price` | [`product/models.py:12`](backend/product/models.py#L12); `price` está en [`:31`](backend/product/models.py#L31). |
-| `Address`: calle (100), ciudad, estado y país (50) y código postal (10) | [`address/models.py:11`](backend/address/models.py#L11), campos en las líneas 12 a 16. |
+| `Address`: calle (100), ciudad, estado y país (50) y código postal (10) | [`address/models.py:12`](backend/address/models.py#L12), campos en las líneas 13 a 17. |
 | `BillingProfile`: un usuario y una dirección | `user` ([`billing_profile/models.py:13`](backend/billing_profile/models.py#L13)) y `address` ([`:17`](backend/billing_profile/models.py#L17)). |
 | `makemigrations` | Una migración inicial por aplicación, por ejemplo [`order_manager/migrations/0001_initial.py`](backend/order_manager/migrations/0001_initial.py) y [`cart/migrations/0001_initial.py`](backend/cart/migrations/0001_initial.py). |
 | `migrate` | La suite las aplica desde cero en SQLite en cada corrida, y [`test_schema.py:41`](backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
@@ -155,7 +155,7 @@ erDiagram
 
 ### Más allá del mínimo
 
-- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:181`](backend/ventas/views/mostrador.py#L181)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
+- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:241`](backend/ventas/views/mostrador.py#L241)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
 - El dinero va en `Decimal(10, 2)` y los kilos en `Decimal(10, 3)`, nunca en `float`.
 - La base rechaza lo imposible: totales negativos, cantidades en cero y el mismo producto dos veces en un ticket ([`order_manager/models.py:36`](backend/order_manager/models.py#L36) y [`cart/models.py:88`](backend/cart/models.py#L88)).
 
@@ -183,7 +183,7 @@ El enunciado pide el modelo de la orden, sus migraciones y su registro en el Dja
 | Migraciones | [`order_manager/migrations/0001_initial.py`](backend/order_manager/migrations/0001_initial.py). |
 | `admin.site.register(Order)` | [`order_manager/admin.py:34`](backend/order_manager/admin.py#L34). El enunciado dice `orders/admin.py`; aquí la aplicación se llama `order_manager`, el nombre que fijó la M17. |
 | Registro de los demás modelos | `Cart` con sus renglones ([`cart/admin.py:33`](backend/cart/admin.py#L33)), `Product` ([`product/admin.py:14`](backend/product/admin.py#L14)), `Address` ([`address/admin.py:9`](backend/address/admin.py#L9)) y `BillingProfile` ([`billing_profile/admin.py:9`](backend/billing_profile/admin.py#L9)). |
-| Probar el registro | [`order_manager/tests/test_admin.py`](backend/order_manager/tests/test_admin.py): 23 pruebas que abren cada lista y cada ficha. |
+| Probar el registro | [`order_manager/tests/test_admin.py`](backend/order_manager/tests/test_admin.py): 24 pruebas que abren cada lista y cada ficha. |
 
 ### Qué puede hacer la administradora
 
@@ -227,32 +227,45 @@ Queda fuera de esta entrega ver, también en modo de consulta, los pagos, los re
 
 ## Práctica M19 · Gráfica de ventas — dónde se cumple cada punto
 
-El enunciado pide visualizar las ventas con Chart.js: una vista que responda a Ajax, una plantilla con `<canvas>` y JavaScript que pida los datos y los dibuje. En la carnicería la gráfica contesta una pregunta del negocio: «¿Qué cortes se venden más?», de 7 o 30 días.
+El enunciado pide visualizar las ventas con Chart.js: una vista que responda a Ajax, una plantilla con `<canvas>` y JavaScript que pida los datos y los dibuje. En la carnicería la gráfica contesta una pregunta del negocio: «¿Qué cortes se venden más?», por hora, día, semana, mes, seis meses o año.
 
-El resultado que pide la práctica se cumple igual —una vista con `get()` que responde a Ajax, una URL, una plantilla y JavaScript que pide los datos con un GET y los dibuja, revisado con las herramientas del navegador—, pero **sin Chart.js ni `<canvas>`**: lo que dibuja es una isla de React animada con Motion, que ya estaban en `package.json` (no se agregó ninguna dependencia). En lugar de una gráfica de barras, la página tiene tarjetas de estadísticas con su minigráfica por día y un ranking de cortes interactivo: se elige la medida (kilos, piezas, ingresos o pedidos), el orden (más o menos vendidos) y el periodo, y el detalle de cada corte aparece al pasar el cursor o al enfocarlo con el teclado.
+El resultado que pide la práctica se cumple igual —una vista con `get()` que responde a Ajax, una URL, una plantilla y JavaScript que pide los datos con un GET y los dibuja, revisado con las herramientas del navegador—, pero **sin Chart.js ni `<canvas>`**: lo que dibuja es una isla de React animada con Motion, que ya estaban en `package.json` (no se agregó ninguna dependencia). La misma isla aparece en dos páginas: completa en «Ventas por corte» y resumida en el inicio del panel.
+
+| Pieza | Qué contesta |
+|---|---|
+| Seis temporalidades, con flechas | Cuánto junta cada barra. Las flechas caminan al periodo anterior y al siguiente; «Hoy» regresa. |
+| Cuatro tarjetas: ingresos, kilos, pedidos y piezas | Cuánto se vendió y cuánto cambió contra el periodo anterior. Son también el selector: al elegir una, todo el tablero se mide con ella. |
+| Barras de ventas | Cuándo se vendió más. La mejor va en rojo; la que todavía corre va rayada, porque no termina. |
+| Tarjeta con foto (en «Ventas por corte») | Cuál es el corte que más se vende, cuánto pesa en el total y cuál es el que menos. |
+| Media luna | Por dónde compran: mostrador, tienda en línea o WhatsApp. |
+| Mosaico | Qué parte del total es cada corte: el área de la loseta es su porcentaje. Al medir en pedidos cambia por una lista de barras, porque un pedido lleva varios cortes y las partes suman más de cien. |
+| Mapa de horas y «Quién compra» (en el inicio) | A qué hora y qué día compran; cuántos clientes son nuevos, cómo reciben su pedido y cuánto gastan. |
+| Lista de cortes y tabla | El detalle, de más a menos o al revés, con foto y enlace a cada producto. |
+
+La forma viene de dos referencias: [Fernly](https://21st.dev/@codeandchill/components/fernly-project-dashboard) (tarjeta principal llena, barras gruesas y media luna) y [Grid Chart Split](https://jitter.video/template/grid-chart-split/) (mosaico por participación). El código y los colores son propios.
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Incluir Chart.js | No se incluye, a propósito (ver «Qué cambia respecto a Chart.js»). Lo reemplazan React y Motion, de npm con versión fija: la isla se monta en [`grafica-ventas.tsx:6`](src/entry/grafica-ventas.tsx#L6) y [`GraficaVentas.tsx:193`](src/ventas/GraficaVentas.tsx#L193) abre `LazyMotion`. |
-| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:244`](backend/ventas/views/grafica.py#L244). |
-| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:258`](backend/ventas/views/grafica.py#L258); si la petición es Ajax, contesta `JsonResponse` ([`:272`](backend/ventas/views/grafica.py#L272)). |
-| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:48`](backend/ventas/urls.py#L48). |
-| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:36`](backend/ventas/templates/ventas/grafica_ventas.html#L36): el lugar vacío de la isla, y debajo la tabla con su total ([`:57`](backend/ventas/templates/ventas/grafica_ventas.html#L57)). Ya no hay `<canvas>`. |
-| JavaScript que pide los datos con Ajax por GET | `pedirVentas`, [`api.ts:25`](src/ventas/api.ts#L25) (el `fetch` está en [`:31`](src/ventas/api.ts#L31)); lo llama [`GraficaVentas.tsx:135`](src/ventas/GraficaVentas.tsx#L135). |
-| Dibujar la gráfica | Las tarjetas de estadísticas ([`GraficaVentas.tsx:258`](src/ventas/GraficaVentas.tsx#L258)), su minigráfica ([`Sparkline.tsx:36`](src/ventas/Sparkline.tsx#L36)), el ranking ([`TarjetaCorte.tsx:52`](src/ventas/TarjetaCorte.tsx#L52)) y la tabla ([`TablaDeVentas.tsx:13`](src/ventas/TablaDeVentas.tsx#L13)). |
-| Probar y depurar | [`test_grafica.py`](backend/ventas/tests/test_grafica.py#L1): 85 pruebas del servidor; [`src/ventas/__tests__/`](src/ventas/__tests__/): 71 pruebas de la isla; y la página revisada con las herramientas del navegador (consola y red). |
+| Incluir Chart.js | No se incluye, a propósito (ver «Qué cambia respecto a Chart.js»). Lo reemplazan React y Motion, de npm: la isla se monta en [`grafica-ventas.tsx:6`](src/entry/grafica-ventas.tsx#L6) y [`GraficaVentas.tsx:267`](src/ventas/GraficaVentas.tsx#L267) abre `LazyMotion`. |
+| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:405`](backend/ventas/views/grafica.py#L405). |
+| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:419`](backend/ventas/views/grafica.py#L419); si la petición es Ajax, contesta `JsonResponse` ([`:433`](backend/ventas/views/grafica.py#L433)). |
+| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:53`](backend/ventas/urls.py#L53). |
+| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:39`](backend/ventas/templates/ventas/grafica_ventas.html#L39): el lugar vacío de la isla, y debajo la tabla con su total ([`:65`](backend/ventas/templates/ventas/grafica_ventas.html#L65)). En el inicio del panel, [`inicio.html:111`](backend/ventas/templates/ventas/inicio.html#L111). No hay `<canvas>`. |
+| JavaScript que pide los datos con Ajax por GET | `pedirVentas`, [`api.ts:31`](src/ventas/api.ts#L31) (el `fetch` está en [`:38`](src/ventas/api.ts#L38)); lo llama [`GraficaVentas.tsx:189`](src/ventas/GraficaVentas.tsx#L189). |
+| Dibujar la gráfica | Las barras ([`BarrasDeVentas.tsx:90`](src/ventas/BarrasDeVentas.tsx#L90)), la media luna ([`MediaLuna.tsx:24`](src/ventas/MediaLuna.tsx#L24)), el mosaico ([`Mosaico.tsx:82`](src/ventas/Mosaico.tsx#L82)), las tarjetas ([`TarjetaMedida.tsx:36`](src/ventas/TarjetaMedida.tsx#L36), [`TarjetaLider.tsx:21`](src/ventas/TarjetaLider.tsx#L21)), el mapa de horas ([`MapaDeHoras.tsx:33`](src/ventas/MapaDeHoras.tsx#L33)), la lista ([`ListaDeCortes.tsx:27`](src/ventas/ListaDeCortes.tsx#L27)) y la tabla ([`TablaDeVentas.tsx:14`](src/ventas/TablaDeVentas.tsx#L14)). |
+| Probar y depurar | [`test_grafica.py`](backend/ventas/tests/test_grafica.py#L1): 90 pruebas del servidor; [`src/ventas/__tests__/`](src/ventas/__tests__/): 229 pruebas de la isla; y las dos páginas revisadas con las herramientas del navegador (consola y red). |
 
 ### Qué cambia respecto a Chart.js, punto por punto
 
 | Con Chart.js | Con React y Motion | Por qué |
 |---|---|---|
-| Un `<canvas>` en la plantilla. | Un lugar vacío (`data-grafica-isla`) donde React monta las tarjetas. | Un canvas es una imagen: no se enfoca con el teclado ni lo lee un lector de pantalla. Las tarjetas son HTML. |
-| `import … from 'chart.js'`. | `import { m, animate } from 'motion/react'`. | Motion ya estaba en el proyecto; no hay dependencia nueva que mantener ni que revisar. |
-| La librería dibuja las barras. | Cada barra es un `div` con `scaleX` animada contra el mejor corte. | Al cambiar de medida o de orden las tarjetas se reacomodan con movimiento, y con «reducir movimiento» del sistema todo aparece de golpe. |
-| Dos botones: kilos y pesos. | Cuatro medidas, dos órdenes y dos periodos, todos botones de radio nativos. | El teclado y las flechas funcionan sin código propio. |
-| El JSON traía los cortes. | Además trae `totales`, `participacion`, `serie` por día y el `id` de cada corte. | Las sumas se hacen en el servidor con `Decimal`; el navegador solo da formato y nunca suma dinero. |
-| La tabla era el respaldo sin JavaScript. | La tabla sigue, ahora con el total al final, y la isla la repite con las mismas cifras. | La tarjeta, la tabla y la suma de los pedidos salen de la misma respuesta, así que dicen lo mismo. |
-| Si algo fallaba, el canvas quedaba en blanco. | Estados de carga, error con «Reintentar» y periodo sin ventas; si la isla no consigue los datos, la página del servidor se queda a la vista. | Nunca hay una pantalla vacía sin explicación. |
+| Un `<canvas>` en la plantilla. | Un lugar vacío (`data-grafica-isla`) donde React monta el tablero. | Un canvas es una imagen: no se enfoca con el teclado ni lo lee un lector de pantalla. Las barras y las losetas son HTML, y la media luna es SVG con su lista de cifras al lado. |
+| `import … from 'chart.js'`. | `import { m, LazyMotion } from 'motion/react'`. | Motion ya estaba en el proyecto; no hay dependencia nueva que mantener ni que revisar. |
+| La librería dibuja las barras. | Cada barra es un botón que crece desde la base hasta su altura, medida contra la mejor. | Con el puntero, el dedo o las flechas del teclado dice cuándo fue, los ingresos, los kilos y los pedidos ([`BarrasDeVentas.tsx:138`](src/ventas/BarrasDeVentas.tsx#L138)). Con «reducir movimiento» del sistema aparece ya completa. |
+| Dos botones: kilos y pesos. | Cuatro medidas, dos órdenes y seis temporalidades, todos botones de radio nativos. | El teclado y las flechas funcionan sin código propio. |
+| El JSON traía los cortes. | Además trae `totales`, `serie` por barra, `canales`, `horas`, `clientes`, el periodo `anterior`, el `cambio` y la `participacion` de cada corte. | Las sumas de dinero, kilos y pedidos se hacen en el servidor con `Decimal`; el navegador solo ordena, mide y da formato. |
+| La tabla era el respaldo sin JavaScript. | La tabla sigue, con el total al final, y la isla la repite con las mismas cifras. | Las tarjetas, la tabla y la suma de los pedidos salen de la misma respuesta, así que dicen lo mismo. |
+| Si algo fallaba, el canvas quedaba en blanco. | Mientras llegan los datos se ve la forma del tablero, sin números inventados. Si no llegan, la versión del servidor queda a la vista con un aviso y «Reintentar». | Nunca hay una pantalla vacía sin explicación. |
 
 ### Cómo viajan los datos
 
@@ -264,18 +277,20 @@ sequenceDiagram
     participant P as Pedidos (Postgres)
     A->>N: abre la página de ventas por corte
     N->>V: GET
-    V->>P: pedidos no cancelados de los últimos 7 días
+    V->>P: ventas de los últimos 7 días
     P-->>V: sus renglones
-    V-->>N: página: el lugar de la isla y la tabla con su total
-    N->>V: GET Ajax con dias=7 (X-Requested-With)
-    V-->>N: JSON: cortes, totales, participaciones y serie por día
-    N->>N: la isla de React escribe las tarjetas, el ranking y las minigráficas
-    A->>N: elige «Kilos» o «Menos vendidos»
-    N->>N: el ranking se reordena, sin pedir nada
-    A->>N: elige 30 días
-    N->>V: GET Ajax con dias=30
+    V-->>N: página: el lugar de la isla, la forma del tablero y la tabla
+    N->>V: GET Ajax con por=dia (X-Requested-With)
+    V->>P: ventas de este periodo y del anterior
+    P-->>V: sus renglones
+    V-->>N: JSON: cortes, totales, serie, canales y cambio
+    N->>N: la isla de React dibuja el tablero y esconde la versión del servidor
+    A->>N: elige la tarjeta «Kilos»
+    N->>N: barras, mosaico, media luna y lista pasan a kilos, sin pedir nada
+    A->>N: elige «Mes»
+    N->>V: GET Ajax con por=mes
     V-->>N: JSON
-    N->>N: cambian tarjetas, ranking y tabla a la vez
+    N->>N: cambia todo el tablero a la vez
 ```
 
 Cada pieza y el patrón que el código usa de verdad (la evidencia está en la tabla de abajo):
@@ -284,67 +299,74 @@ Cada pieza y el patrón que el código usa de verdad (la evidencia está en la t
 flowchart LR
     subgraph Servidor["Servidor (Django)"]
         D["panel_admin_required<br/><i>Decorator</i>"] --> V["VentasPorCorteView.get"]
-        V -->|"petición Ajax"| J["JsonResponse<br/>cortes, totales, serie"]
+        W["temporalidades.Window<br/>qué junta cada barra"] --> V
+        V -->|"petición Ajax"| J["JsonResponse<br/>cortes, serie, canales, cambio"]
         V -->|"las demás"| T["grafica_ventas.html<br/><i>Template Method</i>"]
+        H["inicio.html<br/>modo resumen"]
     end
     subgraph Navegador["Navegador (React y Motion)"]
         M["montar.tsx<br/><i>mejora progresiva</i>"] --> G["GraficaVentas<br/><i>contenedor</i>"]
         G --> A["pedirVentas<br/><i>Facade</i>"]
-        G --> P["TarjetaCorte, TarjetaEstadistica,<br/>Sparkline, TablaDeVentas<br/><i>presentacionales</i>"]
+        G --> P["TarjetaMedida, BarrasDeVentas, MediaLuna,<br/>Mosaico, TarjetaLider, ListaDeCortes<br/><i>presentacionales</i>"]
         R["usarMovimientoReducido<br/><i>Observer</i>"] --> G
         L["LimiteDeError<br/><i>límite de error</i>"] -.-> G
     end
     A -->|"GET con X-Requested-With"| V
     J --> A
     T --> M
+    H --> M
 ```
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Decorator (del framework) | [`views/grafica.py:243`](backend/ventas/views/grafica.py#L243) | `panel_admin_required` envuelve `dispatch`: sin sesión del panel no hay página ni JSON. |
+| Decorator (del framework) | [`views/grafica.py:404`](backend/ventas/views/grafica.py#L404) | `panel_admin_required` envuelve `dispatch`: sin sesión del panel no hay página ni JSON. |
 | Template Method (del framework) | [`grafica_ventas.html:1`](backend/ventas/templates/ventas/grafica_ventas.html#L1) | La plantilla hereda el marco del panel y solo rellena sus bloques. |
-| Facade | [`api.ts:25`](src/ventas/api.ts#L25) | `pedirVentas` esconde la dirección, los encabezados, la cancelación, la lectura de la respuesta y los mensajes de error detrás de una sola llamada. |
+| Objeto valor | [`temporalidades.py:47`](backend/ventas/temporalidades.py#L47) | Una ventana de tiempo inmutable dice dónde empieza cada barra y contra qué se compara; la vista no hace cuentas de fechas. |
+| Facade | [`api.ts:31`](src/ventas/api.ts#L31) | `pedirVentas` esconde la dirección, los encabezados, la cancelación, la lectura de la respuesta y los mensajes de error detrás de una sola llamada. |
 | Observer | [`movimiento.ts:23`](src/ventas/movimiento.ts#L23) | La isla se suscribe a `prefers-reduced-motion` y se redibuja si la persona cambia el ajuste con la página abierta. |
-| Contenedor y presentacionales (de React, no del catálogo GoF) | [`GraficaVentas.tsx:102`](src/ventas/GraficaVentas.tsx#L102) | Un componente guarda el estado y pide los datos; las tarjetas, la minigráfica y la tabla solo escriben lo que reciben. |
+| Contenedor y presentacionales (de React, no del catálogo GoF) | [`GraficaVentas.tsx:150`](src/ventas/GraficaVentas.tsx#L150) | Un componente guarda el estado y pide los datos; las tarjetas, las barras, la media luna, el mosaico y la tabla solo escriben lo que reciben. |
 | Límite de error (de React, no del catálogo GoF) | [`LimiteDeError.tsx:16`](src/ventas/LimiteDeError.tsx#L16) | Si la isla falla al dibujarse, la página del servidor vuelve a estar a la vista. |
-| Mejora progresiva (una técnica, no un patrón del catálogo) | [`montar.tsx:27`](src/ventas/montar.tsx#L27) | La tabla llega desde el servidor y la isla la esconde solo cuando ya tiene los datos en pantalla. |
+| Mejora progresiva (una técnica, no un patrón del catálogo) | [`montar.tsx:32`](src/ventas/montar.tsx#L32) | La tabla llega desde el servidor y la isla la esconde solo cuando ya tiene los datos en pantalla. |
 
 Una analogía, no un patrón: `valorDe` ([`ranking.ts:20`](src/ventas/ranking.ts#L20)) elige la medida con un `if`; no hay estrategias intercambiables en tiempo de ejecución.
 
 ### Más allá del mínimo
 
-- Todo total lo suma el servidor con `Decimal` ([`views/grafica.py:129`](backend/ventas/views/grafica.py#L129)): los totales del periodo, la participación de cada corte y la serie por día. La isla solo escribe los números.
+- Todo total de dinero, kilos y pedidos lo suma el servidor con `Decimal` ([`views/grafica.py:125`](backend/ventas/views/grafica.py#L125)). La isla solo ordena, compara una barra contra otra y junta los porcentajes de los cortes que comparten la loseta «Otros».
 - El total de pedidos cuenta cada pedido una sola vez, aunque lleve varios cortes: por eso no es la suma de la columna de la tabla, y la página lo dice.
-- El JSON lleva solo sumas por corte: ni nombres de clientes, ni teléfonos, ni folios.
-- Cuenta los mismos pedidos que el inicio del panel: todos menos los cancelados, por día local de la tienda.
-- Los kilos y las piezas no se suman entre sí: un corte por pieza no aparece en el ranking de kilos, y el ranking lo dice.
-- Dos consultas, sin importar cuántos pedidos haya.
-- La respuesta se valida antes de dibujar ([`leer.ts:60`](src/ventas/leer.ts#L60)): si no tiene la forma esperada se muestra un aviso y no números inventados.
+- El cambio compara contra el mismo tramo de antes ([`views/grafica.py:177`](backend/ventas/views/grafica.py#L177)): una barra que todavía corre se mide hasta la misma fecha de la anterior. Si antes no hubo ventas, la tarjeta lo dice en lugar de escribir un porcentaje.
+- El JSON lleva solo sumas: ni nombres de clientes, ni teléfonos, ni folios.
+- Los kilos y las piezas no se suman entre sí: un corte por pieza no aparece cuando se mide en kilos, y la lista lo dice.
+- La cantidad de consultas no crece con los pedidos.
+- La respuesta se valida antes de dibujar ([`leer.ts:140`](src/ventas/leer.ts#L140)): si no tiene la forma esperada se muestra un aviso y no números inventados. La página de un corte solo puede ser de este mismo sitio.
 - Si llegan dos respuestas en desorden, gana la última que se pidió.
-- Accesible: botones de radio nativos, tarjetas que se enfocan con el teclado, una sola región `role="status"` que anuncia el resultado de cada cambio y `prefers-reduced-motion` respetado en cifras, barras y reacomodo.
-- Sin estilos ni scripts en línea, como pide la política de seguridad del sitio: los estilos de Motion se escriben desde JavaScript.
+- El color de un corte es el mismo en el mosaico y en la lista, y cambiar de medida no lo repinta ([`colores.ts:30`](src/ventas/colores.ts#L30)). Ningún color va solo: cada pieza lleva escrito su nombre y su cifra.
+- Accesible: botones de radio nativos, barras que se recorren con las flechas o deslizando el dedo, un detalle que se quita con Escape, una sola región `role="status"` que anuncia el resultado de cada cambio, contraste comprobado por prueba y `prefers-reduced-motion` respetado.
+- Sin estilos ni scripts en línea en las plantillas, como pide la política de seguridad del sitio: los estilos de Motion se escriben desde JavaScript.
 
 ### Cómo comprobarlo
 
 ```bash
 cd backend
-uv run python manage.py test ventas.tests.test_grafica
+uv run python manage.py test ventas.tests.test_grafica ventas.tests.test_temporalidades
 
 # la isla, siempre dentro de Docker
 docker compose -f .devcontainer/docker-compose.yml run --rm app npm test -- src/ventas
 docker compose -f .devcontainer/docker-compose.yml run --rm app npm run build:django
 ```
 
+Para verla sin Supabase, `backend/scripts/preview.sh` levanta el panel sobre una base SQLite desechable con ventas de ejemplo y escribe el enlace de invitado.
+
 Y en el navegador, con una sesión de administradora:
 
-1. Abrir `/panel/ventas/grafica/` y, en las herramientas del navegador, la pestaña Red con el filtro Fetch/XHR: aparece la petición `grafica/?dias=7` con el encabezado `X-Requested-With: XMLHttpRequest` y su respuesta en JSON.
-2. Comparar los números: «Pedidos» de la tarjeta, el total de la tabla y `totales.pedidos` de la respuesta son el mismo; el ingreso de cada tarjeta de corte es el de su renglón de la tabla.
-3. Elegir «Kilos», «Menos vendidos» y «Últimos 30 días»: el ranking se reordena y la pestaña Red muestra una petición nueva solo al cambiar de periodo.
+1. Abrir `/panel/ventas/grafica/` y, en las herramientas del navegador, la pestaña Red con el filtro Fetch/XHR: aparece la petición `grafica/?por=dia` con el encabezado `X-Requested-With: XMLHttpRequest` y su respuesta en JSON.
+2. Comparar los números: «Pedidos» de la tarjeta, el total de la tabla y `totales.pedidos` de la respuesta son el mismo; el ingreso de cada corte en la lista es el de su renglón de la tabla.
+3. Elegir la tarjeta «Kilos», «Menos vendidos» y «Mes»: el tablero cambia de medida y la pestaña Red muestra una petición nueva solo al cambiar de tiempo.
 4. En la consola no debe aparecer ningún error.
 
 ### Funciones futuras
 
-Quedan fuera de esta entrega un asistente interno que conteste preguntas con estas mismas sumas, sin datos personales, y la comparación entre canales de venta.
+Queda fuera de esta entrega un asistente interno que conteste preguntas con estas mismas sumas, sin datos personales.
 
 <a id="m20"></a>
 
@@ -354,8 +376,8 @@ El enunciado pide un `ModelForm` para que nuevos usuarios se registren en el e-c
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| `ModelForm` de registro | `AltaClienteForm`, [`clientes/forms.py:33`](backend/clientes/forms.py#L33), sobre el modelo `Cliente` ([`clientes/models.py:17`](backend/clientes/models.py#L17)). |
-| Vista | `alta`, [`clientes/views.py:39`](backend/clientes/views.py#L39): valida, guarda y redirige a la invitación. |
+| `ModelForm` de registro | `AltaClienteForm`, [`clientes/forms.py:37`](backend/clientes/forms.py#L37), sobre el modelo `Cliente` ([`clientes/models.py:17`](backend/clientes/models.py#L17)). |
+| Vista | `alta`, [`clientes/views.py:50`](backend/clientes/views.py#L50): valida, guarda y redirige a la invitación. |
 | URL | `clientes:alta`, [`clientes/urls.py:10`](backend/clientes/urls.py#L10), incluida en [`config/urls.py:32`](backend/config/urls.py#L32). |
 | Plantilla con el formulario | [`clientes/alta.html`](backend/clientes/templates/clientes/alta.html). |
 | Probarlo varias veces en el navegador | La tabla de intentos, abajo. |
@@ -388,15 +410,17 @@ flowchart TD
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Post, redirigir, get | [`clientes/views.py:44`](backend/clientes/views.py#L44) | Recargar la página no registra al cliente otra vez. |
-| La base tiene la última palabra | [`clientes/forms.py:69`](backend/clientes/forms.py#L69) | Si dos cajas registran el mismo número a la vez, queda uno y la otra recibe el mensaje. |
+| Post, redirigir, get | [`clientes/views.py:59`](backend/clientes/views.py#L59) | Recargar la página no registra al cliente otra vez. |
+| La base tiene la última palabra | [`clientes/forms.py:74`](backend/clientes/forms.py#L74) | Si dos cajas registran el mismo número a la vez, queda uno y la otra recibe el mensaje. |
 | Solo el identificador en la sesión | [`ventas/cart.py:18`](backend/ventas/cart.py#L18) | La venta recuerda a quién atiende sin copiar sus datos. |
 
 ### Más allá del mínimo
 
-- Django no guarda contraseñas ni crea usuarios para los clientes: sus cuentas viven en Supabase. Por eso el registro termina en una invitación ([`clientes/views.py:50`](backend/clientes/views.py#L50)).
+- En «Nueva venta» el registro se abre dentro del ticket, después de buscar el teléfono ([`Registro.tsx:30`](src/panel/caja/Registro.tsx#L30)). Manda el mismo formulario por Ajax y la vista contesta JSON ([`clientes/views.py:52`](backend/clientes/views.py#L52)).
+- Quien prefiere hacerlo por su cuenta se registra en la web, en `/acceso/`, con nombre, correo, teléfono y contraseña confirmada; esa cuenta la crea Supabase ([`acceso.js:216`](backend/static/tienda/acceso.js#L216)).
+- Django no guarda contraseñas ni crea usuarios para los clientes: sus cuentas viven en Supabase. Por eso el registro termina en una invitación ([`clientes/views.py:74`](backend/clientes/views.py#L74)).
 - El número acepta espacios, guiones y el prefijo +52, y se guarda siempre a 10 dígitos ([`clientes/forms.py:17`](backend/clientes/forms.py#L17)).
-- Quién registró y cuándo se aceptó el aviso lo decide el servidor, no el formulario ([`clientes/forms.py:57`](backend/clientes/forms.py#L57)).
+- Quién registró y cuándo se aceptó el aviso lo decide el servidor, no el formulario ([`clientes/forms.py:61`](backend/clientes/forms.py#L61)).
 
 ### Cómo comprobarlo
 
@@ -417,7 +441,7 @@ El enunciado pide usar filtros, ciclos `for`, herencia e `include` con variables
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Filtros | `date` ([`comanda.html:27`](backend/ventas/templates/ventas/comanda/comanda.html#L27)), `default` ([`:29`](backend/ventas/templates/ventas/comanda/comanda.html#L29)), `floatformat` ([`:57`](backend/ventas/templates/ventas/comanda/comanda.html#L57)), `pluralize` y el filtro propio `kg` ([`_renglon.html:13`](backend/ventas/templates/ventas/comanda/_renglon.html#L13)). |
+| Filtros | `date` ([`comanda.html:27`](backend/ventas/templates/ventas/comanda/comanda.html#L27)), `default` ([`:29`](backend/ventas/templates/ventas/comanda/comanda.html#L29)), `floatformat` ([`:57`](backend/ventas/templates/ventas/comanda/comanda.html#L57)), `pluralize` y el filtro propio `kg` ([`_renglon.html:15`](backend/ventas/templates/ventas/comanda/_renglon.html#L15)). |
 | Ciclo `for` | `{% for linea in order.lines %}`, [`comanda.html:46`](backend/ventas/templates/ventas/comanda/comanda.html#L46). |
 | Atributo que dice si la iteración es divisible entre un número | `sombreada=forloop.counter\|divisibleby:2`, [`comanda.html:47`](backend/ventas/templates/ventas/comanda/comanda.html#L47): sombrea uno de cada dos renglones. |
 | Plantilla base | [`base_impresion.html`](backend/ventas/templates/ventas/comanda/base_impresion.html), con sus bloques `titulo`, `acciones`, `encabezado`, `contenido` y `pie`. |
@@ -443,12 +467,12 @@ flowchart LR
 ### Más allá del mínimo
 
 - La hoja no lleva teléfono ni dirección: un papel se queda olvidado en cualquier lado.
-- Los estilos de impresión ocultan los botones y no parten un renglón entre dos hojas ([`comanda.css:224`](backend/static/comanda/comanda.css#L224)).
+- Los estilos de impresión ocultan los botones y no parten un renglón entre dos hojas ([`comanda.css:291`](backend/static/comanda/comanda.css#L291)).
 - Todo lo que escribió una persona, nombre, notas e indicaciones, sale escapado.
 
 ### El recorrido completo, de la M16 a la M21
 
-Las cinco prácticas son una sola historia, y una prueba la recorre de principio a fin ([`test_recorrido.py:58`](backend/ventas/tests/test_recorrido.py#L58)):
+Las cinco prácticas son una sola historia, y una prueba la recorre de principio a fin ([`test_recorrido.py:89`](backend/ventas/tests/test_recorrido.py#L89)):
 
 1. **M20.** El mostrador registra a Ana y le manda su invitación.
 2. **M16.** La venta toma sus datos y cobra medio kilo.
@@ -547,7 +571,37 @@ La migración se aplica **primero** y el código después: el catálogo ya consu
 - El costo de los cortes no se congela en el pedido, así que un paquete no entra al cálculo de margen. La gráfica de ventas lo cuenta como un producto, no por sus cortes.
 - El mostrador puede vender un paquete aunque falte un corte, igual que con los cortes sueltos.
 - Si la dueña cambia un paquete mientras alguien lo está pagando, ese pedido lleva el contenido nuevo al precio que vio.
-- «Vendido», en Compras, no suma lo que salió dentro de paquetes.
+
+<a id="panel-nueve-vistas"></a>
+
+## Función nueva, fuera de las entregas · El panel en nueve vistas
+
+El panel tenía una página para cada cosa y varias repetían lo mismo. Ahora son nueve vistas y cada una junta lo suyo en secciones. Las direcciones viejas siguen abriendo: llevan a la sección que las reemplazó ([`views_redirects.py`](backend/panel/views_redirects.py)).
+
+| Vista | Qué reúne | Dónde vive |
+|---|---|---|
+| Inicio | Cómo va la tienda por hora, día, semana, mes, seis meses o año. | [`inicio.html`](backend/ventas/templates/ventas/inicio.html) |
+| Pedidos | El tablero completo, las entregas y el historial, y la nueva venta con su ticket. | [`tablero.py`](backend/ventas/views/tablero.py), [`src/panel/`](src/panel/) |
+| Inventario | Productos y precios, entradas y conteo, paquetes, descuentos e historial. | [`panel/inventario.py`](backend/panel/inventario.py) |
+| Clientes | El plan de afiliados: niveles, puntos y descuentos. | [`clientes.html`](backend/templates/panel/clientes.html), [`panel/lealtad.py`](backend/panel/lealtad.py) |
+| Asistente | Un chat que contesta con los datos de la tienda, y la agenda. | [`panel/asistente.py`](backend/panel/asistente.py), [`panel/agenda.py`](backend/panel/agenda.py) |
+| Productividad | Qué despachó cada persona del equipo. | [`productividad.html`](backend/templates/panel/productividad.html) |
+| BuildAds y ProductAds | Todavía nada: dicen «Página en desarrollo». | [`proximamente.html`](backend/templates/panel/proximamente.html) |
+| Ajustes | Tienda, pedidos, envío, dólares, apariencia y cuenta. | [`panel/ajustes.py`](backend/panel/ajustes.py) |
+
+El menú sale de una sola lista, [`menu.py`](backend/panel/menu.py), que leen la barra lateral, la barra del celular y «Más».
+
+### Cómo comprobarlo
+
+```bash
+cd backend
+uv run python manage.py test panel ventas
+```
+
+### Lo que todavía no hace
+
+- El chat del asistente contesta con reglas escritas en el código, sin un modelo de IA.
+- Los porcentajes de los niveles de clientes son de ejemplo: los decide la dueña.
 
 ## Tienda pública: criterios visuales vigentes
 

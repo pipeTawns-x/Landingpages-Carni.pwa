@@ -1,6 +1,6 @@
 Práctica M19 · Gráfica de Ventas
 
-Agregué al panel de la carnicería la gráfica de ventas «¿Qué cortes se venden más?». La vista responde JSON a la petición Ajax y la página lo dibuja con React y Motion en lugar de Chart.js: tarjetas de estadísticas con su minigráfica por día y un ranking interactivo de cortes (medida, orden y periodo), con una tabla que trae los mismos datos. Los números de la tarjeta, los de la tabla y la suma de los pedidos son iguales, y en la pestaña Red de las herramientas del navegador se ve la petición con su respuesta.
+Agregué al panel de la carnicería la gráfica de ventas «¿Qué cortes se venden más?». La vista responde JSON a la petición Ajax y la página lo dibuja con React y Motion en lugar de Chart.js: cuatro tarjetas (ingresos, kilos, pedidos y piezas) con su cambio contra el periodo anterior, barras de ventas, una media luna con los canales de venta, un mosaico con la parte que es cada corte y la lista completa, con una tabla que trae los mismos datos. Se elige la medida, el orden y cuánto junta cada barra: una hora, un día, una semana, un mes, seis meses o un año. En la pestaña Red de las herramientas del navegador se ve la petición con su respuesta.
 
 Versión de esta entrega (etiqueta del repositorio):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19
@@ -8,8 +8,9 @@ https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19
 Dónde se cumple cada punto del enunciado, qué cambia respecto a Chart.js y qué queda como función futura (README):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/README.md
 
-Vista con get() que responde a Ajax:
+Vista con get() que responde a Ajax, y las seis temporalidades:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/temporalidades.py
 
 URL:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/urls.py
@@ -20,8 +21,13 @@ https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/vent
 JavaScript que pide los datos con Ajax por GET:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/api.ts
 
-JavaScript que dibuja las tarjetas y el ranking (React y Motion):
+JavaScript que dibuja el tablero (React y Motion):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/GraficaVentas.tsx
+
+Barras de ventas, media luna y mosaico:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/BarrasDeVentas.tsx
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/MediaLuna.tsx
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/Mosaico.tsx
 
 Entrada que monta la gráfica en la página:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/entry/grafica-ventas.tsx
