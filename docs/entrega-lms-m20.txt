@@ -1,6 +1,6 @@
 Práctica M20 · Forms
 
-Creé un ModelForm para registrar clientes nuevos en el mostrador de la carnicería. Al guardarlo, el cliente recibe por WhatsApp su invitación para abrir su cuenta, y la venta se abre con sus datos ya puestos. Los registros se revisan en el Django Admin.
+Creé un ModelForm para registrar clientes nuevos en el mostrador de la carnicería. Al guardarlo, la tienda prepara la invitación para que quien atiende se la mande por WhatsApp, y la venta se abre con sus datos ya puestos. Los registros se revisan en el Django Admin.
 
 Versión de esta entrega (etiqueta del repositorio):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20
