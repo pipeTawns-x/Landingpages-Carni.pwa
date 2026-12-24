@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "f040dbe50984c06a8ca9a2de6518ced108f69761"
+      "revision": "e85d4fe919c961bdfce8055ee1c14ed9c2c64de5"
     }
   },
   "components": [
@@ -460,7 +460,7 @@
       "sublabel": "navegador o móvil",
       "pos": [
         40,
-        170
+        180
       ],
       "size": [
         164,
@@ -468,40 +468,17 @@
       ],
       "sources": [
         {
-          "path": "vite.config.js",
-          "line": 26,
-          "end_line": 33,
-          "label": "páginas HTML de la tienda"
-        }
-      ]
-    },
-    {
-      "id": "admin",
-      "type": "external",
-      "label": "Administrador",
-      "sublabel": "personal de la carnicería",
-      "pos": [
-        40,
-        420
-      ],
-      "size": [
-        164,
-        68
-      ],
-      "sources": [
-        {
-          "path": "backend/panel/views.py",
-          "line": 102,
-          "end_line": 112,
-          "label": "el panel manda al login de la tienda"
+          "path": "backend/ventas/urls.py",
+          "line": 12,
+          "label": "entra por las páginas de la tienda"
         }
       ]
     },
     {
       "id": "hosting",
       "type": "cloud",
-      "label": "Netlify y GitHub Pages",
-      "sublabel": "producción y muestrario",
+      "label": "Netlify y Pages",
+      "sublabel": "copia estática de la tienda",
       "pos": [
         320,
         50
@@ -513,32 +490,29 @@
       "sources": [
         {
           "path": "netlify.toml",
-          "line": 1,
-          "end_line": 5,
-          "label": "Netlify construye con npm run build"
+          "line": 2,
+          "label": "Netlify publica la copia"
         },
         {
           "path": ".github/workflows/deploy-pages.yml",
-          "line": 3,
-          "end_line": 6,
-          "label": "Pages es la copia de muestra"
+          "line": 46,
+          "label": "GitHub Pages publica la misma"
         },
         {
-          "path": "docs/PENDIENTES.md",
-          "line": 31,
-          "end_line": 39,
-          "label": "dos destinos vivos"
+          "path": "docs/despliegue.md",
+          "line": 12,
+          "label": "qué se publica"
         }
       ]
     },
     {
-      "id": "tienda",
-      "type": "frontend",
-      "label": "Tienda: HTML + islas React",
-      "sublabel": "Vite · React 18 · Redux",
+      "id": "stripe",
+      "type": "external",
+      "label": "Stripe",
+      "sublabel": "cobro en línea",
       "pos": [
-        320,
-        170
+        600,
+        50
       ],
       "size": [
         164,
@@ -546,25 +520,108 @@
       ],
       "sources": [
         {
-          "path": "package.json",
-          "line": 35,
-          "end_line": 36,
-          "label": "React 18"
+          "path": "backend/ventas/payments/gateway.py",
+          "line": 74,
+          "label": "StripeGateway"
         },
         {
-          "path": "src/redux/store.ts",
-          "line": 116,
-          "end_line": 152,
-          "label": "store.subscribe guarda el pedido"
+          "path": "backend/ventas/payments/preview.py",
+          "line": 4,
+          "label": "la vista previa simula el cobro"
+        }
+      ]
+    },
+    {
+      "id": "tienda",
+      "type": "frontend",
+      "label": "Tienda",
+      "sublabel": "plantillas Django + islas React",
+      "pos": [
+        320,
+        180
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/ventas/urls.py",
+          "line": 12,
+          "label": "catálogo"
         },
         {
-          "path": "js/modules/supabase.js",
-          "line": 15,
-          "end_line": 92,
-          "label": "cliente único y funciones de acceso"
+          "path": "backend/ventas/templatetags/vite.py",
+          "line": 72,
+          "label": "vite_asset pone cada isla en su plantilla"
+        },
+        {
+          "path": "vite.django.config.js",
+          "line": 31,
+          "end_line": 44,
+          "label": "islas que compila Vite"
         }
       ],
-      "tag": "Observer · Singleton · Facade"
+      "tag": "Adapter"
+    },
+    {
+      "id": "bolsa",
+      "type": "backend",
+      "label": "Bolsa y pago",
+      "sublabel": "cotización, cobro y webhook",
+      "pos": [
+        600,
+        180
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/ventas/checkout_total.py",
+          "line": 356,
+          "label": "el servidor calcula el total"
+        },
+        {
+          "path": "backend/ventas/views/pagos.py",
+          "line": 66,
+          "label": "abre el cobro"
+        },
+        {
+          "path": "backend/ventas/views/pagos.py",
+          "line": 107,
+          "label": "Stripe confirma el pago"
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "backend",
+      "label": "PostgresGateway",
+      "sublabel": "funciones SQL de Supabase",
+      "pos": [
+        880,
+        180
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/ventas/services.py",
+          "line": 191,
+          "label": "PostgresGateway"
+        },
+        {
+          "path": "backend/ventas/services.py",
+          "line": 615,
+          "end_line": 620,
+          "label": "una sola instancia por proceso"
+        }
+      ],
+      "tag": "Gateway · Singleton"
     },
     {
       "id": "auth",
@@ -573,7 +630,7 @@
       "sublabel": "JWT firmado · llaves JWKS",
       "pos": [
         600,
-        285
+        355
       ],
       "size": [
         164,
@@ -581,16 +638,15 @@
       ],
       "sources": [
         {
-          "path": "js/modules/core/auth.js",
-          "line": 195,
-          "end_line": 198,
-          "label": "la tienda inicia sesión con signInWithPassword"
+          "path": "backend/static/tienda/acceso.js",
+          "line": 166,
+          "label": "la página de acceso inicia sesión"
         },
         {
           "path": "backend/panel/supabase_auth.py",
-          "line": 28,
+          "line": 30,
           "end_line": 31,
-          "label": "Django acepta ES256, RS256 y EdDSA"
+          "label": "algoritmos que acepta Django"
         },
         {
           "path": "docs/CONTRATO_PANEL_DJANGO.md",
@@ -601,13 +657,47 @@
       "tag": "ES256 en el Supabase local"
     },
     {
+      "id": "role",
+      "type": "security",
+      "label": "Rol django",
+      "sublabel": "permisos mínimos + RLS",
+      "pos": [
+        880,
+        355
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "supabase/migrations/20260918235409_django_schema_role.sql",
+          "line": 26,
+          "end_line": 40,
+          "label": "CRUD solo en products y categories"
+        },
+        {
+          "path": "supabase/migrations/20261007042348_grant_django_profiles_select.sql",
+          "line": 20,
+          "end_line": 27,
+          "label": "SELECT (id, role) en profiles"
+        },
+        {
+          "path": "supabase/migrations/20260918235409_django_schema_role.sql",
+          "line": 49,
+          "end_line": 64,
+          "label": "políticas RLS para el rol"
+        }
+      ]
+    },
+    {
       "id": "pub",
       "type": "database",
       "label": "Esquema public",
       "sublabel": "tablas con RLS · migraciones",
       "pos": [
-        880,
-        170
+        1160,
+        310
       ],
       "size": [
         164,
@@ -636,47 +726,13 @@
       "tag": "dueño: Supabase"
     },
     {
-      "id": "role",
-      "type": "security",
-      "label": "Rol django",
-      "sublabel": "permisos mínimos + RLS",
-      "pos": [
-        880,
-        285
-      ],
-      "size": [
-        164,
-        68
-      ],
-      "sources": [
-        {
-          "path": "supabase/migrations/20260918235409_django_schema_role.sql",
-          "line": 26,
-          "end_line": 40,
-          "label": "CRUD solo en products y categories"
-        },
-        {
-          "path": "supabase/migrations/20261007042348_grant_django_profiles_select.sql",
-          "line": 20,
-          "end_line": 27,
-          "label": "SELECT (id, role) en profiles"
-        },
-        {
-          "path": "supabase/migrations/20260918235409_django_schema_role.sql",
-          "line": 49,
-          "end_line": 64,
-          "label": "políticas RLS para el rol"
-        }
-      ]
-    },
-    {
       "id": "djs",
       "type": "database",
       "label": "Esquema django",
       "sublabel": "tablas propias de Django",
       "pos": [
         1160,
-        285
+        400
       ],
       "size": [
         164,
@@ -691,9 +747,31 @@
         },
         {
           "path": "backend/config/settings.py",
-          "line": 109,
-          "end_line": 119,
+          "line": 138,
+          "end_line": 148,
           "label": "search_path=django,public"
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "type": "external",
+      "label": "Administrador",
+      "sublabel": "personal de la carnicería",
+      "pos": [
+        40,
+        560
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/panel/views.py",
+          "line": 243,
+          "end_line": 252,
+          "label": "sin sesión va al acceso de la tienda"
         }
       ]
     },
@@ -704,7 +782,7 @@
       "sublabel": "traspaso + panel_admin_required",
       "pos": [
         320,
-        420
+        560
       ],
       "size": [
         164,
@@ -713,33 +791,33 @@
       "sources": [
         {
           "path": "backend/panel/views.py",
-          "line": 49,
-          "end_line": 82,
-          "label": "POST /panel/sesion/ abre la sesión"
+          "line": 61,
+          "end_line": 90,
+          "label": "vista /panel/sesion/"
         },
         {
           "path": "backend/panel/access.py",
-          "line": 82,
-          "end_line": 103,
-          "label": "panel_admin_required relee el rol"
+          "line": 118,
+          "end_line": 141,
+          "label": "panel_admin_required"
         },
         {
           "path": "backend/panel/supabase_auth.py",
           "line": 99,
-          "end_line": 155,
-          "label": "verifica firma, aud, iss y edad"
+          "end_line": 152,
+          "label": "verify_access_token"
         }
       ],
-      "tag": "Proxy de protección · Decorator"
+      "tag": "Proxy · Decorator"
     },
     {
       "id": "vistas",
       "type": "backend",
-      "label": "Panel de productos",
-      "sublabel": "/panel/productos/ · CRUD",
+      "label": "Panel",
+      "sublabel": "nueve vistas, de Inicio a Ajustes",
       "pos": [
-        320,
-        520
+        600,
+        560
       ],
       "size": [
         164,
@@ -747,27 +825,27 @@
       ],
       "sources": [
         {
-          "path": "backend/inventory/views.py",
-          "line": 97,
-          "end_line": 162,
-          "label": "editar con confirmación de precio"
+          "path": "backend/panel/menu.py",
+          "line": 32,
+          "end_line": 71,
+          "label": "las nueve entradas del menú"
         },
         {
-          "path": "backend/inventory/urls.py",
-          "line": 9,
-          "end_line": 15,
-          "label": "cinco rutas inventory:*"
+          "path": "backend/panel/urls.py",
+          "line": 26,
+          "end_line": 60,
+          "label": "rutas del panel"
         }
       ]
     },
     {
-      "id": "services",
+      "id": "reglas",
       "type": "backend",
       "label": "Reglas de inventario",
       "sublabel": "inventory/services.py",
       "pos": [
-        600,
-        520
+        880,
+        560
       ],
       "size": [
         164,
@@ -776,33 +854,25 @@
       "sources": [
         {
           "path": "backend/inventory/services.py",
-          "line": 85,
-          "end_line": 112,
-          "label": "borrar o desactivar con savepoint"
+          "line": 119,
+          "label": "borrar o desactivar"
         },
         {
           "path": "backend/inventory/services.py",
-          "line": 120,
-          "end_line": 133,
+          "line": 157,
           "label": "guardar producto y especificación"
-        },
-        {
-          "path": "backend/inventory/admin.py",
-          "line": 137,
-          "end_line": 150,
-          "label": "el admin llama a los mismos servicios"
         }
       ],
       "tag": "Facade"
     },
     {
-      "id": "adm",
+      "id": "apps",
       "type": "backend",
-      "label": "Django admin",
-      "sublabel": "/admin/ · mismas reglas",
+      "label": "Tickets y órdenes",
+      "sublabel": "cart · order_manager",
       "pos": [
-        600,
-        620
+        1160,
+        560
       ],
       "size": [
         164,
@@ -810,28 +880,62 @@
       ],
       "sources": [
         {
-          "path": "backend/inventory/admin.py",
-          "line": 106,
-          "end_line": 150,
-          "label": "ProductAdmin usa los servicios"
+          "path": "backend/cart/models.py",
+          "line": 29,
+          "label": "ticket del mostrador"
         },
         {
-          "path": "backend/inventory/admin.py",
-          "line": 137,
-          "end_line": 150,
-          "label": "delete_model llama a services"
+          "path": "backend/order_manager/models.py",
+          "line": 15,
+          "end_line": 17,
+          "label": "una orden por ticket"
+        },
+        {
+          "path": "backend/order_manager/services.py",
+          "line": 83,
+          "label": "cada venta deja su orden"
         }
+      ]
+    },
+    {
+      "id": "asistente",
+      "type": "backend",
+      "label": "Asistente y agenda",
+      "sublabel": "reglas propias, sin modelo de IA",
+      "pos": [
+        320,
+        690
       ],
-      "tag": "Template Method (ModelAdmin)"
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/panel/asistente.py",
+          "line": 3,
+          "label": "contesta por reglas"
+        },
+        {
+          "path": "backend/panel/asistente.py",
+          "line": 589,
+          "label": "una sola puerta"
+        },
+        {
+          "path": "backend/panel/agenda.py",
+          "line": 181,
+          "label": "el mes con sus pendientes"
+        }
+      ]
     },
     {
       "id": "tpl",
       "type": "frontend",
       "label": "Plantillas del panel",
-      "sublabel": "HTML + Tailwind v4 · sin JS",
+      "sublabel": "Tailwind v4 + islas React",
       "pos": [
-        320,
-        620
+        600,
+        690
       ],
       "size": [
         164,
@@ -840,67 +944,31 @@
       "sources": [
         {
           "path": "backend/templates/panel/base.html",
-          "line": 101,
-          "end_line": 108,
+          "line": 119,
           "label": "base.html define los bloques"
         },
         {
-          "path": "backend/panel/test_frame.py",
-          "line": 114,
-          "end_line": 116,
-          "label": "una prueba prohíbe <script>"
+          "path": "vite.django.config.js",
+          "line": 41,
+          "end_line": 44,
+          "label": "islas del panel"
         },
         {
           "path": "backend/scripts/build_panel_css.sh",
           "line": 1,
-          "end_line": 6,
-          "label": "hoja compilada en Docker"
+          "label": "compila el CSS en Docker"
         }
       ],
       "tag": "Template Method"
     },
     {
-      "id": "rediseno",
-      "type": "frontend",
-      "label": "Rediseño de la tienda",
-      "sublabel": "rama pruebas · tokens.css",
-      "pos": [
-        40,
-        620
-      ],
-      "size": [
-        164,
-        68
-      ],
-      "sources": [
-        {
-          "path": "backend/assets/tokens.css",
-          "line": 1,
-          "end_line": 5,
-          "label": "copia idéntica de tokens.css"
-        },
-        {
-          "path": "backend/scripts/build_panel_css.sh",
-          "line": 36,
-          "end_line": 41,
-          "label": "lee origin/pruebas"
-        },
-        {
-          "path": "docs/CONTRATO_PANEL_DJANGO.md",
-          "line": 124,
-          "label": "pruebas es la rama de integración"
-        }
-      ],
-      "tag": "en integración"
-    },
-    {
-      "id": "ecommerce",
+      "id": "adm",
       "type": "backend",
-      "label": "App ecommerce (M14)",
-      "sublabel": "solo del curso · no va a main",
+      "label": "Django admin",
+      "sublabel": "/admin/ · mismas reglas",
       "pos": [
-        1160,
-        420
+        880,
+        690
       ],
       "size": [
         164,
@@ -908,34 +976,26 @@
       ],
       "sources": [
         {
-          "path": "backend/ecommerce/signals.py",
-          "line": 32,
-          "end_line": 42,
-          "label": "receptor de pre_save"
+          "path": "backend/inventory/admin.py",
+          "line": 108,
+          "label": "ProductAdmin"
         },
         {
-          "path": "backend/ecommerce/management/commands/create_test_products.py",
-          "line": 13,
-          "end_line": 30,
-          "label": "comando que extiende BaseCommand"
-        },
-        {
-          "path": "backend/ecommerce/README.md",
-          "line": 59,
-          "end_line": 60,
-          "label": "no va a main"
+          "path": "backend/config/urls.py",
+          "line": 22,
+          "label": "ruta /admin/"
         }
       ],
-      "tag": "Observer · Template Method"
+      "tag": "Template Method"
     },
     {
       "id": "sqlite",
       "type": "database",
-      "label": "SQLite en memoria",
-      "sublabel": "solo pruebas",
+      "label": "SQLite",
+      "sublabel": "pruebas y vista previa",
       "pos": [
-        880,
-        620
+        1160,
+        690
       ],
       "size": [
         164,
@@ -944,61 +1004,26 @@
       "sources": [
         {
           "path": "backend/config/settings_test.py",
-          "line": 33,
-          "end_line": 38,
-          "label": "DATABASES usa SQLite"
+          "line": 53,
+          "end_line": 54,
+          "label": "pruebas en memoria"
         },
         {
-          "path": "backend/manage.py",
-          "line": 17,
-          "end_line": 24,
-          "label": "manage.py test elige esos ajustes"
-        },
-        {
-          "path": "backend/config/test_runner.py",
-          "line": 18,
-          "end_line": 35,
-          "label": "crea las tablas de los modelos no gestionados"
+          "path": "backend/config/settings_preview.py",
+          "line": 112,
+          "label": "vista previa en un archivo"
         }
       ]
-    },
-    {
-      "id": "pendiente",
-      "type": "backend",
-      "label": "Secciones pendientes",
-      "sublabel": "planeado: hoy dan 404",
-      "pos": [
-        1160,
-        620
-      ],
-      "size": [
-        164,
-        68
-      ],
-      "sources": [
-        {
-          "path": "backend/panel/test_frame.py",
-          "line": 26,
-          "end_line": 30,
-          "label": "rutas aún sin vista"
-        },
-        {
-          "path": "docs/CONTRATO_PANEL_DJANGO.md",
-          "line": 70,
-          "end_line": 74,
-          "label": "contrato del panel"
-        }
-      ],
-      "tag": "planeado"
     }
   ],
   "boundaries": [
     {
       "kind": "region",
-      "label": "Dispositivo del cliente",
+      "label": "Django · tienda",
       "wraps": [
-        "cliente",
-        "tienda"
+        "tienda",
+        "bolsa",
+        "gateway"
       ]
     },
     {
@@ -1006,23 +1031,23 @@
       "label": "Supabase",
       "wraps": [
         "auth",
-        "pub",
         "role",
+        "pub",
         "djs"
       ]
     },
     {
       "kind": "region",
-      "label": "Django (local)",
+      "label": "Django · panel",
       "wraps": [
         "acceso",
         "vistas",
-        "services",
-        "adm",
+        "reglas",
+        "apps",
+        "asistente",
         "tpl",
-        "ecommerce",
-        "sqlite",
-        "pendiente"
+        "adm",
+        "sqlite"
       ]
     }
   ],
@@ -1035,85 +1060,36 @@
       "variant": "emphasis"
     },
     {
-      "id": "hosting-tienda",
-      "from": "hosting",
-      "to": "tienda",
-      "label": "sirve dist/"
+      "id": "tienda-hosting",
+      "from": "tienda",
+      "to": "hosting",
+      "label": "exporta"
     },
     {
-      "id": "tienda-pub",
+      "id": "tienda-bolsa",
       "from": "tienda",
-      "to": "pub",
-      "label": "supabase-js · RLS",
+      "to": "bolsa",
+      "label": "agrega y paga",
       "variant": "emphasis"
     },
     {
-      "id": "tienda-auth",
-      "from": "tienda",
-      "to": "auth",
-      "label": "inicio de sesión",
-      "variant": "security",
-      "fromSide": "right",
-      "toSide": "left"
+      "id": "bolsa-stripe",
+      "from": "bolsa",
+      "to": "stripe",
+      "label": "cobra"
     },
     {
-      "id": "tienda-acceso",
-      "from": "tienda",
-      "to": "acceso",
-      "label": "traspaso S4 · pendiente",
-      "variant": "dashed"
-    },
-    {
-      "id": "admin-acceso",
-      "from": "admin",
-      "to": "acceso",
-      "label": "HTTPS /panel/",
+      "id": "bolsa-gateway",
+      "from": "bolsa",
+      "to": "gateway",
+      "label": "registra",
       "variant": "emphasis"
     },
     {
-      "id": "acceso-auth",
-      "from": "acceso",
-      "to": "auth",
-      "label": "JWKS",
-      "variant": "security",
-      "fromSide": "right",
-      "toSide": "bottom"
-    },
-    {
-      "id": "acceso-role",
-      "from": "acceso",
+      "id": "gateway-role",
+      "from": "gateway",
       "to": "role",
-      "label": "profiles y sesión"
-    },
-    {
-      "id": "acceso-vistas",
-      "from": "acceso",
-      "to": "vistas",
-      "label": "admin confirmado"
-    },
-    {
-      "id": "vistas-services",
-      "from": "vistas",
-      "to": "services",
-      "label": "reglas"
-    },
-    {
-      "id": "vistas-tpl",
-      "from": "vistas",
-      "to": "tpl",
-      "label": "renderiza"
-    },
-    {
-      "id": "adm-services",
-      "from": "adm",
-      "to": "services",
-      "label": "mismas reglas"
-    },
-    {
-      "id": "services-role",
-      "from": "services",
-      "to": "role",
-      "label": "SQL (ORM)",
+      "label": "llama",
       "variant": "emphasis"
     },
     {
@@ -1129,16 +1105,79 @@
       "label": "esquema propio"
     },
     {
-      "id": "ecommerce-djs",
-      "from": "ecommerce",
-      "to": "djs",
-      "label": "ecommerce_product"
+      "id": "tienda-auth",
+      "from": "tienda",
+      "to": "auth",
+      "label": "inicio de sesión",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "left"
     },
     {
-      "id": "rediseno-tpl",
-      "from": "rediseno",
+      "id": "tienda-acceso",
+      "from": "tienda",
+      "to": "acceso",
+      "label": "traspaso",
+      "variant": "security"
+    },
+    {
+      "id": "admin-acceso",
+      "from": "admin",
+      "to": "acceso",
+      "label": "HTTPS /panel/",
+      "variant": "emphasis"
+    },
+    {
+      "id": "acceso-auth",
+      "from": "acceso",
+      "to": "auth",
+      "label": "JWKS",
+      "variant": "security",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "acceso-vistas",
+      "from": "acceso",
+      "to": "vistas",
+      "label": "admin confirmado"
+    },
+    {
+      "id": "vistas-reglas",
+      "from": "vistas",
+      "to": "reglas",
+      "label": "reglas"
+    },
+    {
+      "id": "vistas-tpl",
+      "from": "vistas",
       "to": "tpl",
-      "label": "tokens.css"
+      "label": "renderiza"
+    },
+    {
+      "id": "vistas-asistente",
+      "from": "vistas",
+      "to": "asistente",
+      "label": "pregunta"
+    },
+    {
+      "id": "adm-reglas",
+      "from": "adm",
+      "to": "reglas",
+      "label": "mismas reglas"
+    },
+    {
+      "id": "reglas-role",
+      "from": "reglas",
+      "to": "role",
+      "label": "SQL (ORM)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "apps-djs",
+      "from": "apps",
+      "to": "djs",
+      "label": "tablas propias"
     }
   ],
   "cards": [
@@ -1146,10 +1185,10 @@
       "dot": "cyan",
       "title": "Patrones en código propio",
       "items": [
-        "Observer: store.subscribe y el evento cart:updated en la tienda; pre_save en ecommerce",
-        "Facade: services.py en Django y supabase.js en la tienda",
-        "Proxy de protección: el decorador panel_admin_required",
-        "Singleton: el cliente de Supabase y _jwks_client"
+        "Gateway: PostgresGateway es la puerta a las funciones de Supabase",
+        "Facade: inventory/services.py reúne las reglas del catálogo",
+        "Proxy de protección: panel_admin_required relee el rol en cada petición",
+        "Singleton: get_gateway y _jwks_client"
       ]
     },
     {
@@ -1163,13 +1202,11 @@
     },
     {
       "dot": "amber",
-      "title": "Planeado o sin conectar",
+      "title": "Límites de hoy",
       "items": [
-        "Traspaso al panel (S4): la tienda manda al admin a index.html (en pruebas, a dashboar.html)",
-        "Service worker: existe, pero nadie lo registra",
-        "Pedidos, Clientes, Publicidad y Ajustes responden 404",
-        "Asistente de la rama pruebas: esqueleto que devuelve null",
-        "API BuildAds (Express): congelada por decisión de alcance"
+        "BuildAds y ProductAds muestran «Página en desarrollo»",
+        "El asistente contesta con reglas y datos de la tienda; ningún texto sale del servidor",
+        "La vista previa simula el cobro: no llama a Stripe"
       ]
     },
     {
@@ -1183,21 +1220,20 @@
     },
     {
       "dot": "rose",
-      "title": "El panel no usa React",
+      "title": "Islas de React",
       "items": [
-        "Plantillas HTML con Tailwind v4 compilado en Docker, sin JavaScript",
-        "Una prueba falla si una página del panel lleva <script>",
-        "Los tokens salen de src/styles/tokens.css de la rama pruebas",
-        "Las fuentes Geist y Fraunces se sirven desde backend/static/panel/fonts/"
+        "Vite compila cada isla y vite_asset la pone en su plantilla",
+        "En el panel: tablero de pedidos, caja, gráfica, armador de paquetes y fondo",
+        "Lo demás son plantillas de Django con Tailwind v4"
       ]
     },
     {
       "dot": "slate",
       "title": "Dónde corre cada parte",
       "items": [
-        "Tienda: Netlify (producción, desde main) y GitHub Pages (muestrario)",
-        "Django: solo en local, contra el Supabase local; main no lleva backend/",
-        "Flujo de ramas: practicas-ebac, luego pruebas y luego main"
+        "Netlify y GitHub Pages publican desde main una copia estática de la tienda",
+        "Django arma cada página; esos dos sitios no corren servidor",
+        "practicas-ebac recoge las entregas y no se mezcla con main"
       ]
     }
   ]

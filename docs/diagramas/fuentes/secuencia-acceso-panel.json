@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "f040dbe50984c06a8ca9a2de6518ced108f69761"
+      "revision": "e85d4fe919c961bdfce8055ee1c14ed9c2c64de5"
     },
     "column_fit": "spread",
     "legend": {
@@ -462,9 +462,6 @@
         },
         "security": {
           "label": "autenticación o rol"
-        },
-        "dashed": {
-          "label": "pendiente"
         },
         "default": {
           "label": "mensaje"
@@ -480,16 +477,15 @@
       "sublabel": "navegador",
       "sources": [
         {
-          "path": "js/modules/core/auth.js",
-          "line": 215,
-          "end_line": 219,
-          "label": "tras el login va a index.html"
+          "path": "backend/static/tienda/acceso.js",
+          "line": 181,
+          "label": "con la sesión abierta entra a /panel/"
         },
         {
           "path": "backend/panel/views.py",
-          "line": 102,
-          "end_line": 112,
-          "label": "el panel manda al login de la tienda"
+          "line": 243,
+          "end_line": 252,
+          "label": "sin sesión, Django lo manda a la tienda"
         }
       ]
     },
@@ -497,25 +493,24 @@
       "id": "tienda",
       "type": "frontend",
       "label": "Tienda",
-      "sublabel": "accessweb.html",
+      "sublabel": "/acceso/",
       "sources": [
         {
-          "path": "js/modules/core/auth.js",
-          "line": 195,
-          "end_line": 198,
+          "path": "backend/static/tienda/acceso.js",
+          "line": 166,
           "label": "signInWithPassword"
         },
         {
-          "path": "js/modules/core/auth.js",
-          "line": 37,
-          "end_line": 47,
-          "label": "getProfileRole lee profiles.role"
+          "path": "backend/static/tienda/acceso.js",
+          "line": 127,
+          "end_line": 128,
+          "label": "esAdmin lee profiles.role"
         },
         {
-          "path": "docs/CONTRATO_PANEL_DJANGO.md",
-          "line": 70,
-          "end_line": 74,
-          "label": "S4: handoffToPanel pendiente"
+          "path": "backend/static/tienda/acceso.js",
+          "line": 134,
+          "end_line": 147,
+          "label": "entregarAlPanel manda el token"
         }
       ]
     },
@@ -533,14 +528,9 @@
         },
         {
           "path": "backend/panel/supabase_auth.py",
-          "line": 28,
+          "line": 30,
           "end_line": 31,
           "label": "algoritmos aceptados"
-        },
-        {
-          "path": "docs/CONTRATO_PANEL_DJANGO.md",
-          "line": 98,
-          "label": "el Supabase local firma con ES256"
         }
       ]
     },
@@ -552,20 +542,20 @@
       "sources": [
         {
           "path": "backend/panel/views.py",
-          "line": 49,
-          "end_line": 82,
+          "line": 61,
+          "end_line": 90,
           "label": "vista /panel/sesion/"
         },
         {
           "path": "backend/panel/supabase_auth.py",
           "line": 99,
-          "end_line": 155,
+          "end_line": 152,
           "label": "verify_access_token"
         },
         {
           "path": "backend/panel/access.py",
-          "line": 82,
-          "end_line": 103,
+          "line": 118,
+          "end_line": 141,
           "label": "panel_admin_required"
         }
       ]
@@ -578,8 +568,8 @@
       "sources": [
         {
           "path": "backend/panel/models.py",
-          "line": 14,
-          "end_line": 45,
+          "line": 22,
+          "end_line": 48,
           "label": "Profile, espejo de solo lectura"
         },
         {
@@ -601,22 +591,22 @@
     {
       "from": 150,
       "to": 384,
-      "label": "1 · Inicio de sesión en la tienda (real)"
+      "label": "1 · Inicio de sesión en la tienda"
     },
     {
       "from": 402,
       "to": 516,
-      "label": "2 · Traspaso al panel (pendiente en la tienda)"
+      "label": "2 · Traspaso al panel"
     },
     {
       "from": 534,
       "to": 838,
-      "label": "3 · Django verifica y abre la sesión (real)"
+      "label": "3 · Django verifica y abre la sesión"
     },
     {
       "from": 856,
       "to": 1000,
-      "label": "4 · Cada petición al panel (real)"
+      "label": "4 · Cada petición al panel"
     }
   ],
   "messages": [
@@ -660,13 +650,12 @@
       "variant": "return"
     },
     {
-      "id": "hoy",
+      "id": "cliente",
       "from": "tienda",
       "to": "admin",
       "y": 345,
-      "label": "hoy: va a index.html",
-      "variant": "return",
-      "note": "el traspaso S4 lo reemplazará"
+      "label": "cliente: a la tienda",
+      "variant": "return"
     },
     {
       "id": "refresh",
@@ -674,7 +663,7 @@
       "to": "auth",
       "y": 436,
       "label": "refreshSession()",
-      "variant": "dashed"
+      "variant": "security"
     },
     {
       "id": "post",
@@ -682,8 +671,8 @@
       "to": "django",
       "y": 478,
       "label": "POST /panel/sesion/ + token",
-      "variant": "dashed",
-      "note": "Origin de la tienda; el token va en el cuerpo"
+      "variant": "security",
+      "note": "el token va en el cuerpo, nunca en la URL"
     },
     {
       "id": "jwks",
@@ -737,7 +726,7 @@
     {
       "id": "redirige",
       "from": "django",
-      "to": "admin",
+      "to": "tienda",
       "y": 810,
       "label": "302 a /panel/ y cookie",
       "variant": "return",
@@ -748,9 +737,9 @@
       "from": "admin",
       "to": "django",
       "y": 892,
-      "label": "GET /panel/productos/",
+      "label": "GET /panel/",
       "variant": "emphasis",
-      "note": "/panel/ redirige a la lista"
+      "note": "acceso.js la abre al recibir el sí"
     },
     {
       "id": "relee",
@@ -773,28 +762,26 @@
       "from": "django",
       "to": "admin",
       "y": 994,
-      "label": "lista de productos",
+      "label": "Inicio del panel",
       "variant": "return"
     }
   ],
   "cards": [
     {
       "dot": "emerald",
-      "title": "Qué existe hoy",
+      "title": "Cómo entra",
       "items": [
-        "La tienda inicia sesión con Supabase y lee profiles.role",
-        "Django ya implementa /panel/sesion/: verifica el token y abre la sesión",
+        "La página /acceso/ inicia sesión con Supabase y lee profiles.role",
+        "refreshSession() da un token recién emitido, porque Django rechaza uno viejo",
         "La sesión dura 8 horas y el rol se relee en cada petición"
       ]
     },
     {
       "dot": "amber",
-      "title": "Pendiente (contrato S4)",
+      "title": "Salida e invitados",
       "items": [
-        "handoffToPanel() en accessweb.html: la tienda aún manda al admin a index.html",
-        "refreshSession() antes de enviar, para que el token sea reciente",
-        "VITE_PANEL_URL: sin ella, la tienda se comporta como hoy",
-        "El host de Django entra en form-action del CSP de Netlify"
+        "Salir cierra la sesión de Django; la tienda cierra después la de Supabase",
+        "El enlace de invitado abre la misma sesión: caduca, se revoca y da 404 si está apagado"
       ]
     },
     {
@@ -803,7 +790,7 @@
       "items": [
         "Un Origin que no esté en PANEL_ALLOWED_ORIGINS, o un token en la URL",
         "Firma, vigencia, audiencia o emisor inválidos, o un token más viejo que PANEL_TOKEN_MAX_AGE_SECONDS",
-        "Un usuario que no sea admin en profiles",
+        "Un usuario que no sea admin en profiles, o que esté desactivado en Django",
         "Todo se responde con el mismo 403; el motivo queda en el log"
       ]
     },

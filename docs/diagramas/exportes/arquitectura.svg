@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1394 776" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="width: 1394px; height: 776px; min-width: 0px;" width="1394" height="776" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 1394 846" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="width: 1394px; height: 846px; min-width: 0px;" width="1394" height="846" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -403,7 +403,7 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
   50% { opacity: 0.48; transform: scale(0.78); }
 }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #d9dee5; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #94a3b8; --arrow-emphasis: #059669; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; }
-</style><rect x="0" y="0" width="1394" height="776" fill="#f4f5f7"/>
+</style><rect x="0" y="0" width="1394" height="846" fill="#f4f5f7"/>
         <title id="archify-diagram-title">Carni-mvp · arquitectura actual</title>
         <desc id="archify-diagram-description">Un diagrama de arquitectura generado por Archify.</desc>
         <!-- Definitions -->
@@ -429,409 +429,443 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <rect width="100%" height="100%" fill="url(#grid)"/>
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Dispositivo del cliente" x="10" y="140" width="504" height="118" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Django · tienda" x="290" y="150" width="784" height="118" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="Supabase" x="570" y="140" width="784" height="233" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="Supabase" x="570" y="280" width="784" height="208" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="Django (local)" x="290" y="390" width="1064" height="318" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="Django · panel" x="290" y="530" width="1064" height="248" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 204 204 L 320 204" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="cliente" data-edge-to="tienda" data-edge-label="HTTPS" data-edge-key="0" data-edge-id="cliente-tienda" data-composition-points="204,204;320,204" data-composition-crossover="halo" data-composition-independent="true" d="M 204 204 L 320 204" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 204 214 L 320 214" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="cliente" data-edge-to="tienda" data-edge-label="HTTPS" data-edge-key="0" data-edge-id="cliente-tienda" data-composition-points="204,214;320,214" data-composition-crossover="halo" data-composition-independent="true" d="M 204 214 L 320 214" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 402 118 L 402 170" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="hosting" data-edge-to="tienda" data-edge-label="sirve dist/" data-edge-key="1" data-edge-id="hosting-tienda" data-composition-points="402,118;402,170" data-composition-crossover="halo" data-composition-independent="true" d="M 402 118 L 402 170" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 402 180 L 402 118" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="tienda" data-edge-to="hosting" data-edge-label="exporta" data-edge-key="1" data-edge-id="tienda-hosting" data-composition-points="402,180;402,118" data-composition-crossover="halo" data-composition-independent="true" d="M 402 180 L 402 118" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 484 197 L 880 197" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="tienda" data-edge-to="pub" data-edge-label="supabase-js · RLS" data-edge-key="2" data-edge-id="tienda-pub" data-composition-points="484,197;880,197" data-composition-crossover="halo" data-composition-independent="true" d="M 484 197 L 880 197" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 484 214 L 600 214" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="tienda" data-edge-to="bolsa" data-edge-label="agrega y paga" data-edge-key="2" data-edge-id="tienda-bolsa" data-composition-points="484,214;600,214" data-composition-crossover="halo" data-composition-independent="true" d="M 484 214 L 600 214" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 484 212.05 L 534 212.05 Q 542 212.05 542 220.05 L 542 311 Q 542 319 550 319 L 600 319" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="tienda" data-edge-to="auth" data-edge-label="inicio de sesión" data-edge-key="3" data-edge-id="tienda-auth" data-composition-points="484,212.05;542,212.05;542,319;600,319" data-composition-crossover="halo" data-composition-independent="true" d="M 484 212.05 L 534 212.05 Q 542 212.05 542 220.05 L 542 311 Q 542 319 550 319 L 600 319" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 682 180 L 682 118" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bolsa" data-edge-to="stripe" data-edge-label="cobra" data-edge-key="3" data-edge-id="bolsa-stripe" data-composition-points="682,180;682,118" data-composition-crossover="halo" data-composition-independent="true" d="M 682 180 L 682 118" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 402 238 L 402 420" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="tienda" data-edge-to="acceso" data-edge-label="traspaso S4 · pendiente" data-edge-key="4" data-edge-id="tienda-acceso" data-composition-points="402,238;402,420" data-composition-crossover="halo" data-composition-independent="true" d="M 402 238 L 402 420" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 764 214 L 880 214" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bolsa" data-edge-to="gateway" data-edge-label="registra" data-edge-key="4" data-edge-id="bolsa-gateway" data-composition-points="764,214;880,214" data-composition-crossover="halo" data-composition-independent="true" d="M 764 214 L 880 214" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 204 454 L 320 454" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="admin" data-edge-to="acceso" data-edge-label="HTTPS /panel/" data-edge-key="5" data-edge-id="admin-acceso" data-composition-points="204,454;320,454" data-composition-crossover="halo" data-composition-independent="true" d="M 204 454 L 320 454" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 962 248 L 962 355" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="gateway" data-edge-to="role" data-edge-label="llama" data-edge-key="5" data-edge-id="gateway-role" data-composition-points="962,248;962,355" data-composition-crossover="halo" data-composition-independent="true" d="M 962 248 L 962 355" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 484 447 L 674 447 Q 682 447 682 439 L 682 353" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="acceso" data-edge-to="auth" data-edge-label="JWKS" data-edge-key="6" data-edge-id="acceso-auth" data-composition-points="484,447;682,447;682,353" data-composition-crossover="halo" data-composition-independent="true" d="M 484 447 L 674 447 Q 682 447 682 439 L 682 353" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1044 382 L 1094 382 Q 1102 382 1102 374 L 1102 352 Q 1102 344 1110 344 L 1160 344" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="role" data-edge-to="pub" data-edge-label="RLS" data-edge-key="6" data-edge-id="role-pub" data-composition-points="1044,382;1102,382;1102,344;1160,344" data-composition-crossover="halo" data-composition-independent="true" d="M 1044 382 L 1094 382 Q 1102 382 1102 374 L 1102 352 Q 1102 344 1110 344 L 1160 344" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 484 461 L 848 461 Q 856 461 856 453 L 856 320 Q 856 312 864 312 L 880 312" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="acceso" data-edge-to="role" data-edge-label="profiles y sesión" data-edge-key="7" data-edge-id="acceso-role" data-composition-points="484,461;856,461;856,312;880,312" data-composition-crossover="halo" data-composition-independent="true" d="M 484 461 L 848 461 Q 856 461 856 453 L 856 320 Q 856 312 864 312 L 880 312" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1044 396 L 1094 396 Q 1102 396 1102 404 L 1102 426 Q 1102 434 1110 434 L 1160 434" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="role" data-edge-to="djs" data-edge-label="esquema propio" data-edge-key="7" data-edge-id="role-djs" data-composition-points="1044,396;1102,396;1102,434;1160,434" data-composition-crossover="halo" data-composition-independent="true" d="M 1044 396 L 1094 396 Q 1102 396 1102 404 L 1102 426 Q 1102 434 1110 434 L 1160 434" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 402 488 L 402 520" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="acceso" data-edge-to="vistas" data-edge-label="admin confirmado" data-edge-key="8" data-edge-id="acceso-vistas" data-composition-points="402,488;402,520" data-composition-crossover="halo" data-composition-independent="true" d="M 402 488 L 402 520" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 409 248 L 409 264 Q 409 272 417 272 L 568 272 Q 576 272 576 280 L 576 381 Q 576 389 584 389 L 600 389" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="tienda" data-edge-to="auth" data-edge-label="inicio de sesión" data-edge-key="8" data-edge-id="tienda-auth" data-composition-points="409,248;409,272;576,272;576,389;600,389" data-composition-crossover="halo" data-composition-independent="true" d="M 409 248 L 409 264 Q 409 272 417 272 L 568 272 Q 576 272 576 280 L 576 381 Q 576 389 584 389 L 600 389" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 484 554 L 600 554" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="vistas" data-edge-to="services" data-edge-label="reglas" data-edge-key="9" data-edge-id="vistas-services" data-composition-points="484,554;600,554" data-composition-crossover="halo" data-composition-independent="true" d="M 484 554 L 600 554" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 395 248 L 395 560" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="tienda" data-edge-to="acceso" data-edge-label="traspaso" data-edge-key="9" data-edge-id="tienda-acceso" data-composition-points="395,248;395,560" data-composition-crossover="halo" data-composition-independent="true" d="M 395 248 L 395 560" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 402 588 L 402 620" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="vistas" data-edge-to="tpl" data-edge-label="renderiza" data-edge-key="10" data-edge-id="vistas-tpl" data-composition-points="402,588;402,620" data-composition-crossover="halo" data-composition-independent="true" d="M 402 588 L 402 620" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 204 594 L 320 594" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="admin" data-edge-to="acceso" data-edge-label="HTTPS /panel/" data-edge-key="10" data-edge-id="admin-acceso" data-composition-points="204,594;320,594" data-composition-crossover="halo" data-composition-independent="true" d="M 204 594 L 320 594" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 682 620 L 682 588" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="adm" data-edge-to="services" data-edge-label="mismas reglas" data-edge-key="11" data-edge-id="adm-services" data-composition-points="682,620;682,588" data-composition-crossover="halo" data-composition-independent="true" d="M 682 620 L 682 588" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 409 560 L 409 499.5 Q 409 491.5 417 491.5 L 674 491.5 Q 682 491.5 682 483.5 L 682 423" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="acceso" data-edge-to="auth" data-edge-label="JWKS" data-edge-key="11" data-edge-id="acceso-auth" data-composition-points="409,560;409,491.5;682,491.5;682,423" data-composition-crossover="halo" data-composition-independent="true" d="M 409 560 L 409 499.5 Q 409 491.5 417 491.5 L 674 491.5 Q 682 491.5 682 483.5 L 682 423" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 764 554 L 954 554 Q 962 554 962 546 L 962 353" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="services" data-edge-to="role" data-edge-label="SQL (ORM)" data-edge-key="12" data-edge-id="services-role" data-composition-points="764,554;962,554;962,353" data-composition-crossover="halo" data-composition-independent="true" d="M 764 554 L 954 554 Q 962 554 962 546 L 962 353" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 484 587 L 600 587" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="acceso" data-edge-to="vistas" data-edge-label="admin confirmado" data-edge-key="12" data-edge-id="acceso-vistas" data-composition-points="484,587;600,587" data-composition-crossover="halo" data-composition-independent="true" d="M 484 587 L 600 587" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:13">
-          <path data-graph-role="automatic-crossover-underlay" d="M 962 285 L 962 238" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="role" data-edge-to="pub" data-edge-label="RLS" data-edge-key="13" data-edge-id="role-pub" data-composition-points="962,285;962,238" data-composition-crossover="halo" data-composition-independent="true" d="M 962 285 L 962 238" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 764 594 L 880 594" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="vistas" data-edge-to="reglas" data-edge-label="reglas" data-edge-key="13" data-edge-id="vistas-reglas" data-composition-points="764,594;880,594" data-composition-crossover="halo" data-composition-independent="true" d="M 764 594 L 880 594" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:14">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1044 319 L 1160 319" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="role" data-edge-to="djs" data-edge-label="esquema propio" data-edge-key="14" data-edge-id="role-djs" data-composition-points="1044,319;1160,319" data-composition-crossover="halo" data-composition-independent="true" d="M 1044 319 L 1160 319" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 682 628 L 682 690" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="vistas" data-edge-to="tpl" data-edge-label="renderiza" data-edge-key="14" data-edge-id="vistas-tpl" data-composition-points="682,628;682,690" data-composition-crossover="halo" data-composition-independent="true" d="M 682 628 L 682 690" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:15">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1242 420 L 1242 353" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="ecommerce" data-edge-to="djs" data-edge-label="ecommerce_product" data-edge-key="15" data-edge-id="ecommerce-djs" data-composition-points="1242,420;1242,353" data-composition-crossover="halo" data-composition-independent="true" d="M 1242 420 L 1242 353" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 600 601 L 550 601 Q 542 601 542 609 L 542 716 Q 542 724 534 724 L 484 724" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="vistas" data-edge-to="asistente" data-edge-label="pregunta" data-edge-key="15" data-edge-id="vistas-asistente" data-composition-points="600,601;542,601;542,724;484,724" data-composition-crossover="halo" data-composition-independent="true" d="M 600 601 L 550 601 Q 542 601 542 609 L 542 716 Q 542 724 534 724 L 484 724" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:16">
-          <path data-graph-role="automatic-crossover-underlay" d="M 204 654 L 320 654" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="rediseno" data-edge-to="tpl" data-edge-label="tokens.css" data-edge-key="16" data-edge-id="rediseno-tpl" data-composition-points="204,654;320,654" data-composition-crossover="halo" data-composition-independent="true" d="M 204 654 L 320 654" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 962 690 L 962 628" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="adm" data-edge-to="reglas" data-edge-label="mismas reglas" data-edge-key="16" data-edge-id="adm-reglas" data-composition-points="962,690;962,628" data-composition-crossover="halo" data-composition-independent="true" d="M 962 690 L 962 628" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:17">
+          <path data-graph-role="automatic-crossover-underlay" d="M 962 560 L 962 423" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="reglas" data-edge-to="role" data-edge-label="SQL (ORM)" data-edge-key="17" data-edge-id="reglas-role" data-composition-points="962,560;962,423" data-composition-crossover="halo" data-composition-independent="true" d="M 962 560 L 962 423" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:18">
+          <path data-graph-role="automatic-crossover-underlay" d="M 1242 560 L 1242 468" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="apps" data-edge-to="djs" data-edge-label="tablas propias" data-edge-key="18" data-edge-id="apps-djs" data-composition-points="1242,560;1242,468" data-composition-crossover="halo" data-composition-independent="true" d="M 1242 560 L 1242 468" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-cliente" data-node-id="cliente" data-node-label="Cliente" tabindex="0" role="button" aria-label="Enfocar Cliente, navegador o móvil, Dispositivo del cliente" aria-pressed="false" data-node-kind="external" data-node-sublabel="navegador o móvil" data-node-context="Dispositivo del cliente">
-          <title>Cliente · navegador o móvil · Dispositivo del cliente</title>
-          <rect x="40" y="170" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="40" y="170" width="164" height="68" rx="6" class="c-external" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 176) scale(0.6875)">
+        <g id="node-cliente" data-node-id="cliente" data-node-label="Cliente" tabindex="0" role="button" aria-label="Enfocar Cliente, navegador o móvil, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="navegador o móvil" data-node-context="Componente de arquitectura">
+          <title>Cliente · navegador o móvil · Componente de arquitectura</title>
+          <rect x="40" y="180" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="40" y="180" width="164" height="68" rx="6" class="c-external" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 186) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="122" y="202" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Cliente</text>
-        <text x="122" y="218" class="t-muted" font-size="9" text-anchor="middle">navegador o móvil</text>
+          <text data-node-label="" x="122" y="212" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Cliente</text>
+        <text x="122" y="228" class="t-muted" font-size="9" text-anchor="middle">navegador o móvil</text>
         </g>
 
-        <g id="node-admin" data-node-id="admin" data-node-label="Administrador" tabindex="0" role="button" aria-label="Enfocar Administrador, personal de la carnicería, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="personal de la carnicería" data-node-context="Componente de arquitectura">
-          <title>Administrador · personal de la carnicería · Componente de arquitectura</title>
-          <rect x="40" y="420" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="40" y="420" width="164" height="68" rx="6" class="c-external" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 426) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" x="122" y="452" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Administrador</text>
-        <text x="122" y="468" class="t-muted" font-size="9" text-anchor="middle">personal de la carnicería</text>
-        </g>
-
-        <g id="node-hosting" data-node-id="hosting" data-node-label="Netlify y GitHub Pages" tabindex="0" role="button" aria-label="Enfocar Netlify y GitHub Pages, producción y muestrario, Componente de arquitectura" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="producción y muestrario" data-node-context="Componente de arquitectura">
-          <title>Netlify y GitHub Pages · producción y muestrario · Componente de arquitectura</title>
+        <g id="node-hosting" data-node-id="hosting" data-node-label="Netlify y Pages" tabindex="0" role="button" aria-label="Enfocar Netlify y Pages, copia estática de la tienda, Componente de arquitectura" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="copia estática de la tienda" data-node-context="Componente de arquitectura">
+          <title>Netlify y Pages · copia estática de la tienda · Componente de arquitectura</title>
           <rect x="320" y="50" width="164" height="68" rx="6" class="c-mask"/>
           <rect x="320" y="50" width="164" height="68" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(326 56) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="402" y="82" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Netlify y GitHub Pages</text>
-        <text x="402" y="98" class="t-muted" font-size="9" text-anchor="middle">producción y muestrario</text>
+          <text data-node-label="" x="402" y="82" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Netlify y Pages</text>
+        <text x="402" y="98" class="t-muted" font-size="9" text-anchor="middle">copia estática de la tienda</text>
         </g>
 
-        <g id="node-tienda" data-node-id="tienda" data-node-label="Tienda: HTML + islas React" tabindex="0" role="button" aria-label="Enfocar Tienda: HTML + islas React, Vite · React 18 · Redux, Dispositivo del cliente" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Vite · React 18 · Redux" data-node-tag="Observer · Singleton · Facade" data-node-context="Dispositivo del cliente">
-          <title>Tienda: HTML + islas React · Vite · React 18 · Redux · Dispositivo del cliente · Observer · Singleton · Facade</title>
-          <rect x="320" y="170" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="320" y="170" width="164" height="68" rx="6" class="c-frontend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(326 176) scale(0.6875)">
+        <g id="node-stripe" data-node-id="stripe" data-node-label="Stripe" tabindex="0" role="button" aria-label="Enfocar Stripe, cobro en línea, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="cobro en línea" data-node-context="Componente de arquitectura">
+          <title>Stripe · cobro en línea · Componente de arquitectura</title>
+          <rect x="600" y="50" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="600" y="50" width="164" height="68" rx="6" class="c-external" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(606 56) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" x="682" y="82" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Stripe</text>
+        <text x="682" y="98" class="t-muted" font-size="9" text-anchor="middle">cobro en línea</text>
+        </g>
+
+        <g id="node-tienda" data-node-id="tienda" data-node-label="Tienda" tabindex="0" role="button" aria-label="Enfocar Tienda, plantillas Django + islas React, Django · tienda" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="plantillas Django + islas React" data-node-tag="Adapter" data-node-context="Django · tienda">
+          <title>Tienda · plantillas Django + islas React · Django · tienda · Adapter</title>
+          <rect x="320" y="180" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="320" y="180" width="164" height="68" rx="6" class="c-frontend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(326 186) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="402" y="202" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">Tienda: HTML + islas React</text>
-        <text x="402" y="218" class="t-muted" font-size="9" text-anchor="middle">Vite · React 18 · Redux</text>
-        <text x="402" y="230" class="t-frontend" font-size="7" text-anchor="middle">Observer · Singleton · Facade</text>
+          <text data-node-label="" x="402" y="212" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Tienda</text>
+        <text x="402" y="228" class="t-muted" font-size="8.3" text-anchor="middle">plantillas Django + islas React</text>
+        <text x="402" y="240" class="t-frontend" font-size="7" text-anchor="middle">Adapter</text>
+        </g>
+
+        <g id="node-bolsa" data-node-id="bolsa" data-node-label="Bolsa y pago" tabindex="0" role="button" aria-label="Enfocar Bolsa y pago, cotización, cobro y webhook, Django · tienda" aria-pressed="false" data-node-kind="backend" data-node-sublabel="cotización, cobro y webhook" data-node-context="Django · tienda">
+          <title>Bolsa y pago · cotización, cobro y webhook · Django · tienda</title>
+          <rect x="600" y="180" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="600" y="180" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 186) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" x="682" y="212" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Bolsa y pago</text>
+        <text x="682" y="228" class="t-muted" font-size="9" text-anchor="middle">cotización, cobro y webhook</text>
+        </g>
+
+        <g id="node-gateway" data-node-id="gateway" data-node-label="PostgresGateway" tabindex="0" role="button" aria-label="Enfocar PostgresGateway, funciones SQL de Supabase, Django · tienda" aria-pressed="false" data-node-kind="backend" data-node-sublabel="funciones SQL de Supabase" data-node-tag="Gateway · Singleton" data-node-context="Django · tienda">
+          <title>PostgresGateway · funciones SQL de Supabase · Django · tienda · Gateway · Singleton</title>
+          <rect x="880" y="180" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="880" y="180" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 186) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" x="962" y="212" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgresGateway</text>
+        <text x="962" y="228" class="t-muted" font-size="9" text-anchor="middle">funciones SQL de Supabase</text>
+        <text x="962" y="240" class="t-backend" font-size="7" text-anchor="middle">Gateway · Singleton</text>
         </g>
 
         <g id="node-auth" data-node-id="auth" data-node-label="Supabase Auth" tabindex="0" role="button" aria-label="Enfocar Supabase Auth, JWT firmado · llaves JWKS, Supabase" aria-pressed="false" data-node-kind="security" data-node-sublabel="JWT firmado · llaves JWKS" data-node-tag="ES256 en el Supabase local" data-node-context="Supabase">
           <title>Supabase Auth · JWT firmado · llaves JWKS · Supabase · ES256 en el Supabase local</title>
-          <rect x="600" y="285" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="600" y="285" width="164" height="68" rx="6" class="c-security" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(606 291) scale(0.6875)">
+          <rect x="600" y="355" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="600" y="355" width="164" height="68" rx="6" class="c-security" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(606 361) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="682" y="317" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Supabase Auth</text>
-        <text x="682" y="333" class="t-muted" font-size="9" text-anchor="middle">JWT firmado · llaves JWKS</text>
-        <text x="682" y="345" class="t-security" font-size="7" text-anchor="middle">ES256 en el Supabase local</text>
-        </g>
-
-        <g id="node-pub" data-node-id="pub" data-node-label="Esquema public" tabindex="0" role="button" aria-label="Enfocar Esquema public, tablas con RLS · migraciones, Supabase" aria-pressed="false" data-node-kind="database" data-node-sublabel="tablas con RLS · migraciones" data-node-tag="dueño: Supabase" data-node-context="Supabase">
-          <title>Esquema public · tablas con RLS · migraciones · Supabase · dueño: Supabase</title>
-          <rect x="880" y="170" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="880" y="170" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(886 176) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
-          </g>
-          <text data-node-label="" x="962" y="202" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Esquema public</text>
-        <text x="962" y="218" class="t-muted" font-size="9" text-anchor="middle">tablas con RLS · migraciones</text>
-        <text x="962" y="230" class="t-database" font-size="7" text-anchor="middle">dueño: Supabase</text>
+          <text data-node-label="" x="682" y="387" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Supabase Auth</text>
+        <text x="682" y="403" class="t-muted" font-size="9" text-anchor="middle">JWT firmado · llaves JWKS</text>
+        <text x="682" y="415" class="t-security" font-size="7" text-anchor="middle">ES256 en el Supabase local</text>
         </g>
 
         <g id="node-role" data-node-id="role" data-node-label="Rol django" tabindex="0" role="button" aria-label="Enfocar Rol django, permisos mínimos + RLS, Supabase" aria-pressed="false" data-node-kind="security" data-node-sublabel="permisos mínimos + RLS" data-node-context="Supabase">
           <title>Rol django · permisos mínimos + RLS · Supabase</title>
-          <rect x="880" y="285" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="880" y="285" width="164" height="68" rx="6" class="c-security" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(886 291) scale(0.6875)">
+          <rect x="880" y="355" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="880" y="355" width="164" height="68" rx="6" class="c-security" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(886 361) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="962" y="317" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Rol django</text>
-        <text x="962" y="333" class="t-muted" font-size="9" text-anchor="middle">permisos mínimos + RLS</text>
+          <text data-node-label="" x="962" y="387" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Rol django</text>
+        <text x="962" y="403" class="t-muted" font-size="9" text-anchor="middle">permisos mínimos + RLS</text>
+        </g>
+
+        <g id="node-pub" data-node-id="pub" data-node-label="Esquema public" tabindex="0" role="button" aria-label="Enfocar Esquema public, tablas con RLS · migraciones, Supabase" aria-pressed="false" data-node-kind="database" data-node-sublabel="tablas con RLS · migraciones" data-node-tag="dueño: Supabase" data-node-context="Supabase">
+          <title>Esquema public · tablas con RLS · migraciones · Supabase · dueño: Supabase</title>
+          <rect x="1160" y="310" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="1160" y="310" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1166 316) scale(0.6875)">
+            <ellipse cx="8" cy="4" rx="5" ry="2"/>
+            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+          </g>
+          <text data-node-label="" x="1242" y="342" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Esquema public</text>
+        <text x="1242" y="358" class="t-muted" font-size="9" text-anchor="middle">tablas con RLS · migraciones</text>
+        <text x="1242" y="370" class="t-database" font-size="7" text-anchor="middle">dueño: Supabase</text>
         </g>
 
         <g id="node-djs" data-node-id="djs" data-node-label="Esquema django" tabindex="0" role="button" aria-label="Enfocar Esquema django, tablas propias de Django, Supabase" aria-pressed="false" data-node-kind="database" data-node-sublabel="tablas propias de Django" data-node-context="Supabase">
           <title>Esquema django · tablas propias de Django · Supabase</title>
-          <rect x="1160" y="285" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="1160" y="285" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1166 291) scale(0.6875)">
+          <rect x="1160" y="400" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="1160" y="400" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1166 406) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="1242" y="317" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Esquema django</text>
-        <text x="1242" y="333" class="t-muted" font-size="9" text-anchor="middle">tablas propias de Django</text>
+          <text data-node-label="" x="1242" y="432" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Esquema django</text>
+        <text x="1242" y="448" class="t-muted" font-size="9" text-anchor="middle">tablas propias de Django</text>
         </g>
 
-        <g id="node-acceso" data-node-id="acceso" data-node-label="Acceso al panel" tabindex="0" role="button" aria-label="Enfocar Acceso al panel, traspaso + panel_admin_required, Django (local)" aria-pressed="false" data-node-kind="security" data-node-sublabel="traspaso + panel_admin_required" data-node-tag="Proxy de protección · Decorator" data-node-context="Django (local)">
-          <title>Acceso al panel · traspaso + panel_admin_required · Django (local) · Proxy de protección · Decorator</title>
-          <rect x="320" y="420" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="320" y="420" width="164" height="68" rx="6" class="c-security" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(326 426) scale(0.6875)">
+        <g id="node-admin" data-node-id="admin" data-node-label="Administrador" tabindex="0" role="button" aria-label="Enfocar Administrador, personal de la carnicería, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="personal de la carnicería" data-node-context="Componente de arquitectura">
+          <title>Administrador · personal de la carnicería · Componente de arquitectura</title>
+          <rect x="40" y="560" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="40" y="560" width="164" height="68" rx="6" class="c-external" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 566) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" x="122" y="592" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Administrador</text>
+        <text x="122" y="608" class="t-muted" font-size="9" text-anchor="middle">personal de la carnicería</text>
+        </g>
+
+        <g id="node-acceso" data-node-id="acceso" data-node-label="Acceso al panel" tabindex="0" role="button" aria-label="Enfocar Acceso al panel, traspaso + panel_admin_required, Django · panel" aria-pressed="false" data-node-kind="security" data-node-sublabel="traspaso + panel_admin_required" data-node-tag="Proxy · Decorator" data-node-context="Django · panel">
+          <title>Acceso al panel · traspaso + panel_admin_required · Django · panel · Proxy · Decorator</title>
+          <rect x="320" y="560" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="320" y="560" width="164" height="68" rx="6" class="c-security" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(326 566) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" x="402" y="452" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Acceso al panel</text>
-        <text x="402" y="468" class="t-muted" font-size="8.3" text-anchor="middle">traspaso + panel_admin_required</text>
-        <text x="402" y="480" class="t-security" font-size="7" text-anchor="middle">Proxy de protección · Decorator</text>
+          <text data-node-label="" x="402" y="592" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Acceso al panel</text>
+        <text x="402" y="608" class="t-muted" font-size="8.3" text-anchor="middle">traspaso + panel_admin_required</text>
+        <text x="402" y="620" class="t-security" font-size="7" text-anchor="middle">Proxy · Decorator</text>
         </g>
 
-        <g id="node-vistas" data-node-id="vistas" data-node-label="Panel de productos" tabindex="0" role="button" aria-label="Enfocar Panel de productos, /panel/productos/ · CRUD, Django (local)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="/panel/productos/ · CRUD" data-node-context="Django (local)">
-          <title>Panel de productos · /panel/productos/ · CRUD · Django (local)</title>
-          <rect x="320" y="520" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="320" y="520" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(326 526) scale(0.6875)">
+        <g id="node-vistas" data-node-id="vistas" data-node-label="Panel" tabindex="0" role="button" aria-label="Enfocar Panel, nueve vistas, de Inicio a Ajustes, Django · panel" aria-pressed="false" data-node-kind="backend" data-node-sublabel="nueve vistas, de Inicio a Ajustes" data-node-context="Django · panel">
+          <title>Panel · nueve vistas, de Inicio a Ajustes · Django · panel</title>
+          <rect x="600" y="560" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="600" y="560" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 566) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="402" y="552" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Panel de productos</text>
-        <text x="402" y="568" class="t-muted" font-size="9" text-anchor="middle">/panel/productos/ · CRUD</text>
+          <text data-node-label="" x="682" y="592" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Panel</text>
+        <text x="682" y="608" class="t-muted" font-size="7.8" text-anchor="middle">nueve vistas, de Inicio a Ajustes</text>
         </g>
 
-        <g id="node-services" data-node-id="services" data-node-label="Reglas de inventario" tabindex="0" role="button" aria-label="Enfocar Reglas de inventario, inventory/services.py, Django (local)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="inventory/services.py" data-node-tag="Facade" data-node-context="Django (local)">
-          <title>Reglas de inventario · inventory/services.py · Django (local) · Facade</title>
-          <rect x="600" y="520" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="600" y="520" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 526) scale(0.6875)">
+        <g id="node-reglas" data-node-id="reglas" data-node-label="Reglas de inventario" tabindex="0" role="button" aria-label="Enfocar Reglas de inventario, inventory/services.py, Django · panel" aria-pressed="false" data-node-kind="backend" data-node-sublabel="inventory/services.py" data-node-tag="Facade" data-node-context="Django · panel">
+          <title>Reglas de inventario · inventory/services.py · Django · panel · Facade</title>
+          <rect x="880" y="560" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="880" y="560" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 566) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="682" y="552" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Reglas de inventario</text>
-        <text x="682" y="568" class="t-muted" font-size="9" text-anchor="middle">inventory/services.py</text>
-        <text x="682" y="580" class="t-backend" font-size="7" text-anchor="middle">Facade</text>
+          <text data-node-label="" x="962" y="592" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Reglas de inventario</text>
+        <text x="962" y="608" class="t-muted" font-size="9" text-anchor="middle">inventory/services.py</text>
+        <text x="962" y="620" class="t-backend" font-size="7" text-anchor="middle">Facade</text>
         </g>
 
-        <g id="node-adm" data-node-id="adm" data-node-label="Django admin" tabindex="0" role="button" aria-label="Enfocar Django admin, /admin/ · mismas reglas, Django (local)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="/admin/ · mismas reglas" data-node-tag="Template Method (ModelAdmin)" data-node-context="Django (local)">
-          <title>Django admin · /admin/ · mismas reglas · Django (local) · Template Method (ModelAdmin)</title>
-          <rect x="600" y="620" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="600" y="620" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 626) scale(0.6875)">
+        <g id="node-apps" data-node-id="apps" data-node-label="Tickets y órdenes" tabindex="0" role="button" aria-label="Enfocar Tickets y órdenes, cart · order_manager, Django · panel" aria-pressed="false" data-node-kind="backend" data-node-sublabel="cart · order_manager" data-node-context="Django · panel">
+          <title>Tickets y órdenes · cart · order_manager · Django · panel</title>
+          <rect x="1160" y="560" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="1160" y="560" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1166 566) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="682" y="652" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Django admin</text>
-        <text x="682" y="668" class="t-muted" font-size="9" text-anchor="middle">/admin/ · mismas reglas</text>
-        <text x="682" y="680" class="t-backend" font-size="7" text-anchor="middle">Template Method (ModelAdmin)</text>
+          <text data-node-label="" x="1242" y="592" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Tickets y órdenes</text>
+        <text x="1242" y="608" class="t-muted" font-size="9" text-anchor="middle">cart · order_manager</text>
         </g>
 
-        <g id="node-tpl" data-node-id="tpl" data-node-label="Plantillas del panel" tabindex="0" role="button" aria-label="Enfocar Plantillas del panel, HTML + Tailwind v4 · sin JS, Django (local)" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="HTML + Tailwind v4 · sin JS" data-node-tag="Template Method" data-node-context="Django (local)">
-          <title>Plantillas del panel · HTML + Tailwind v4 · sin JS · Django (local) · Template Method</title>
-          <rect x="320" y="620" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="320" y="620" width="164" height="68" rx="6" class="c-frontend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(326 626) scale(0.6875)">
+        <g id="node-asistente" data-node-id="asistente" data-node-label="Asistente y agenda" tabindex="0" role="button" aria-label="Enfocar Asistente y agenda, reglas propias, sin modelo de IA, Django · panel" aria-pressed="false" data-node-kind="backend" data-node-sublabel="reglas propias, sin modelo de IA" data-node-context="Django · panel">
+          <title>Asistente y agenda · reglas propias, sin modelo de IA · Django · panel</title>
+          <rect x="320" y="690" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="320" y="690" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(326 696) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" x="402" y="722" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Asistente y agenda</text>
+        <text x="402" y="738" class="t-muted" font-size="8.1" text-anchor="middle">reglas propias, sin modelo de IA</text>
+        </g>
+
+        <g id="node-tpl" data-node-id="tpl" data-node-label="Plantillas del panel" tabindex="0" role="button" aria-label="Enfocar Plantillas del panel, Tailwind v4 + islas React, Django · panel" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="Tailwind v4 + islas React" data-node-tag="Template Method" data-node-context="Django · panel">
+          <title>Plantillas del panel · Tailwind v4 + islas React · Django · panel · Template Method</title>
+          <rect x="600" y="690" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="600" y="690" width="164" height="68" rx="6" class="c-frontend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(606 696) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" x="402" y="652" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Plantillas del panel</text>
-        <text x="402" y="668" class="t-muted" font-size="9" text-anchor="middle">HTML + Tailwind v4 · sin JS</text>
-        <text x="402" y="680" class="t-frontend" font-size="7" text-anchor="middle">Template Method</text>
+          <text data-node-label="" x="682" y="722" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Plantillas del panel</text>
+        <text x="682" y="738" class="t-muted" font-size="9" text-anchor="middle">Tailwind v4 + islas React</text>
+        <text x="682" y="750" class="t-frontend" font-size="7" text-anchor="middle">Template Method</text>
         </g>
 
-        <g id="node-rediseno" data-node-id="rediseno" data-node-label="Rediseño de la tienda" tabindex="0" role="button" aria-label="Enfocar Rediseño de la tienda, rama pruebas · tokens.css, Componente de arquitectura" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="rama pruebas · tokens.css" data-node-tag="en integración" data-node-context="Componente de arquitectura">
-          <title>Rediseño de la tienda · rama pruebas · tokens.css · Componente de arquitectura · en integración</title>
-          <rect x="40" y="620" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="40" y="620" width="164" height="68" rx="6" class="c-frontend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(46 626) scale(0.6875)">
-            <rect x="2" y="3" width="12" height="10" rx="2"/>
-            <path d="M2 6.5h12"/>
-            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
-            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
-          </g>
-          <text data-node-label="" x="122" y="652" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Rediseño de la tienda</text>
-        <text x="122" y="668" class="t-muted" font-size="9" text-anchor="middle">rama pruebas · tokens.css</text>
-        <text x="122" y="680" class="t-frontend" font-size="7" text-anchor="middle">en integración</text>
-        </g>
-
-        <g id="node-ecommerce" data-node-id="ecommerce" data-node-label="App ecommerce (M14)" tabindex="0" role="button" aria-label="Enfocar App ecommerce (M14), solo del curso · no va a main, Django (local)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="solo del curso · no va a main" data-node-tag="Observer · Template Method" data-node-context="Django (local)">
-          <title>App ecommerce (M14) · solo del curso · no va a main · Django (local) · Observer · Template Method</title>
-          <rect x="1160" y="420" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="1160" y="420" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1166 426) scale(0.6875)">
+        <g id="node-adm" data-node-id="adm" data-node-label="Django admin" tabindex="0" role="button" aria-label="Enfocar Django admin, /admin/ · mismas reglas, Django · panel" aria-pressed="false" data-node-kind="backend" data-node-sublabel="/admin/ · mismas reglas" data-node-tag="Template Method" data-node-context="Django · panel">
+          <title>Django admin · /admin/ · mismas reglas · Django · panel · Template Method</title>
+          <rect x="880" y="690" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="880" y="690" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 696) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="1242" y="452" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">App ecommerce (M14)</text>
-        <text x="1242" y="468" class="t-muted" font-size="8.9" text-anchor="middle">solo del curso · no va a main</text>
-        <text x="1242" y="480" class="t-backend" font-size="7" text-anchor="middle">Observer · Template Method</text>
+          <text data-node-label="" x="962" y="722" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Django admin</text>
+        <text x="962" y="738" class="t-muted" font-size="9" text-anchor="middle">/admin/ · mismas reglas</text>
+        <text x="962" y="750" class="t-backend" font-size="7" text-anchor="middle">Template Method</text>
         </g>
 
-        <g id="node-sqlite" data-node-id="sqlite" data-node-label="SQLite en memoria" tabindex="0" role="button" aria-label="Enfocar SQLite en memoria, solo pruebas, Django (local)" aria-pressed="false" data-node-kind="database" data-node-sublabel="solo pruebas" data-node-context="Django (local)">
-          <title>SQLite en memoria · solo pruebas · Django (local)</title>
-          <rect x="880" y="620" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="880" y="620" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(886 626) scale(0.6875)">
+        <g id="node-sqlite" data-node-id="sqlite" data-node-label="SQLite" tabindex="0" role="button" aria-label="Enfocar SQLite, pruebas y vista previa, Django · panel" aria-pressed="false" data-node-kind="database" data-node-sublabel="pruebas y vista previa" data-node-context="Django · panel">
+          <title>SQLite · pruebas y vista previa · Django · panel</title>
+          <rect x="1160" y="690" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="1160" y="690" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1166 696) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="962" y="652" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">SQLite en memoria</text>
-        <text x="962" y="668" class="t-muted" font-size="9" text-anchor="middle">solo pruebas</text>
-        </g>
-
-        <g id="node-pendiente" data-node-id="pendiente" data-node-label="Secciones pendientes" tabindex="0" role="button" aria-label="Enfocar Secciones pendientes, planeado: hoy dan 404, Django (local)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="planeado: hoy dan 404" data-node-tag="planeado" data-node-context="Django (local)">
-          <title>Secciones pendientes · planeado: hoy dan 404 · Django (local) · planeado</title>
-          <rect x="1160" y="620" width="164" height="68" rx="6" class="c-mask"/>
-          <rect x="1160" y="620" width="164" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1166 626) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" x="1242" y="652" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Secciones pendientes</text>
-        <text x="1242" y="668" class="t-muted" font-size="9" text-anchor="middle">planeado: hoy dan 404</text>
-        <text x="1242" y="680" class="t-backend" font-size="7" text-anchor="middle">planeado</text>
+          <text data-node-label="" x="1242" y="722" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">SQLite</text>
+        <text x="1242" y="738" class="t-muted" font-size="9" text-anchor="middle">pruebas y vista previa</text>
         </g>
 
         <!-- Connection labels -->
         <g data-edge-from="cliente" data-edge-to="tienda" data-edge-label="HTTPS" data-edge-key="0" data-edge-id="cliente-tienda">
-          <rect x="245" y="184" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="262" y="194" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS</text>
+          <rect x="245" y="194" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="262" y="204" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS</text>
         </g>
-        <g data-edge-from="hosting" data-edge-to="tienda" data-edge-label="sirve dist/" data-edge-key="1" data-edge-id="hosting-tienda">
-          <rect x="333.20000000000005" y="137" width="62.8" height="14" rx="3" class="c-mask"/>
-          <text x="364.6" y="147" class="t-edge-default" font-size="8" text-anchor="middle">sirve dist/</text>
+        <g data-edge-from="tienda" data-edge-to="hosting" data-edge-label="exporta" data-edge-key="1" data-edge-id="tienda-hosting">
+          <rect x="352.4" y="142" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="374.2" y="152" class="t-edge-default" font-size="8" text-anchor="middle">exporta</text>
         </g>
-        <g data-edge-from="tienda" data-edge-to="pub" data-edge-label="supabase-js · RLS" data-edge-key="2" data-edge-id="tienda-pub">
-          <rect x="636.2" y="177" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="682" y="187" class="t-edge-emphasis" font-size="8" text-anchor="middle">supabase-js · RLS</text>
+        <g data-edge-from="tienda" data-edge-to="bolsa" data-edge-label="agrega y paga" data-edge-key="2" data-edge-id="tienda-bolsa">
+          <rect x="505.8" y="194" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="542" y="204" class="t-edge-emphasis" font-size="8" text-anchor="middle">agrega y paga</text>
         </g>
-        <g data-edge-from="tienda" data-edge-to="auth" data-edge-label="inicio de sesión" data-edge-key="3" data-edge-id="tienda-auth">
-          <rect x="498.6" y="245.52499999999998" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="542" y="255.52499999999998" class="t-edge-security" font-size="8" text-anchor="middle">inicio de sesión</text>
+        <g data-edge-from="bolsa" data-edge-to="stripe" data-edge-label="cobra" data-edge-key="3" data-edge-id="bolsa-stripe">
+          <rect x="665" y="160" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="682" y="170" class="t-edge-default" font-size="8" text-anchor="middle">cobra</text>
         </g>
-        <g data-edge-from="tienda" data-edge-to="acceso" data-edge-label="traspaso S4 · pendiente" data-edge-key="4" data-edge-id="tienda-acceso">
-          <rect x="275.6" y="322" width="120.39999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="335.8" y="332" class="t-edge-dashed" font-size="8" text-anchor="middle">traspaso S4 · pendiente</text>
+        <g data-edge-from="bolsa" data-edge-to="gateway" data-edge-label="registra" data-edge-key="4" data-edge-id="bolsa-gateway">
+          <rect x="797.8" y="194" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="822" y="204" class="t-edge-emphasis" font-size="8" text-anchor="middle">registra</text>
         </g>
-        <g data-edge-from="admin" data-edge-to="acceso" data-edge-label="HTTPS /panel/" data-edge-key="5" data-edge-id="admin-acceso">
-          <rect x="225.8" y="434" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="262" y="444" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS /panel/</text>
+        <g data-edge-from="gateway" data-edge-to="role" data-edge-label="llama" data-edge-key="5" data-edge-id="gateway-role">
+          <rect x="922" y="294.5" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="939" y="304.5" class="t-edge-emphasis" font-size="8" text-anchor="middle">llama</text>
         </g>
-        <g data-edge-from="acceso" data-edge-to="auth" data-edge-label="JWKS" data-edge-key="6" data-edge-id="acceso-auth">
-          <rect x="667" y="380" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="682" y="390" class="t-edge-security" font-size="8" text-anchor="middle">JWKS</text>
+        <g data-edge-from="role" data-edge-to="pub" data-edge-label="RLS" data-edge-key="6" data-edge-id="role-pub">
+          <rect x="1087" y="343" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="1102" y="353" class="t-edge-default" font-size="8" text-anchor="middle">RLS</text>
         </g>
-        <g data-edge-from="acceso" data-edge-to="role" data-edge-label="profiles y sesión" data-edge-key="7" data-edge-id="acceso-role">
-          <rect x="810.2" y="366.5" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="856" y="376.5" class="t-edge-default" font-size="8" text-anchor="middle">profiles y sesión</text>
+        <g data-edge-from="role" data-edge-to="djs" data-edge-label="esquema propio" data-edge-key="7" data-edge-id="role-djs">
+          <rect x="1063.4" y="395" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="1102" y="405" class="t-edge-default" font-size="8" text-anchor="middle">esquema propio</text>
         </g>
-        <g data-edge-from="acceso" data-edge-to="vistas" data-edge-label="admin confirmado" data-edge-key="8" data-edge-id="acceso-vistas">
-          <rect x="309.20000000000005" y="497" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="352.6" y="507" class="t-edge-default" font-size="8" text-anchor="middle">admin confirmado</text>
+        <g data-edge-from="tienda" data-edge-to="auth" data-edge-label="inicio de sesión" data-edge-key="8" data-edge-id="tienda-auth">
+          <rect x="449.1" y="252" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="492.5" y="262" class="t-edge-security" font-size="8" text-anchor="middle">inicio de sesión</text>
         </g>
-        <g data-edge-from="vistas" data-edge-to="services" data-edge-label="reglas" data-edge-key="9" data-edge-id="vistas-services">
-          <rect x="522.6" y="534" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="542" y="544" class="t-edge-default" font-size="8" text-anchor="middle">reglas</text>
+        <g data-edge-from="tienda" data-edge-to="acceso" data-edge-label="traspaso" data-edge-key="9" data-edge-id="tienda-acceso">
+          <rect x="340.6" y="397" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="364.8" y="407" class="t-edge-security" font-size="8" text-anchor="middle">traspaso</text>
         </g>
-        <g data-edge-from="vistas" data-edge-to="tpl" data-edge-label="renderiza" data-edge-key="10" data-edge-id="vistas-tpl">
-          <rect x="342.79999999999995" y="597" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="369.4" y="607" class="t-edge-default" font-size="8" text-anchor="middle">renderiza</text>
+        <g data-edge-from="admin" data-edge-to="acceso" data-edge-label="HTTPS /panel/" data-edge-key="10" data-edge-id="admin-acceso">
+          <rect x="225.8" y="574" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="262" y="584" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS /panel/</text>
         </g>
-        <g data-edge-from="adm" data-edge-to="services" data-edge-label="mismas reglas" data-edge-key="11" data-edge-id="adm-services">
-          <rect x="645.8" y="600" width="72.4" height="14" rx="3" class="c-mask"/>
-          <text x="682" y="610" class="t-edge-default" font-size="8" text-anchor="middle">mismas reglas</text>
+        <g data-edge-from="acceso" data-edge-to="auth" data-edge-label="JWKS" data-edge-key="11" data-edge-id="acceso-auth">
+          <rect x="530.5" y="471.5" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="545.5" y="481.5" class="t-edge-security" font-size="8" text-anchor="middle">JWKS</text>
         </g>
-        <g data-edge-from="services" data-edge-to="role" data-edge-label="SQL (ORM)" data-edge-key="12" data-edge-id="services-role">
-          <rect x="935.4" y="433.5" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="962" y="443.5" class="t-edge-emphasis" font-size="8" text-anchor="middle">SQL (ORM)</text>
+        <g data-edge-from="acceso" data-edge-to="vistas" data-edge-label="admin confirmado" data-edge-key="12" data-edge-id="acceso-vistas">
+          <rect x="498.6" y="567" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="542" y="577" class="t-edge-default" font-size="8" text-anchor="middle">admin confirmado</text>
         </g>
-        <g data-edge-from="role" data-edge-to="pub" data-edge-label="RLS" data-edge-key="13" data-edge-id="role-pub">
-          <rect x="947" y="265" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="962" y="275" class="t-edge-default" font-size="8" text-anchor="middle">RLS</text>
+        <g data-edge-from="vistas" data-edge-to="reglas" data-edge-label="reglas" data-edge-key="13" data-edge-id="vistas-reglas">
+          <rect x="802.6" y="574" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="822" y="584" class="t-edge-default" font-size="8" text-anchor="middle">reglas</text>
         </g>
-        <g data-edge-from="role" data-edge-to="djs" data-edge-label="esquema propio" data-edge-key="14" data-edge-id="role-djs">
-          <rect x="1063.4" y="299" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="1102" y="309" class="t-edge-default" font-size="8" text-anchor="middle">esquema propio</text>
+        <g data-edge-from="vistas" data-edge-to="tpl" data-edge-label="renderiza" data-edge-key="14" data-edge-id="vistas-tpl">
+          <rect x="622.8" y="652" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="649.4" y="662" class="t-edge-default" font-size="8" text-anchor="middle">renderiza</text>
         </g>
-        <g data-edge-from="ecommerce" data-edge-to="djs" data-edge-label="ecommerce_product" data-edge-key="15" data-edge-id="ecommerce-djs">
-          <rect x="1196.2" y="400" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="1242" y="410" class="t-edge-default" font-size="8" text-anchor="middle">ecommerce_product</text>
+        <g data-edge-from="vistas" data-edge-to="asistente" data-edge-label="pregunta" data-edge-key="15" data-edge-id="vistas-asistente">
+          <rect x="517.8" y="642.5" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="542" y="652.5" class="t-edge-default" font-size="8" text-anchor="middle">pregunta</text>
         </g>
-        <g data-edge-from="rediseno" data-edge-to="tpl" data-edge-label="tokens.css" data-edge-key="16" data-edge-id="rediseno-tpl">
-          <rect x="233" y="634" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="262" y="644" class="t-edge-default" font-size="8" text-anchor="middle">tokens.css</text>
+        <g data-edge-from="adm" data-edge-to="reglas" data-edge-label="mismas reglas" data-edge-key="16" data-edge-id="adm-reglas">
+          <rect x="925.8" y="670" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="962" y="680" class="t-edge-default" font-size="8" text-anchor="middle">mismas reglas</text>
+        </g>
+        <g data-edge-from="reglas" data-edge-to="role" data-edge-label="SQL (ORM)" data-edge-key="17" data-edge-id="reglas-role">
+          <rect x="935.4" y="540" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="962" y="550" class="t-edge-emphasis" font-size="8" text-anchor="middle">SQL (ORM)</text>
+        </g>
+        <g data-edge-from="apps" data-edge-to="djs" data-edge-label="tablas propias" data-edge-key="18" data-edge-id="apps-djs">
+          <rect x="1203.4" y="540" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="1242" y="550" class="t-edge-default" font-size="8" text-anchor="middle">tablas propias</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="Dispositivo del cliente">
-          <rect data-graph-role="structural-frame-label-mask" x="14" y="150" width="134.2" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="18" y="163" class="t-cloud" font-size="9" font-weight="600">Dispositivo del cliente</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="Django · tienda">
+          <rect data-graph-role="structural-frame-label-mask" x="294" y="160" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="298" y="173" class="t-cloud" font-size="9" font-weight="600">Django · tienda</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="Supabase">
-          <rect data-graph-role="structural-frame-label-mask" x="574" y="150" width="53.199999999999996" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="578" y="163" class="t-cloud" font-size="9" font-weight="600">Supabase</text>
+          <rect data-graph-role="structural-frame-label-mask" x="574" y="290" width="53.199999999999996" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="578" y="303" class="t-cloud" font-size="9" font-weight="600">Supabase</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="Django (local)">
-          <rect data-graph-role="structural-frame-label-mask" x="294" y="400" width="85.6" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="298" y="413" class="t-cloud" font-size="9" font-weight="600">Django (local)</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="Django · panel">
+          <rect data-graph-role="structural-frame-label-mask" x="294" y="540" width="85.6" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="298" y="553" class="t-cloud" font-size="9" font-weight="600">Django · panel</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="40" y="740" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
-          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="760" data-legend-width="83">
-            <rect x="40" y="751" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="760" class="t-muted" font-size="10" font-weight="500">Frontend</text>
+          <text x="40" y="810" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
+          <g data-legend-semantic-kind="frontend" data-legend-x="40" data-legend-baseline="830" data-legend-width="83">
+            <rect x="40" y="821" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="830" class="t-muted" font-size="10" font-weight="500">Frontend</text>
           </g>
-          <g data-legend-semantic-kind="backend" data-legend-x="145" data-legend-baseline="760" data-legend-width="78">
-            <rect x="145" y="751" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="167" y="760" class="t-muted" font-size="10" font-weight="500">Backend</text>
+          <g data-legend-semantic-kind="backend" data-legend-x="145" data-legend-baseline="830" data-legend-width="78">
+            <rect x="145" y="821" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="167" y="830" class="t-muted" font-size="10" font-weight="500">Backend</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-x="245" data-legend-baseline="760" data-legend-width="108">
-            <rect x="245" y="751" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="267" y="760" class="t-muted" font-size="10" font-weight="500">Base de datos</text>
+          <g data-legend-semantic-kind="database" data-legend-x="245" data-legend-baseline="830" data-legend-width="108">
+            <rect x="245" y="821" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="267" y="830" class="t-muted" font-size="10" font-weight="500">Base de datos</text>
           </g>
-          <g data-legend-semantic-kind="cloud" data-legend-x="375" data-legend-baseline="760" data-legend-width="63">
-            <rect x="375" y="751" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
-            <text x="397" y="760" class="t-muted" font-size="10" font-weight="500">Nube</text>
+          <g data-legend-semantic-kind="cloud" data-legend-x="375" data-legend-baseline="830" data-legend-width="63">
+            <rect x="375" y="821" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
+            <text x="397" y="830" class="t-muted" font-size="10" font-weight="500">Nube</text>
           </g>
-          <g data-legend-semantic-kind="security" data-legend-x="460" data-legend-baseline="760" data-legend-width="88">
-            <rect x="460" y="751" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
-            <text x="482" y="760" class="t-muted" font-size="10" font-weight="500">Seguridad</text>
+          <g data-legend-semantic-kind="security" data-legend-x="460" data-legend-baseline="830" data-legend-width="88">
+            <rect x="460" y="821" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
+            <text x="482" y="830" class="t-muted" font-size="10" font-weight="500">Seguridad</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-x="570" data-legend-baseline="760" data-legend-width="78">
-            <rect x="570" y="751" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="592" y="760" class="t-muted" font-size="10" font-weight="500">Externo</text>
+          <g data-legend-semantic-kind="external" data-legend-x="570" data-legend-baseline="830" data-legend-width="78">
+            <rect x="570" y="821" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="592" y="830" class="t-muted" font-size="10" font-weight="500">Externo</text>
           </g>
         </g>
       </svg>
