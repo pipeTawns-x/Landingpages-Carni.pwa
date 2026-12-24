@@ -103,6 +103,7 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - Las vistas que modifican datos exigen usuario autenticado y validan en el servidor; nunca confiar solo en el frontend.
 - Excepción documentada: la tienda pública (carrito y pedido de invitado) escribe sin cuenta; lo compensan CSRF, validación en el servidor, tope de pedidos pendientes por teléfono y límite de intentos.
 - Excepción documentada: `panel.views.sesion` (el traspaso de la sesión de Supabase a Django) no lleva token CSRF; lo compensan la lista `PANEL_ALLOWED_ORIGINS` y el token de acceso de Supabase verificado en el servidor.
+- Excepción documentada: `panel.views.invitado` (el enlace de invitado para revisar el panel) abre la sesión sin usuario autenticado y responde 404 mientras `REVIEW_INVITES_ENABLED` este apagado; lo compensan un token aleatorio que se busca por su hash, caduca, se revoca y tiene tope de usos, el CSRF del POST, el rol leido de Supabase y la validación de cada paso en el servidor.
 - Django nunca guarda contrasenas de clientes: los usuarios viven en Supabase Auth.
 - Dependencias con `uv` (`backend/pyproject.toml` y `uv.lock`); `ruff check` y `ruff format --check` deben pasar.
 - Las migraciones autogeneradas de Django no pasan por la revision de GGA.
@@ -155,11 +156,23 @@ Se requiere aprobacion explicita antes de:
 - El rediseño puede evolucionar a bento grid si mantiene claridad comercial.
 - Stack de producto: Django (obligatorio por el LMS) con islas de React y Tailwind v4. La animacion va con GSAP/ScrollTrigger y Motion, con un solo momento 3D de carga diferida.
 
-### Decisiones de diseño vigentes (Eduardo, actualizado 2026-12-08)
+### Decisiones de diseño vigentes (Eduardo, actualizado 2026-12-23)
 
 Esta lista manda sobre cualquier doc anterior. Si algo la contradice, se corrige aqui y en Engram (`carni-mvp/decisiones-diseno-vigentes`), nunca se agrega otra seccion.
 
 - Webs principales: portada (`index`), productos (catalogo y ficha), acceso y bolsa/carrito. El panel no es web principal: no se toca ni se abre sin pedido explicito.
+- Panel (Eduardo, 2026-12-22): nueve vistas y no mas: Inicio, Pedidos (tablero completo en pantalla, entregas e historial abajo), Inventario (productos y precios, existencias, entradas, paquetes, descuentos e historial en una sola vista), Clientes (plan de afiliados), Asistente (con la agenda dentro), Productividad, BuildAds, ProductAds y Ajustes.
+- Fondo del panel: la boutique animada detras de todas las vistas y visible; vidrio claro encima («no lo opaques»), letras negras, ninguna capa oscura sobre el fondo y nunca las flamas (`embers`).
+- Panel en celular (Eduardo, 2026-12-22): el encabezado y el menu de abajo son secciones propias, nada pasa por debajo; titulos de una palabra e iconos animados en vez de textos largos; listas como tarjetas; nada se corta ni se esconde en una fila que se desliza.
+- Inventario: cada producto lleva «Stock +» (sumar lo que llego o corregir el total), «Editar» y el bote de basura a la vista; lo demas va en los tres puntos.
+- Nueva venta: al cobrar, el ticket se imprime con animacion y la caja se queda lista para la siguiente venta (referencia receipt-printer de 21st.dev). Lo que se escribe ahi son pesos, tambien cuando se cobra en dolares, y cambiar de moneda no borra el ticket. Una venta arriba de los limites de Ajustes pide «Revisa el ticket» antes de cobrar. Toda venta cobrada ahi deja su ticket y su orden en Django (`record_counter_order`), y el registro de clientes vive dentro del ticket, despues de buscar el telefono.
+- «Como va la tienda» y Ventas por corte (Eduardo, 2026-12-22): seis temporalidades, hora, dia, semana, mes, 6 meses y año, con flechas para ir atras (`ventas/temporalidades.py`).
+- Pedidos: la hora de entrega corre solo con la tienda abierta (`ventas/ventana.py`), y «Cancelar» pregunta antes de hacerlo.
+- Numeros: todo campo de dinero o de cantidad acepta la coma de los miles (`ventas/numeros.py` y `normalizarCantidad` en `src/lib/solicitudLinea.ts`).
+- Las islas del panel no importan Tailwind propio: `panel.css` ya cubre sus carpetas, y una segunda copia le gana a las clases `lg:` del marco.
+- Asistente del panel: un chat dentro de la vista, nunca una burbuja; contesta con datos de la tienda y reglas propias, sin modelo de IA ni datos hacia terceros.
+- Ajustes: por secciones (Tienda, Pedidos, Envio, Dolares, Apariencia y Cuenta) con controles que guardan. Telefono, WhatsApp, direccion y horario de la tienda se cambian ahi (`ventas/negocio.py`), no en el codigo.
+- Antes de mejorar una vista se busca su version mas nueva, tambien sin commit en otros worktrees; una mejora no quita nada de lo ya acordado.
 - Fondo: la boutique (`data-boutique`) va detras de todas las webs principales, acceso incluido. Nada de fondos naranja o amarillo.
 - Header: Menu, Buscar, Contacto, cuenta y bolsa llevan el mismo anillo de cobre (`BotonCobre`, referencia liquid-metal-button de 21st.dev). Las entradas del menu usan el text roll (referencia animated-menu de 21st.dev). El efecto del header nunca se quita.
 - Tarjeta de producto: un solo estilo, `ventas/parciales/_tarjeta_producto.html`, en el catalogo y en los similares de la ficha («La card de los productos debe de ser idéntica a la de la web products, así como cuando te la pedí de la lupa»). Las sugerencias que la lupa muestra al teclear son una lista compacta de filas (foto, nombre, precio), no tarjetas; si deben pasar a esta tarjeta esta pendiente de Eduardo.

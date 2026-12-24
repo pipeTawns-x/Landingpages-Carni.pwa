@@ -59,14 +59,14 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
 | T0 | Worktree, etiqueta `ebac-m16`, base 2156 OK | inline | hecho | |
 | T1 | M17: modelos, migraciones y pruebas; servicio de la orden del mostrador | delegada: data-architect (Sonnet), en paralelo con T5 | hecho | |
 | T2 | M18: admin de las cinco apps y `PanelOrder` de solo lectura | la misma, después de T1; el orquestador cerró tickets y órdenes cobradas | hecho | |
-| T3 | M19: gráfica «¿Qué cortes se venden más?» | dashboard-builder hizo la vista; el orquestador cerró lint y TypeScript | hecho: tarjetas interactivas de React y Motion con sus estilos compilados (L40, L41); falta que Eduardo vea la página (L15) | b51f570d, 6a0d89ab y el de L41 |
-| T4 | M21: comanda imprimible | carni-frontend-specialist | funciona, 42 pruebas; falta pasar sus estilos a Tailwind (L14) y decidir el corte de caja (L15) | |
-| T5 | M20: alta de clientes en el mostrador e invitación | delegada: carni-frontend-specialist (Sonnet), en paralelo con T1 | mostrador hecho; falta unirlo con el registro de la web (L15) | |
-| T6 | Compilar en el devcontainer la gráfica nueva y los estilos de la comanda; `chart.js` ya no se instala | la gráfica y su CSS los compiló el orquestador, con permiso de Eduardo (L41) | gráfica hecha; los estilos de la comanda esperan a T4 | |
+| T3 | M19: gráfica «¿Qué cortes se venden más?» | dashboard-builder hizo la vista; el orquestador cerró lint y TypeScript | hecha con las referencias de Eduardo (L43) y aprobada por él (L46) | 3e55ab99, 63614743, 17be5295 |
+| T4 | M21: comanda imprimible | carni-frontend-specialist | hecha, con su Word; aparte quedan sus estilos en Tailwind (L14) y el corte de caja (L15), que el enunciado no pide | c950856a |
+| T5 | M20: alta de clientes en el mostrador e invitación | delegada: carni-frontend-specialist (Sonnet), en paralelo con T1 | hecho, con su Word; el registro por la web ya existía (L47) | f0d78ad9 |
+| T6 | Compilar en el devcontainer la gráfica nueva y los estilos de la comanda; `chart.js` ya no se instala | la gráfica y su CSS los compiló el orquestador, con permiso de Eduardo (L41) | gráfica hecha; los estilos de la comanda quedan para después | |
 | T7 | Unir: venta de M16 con M17 y M20, prueba del recorrido, suite, ruff, `makemigrations --check` | inline | hecho | |
 | T8 | Verificación independiente: seguridad y datos; prueba en el navegador con la vista previa | delegada (seguridad y datos) e inline (navegador) | hecho: tres fallas, corregidas y comprobadas con las pruebas del propio revisor (L13) | |
-| T9 | README, diagramas, mensajes del LMS, commits y etiquetas | inline | commits rehechos y etiquetas locales (L37); faltan PDF y Word, diagramas Archify y que Eduardo vea la web (L15) | 91970e8c, c49c2db1, a650551c, f0d78ad9, c950856a |
-| T10 | Push de la rama y las etiquetas | con el OK de Eduardo | rama subida (L37); las etiquetas suben con cada envío | 3497cc5f |
+| T9 | README, diagramas, mensajes del LMS, commits y etiquetas | inline | hechos: PDF de M17 a M19 y Word de M20 y M21, en `docs/entregas/` (L47) | 91970e8c, c49c2db1, a650551c, f0d78ad9, c950856a |
+| T10 | Push de la rama y las etiquetas | con el OK de Eduardo | rama subida (L37 y L47); las etiquetas esperan el OK de Eduardo | |
 
 ## Fallas conocidas
 
@@ -249,3 +249,35 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
     - Sin desborde horizontal en 390 y 768 px, y sin errores en la consola.
   - El rojo lleno del botón elegido es el patrón que ya usa `inventory/product_form.html` en el panel; por eso se queda.
 - **L42** (2026-12-22) Eduardo pidió paquetes configurables desde el administrador, a partir de diez imágenes de su hermana. Es trabajo de producto y lleva su propio documento: `odd/tasks/paquetes-desde-el-administrador.md`.
+- **L43** (2026-12-22) Eduardo, al ver la M19: «las stats son una basura !!! para todos los recursos ni los cards stats de 21st dev ni las demas referencias no hay nada de todo lo que te envie». Tiene razón: Fernly y Grid Chart Split ya estaban acordadas (L15) y la página se construyó sin abrirlas.
+  - Rehecha con las capturas enfrente. De Fernly: la primera tarjeta llena, las barras gruesas, la media luna. De Grid Chart Split: el mosaico por participación. Las mismas piezas van en «Ventas por corte» y, resumidas, en el Inicio del panel.
+  - Servidor: `sales_by_cut` agrega el periodo anterior, el cambio, los canales y la foto, la página y la unidad de cada corte. Siguen siendo dos consultas.
+  - Mientras llegan los datos se ve la forma del tablero; si el script no carga, a los tres segundos queda la versión del servidor.
+  - Los colores del tablero son tokens en `backend/assets/panel.css`; una prueba mide su contraste en la hoja compilada.
+  - Pruebas: Django 2561 OK en tres partes, Jest 524 (140 en `src/ventas`), ruff limpio, `tsc` con los mismos 5 errores de antes. GGA aprobó los tres grupos.
+  - En Brave sin ventana: 0 px de desborde en 1440, 1024, 768, 390 y 320; consola sin errores; teclado, movimiento reducido, periodo vacío, error y página sin script.
+  - Al revisar el kit salió una falla del celular: con 30 días cada barra mide 9 px y el detalle del día se perdía al deslizar o levantar el dedo; con el ratón no se quitaba con Escape. ROJO: 5 pruebas; VERDE: 140. Comprobado en Brave con toques simulados.
+  - Con el procesador seis veces más lento, las 30 barras se mueven a unos 50 cuadros por segundo.
+  - Sin comprobar: un teléfono real y ventas reales de Supabase.
+  - Nada tiene commit todavía: primero lo ve Eduardo. Al confirmarlo, `ebac-m19` pasa al commit nuevo, porque la M19 no se ha entregado y la etiqueta nunca salió de esta computadora.
+- **L44** (2026-12-22) Eduardo, al ver «Ventas»: «generaste la vista de ventas agregaste un par de cosas pero eso podria ir en la vista de inicio recuerda que aca sera donde podremos ver de una todoo lo que ocurre en la web con graficas visuales ahora revisa el resultado pruebalo y dile al abogado del diablo que llo impecciones ve que falta / oye eso si falta la vista de buildads y productsads aunque sea con una pagina de 404 o lo ideal una pagina de pagina en desarroollo».
+  - El tablero vive ahora en el Inicio y «Ventas» salió del menú; su página sigue y se abre desde «Ver todos los cortes». El Inicio suma lo vendido hoy, los pedidos en curso, lo que necesita atención, las horas de compra, quién compra, cómo lo recibe y el inventario. Periodos: 7 días, 30 días y 8 semanas.
+  - BuildAds y ProductAds están en el menú y abren «Página en desarrollo», con Don Carlos en imagen fija.
+  - El abogado del diablo dio doce hallazgos. Los corregidos que cambian números: un pedido sin pagar ya no cuenta como venta, por pedidos el mosaico ya no suma más de 100 %, y una venta de mostrador sin confirmar se avisa, porque ningún total la cuenta.
+  - Pruebas: Django 2576 OK en tres partes, Jest 168 en `src/ventas`, ruff y `panel.css --check` limpios, `tsc` sin errores nuevos. En Brave sin ventana: 0 px de desborde en 1440, 1024, 390 y 320, sin script, con falla de red y con carga lenta.
+  - Falta antes del commit: que Eduardo lo vea, GGA y actualizar la sección M19 del README y `docs/entrega-lms-m19.txt`.
+- **L45** (2026-12-23) Eduardo: «ahora ya estamos a nivel para las entregas del lms de la m17 a la m21». Revisión entrega por entrega, con ventas de verdad en la vista previa.
+  - Dos piezas se habían perdido al rehacer «Nueva venta», solo en código sin commit: la venta no dejaba su ticket ni su orden (M17) y el registro de clientes (M20) se quedó sin botón. La prueba del recorrido no lo vio porque caminaba por los formularios viejos; ahora camina por las dos puertas.
+  - Comprobado en Brave sin ventana: registro, venta, ticket, orden, admin, gráfica por Ajax y comanda. `makemigrations --check` sin cambios y `migrate` desde cero.
+  - M17 y M18: listas. Sus PDF están en `docs/entregas/`, hechos con el código y las pantallas de su etiqueta (41 y 27 pruebas OK). Falta subir cada etiqueta al entregarla.
+  - M19: espera que Eduardo vea el panel. Después: commit, README, mensaje (un enlace nombra `BarrasPorDia.tsx`, que ahora es `BarrasDeVentas.tsx`), mover su etiqueta y su PDF.
+  - M20 y M21: cumplen el enunciado. Falta lo que él agregó, el registro por la web y el corte de caja, y su Word. La M21 no va al tutor y cierra con el cuestionario de la plataforma.
+  - Sin correr: GGA, gitleaks, pgTAP, Jest completo y un teléfono de verdad.
+- **L46** (2026-12-23) Eduardo, a la pregunta «¿Cierro la M19 con el panel como está?»: «okey la m19 pero te pedi hasta la m21 que paso con las demas si o no estamso ready para hacer la entrega de la m17 a la m21 ?¿». Queda aprobado cerrar la M19: commit, subida a `practicas-ebac`, mover `ebac-m19` y su PDF. Sigue también lo que falta de la M20 y la M21.
+- **L47** (2026-12-23) M19 cerrada con el panel como está.
+  - Commits 1d16ee97 a 17be5295. `ebac-m19` y `panel-nueve-vistas` apuntan al último: el Inicio usa la gráfica y la gráfica usa el marco del panel, así que por separado no corren.
+  - GGA pasó los 24 bloques. Lo que encontró se corrigió con prueba primero: sin internet al cobrar, la caja se quedaba en «Cobrando…»; el ticket podía imprimir el cálculo de la pantalla y no lo cobrado; una tarjeta del tablero se podía mover dos veces; más de 40 zonas de envío se borraban sin avisar; un recordatorio podía quedar como enviado sin salir; el permiso para dar puntos llevaba el teléfono a la vista.
+  - Salió el código que calculaba la lista de clientes, que ya no existe (`panel/clientes.py`, `panel/lealtad.py`).
+  - Pruebas: Django 2,941 (también en una copia limpia de la etiqueta), Jest 723, ruff limpio, tsc sin errores nuevos. En Brave sin ventana: venta sin internet, cobro antes de la cotización y doble arrastre con conexión lenta.
+  - Corrección a L15 y L45: el registro por la web ya existe en `/acceso/` (`backend/static/tienda/acceso.js`), también en `ebac-m20`. De su idea faltan el registro solo con teléfono y los perfiles verificado y trabajador. El corte de caja espera su decisión.
+  - Sin correr: un teléfono de verdad. El CI de GitHub no corre en esta rama desde septiembre.
