@@ -5,7 +5,7 @@ catalogue and quote with the one quote of the server (`checkout_total.quote_orde
 live here once.
 """
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -16,6 +16,36 @@ from django.views.decorators.http import require_safe
 
 from inventory.models import Category, amount_text
 from ventas import catalog, checkout_total, domain, services
+
+# What a card says of an order before «y 2 más».
+SHOWN_ITEMS = 3
+
+
+def _quantity(text):
+    try:
+        return format(Decimal(str(text)).normalize(), "f")
+    except (InvalidOperation, ValueError):
+        return str(text)
+
+
+def items_summary(lines):
+    """ "1.5 kg Arrachera, 2 pz Chorizo y 1 más": the first lines of the order, in words."""
+    parts = []
+    for line in lines or []:
+        name = (line.get("product_name") or "").strip()
+        if not name:
+            continue
+        if line.get("components"):  # a package: «2 de Paquete Uno»
+            parts.append(f"{line.get('pieces') or 1} de {name}")
+        elif line.get("pieces"):
+            parts.append(f"{line['pieces']} pz {name}")
+        elif line.get("quantity_kg"):
+            parts.append(f"{_quantity(line['quantity_kg'])} kg {name}")
+        else:
+            parts.append(name)
+    shown = ", ".join(parts[:SHOWN_ITEMS])
+    extra = len(parts) - SHOWN_ITEMS
+    return f"{shown} y {extra} más" if extra > 0 else shown
 
 
 def page_of(request, products, per_page):

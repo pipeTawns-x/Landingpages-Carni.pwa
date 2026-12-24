@@ -1,0 +1,772 @@
+/*
+ * Ventas/nueva as a cash register. Plain CSS (panel.css is compiled Tailwind and is not rebuilt
+ * here). Glass itself (.vidrio, .vidrio-suave, .boton-vidrio) lives in vidrio.css: not redefined.
+ * Colours are the tokens of the frame (dark ink on light glass): nothing here is light-on-dark.
+ *
+ * Jobs:
+ *  1. hide the server forms once the island is mounted (`html.caja-activa`);
+ *  2. give every action of the plain page the same height and shape (the buttons of the
+ *     two-column forms sit on their own row, aligned to the end);
+ *  3. the island: a modern POS. At 1024 px and up the search and the configurator are on the left
+ *     and the ticket on the right; below, they stack and the pay bar stays above the tab bar.
+ *     The bar is `position: sticky` (never fixed): the glass canvas has a backdrop-filter, which
+ *     would become the containing block of a fixed child.
+ *  4. the close button of the header («X» back to the orders board).
+ * Motion: only transform and opacity, 160 ms at most, off with prefers-reduced-motion.
+ */
+
+.caja-activa .caja-servidor {
+  display: none;
+}
+
+/* 2. the plain page */
+.caja-accion {
+  min-height: 3rem;
+  border-radius: 9999px;
+}
+a.caja-accion {
+  padding-inline: 1.25rem;
+}
+@media (max-width: 23.49rem) {
+  a.caja-accion {
+    min-width: 0;
+    padding-inline: .75rem;
+  }
+}
+.caja-accion--fila {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+/* 4. the way back */
+@layer components {
+  .caja-cerrar {
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    flex-shrink: 0;
+  }
+}
+
+/* 3. the island */
+.caja-isla {
+  min-width: 0;
+}
+
+.caja {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.caja {
+  grid-template-rows: auto auto;
+}
+/* Explicit cells: an auto-placed item would skip the cells the pay bar covers. */
+.caja-producto {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.caja-ticket {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  /* room for the pay bar that sits over the end of the cell */
+  padding-bottom: 6.5rem;
+}
+/* The pay bar shares the cell of the ticket and sticks to the bottom of the viewport. */
+.caja-barra-pago {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  pointer-events: auto;
+}
+/* On a phone it is one more part of the screen, from side to side over the tabs: nothing reads
+ * through it. The margins undo the padding of the page (panel/base.html, main). */
+@media (max-width: 63.99rem) {
+  .caja-barra-pago {
+    margin: 0 -0.75rem -1.5rem;
+    padding: 0.625rem 0.75rem 0.625rem 1rem;
+    border-radius: 0;
+    border-top: 1px solid rgb(255 255 255 / 0.7);
+    box-shadow: none;
+  }
+  .caja-barra-pago::before {
+    background: rgb(255 249 242 / 0.8);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+  }
+}
+.caja-barra-pago__cuenta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.caja-cobrar {
+  flex: 1 1 auto;
+  max-width: 22rem;
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+}
+
+@media (min-width: 64rem) {
+  .caja {
+    grid-template-columns: minmax(0, 1.05fr) minmax(24rem, 0.95fr);
+    grid-template-rows: auto;
+    gap: 1.5rem;
+  }
+  .caja-ticket {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .caja-producto {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .caja-barra-pago {
+    grid-column: 2;
+    grid-row: 1;
+    bottom: 1rem;
+  }
+}
+
+/* An empty place says what to do. */
+.caja-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2.5rem 1.5rem;
+  color: var(--color-text-muted);
+  text-align: center;
+  border: 1px dashed var(--color-border-control);
+  border-radius: 1rem;
+}
+.caja-vacio p {
+  max-width: 24rem;
+  margin: 0;
+}
+
+.caja-contador {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding-inline: 0.5rem;
+  color: var(--color-text);
+  font-weight: 600;
+  background: oklch(1 0 0 / 0.7);
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+}
+
+/* A line of the ticket: what, how much, price, remove. */
+.caja-linea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem auto 2.75rem;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem;
+  background: oklch(1 0 0 / 0.55);
+  border: 1px solid oklch(1 0 0 / 0.6);
+  border-radius: 1rem;
+}
+.caja-importe {
+  min-width: 4.5rem;
+  font-weight: 600;
+  text-align: right;
+}
+@media (max-width: 30rem) {
+  .caja-linea {
+    grid-template-columns: minmax(0, 1fr) 5rem 2.75rem;
+  }
+  .caja-linea > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .caja-importe {
+    grid-column: 1 / 3;
+    text-align: left;
+  }
+}
+
+/* Subtotal and total: figures of the server (the estimate only until it answers). */
+.caja-totales {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.caja-totales > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--color-text-muted);
+}
+.caja-totales dd {
+  margin: 0;
+}
+.caja-totales .caja-totales__total {
+  color: var(--color-text);
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+/* A group of the ticket (customer, delivery). */
+.caja-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.caja-grupo__titulo {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.caja-puntos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-height: 2.75rem;
+}
+.caja-puntos--apagado {
+  opacity: 0.75;
+}
+
+.caja-etiqueta {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* Fields: a white veil over the glass, ink text, a firm border. */
+.caja-campo {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 1rem;
+  color: var(--color-text);
+  font: inherit;
+  background: oklch(1 0 0 / 0.72);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control, 0.75rem);
+}
+textarea.caja-campo {
+  padding-block: 0.75rem;
+}
+.caja-campo::placeholder {
+  color: var(--color-text-muted);
+}
+.caja-campo:focus-visible {
+  outline: 2px solid var(--vidrio-foco, var(--color-sand));
+  outline-offset: 2px;
+}
+.caja-campo--grande {
+  min-height: 3.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.caja-campo--cantidad {
+  min-height: 2.75rem;
+  text-align: right;
+}
+.caja-campo--error {
+  border-color: var(--color-danger);
+}
+
+/* The listbox of the combobox: opaque enough to read over the fields it covers. */
+.caja-lista {
+  position: absolute;
+  background: oklch(0.99 0.006 80 / 0.97);
+}
+
+/* The results of the search open over the ticket and over the pay bar (z-index 5). */
+.caja-producto:focus-within {
+  position: relative;
+  z-index: 6;
+}
+
+/* A ticket out of the ordinary: said beside the lines, asked again before charging. */
+.caja-avisos {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  list-style: none;
+  background: #fff3d6;
+  border: 1px solid #b45309;
+  border-radius: 0.75rem;
+}
+.caja-revision {
+  width: min(100vw - 2rem, 26rem);
+  max-width: none;
+  margin: auto;
+  padding: 1.25rem;
+  color: var(--color-text);
+  background: #fffaf3;
+  border: 0;
+  border-radius: 1.25rem;
+  box-shadow: 0 1.5rem 3rem -1rem rgb(60 16 6 / 0.45);
+}
+.caja-revision[open] {
+  display: grid;
+  gap: 1rem;
+}
+.caja-revision::backdrop {
+  background: rgb(255 249 242 / 0.35);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.caja-revision__botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.caja-revision__botones > * {
+  flex: 1 1 auto;
+}
+
+/* The configurator: beige glass with dark ink, like the product sheet of the store. */
+.caja-configurador {
+  background:
+    radial-gradient(120% 90% at 0% 0%, oklch(0.97 0.03 85 / 0.7), transparent 60%),
+    oklch(0.9 0.04 80 / 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  border: 1px solid oklch(1 0 0 / 0.65);
+  border-radius: 1.25rem;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.9),
+    0 8px 24px oklch(0.2 0.04 40 / 0.16);
+  color: var(--color-text);
+  animation: caja-entra 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes caja-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Choice chips: the chosen one is an ink ring (the store's way); red is only for charging. */
+.caja-opcion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  background: oklch(1 0 0 / 0.5);
+  border: 1px solid var(--color-border-control);
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.caja-opcion[aria-checked="true"] {
+  font-weight: 650;
+  background: oklch(1 0 0 / 0.85);
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+.caja-opcion:active {
+  transform: scale(0.97);
+}
+.caja-opcion:focus-visible,
+.caja-boton-tinta:focus-visible {
+  outline: 2px solid var(--vidrio-foco, var(--color-text));
+  outline-offset: 2px;
+}
+
+/* The black pill of the product sheet: «Agregar al ticket». */
+.caja-boton-tinta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  background: #1d1410;
+  border: 0;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.caja-boton-tinta:active {
+  transform: scale(0.97);
+}
+.caja-boton-tinta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.caja-boton {
+  min-height: 2.75rem;
+}
+.caja-boton:disabled,
+.boton-vidrio:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.caja-boton-icono {
+  width: 2.75rem;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caja-boton,
+  .caja-campo,
+  .caja-opcion,
+  .caja-boton-tinta {
+    transition: none;
+  }
+  .caja-configurador {
+    animation: none;
+  }
+}
+
+/* No transparency: the beige configurator and the bar become solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .caja-configurador {
+    background: #ece0c8;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .caja-lista {
+    background: #fffdf9;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .caja-configurador {
+    background: #ece0c8;
+  }
+}
+html[data-superficie="solido"] .caja-configurador {
+  background: #ece0c8;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- The printer of the ticket (Impresora.tsx) ---------- */
+.impresora {
+  width: min(100vw, 25rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1rem 2rem;
+  overflow: hidden auto;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  scrollbar-width: none;
+}
+/* The paper has its place from the start, so the device does not move while it prints. */
+.impresora[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+}
+/* The page behind stays in sight, softer: never a black layer over it. */
+.impresora::backdrop {
+  background: rgb(255 249 242 / 0.35);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.impresora__cuerpo {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1rem 1.75rem;
+  background: linear-gradient(180deg, #d92a2a, #a81616);
+  border-radius: 1.75rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    inset 0 -0.5rem 1rem -0.5rem rgb(60 6 6 / 0.55),
+    0 1.5rem 2.5rem -1.25rem rgb(60 16 6 / 0.65);
+}
+.impresora__pantalla {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  color: #fff;
+  background: #151517;
+  border-radius: 1rem;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6);
+}
+.impresora__pantalla p {
+  display: grid;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.impresora__pantalla strong {
+  font-size: 1.875rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.impresora__pantalla .impresora__estado {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  white-space: nowrap;
+}
+.impresora__estado::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: #f5a524;
+  border-radius: 9999px;
+  content: "";
+}
+.impresora__estado:is([data-fase="lista"], [data-fase="arrancado"])::after {
+  background: #3ddc84;
+}
+.impresora__siguiente {
+  min-height: 3.25rem;
+  color: #1d1410;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  background: linear-gradient(180deg, #fffdf8, #f3e6d2);
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: inset 0 1px 0 #fff, 0 0.25rem 0.625rem -0.25rem rgb(60 6 6 / 0.7);
+  cursor: pointer;
+}
+.impresora__botones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.impresora__botones button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  background: rgb(60 6 6 / 0.42);
+  border: 0;
+  border-radius: 0.875rem;
+  cursor: pointer;
+}
+.impresora button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.impresora button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.impresora__ranura {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0.625rem;
+  left: 1.25rem;
+  height: 0.5rem;
+  background: #2a0707;
+  border-radius: 9999px;
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.7);
+}
+/* The paper leaves from the slot: what is still inside is cut at its edge. */
+.impresora__salida {
+  position: relative;
+  z-index: 2;
+  margin: -0.875rem 1.75rem 0;
+  padding-bottom: 1.5rem;
+  overflow: hidden;
+}
+.impresora__salida[data-fase="lista"],
+.impresora__salida[data-fase="arrancado"] {
+  overflow: visible;
+}
+.papel {
+  --diente: 0.5625rem;
+  position: relative;
+  padding: 1.25rem 1rem 1.5rem;
+  color: #1d1410;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  background: linear-gradient(180deg, #e9dfd0, #fffdf8 1.25rem);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--diente) 51% repeat-x, linear-gradient(#000 0 0) top / 100% 51% no-repeat;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--diente) 51% repeat-x, linear-gradient(#000 0 0) top / 100% 51% no-repeat;
+}
+.impresora__salida[data-jala] .papel {
+  touch-action: pan-x;
+  cursor: grab;
+}
+.impresora__salida[data-jala] .papel:active {
+  cursor: grabbing;
+}
+.papel :is(p, dl, dd, ul) {
+  margin: 0;
+  padding: 0;
+}
+.papel > * + * {
+  margin-top: 0.75rem;
+}
+.papel header,
+.papel > p:last-child {
+  text-align: center;
+}
+.papel__tienda {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.papel :is(.papel__datos > div, li, .papel__total, .papel__dolares) {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.papel :is(.papel__datos, ul, .papel__total) {
+  padding-top: 0.625rem;
+  border-top: 1px dashed rgb(29 20 16 / 0.35);
+}
+.papel ul {
+  list-style: none;
+}
+.papel :is(dd, li span:last-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.papel li span:last-child,
+.papel dt {
+  white-space: nowrap;
+}
+.papel .papel__total {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.papel__pago {
+  margin-top: 0.125rem;
+}
+.papel__aviso {
+  font-weight: 600;
+}
+.papel__barras {
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  fill: #1d1410;
+}
+@media (max-width: 23.49rem) {
+  .impresora {
+    padding-inline: 0.75rem;
+  }
+  .impresora__salida {
+    margin-inline: 1.125rem;
+  }
+  .papel {
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .impresora[open] {
+    animation: impresora-entra 320ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .impresora button {
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease-out;
+  }
+  .impresora button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+@keyframes impresora-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-1.25rem);
+  }
+}
+/* On real paper goes only the ticket: nothing around it, not even as a blank page. */
+@media (max-width: 23.49rem) {
+  .impresora__cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.75rem;
+  }
+  .impresora__pantalla {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  .impresora__pantalla strong {
+    font-size: 1.5rem;
+  }
+  .impresora__salida {
+    margin-inline: 1rem;
+  }
+}
+
+/* On paper the ticket starts at the top edge: a roll printer pays for every blank centimeter. */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+  html:has(.impresora[open]),
+  body:has(.impresora[open]) {
+    background: none !important;
+  }
+  .impresora[open] {
+    inset: 0 auto auto 0;
+    align-content: start;
+  }
+  body:has(.impresora[open]) :not(:has(.impresora), .impresora, .impresora *),
+  .impresora__cuerpo {
+    display: none !important;
+  }
+  body:has(.impresora[open]),
+  body :has(.impresora[open]),
+  .impresora[open],
+  .impresora[open] .impresora__salida {
+    display: block;
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+  }
+  .impresora[open] .papel {
+    width: 72mm;
+    transform: none !important;
+    -webkit-mask: none;
+    mask: none;
+    background: none;
+  }
+}

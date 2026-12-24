@@ -11,6 +11,7 @@ from django.utils.html import escape
 from clientes.forms import AltaClienteForm
 from clientes.models import Cliente
 from clientes.tests.support import CounterTestCase
+from ventas.tests.support import without_scene_script
 
 DUPLICATE = "Ese WhatsApp ya está registrado."
 
@@ -37,8 +38,9 @@ class AltaViewTests(CounterTestCase):
         self.assertContains(response, 'inputmode="tel"')
         self.assertContains(response, 'autocomplete="off"')
         self.assertContains(response, "csrfmiddlewaretoken")
-        self.assertNotContains(response, "<script")
-        self.assertNotContains(response, "style=")
+        page = without_scene_script(response.content.decode())
+        self.assertNotIn("<script", page)
+        self.assertNotIn(" style=", page)
 
     def test_a_good_post_saves_the_customer_and_goes_to_the_invitation(self):
         response = self.client.post(self.url, payload())
@@ -118,6 +120,56 @@ class AltaViewTests(CounterTestCase):
         for method in ("put", "delete", "patch"):
             with self.subTest(method=method):
                 self.assertEqual(getattr(self.client, method)(self.url).status_code, 405)
+
+
+class AltaFromTheTicketTests(CounterTestCase):
+    """The register signs a customer up without leaving its open ticket: same form, JSON answer."""
+
+    url = reverse("clientes:alta")
+
+    def send(self, **overrides):
+        ajax = {"x-requested-with": "XMLHttpRequest"}
+        return self.client.post(self.url, payload(**overrides), headers=ajax)
+
+    def test_a_good_one_is_saved_and_answers_with_its_invitation(self):
+        response = self.send()
+
+        cliente = Cliente.objects.get()
+        page = self.client.get(reverse("clientes:invitacion", args=[cliente.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {"name": "Ana Pérez", "invitation": page.context["enlace_whatsapp"]},
+        )
+        self.assertEqual(cliente.registrado_por, self.cashier)
+
+    def test_each_mistake_comes_with_its_field_and_nothing_is_saved(self):
+        response = self.send(nombre="", whatsapp="123", aviso="")
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json(),
+            {
+                "errors": {
+                    "nombre": "Escribe el nombre del cliente.",
+                    "whatsapp": "Escribe el WhatsApp a 10 dígitos.",
+                    "aviso": "Falta que el cliente acepte el aviso de privacidad.",
+                },
+                "owner": None,
+            },
+        )
+        self.assertEqual(Cliente.objects.count(), 0)
+
+    def test_a_number_already_registered_says_whose_it_is(self):
+        self.register(nombre="Ana Ramírez")
+
+        response = self.send(nombre="Otra")
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json(), {"errors": {"whatsapp": DUPLICATE}, "owner": "Ana Ramírez"}
+        )
+        self.assertEqual(Cliente.objects.count(), 1)
 
 
 class InvitacionViewTests(CounterTestCase):

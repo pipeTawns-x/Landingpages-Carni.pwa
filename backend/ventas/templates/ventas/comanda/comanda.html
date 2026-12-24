@@ -54,9 +54,9 @@
 
 {% block pie %}
     <dl class="totales">
-      <div><dt>Total</dt><dd>${{ order.total_mxn|floatformat:2 }} MXN</dd></div>
+      <div><dt>Total</dt><dd>${{ order.total_mxn|floatformat:"2g" }} MXN</dd></div>
       {% if order.currency == "USD" and order.total_usd %}
-      <div><dt>Cobro en USD</dt><dd>US${{ order.total_usd|floatformat:2 }}</dd></div>
+      <div><dt>Cobro en USD</dt><dd>US${{ order.total_usd|floatformat:"2g" }}</dd></div>
       {% endif %}
     </dl>
 {% endblock %}

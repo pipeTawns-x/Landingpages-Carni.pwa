@@ -162,6 +162,12 @@ dd {
   border-block: 1px solid var(--linea);
   text-align: start;
   vertical-align: top;
+  /* Not `anywhere`: that lets a column be narrower than its words, and «Arrachera» comes apart. */
+  overflow-wrap: break-word;
+}
+
+/* The note is what somebody typed: a word without end must not push the sheet out of the page. */
+.renglones .indicaciones {
   overflow-wrap: anywhere;
 }
 

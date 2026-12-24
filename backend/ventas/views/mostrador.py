@@ -10,18 +10,37 @@ Every panel route is wrapped in `panel_admin_required` first and then in the che
 method, so a visitor without a panel session is sent to the access bridge whatever the method.
 """
 
+import json
+import logging
+import re
+
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST, require_safe
 
 from clientes.models import Cliente
 from order_manager.services import record_counter_order
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
-from ventas import cart, catalog, checkout_total, domain, services
+from ventas import cart, catalog, checkout_total, domain, historial, negocio, services
 from ventas.forms import CartLineForm, OrderForm
-from ventas.models import PanelOrder
+from ventas.forms_mostrador import CajaOrderForm
+from ventas.models import PanelOrder, ShopSettings
+from ventas.puntos_telefono import (
+    InvalidPhone,
+    award_phone_points,
+    confirmed_account,
+    find_account_by_phone,
+    mask_phone,
+    normalize_phone,
+    sign_account_match,
+)
+from ventas.ventana import DeliveryWindow
 from ventas.views.comun import (
+    BodyRefused,
     currency_of,
+    json_body,
     listing,
     modes_of,
     store_quote_rows,
@@ -30,6 +49,8 @@ from ventas.views.comun import (
 )
 
 SALE_PER_PAGE = 30
+
+logger = logging.getLogger("ventas.mostrador")
 
 
 def _ticket_customer(request):
@@ -47,6 +68,7 @@ def _blank_order(currency, customer):
 
 
 def _sale_context(request, currency, order_form=None):
+    store, _ = negocio.current()
     lines = cart.lines(request.session)
     rows, quote, currency, blocked = store_quote_rows(request, lines, currency)
     products = {
@@ -81,6 +103,31 @@ def _sale_context(request, currency, order_form=None):
         channel_choices=[(c, domain.CHANNEL_LABELS[c]) for c in domain.STAFF_CHANNELS],
         payment_labels=domain.PAYMENT_LABELS,
         other_currency="MXN" if currency == "USD" else "USD",
+        caja_config=json.dumps(
+            {
+                "currency": currency,
+                "store": {
+                    "name": store["nombre"],
+                    "lines": list(store["direccion"]),
+                    "phone": store["telefono"],
+                },
+                "channels": [[c, domain.CHANNEL_LABELS[c]] for c in domain.STAFF_CHANNELS],
+                "payments": list(domain.PAYMENT_LABELS.items()),
+                "deliveries": list(domain.DELIVERY_LABELS.items()),
+                "customer": {"name": customer.nombre, "phone": customer.whatsapp}
+                if customer
+                else None,
+                "privacy": reverse("ventas:privacidad"),
+                "urls": {
+                    "buscar": reverse("ventas:caja_buscar"),
+                    "cliente": reverse("ventas:caja_cliente"),
+                    "cuenta": reverse("ventas:caja_cuenta"),
+                    "cotizar": reverse("ventas:caja_cotizar"),
+                    "cobrar": reverse("ventas:caja_cobrar"),
+                    "alta": reverse("clientes:alta"),
+                },
+            }
+        ),
     )
     return context
 
@@ -98,7 +145,7 @@ def _save_line(request, product, success_text):
     if not form.is_valid():
         messages.error(request, form.first_error())
         return False
-    line = form.line_for(product.pk)
+    line = form.line_for(product.pk, amount_currency=domain.DEFAULT_CURRENCY)
     held = cart.lines(request.session)
     if cart.get(request.session, product.pk) is None and len(held) >= cart.MAX_LINES:
         messages.error(request, domain.ERROR_MESSAGES["too_many_lines"])
@@ -172,12 +219,15 @@ def procesar(request):
 
     form = OrderForm(request.POST)
     if form.is_valid():
+        order = form.order_values()
         try:
             order_id = services.get_gateway().create_order_staff(
-                items=lines,
+                items=checkout_total.lines_in(lines, order["currency"]),
                 staff_ref=request.session.get(PANEL_SESSION_KEY),
-                **form.order_values(),
+                **order,
             )
+        except checkout_total.QuoteRefused as refusal:
+            messages.error(request, refusal.message)
         except services.GatewayError as error:
             messages.error(request, domain.message_for(error.code))
         except services.GatewayUnavailable:
@@ -219,13 +269,320 @@ def pedido_detalle(request, pk):
     lots = _lots_by_line(request, order.pk)
     for number, line in enumerate(order.lines, start=1):
         line["lots"] = lots.get(number, [])
-    address = order.delivery_address if isinstance(order.delivery_address, dict) else {}
+    order.amounts = historial.amounts(order)
+    window = DeliveryWindow.current()
     context = {
         "order": order,
+        # Only what is still to be delivered was promised for an hour.
+        "promised_at": window.promised_at(order.created_at)
+        if order.status in domain.OPEN_STATUSES
+        else None,
+        "is_late": window.is_late(order),
         "status_label": domain.status_label(order.status, order.delivery_type),
         "channel_label": domain.CHANNEL_LABELS.get(order.channel, order.channel),
         "payment_label": domain.PAYMENT_LABELS.get(order.payment_method or "", "Sin indicar"),
         "delivery_label": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),
-        "address": address.get("address", ""),
+        "address": historial.address_of(order),
     }
     return render(request, "ventas/pedido_detalle.html", context)
+
+
+# --- The cash register island: JSON beside the plain forms above, which keep working without JS.
+
+SEARCH_MIN_CHARS = 2
+SEARCH_LIMIT = 8
+CUSTOMER_MIN_DIGITS = 3
+CUSTOMER_LIMIT = 6
+CUSTOMER_SCAN = 500
+CAJA_BODY_LIMIT = 64 * 1024
+PHONE_MESSAGE = "Escribe el teléfono de 10 dígitos."
+
+
+def _product_row(product):
+    """What the island needs to offer a product and estimate it: the columns the server reads."""
+    spec = catalog.spec_of(product)
+    return {
+        "id": product.pk,
+        "name": product.name,
+        "category": product.category.name,
+        # The price of today, and the list price apart when a discount lowers it.
+        "price_per_kg": f"{product.current_price:.2f}",
+        "list_price": None if product.sale_price is None else f"{product.price_per_kg:.2f}",
+        "price_unit": product.price_unit,
+        "unit_label": product.unit_label,
+        "sale_modes": catalog.sale_modes(product),
+        "asks_thickness": catalog.asks_thickness(product),
+        "avg_piece_weight_kg": str(spec.avg_piece_weight_kg)
+        if spec is not None and spec.avg_piece_weight_kg
+        else None,
+        "thickness_default_in": str(spec.thickness_default_in)
+        if spec is not None and spec.thickness_default_in
+        else None,
+    }
+
+
+@panel_admin_required
+@require_safe
+def caja_buscar(request):
+    """Search the real catalogue while typing: two characters at least, eight products at most."""
+    query = catalog.clean_query(request.GET.get("q", "")).strip()[: catalog.SEARCH_MAX_LENGTH]
+    if len(query) < SEARCH_MIN_CHARS:
+        return JsonResponse({"results": []})
+    products, _ = catalog.filtered(catalog.active_products(), query, "")
+    return JsonResponse({"results": [_product_row(p) for p in products[:SEARCH_LIMIT]]})
+
+
+@panel_admin_required
+@require_safe
+def caja_cliente(request):
+    """Look a customer up by phone among the customers of earlier orders (panel:clientes)."""
+    wanted = re.sub(r"\D", "", request.GET.get("phone", ""))
+    if len(wanted) < CUSTOMER_MIN_DIGITS:
+        return JsonResponse({"results": []})
+    found, seen = [], set()
+    rows = (
+        PanelOrder.objects.exclude(customer_phone__isnull=True)
+        .exclude(customer_phone="")
+        .order_by("-created_at")
+        .values_list("customer_name", "customer_phone")[:CUSTOMER_SCAN]
+    )
+    for name, phone in rows:
+        key = (name.strip(), phone.strip())
+        if key in seen or wanted not in re.sub(r"\D", "", phone):
+            continue
+        seen.add(key)
+        found.append({"name": key[0], "phone": key[1]})
+        if len(found) == CUSTOMER_LIMIT:
+            break
+    return JsonResponse({"results": found})
+
+
+@panel_admin_required
+@require_POST
+def caja_cuenta(request):
+    """Find the web account registered with a phone, for the cashier to confirm it (R12).
+
+    Answers the masked name and a signed token, never the account id or the full name: the phone
+    of a profile is self-asserted, so the match is only a candidate until the customer confirms it.
+    """
+    body, refusal = _json_request(request)
+    if refusal:
+        return refusal
+    try:
+        phone = normalize_phone(body.get("phone"))
+    except InvalidPhone:
+        phone = None
+    if phone is None:
+        return JsonResponse({"errors": {"phone": PHONE_MESSAGE}}, status=422)
+    match = find_account_by_phone(phone)
+    if match is None:
+        return JsonResponse({"found": False})
+    return JsonResponse(
+        {
+            "found": True,
+            "masked_name": match.masked_name,
+            "token": sign_account_match(phone, match.id),
+        }
+    )
+
+
+def _lines_of(raw):
+    """Validate the lines the island sends. Return (cart lines, message of the first fault)."""
+    if not isinstance(raw, list) or not raw:
+        return [], "El ticket está vacío: agrega productos antes de cobrar."
+    if len(raw) > cart.MAX_LINES:
+        return [], domain.ERROR_MESSAGES["too_many_lines"]
+    active = set(
+        catalog.active_products()
+        .filter(
+            pk__in=[
+                r.get("product_id")
+                for r in raw
+                if isinstance(r, dict) and isinstance(r.get("product_id"), int)
+            ]
+        )
+        .values_list("pk", flat=True)
+    )
+    lines = []
+    for number, item in enumerate(raw, start=1):
+        product_id = item.get("product_id") if isinstance(item, dict) else None
+        if product_id not in active:
+            return [], f"Línea {number}: el producto ya no está disponible."
+        # Only these keys are read: a price the browser adds is never a field.
+        data = {
+            key: "" if item.get(key) is None else str(item[key])
+            for key in ("mode", "amount", "unit", "thickness_in", "note")
+        }
+        form = CartLineForm(data)
+        if not form.is_valid():
+            return [], f"Línea {number}: " + form.first_error().removeprefix(
+                "No se agregó la línea: "
+            )
+        lines.append(form.line_for(product_id))
+    return lines, ""
+
+
+def _json_request(request):
+    try:
+        return json_body(request, CAJA_BODY_LIMIT), None
+    except BodyRefused as refused:
+        return None, JsonResponse(
+            {"errors": {"body": "Solicitud no válida."}}, status=refused.status
+        )
+
+
+def _quote_for(lines, currency):
+    items = [checkout_total.from_session_line(line) for line in lines]
+    return checkout_total.quote_order(items, currency=currency)
+
+
+def _kilos(weight):
+    return f"{weight:,.3f}".rstrip("0").rstrip(".") + " kg"
+
+
+def _checks(quote):
+    """What the cashier should look at twice before charging, in words.
+
+    The limits are the ones of Ajustes › Pedidos. The counter may sell more than them, so they
+    refuse nothing here: they catch a slip of the finger (150 for 1.50) before it is charged.
+    """
+    rules = ShopSettings.current()
+    heaviest, highest = rules.max_line_weight_kg, rules.order_max_mxn
+    found = []
+    if heaviest is not None:
+        found += [
+            f"{name}: {_kilos(line.weight_kg)} en una línea. Lo normal es hasta {_kilos(heaviest)}."
+            for name, line in zip(quote.names, quote.lines, strict=True)
+            if line.weight_kg > heaviest
+        ]
+    if highest is not None and quote.total_mxn > highest:
+        found.append(f"El ticket suma ${quote.total_mxn:,.2f}. Lo normal es hasta ${highest:,.2f}.")
+    return found
+
+
+@panel_admin_required
+@require_POST
+def caja_cotizar(request):
+    """The server's total of the ticket, for the live total of the island."""
+    body, refusal = _json_request(request)
+    if refusal:
+        return refusal
+    lines, fault = _lines_of(body.get("lines"))
+    if fault:
+        return JsonResponse({"errors": {"lines": fault}}, status=422)
+    currency = currency_of(body.get("currency"))
+    try:
+        quote = _quote_for(checkout_total.lines_in(lines, currency), currency)
+    except checkout_total.QuoteRefused as refused:
+        return JsonResponse({"errors": {"lines": refused.message}}, status=422)
+    except services.GatewayUnavailable:
+        return JsonResponse({"errors": {"lines": domain.UNAVAILABLE_MESSAGE}}, status=503)
+    return JsonResponse(_quote_answer(quote))
+
+
+def _quote_answer(quote):
+    """The numbers of the store: the live total of the ticket, and what is printed once charged."""
+    store_quote = checkout_total.as_store_quote(quote)
+    return {
+        "total_mxn": str(store_quote.total_mxn),
+        "discount_mxn": f"{sum(line.discount_mxn for line in store_quote.lines):.2f}",
+        "checks": _checks(quote),
+        "total_usd": None if store_quote.total_usd is None else str(store_quote.total_usd),
+        "lines": [
+            {
+                "quantity_kg": str(line.quantity_kg),
+                "pieces": line.pieces,
+                "unit_price": str(line.unit_price),
+                "line_total_mxn": str(line.line_total_mxn),
+                "discount_mxn": f"{line.discount_mxn:.2f}",
+            }
+            for line in store_quote.lines
+        ],
+    }
+
+
+@panel_admin_required
+@require_POST
+def caja_cobrar(request):
+    """Charge the ticket: the same door as `procesar` (`create_order_staff`), answering JSON.
+
+    A ticket out of the ordinary (`_checks`) answers 409 with what to look at, until the cashier
+    says it is right (`reviewed`).
+    """
+    body, refusal = _json_request(request)
+    if refusal:
+        return refusal
+    lines, fault = _lines_of(body.get("lines"))
+    form = CajaOrderForm({k: v for k, v in body.items() if k != "lines"})
+    errors = {field: errs[0] for field, errs in form.errors.items()}
+    if fault:
+        errors["lines"] = fault
+    if errors:
+        return JsonResponse({"errors": errors}, status=422)
+    currency = form.cleaned_data["currency"]
+    try:
+        lines = checkout_total.lines_in(lines, currency)
+        quote = _quote_for(lines, currency)
+    except checkout_total.QuoteRefused as refused:
+        return JsonResponse({"errors": {"lines": refused.message}}, status=422)
+    except services.GatewayUnavailable:
+        return JsonResponse({"errors": {"lines": domain.UNAVAILABLE_MESSAGE}}, status=503)
+    checks = [] if body.get("reviewed") is True else _checks(quote)
+    if checks:
+        return JsonResponse({"checks": checks}, status=409)
+    printed = _quote_answer(quote)
+    staff_ref = request.session.get(PANEL_SESSION_KEY)
+    try:
+        order_id = services.get_gateway().create_order_staff(
+            items=lines,
+            staff_ref=staff_ref,
+            **form.order_values(),
+        )
+    except services.GatewayError as error:
+        return JsonResponse({"errors": {"lines": domain.message_for(error.code)}}, status=422)
+    except services.GatewayUnavailable:
+        return JsonResponse({"errors": {"lines": domain.UNAVAILABLE_MESSAGE}}, status=503)
+    # The sale is done: from here on nothing may turn it into an error (see the service).
+    record_counter_order(cashier=request.user, order_id=order_id)
+    cart.drop_customer(request.session)
+    answer = {
+        "ok": True,
+        "order_url": reverse("ventas:pedido_detalle", args=[order_id]),
+        "quote": printed,
+    }
+    if form.cleaned_data.get("wants_points") and form.cleaned_data.get("customer_phone"):
+        answer["points"] = _award_points(
+            order_id, form.cleaned_data["customer_phone"], lines, body, staff_ref
+        )
+    return JsonResponse(answer)
+
+
+def _award_points(order_id, phone, lines, body, staff_ref):
+    """Points of the phone for a counter sale (a staff order never has a web account).
+
+    The sale is already born and paid: whatever fails here is logged, with the phone masked, and
+    the sale still answers success. The points go to a web account only when the cashier confirmed
+    it with the customer (`account_confirmed` true plus the signed `account_token` of
+    `caja_cuenta`, checked again here); in any other case they wait on the phone ledger.
+    """
+    try:
+        account_id = None
+        if body.get("account_confirmed") is True:
+            account_id = confirmed_account(body.get("account_token"), phone)
+        find_account = (lambda _phone: account_id) if account_id else None
+        total = checkout_total.as_store_quote(
+            _quote_for(lines, currency_of(body.get("currency")))
+        ).total_mxn
+        result = award_phone_points(
+            order_id, phone, total, staff_ref=staff_ref, find_account=find_account
+        )
+    except Exception:  # noqa: BLE001 - nothing here may undo a paid sale
+        try:
+            shown = mask_phone(normalize_phone(phone) or "")
+        except InvalidPhone:
+            shown = "(invalid)"
+        logger.warning(
+            "Points of the phone %s were not awarded (order %s)", shown, order_id, exc_info=False
+        )
+        return {"outcome": "failed", "points": 0}
+    return {"outcome": result.outcome, "points": result.points}

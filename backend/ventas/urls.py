@@ -39,11 +39,16 @@ urlpatterns = [
     ),
     path("panel/ventas/carrito/quitar/<int:pk>/", mostrador.carrito_quitar, name="carrito_quitar"),
     path("panel/ventas/procesar/", mostrador.procesar, name="procesar"),
+    path("panel/ventas/caja/buscar/", mostrador.caja_buscar, name="caja_buscar"),
+    path("panel/ventas/caja/cliente/", mostrador.caja_cliente, name="caja_cliente"),
+    path("panel/ventas/caja/cuenta/", mostrador.caja_cuenta, name="caja_cuenta"),
+    path("panel/ventas/caja/cotizar/", mostrador.caja_cotizar, name="caja_cotizar"),
+    path("panel/ventas/caja/cobrar/", mostrador.caja_cobrar, name="caja_cobrar"),
     path("panel/ventas/pedidos/<uuid:pk>/", mostrador.pedido_detalle, name="pedido_detalle"),
     # The customer of the open ticket, one registered at the counter (clientes/urls.py).
     path("panel/ventas/cliente/<int:pk>/", mostrador.cliente_elegir, name="cliente_elegir"),
     path("panel/ventas/cliente/quitar/", mostrador.cliente_quitar, name="cliente_quitar"),
     # The sales chart, «¿Qué cortes se venden más?»: the same address answers JSON to an Ajax GET
-    # and the page (canvas and table) to any other GET.
+    # and the page (the React island and its fallback table) to any other GET.
     path("panel/ventas/grafica/", grafica.VentasPorCorteView.as_view(), name="grafica"),
 ]

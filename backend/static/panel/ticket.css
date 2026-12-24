@@ -1,0 +1,98 @@
+/* The ticket dialog (pedido_modal.html) and its print stylesheet. Plain CSS: panel.css is compiled.
+   Surface: `.vidrio-modal` (the high-opacity readable glass of vidrio.css) when it exists; the
+   `:where()` rules below are the solid fallback, with no specificity, so vidrio.css always wins.
+   Text and background both come from the panel tokens, so they stay readable together. */
+:where(.ticket-dialog) {
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-control);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
+}
+.ticket-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.25rem;
+  color: var(--color-text);
+}
+.ticket-dialog::backdrop {background: rgb(8 6 5 / 0.72)}
+.ticket-hoja {display: flex; flex-direction: column; gap: 1.25rem; padding: 1.5rem}
+.ticket-cabecera {display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem}
+.ticket-titulo {display: flex; min-width: 0; flex-direction: column; gap: .5rem}
+.ticket-chips {display: flex; flex-wrap: wrap; gap: .5rem; margin: 0}
+.ticket-chip {display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 .75rem; border-radius: 9999px; font-size: .8125rem; font-weight: 600; color: var(--color-text); background: color-mix(in oklab, var(--color-text) 14%, transparent); border: 1px solid color-mix(in oklab, var(--color-text) 28%, transparent)}
+.ticket-chip[data-estado="delivered"] {background: color-mix(in oklab, var(--color-success) 34%, transparent)}
+.ticket-chip[data-tipo="delivery"] {background: color-mix(in oklab, var(--color-sand) 30%, transparent)}
+.ticket-chip[data-chip="lote"] {background: color-mix(in oklab, var(--color-gold) 26%, transparent)}
+.ticket-meta {margin: 0; font-size: .8125rem; color: var(--color-text-muted)}
+.ticket-x {display: inline-flex; flex: none; width: 2.75rem; height: 2.75rem; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid var(--color-border-control); background: transparent; color: var(--color-text); cursor: pointer}
+.ticket-x:hover {background: color-mix(in oklab, var(--color-text) 10%, transparent)}
+.ticket-aviso {padding: .75rem 1rem; border-radius: .75rem; font-size: .875rem; color: var(--color-text); background: color-mix(in oklab, var(--color-gold) 20%, transparent)}
+.ticket-aviso p, .ticket-aviso ul {margin: 0; padding: 0; list-style: none}
+.ticket-bloques {display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem}
+@media (min-width: 640px) {.ticket-bloques {grid-template-columns: repeat(2, minmax(0, 1fr))}}
+.ticket-bloque {display: flex; min-width: 0; flex-direction: column; gap: .5rem; padding: 1rem; border-radius: 1rem; border: 1px solid var(--color-border); background: color-mix(in oklab, var(--color-text) 5%, transparent)}
+.ticket-bloque h4 {margin: 0; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted)}
+.ticket-bloque dl, .ticket-totales {display: flex; flex-direction: column; gap: .375rem; margin: 0}
+.ticket-bloque dl > div {display: flex; justify-content: space-between; gap: 1rem; font-size: .875rem}
+.ticket-bloque dt {color: var(--color-text-muted)}
+.ticket-bloque dd {margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere}
+.ticket-tabla {overflow-x: auto}
+.ticket-tabla table {width: 100%; border-collapse: collapse; font-size: .875rem; text-align: left}
+.ticket-tabla th {padding: .375rem .5rem .375rem 0; font-size: .75rem; font-weight: 500; color: var(--color-text-muted); white-space: nowrap}
+.ticket-tabla td {padding: .6rem .5rem .6rem 0; border-top: 1px solid var(--color-border); vertical-align: top}
+.ticket-der {text-align: right; white-space: nowrap; padding-right: 0 !important}
+.ticket-producto {font-weight: 600}
+.ticket-nota {display: block; font-weight: 400; font-size: .75rem; color: var(--color-text-muted)}
+.ticket-totales {padding-top: .75rem; border-top: 1px solid var(--color-border-control)}
+.ticket-totales > div {display: flex; justify-content: space-between; gap: 1rem; font-size: .9375rem}
+.ticket-totales dt {color: var(--color-text-muted)}
+.ticket-totales dd {margin: 0}
+.ticket-totales .ticket-total {margin-top: .25rem; padding-top: .5rem; border-top: 1px solid var(--color-border); font-size: 1.25rem; font-weight: 600}
+.ticket-totales .ticket-total dt {color: var(--color-text)}
+.ticket-acciones {display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; padding-top: .25rem}
+.ticket-boton {display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0 1.5rem; border-radius: 9999px; border: 1px solid var(--color-border-control); background: transparent; color: var(--color-text); font-size: .9375rem; font-weight: 600; cursor: pointer}
+.ticket-boton:hover {background: color-mix(in oklab, var(--color-text) 10%, transparent)}
+.ticket-boton--primario {background: var(--color-text); border-color: var(--color-text); color: var(--color-bg)}
+.ticket-boton--primario:hover {background: color-mix(in oklab, var(--color-text) 86%, transparent)}
+.ticket-dialog :focus-visible, .ticket-page :focus-visible {outline: 2px solid var(--color-sand); outline-offset: 2px}
+
+/* At 390 the modal is a full-height sheet, with the actions kept in reach at the bottom. */
+@media (max-width: 639px) {
+  .ticket-dialog {width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border-width: 0}
+  .ticket-hoja {min-height: 100%; padding: 1.25rem 1rem 1rem}
+  .ticket-acciones {position: sticky; bottom: 0; margin: auto -1rem -1rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--color-surface-1); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); border-top: 1px solid var(--color-border)}
+  .ticket-acciones .ticket-boton {flex: 1 1 0}
+}
+
+/* Open and close: a short fade and a rise of a few pixels, once, and none under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-dialog, .ticket-dialog::backdrop {
+    transition: opacity 180ms ease-out, transform 180ms ease-out, overlay 180ms allow-discrete, display 180ms allow-discrete;
+    opacity: 0;
+  }
+  .ticket-dialog {transform: translateY(8px)}
+  .ticket-dialog[open] {opacity: 1; transform: none}
+  .ticket-dialog[open]::backdrop {opacity: 1}
+  @starting-style {
+    .ticket-dialog[open] {opacity: 0; transform: translateY(8px)}
+    .ticket-dialog[open]::backdrop {opacity: 0}
+  }
+}
+
+/* Print: only the ticket, on white paper in black ink. `body *` is hidden and the ticket (an open
+   dialog, or the detail page's [data-ticket-print] block) is made visible again and laid out as a
+   normal page, so the glass, the sidebar and the board never reach the paper. */
+@media print {
+  body * {visibility: hidden !important}
+  [data-ticket-print], [data-ticket-print] * {visibility: visible !important}
+  .no-imprimir, .no-imprimir * {display: none !important}
+  dialog[open][data-ticket-print] {position: absolute; inset: 0 auto auto 0; width: 100%; max-height: none; margin: 0; overflow: visible; border: 0; border-radius: 0; box-shadow: none; transform: none; opacity: 1}
+  [data-ticket-print] {background: #fff !important; color: #000 !important; backdrop-filter: none !important}
+  [data-ticket-print] * {color: #000 !important; background: transparent !important; border-color: #999 !important; box-shadow: none !important; text-shadow: none !important}
+  .ticket-hoja {padding: 0}
+  .ticket-tabla table {font-size: 11pt}
+}

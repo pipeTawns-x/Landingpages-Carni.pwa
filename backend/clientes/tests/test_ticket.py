@@ -1,6 +1,8 @@
 """The customer signed up at the counter goes with the open ticket until it is charged."""
 
+import json
 import re
+from html import unescape
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -8,6 +10,7 @@ from django.utils import timezone
 
 from clientes.models import Cliente
 from ventas.tests.support import SalesTestCase
+from ventas.tests.test_mostrador_caja import ORDER, post_json
 
 
 class TicketCustomerTests(SalesTestCase):
@@ -31,6 +34,36 @@ class TicketCustomerTests(SalesTestCase):
             re.search(rf'name="{field}"[^>]*value="([^"]*)"', html).group(1)
             for field in ("customer_name", "customer_phone")
         )
+
+    def register(self):
+        """What the register (the React island) receives of the page."""
+        html = self.client.get(self.sale).content.decode()
+        return json.loads(unescape(re.search(r'data-config="([^"]*)"', html).group(1)))
+
+    def test_the_register_can_sign_up_and_starts_with_no_customer(self):
+        config = self.register()
+
+        self.assertEqual(config["urls"]["alta"], reverse("clientes:alta"))
+        self.assertEqual(config["privacy"], reverse("ventas:privacidad"))
+        self.assertIsNone(config["customer"])
+
+    def test_the_register_starts_with_the_customer_on_the_ticket(self):
+        self.choose(self.ana.pk)
+
+        self.assertEqual(
+            self.register()["customer"], {"name": "Ana Ramírez", "phone": "4441234567"}
+        )
+
+    def test_the_customer_leaves_with_a_ticket_charged_in_the_register(self):
+        self.choose(self.ana.pk)
+        line = {"product_id": self.store["bistec"].pk, "mode": "weight", "amount": "1"}
+
+        response = post_json(
+            self.client, "ventas:caja_cobrar", {**ORDER, "lines": [{**line, "unit": "kg"}]}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.register()["customer"])
 
     def test_a_new_sale_starts_with_no_customer_and_offers_the_sign_up(self):
         response = self.client.get(self.sale)

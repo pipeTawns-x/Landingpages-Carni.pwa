@@ -3,12 +3,18 @@
 Every step goes through the page the staff uses, and each one starts from what the one before left:
 the sign-up at the counter, the sale, its ticket and order, the admin, the chart and the sheet of
 the cutting table. Each piece has its own tests; this one says that they are one journey.
+
+The counter has two doors: the register, which is what a browser shows, and the plain forms behind
+it, for a browser without JavaScript. The journey is the same through both.
 """
 
+import json
 import re
+from html import unescape
 from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import Client
 from django.urls import reverse
 
@@ -19,27 +25,49 @@ from ventas.tests.support import SalesTestCase
 
 NAME = "Ana Ramírez"
 WHATSAPP = "4441234567"
+SIGN_UP = {"nombre": NAME, "whatsapp": "+52 444 123 4567", "aviso": "on"}
+NOTE = "En bisteces delgados"
+AJAX = {"x-requested-with": "XMLHttpRequest"}
 
 
 class HalfAKiloForAnaTests(SalesTestCase):
-    def sign_up(self):
-        response = self.client.post(
-            reverse("clientes:alta"),
-            {"nombre": NAME, "whatsapp": "+52 444 123 4567", "aviso": "on"},
-            follow=True,
-        )
-        customer = Cliente.objects.get()
-        invitation = re.search(r'href="(https://wa\.me/[^"]+)"', response.text).group(1)
+    def assertInvites(self, invitation):
         self.assertTrue(invitation.startswith(f"https://wa.me/52{WHATSAPP}?text="))
         self.assertIn(reverse("ventas:acceso"), unquote(invitation))
-        return customer
 
-    def charge(self, customer):
-        """Go back to the sale with the customer, add the half kilo and send the form as it is."""
+    def sale_in_the_register(self):
+        """The ticket lives in the browser: the sign-up and the charge are JSON, in one page."""
+        page = self.client.get(reverse("ventas:nueva")).text
+        config = json.loads(unescape(re.search(r'data-config="([^"]*)"', page).group(1)))
+        signed_up = self.client.post(config["urls"]["alta"], SIGN_UP, headers=AJAX)
+        self.assertInvites(signed_up.json()["invitation"])
+        line = {"product_id": self.store["bistec"].pk, "mode": "weight", "amount": "500"}
+        response = self.client.post(
+            config["urls"]["cobrar"],
+            {
+                "lines": [{**line, "unit": "g", "note": NOTE}],
+                "customer_name": signed_up.json()["name"],
+                "customer_phone": WHATSAPP,
+                "delivery_type": "pickup",
+                "channel": "mostrador",
+                "currency": "MXN",
+            },
+            content_type="application/json",
+        )
+        sale = PanelOrder.objects.get()
+        detail = reverse("ventas:pedido_detalle", args=[sale.pk])
+        self.assertEqual(response.json()["order_url"], detail)
+        return sale
+
+    def sale_in_the_plain_pages(self):
+        """Sign up, go back to the sale with the customer and send the form as it is."""
+        response = self.client.post(reverse("clientes:alta"), SIGN_UP, follow=True)
+        self.assertInvites(re.search(r'href="(https://wa\.me/[^"]+)"', response.text).group(1))
+        customer = Cliente.objects.get()
         self.client.post(reverse("ventas:cliente_elegir", args=[customer.pk]))
         page = self.client.post(
             reverse("ventas:carrito_agregar", args=[self.store["bistec"].pk]),
-            {"mode": "weight", "amount": "500", "unit": "g", "note": "En bisteces delgados"},
+            {"mode": "weight", "amount": "500", "unit": "g", "note": NOTE},
             follow=True,
         )
         filled = {
@@ -55,10 +83,17 @@ class HalfAKiloForAnaTests(SalesTestCase):
         self.assertRedirects(response, reverse("ventas:pedido_detalle", args=[sale.pk]))
         return sale
 
-    def test_the_half_kilo_of_ana_goes_through_the_whole_store(self):
-        customer = self.sign_up()
-        sale = self.charge(customer)
+    def sales_of_the_week(self):
+        return self.client.get(reverse("ventas:grafica"), {"por": "dia"}, headers=AJAX)
 
+    def test_the_half_kilo_of_ana_goes_through_the_whole_store(self):
+        self.assertGoesThroughTheStore(self.sale_in_the_register())
+
+    def test_it_goes_through_without_javascript_too(self):
+        self.assertGoesThroughTheStore(self.sale_in_the_plain_pages())
+
+    def assertGoesThroughTheStore(self, sale):
+        customer = Cliente.objects.get()
         # The ticket and the order that the charged sale leaves.
         order = Order.objects.get(supabase_order_id=sale.pk)
         self.assertEqual(order.total, sale.total_mxn)
@@ -79,9 +114,12 @@ class HalfAKiloForAnaTests(SalesTestCase):
                 self.assertNotContains(response, WHATSAPP)
 
         # The chart counts the half kilo, and does not know whose it is.
-        chart = self.client.get(
-            reverse("ventas:grafica"), {"dias": "7"}, headers={"x-requested-with": "XMLHttpRequest"}
-        )
+        # A sale at the counter starts to count when its payment is confirmed.
+        self.assertEqual(self.sales_of_the_week().json()["cortes"], [])
+        sale.status = "confirmed"
+        # The mirror is read-only for Django: write it the way the database would.
+        models.Model.save(sale, update_fields=["status"])
+        chart = self.sales_of_the_week()
         [cut] = chart.json()["cortes"]
         self.assertEqual(
             (cut["nombre"], cut["kilos"], cut["pedidos"]), (self.store["bistec"].name, "0.500", 1)
@@ -91,6 +129,6 @@ class HalfAKiloForAnaTests(SalesTestCase):
 
         # The cutting table reads what to cut, for whom and how.
         sheet = self.client.get(reverse("orders:comanda", args=[sale.pk]))
-        for text in (NAME, self.store["bistec"].name, "500 g", "En bisteces delgados"):
+        for text in (NAME, self.store["bistec"].name, "500 g", NOTE):
             self.assertContains(sheet, text)
         self.assertNotContains(sheet, WHATSAPP)

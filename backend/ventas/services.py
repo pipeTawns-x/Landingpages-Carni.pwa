@@ -375,6 +375,12 @@ class PostgresGateway:
         )
         return json.loads(result) if isinstance(result, str | bytes) else result
 
+    def set_store_minimums(self, pickup, delivery, staff_ref):
+        """The minimum order by delivery type; the function checks both against the maximum."""
+        return self._call(
+            "SELECT public.set_store_minimums(%s, %s, %s)", [pickup, delivery, staff_ref]
+        )
+
     def set_loyalty_settings(self, point_value_mxn, min_order_mxn, is_active, staff_ref):
         result = self._call(
             "SELECT public.set_loyalty_settings(%s, %s, %s, %s)",

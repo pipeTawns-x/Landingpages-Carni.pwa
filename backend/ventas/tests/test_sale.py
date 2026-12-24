@@ -16,7 +16,7 @@ from inventory.models import Product
 from ventas import domain
 from ventas.models import PanelOrder
 from ventas.services import GatewayError, GatewayUnavailable
-from ventas.tests.support import SalesTestCase, messages_of
+from ventas.tests.support import SalesTestCase, messages_of, without_scene_script
 
 PANEL_TITLE = "Panel · Carnicería El Señor de La Misericordia"
 ORDER = {
@@ -74,6 +74,19 @@ class NewSalePageTests(SaleTestCase):
 
     def test_the_url_is_the_one_of_the_contract(self):
         self.assertEqual(self.url, "/panel/ventas/nueva/")
+
+    def test_a_close_button_goes_back_to_the_orders_board(self):
+        html = self.client.get(self.url).content.decode()
+
+        link = re.search(r'<a[^>]*aria-label="Cerrar y volver a Pedidos"[^>]*>', html)
+        self.assertIsNotNone(link)
+        self.assertIn(f'href="{reverse("orders:board")}"', link.group(0))
+        self.assertEqual(html.count("Cerrar y volver a Pedidos"), 1)
+
+    def test_the_page_draws_no_breadcrumb_of_its_own(self):
+        html = self.client.get(self.url).content.decode()
+
+        self.assertEqual(html.count('aria-label="Ruta"'), 1)
 
     def test_it_lists_the_active_products_and_leaves_out_the_inactive_ones(self):
         Product.objects.create(
@@ -161,11 +174,22 @@ class NewSalePageTests(SaleTestCase):
 
     def test_the_page_works_without_javascript(self):
         self.add("bistec")
-        html = self.client.get(self.url).content.decode()
+        html = without_scene_script(self.client.get(self.url).content.decode())
 
-        for forbidden in ("<script", "<style", " style=", " onclick=", " onchange=", "javascript:"):
+        for forbidden in ("<style", " style=", " onclick=", " onchange=", "javascript:"):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, html)
+        # The cash register island is the one script, and it only enhances the forms: they stay
+        # in the page, so everything above works with the script off.
+        self.assertEqual(
+            re.findall(r"<script[^>]*>", html),
+            [
+                re.search(
+                    r'<script type="module"[^>]*src="[^"]*panelCaja-[^"]*"[^>]*>', html
+                ).group(0)
+            ],
+        )
+        self.assertIn('class="caja-servidor', html)
 
     def test_the_name_of_a_product_is_drawn_as_text(self):
         Product.objects.create(

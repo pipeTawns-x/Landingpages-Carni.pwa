@@ -312,7 +312,7 @@ class ComandaPageTests(ComandaTestCase):
 
         response = self.page_of(order)
 
-        self.assertContains(response, "$1250.00 MXN")
+        self.assertContains(response, "$1,250.00 MXN")
         self.assertContains(response, "US$62.50")
 
     def test_an_order_in_pesos_has_no_dollar_total(self):
@@ -404,6 +404,15 @@ class ComandaAssetsTests(ComandaTestCase):
         printed = css[css.index("@media print") :]
         self.assertIn("break-inside: avoid", printed)
         self.assertRegex(printed, r"\.no-imprimir\s*\{[^}]*display:\s*none")
+
+    def test_a_word_is_only_split_in_the_note_where_anything_can_be_typed(self):
+        """«Arrache-ra» on a phone: with `anywhere` a column may be narrower than its words."""
+        css = static_text("comanda/comanda.css")
+        wraps = re.findall(r"([^{}]+)\{[^{}]*overflow-wrap:\s*([a-z-]+)", css)
+        rules = {selector.split("*/")[-1].strip(): value for selector, value in wraps}
+
+        self.assertEqual(rules[".renglones th,\n.renglones td"], "break-word")
+        self.assertEqual(rules[".renglones .indicaciones"], "anywhere")
 
     def test_the_shading_prints_and_is_light_enough_for_black_text_in_black_and_white(self):
         css = static_text("comanda/comanda.css")

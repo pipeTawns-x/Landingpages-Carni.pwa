@@ -1,16 +1,29 @@
 {% extends "panel/base.html" %}
+{% load static vite %}
 {% comment %}
   The sale at the counter (/panel/ventas/nueva/, ventas:nueva): the counter page of the `ventas` app.
   Three parts, all plain forms: the products to pick from, the cart quoted by the store, and the
   order. No number here is computed by Django or the browser: they are the quote of the store.
+  The cash register island (src/panel/caja) enhances it: once mounted it hides `.caja-servidor`
+  (these plain forms) and offers search as you type, a ticket and a charge. Without JavaScript
+  the forms keep working as they always did.
 {% endcomment %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'panel/caja.css' %}">
+{% vite_asset "src/entry/panel-caja.tsx" %}
+{% endblock %}
 {% block title %}<title>Nueva venta · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
 {% block titulo %}Nueva venta{% endblock %}
+{% block lienzo %} lienzo-abierto{% endblock %}
 {% block accion %}
-<a class="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none" href="?currency={{ other_currency }}">Cobrar en {{ other_currency }}</a>
+{# The island takes this link over (src/panel/caja/useMoneda.ts): it changes the ticket in place. #}
+<a class="boton-vidrio caja-accion whitespace-nowrap text-ui" href="?currency={{ other_currency }}" aria-label="Cobrar en {{ other_currency }}" data-caja-moneda><span class="max-sm:hidden">Cobrar en</span><span data-caja-otra>{{ other_currency }}</span></a>
+<a class="boton-vidrio caja-cerrar" href="{% url 'orders:board' %}" aria-label="Cerrar y volver a Pedidos"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
 {% endblock %}
 {% block contenido %}
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+{# The island reads its settings from data-config (a JSON attribute, escaped by Django), so the page carries no script of its own: the one module of the island is the only script. #}
+<div id="caja-root" class="caja-isla" data-config="{{ caja_config }}">{% csrf_token %}</div>
+<div class="caja-servidor grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
   <section class="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface-1 p-4 lg:p-6" aria-labelledby="productos-titulo">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 id="productos-titulo" class="font-display text-titulo">Productos</h2>
@@ -27,7 +40,7 @@
         <option value="{{ category.pk }}"{% if selected_category == category.pk|stringformat:"d" %} selected{% endif %}>{{ category.name }}</option>
         {% endfor %}
       </select>
-      <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Buscar</button>
+      <button class="caja-accion inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Buscar</button>
     </form>
 
     {% if page_obj %}
@@ -36,7 +49,7 @@
       <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-3">
         <div class="flex items-start justify-between gap-3">
           <span class="min-w-0 font-semibold text-text">{{ product.name }}</span>
-          <span class="font-semibold tabular-nums shrink-0 text-ui">${{ product.price_per_kg }} / {{ product.unit_label }}</span>
+          <span class="font-semibold tabular-nums shrink-0 text-ui">${{ product.current_price|floatformat:"2g" }} / {{ product.unit_label }}{% if product.sale_price is not None %} <s class="font-normal text-text-muted">Antes ${{ product.price_per_kg|floatformat:"2g" }}</s>{% endif %}</span>
         </div>
         <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" method="post" action="{% url 'ventas:carrito_agregar' product.pk %}">
           {% csrf_token %}
@@ -64,7 +77,7 @@
           <label class="flex min-w-0 flex-col gap-1.5"><span class="text-meta text-text-muted">Nota</span>
             <input class="h-12 w-full rounded-control border border-border-control bg-surface-1 px-4 text-lead text-text placeholder:text-text-muted lg:text-ui" type="text" name="note" maxlength="200">
           </label>
-          <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Agregar</button>
+          <button class="caja-accion caja-accion--fila inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Agregar</button>
         </form>
       </li>
       {% endfor %}
@@ -90,14 +103,14 @@
         <li class="flex flex-col gap-2 rounded-control border border-border bg-surface-2 p-3{% if row.error %} border-danger{% endif %}">
           <div class="flex items-start justify-between gap-3">
             <span class="min-w-0 font-semibold text-text">{% if row.product %}{{ row.product.name }}{% else %}Producto no disponible{% endif %}</span>
-            {% if row.quote %}<span class="font-semibold tabular-nums">${{ row.quote.line_total_mxn }} MXN</span>{% endif %}
+            {% if row.quote %}<span class="font-semibold tabular-nums">${{ row.quote.line_total_mxn|floatformat:"2g" }} MXN</span>{% endif %}
           </div>
           {% if row.quote %}
           <p class="text-meta text-text-muted">
-            {% if row.product.unit_label == "paquete" %}{{ row.quote.pieces }} paquete{{ row.quote.pieces|pluralize }} · ${{ row.quote.unit_price }} cada uno{% else %}{{ row.quote.quantity_kg }} kg{% if row.quote.pieces %} · {{ row.quote.pieces }} piezas{% endif %}
-            · ${{ row.quote.unit_price }} el kilo{% endif %}
-            {% if row.quote.discount_mxn %} · descuento ${{ row.quote.discount_mxn }}{% endif %}
-            {% if currency == "USD" and row.quote.line_total_usd %} · US${{ row.quote.line_total_usd }}{% endif %}
+            {% if row.product.unit_label == "paquete" %}{{ row.quote.pieces }} paquete{{ row.quote.pieces|pluralize }} · ${{ row.quote.unit_price|floatformat:"2g" }} cada uno{% else %}{{ row.quote.quantity_kg }} kg{% if row.quote.pieces %} · {{ row.quote.pieces }} piezas{% endif %}
+            · ${{ row.quote.unit_price|floatformat:"2g" }} el kilo{% endif %}
+            {% if row.quote.discount_mxn %} · descuento ${{ row.quote.discount_mxn|floatformat:"2g" }}{% endif %}
+            {% if currency == "USD" and row.quote.line_total_usd %} · US${{ row.quote.line_total_usd|floatformat:"2g" }}{% endif %}
           </p>
           {% endif %}
           {% if row.line.note %}<p class="text-meta text-text-muted">Nota: {{ row.line.note }}</p>{% endif %}
@@ -124,20 +137,20 @@
             {% endif %}{% endfor %}
             {% if row.line.thickness_in %}<input type="hidden" name="thickness_in" value="{{ row.line.thickness_in }}">{% endif %}
             <input type="hidden" name="note" value="{{ row.line.note|default_if_none:'' }}">
-            <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Actualizar</button>
+            <button class="caja-accion caja-accion--fila inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-sand text-text hover:bg-surface-2" type="submit">Actualizar</button>
           </form>
           {% endif %}
           <form method="post" action="{% url 'ventas:carrito_quitar' row.line.product_id %}">
             {% csrf_token %}
-            <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-danger text-red-text hover:bg-surface-2" type="submit">Quitar</button>
+            <button class="caja-accion inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 border border-danger text-red-text hover:bg-surface-2" type="submit">Quitar</button>
           </form>
         </li>
         {% endfor %}
       </ul>
       {% if quote %}
       <dl class="flex flex-col gap-2 border-t border-border pt-3">
-        <div class="flex items-baseline justify-between gap-3 text-lead"><dt>Total</dt><dd class="font-semibold tabular-nums">${{ quote.total_mxn }} MXN</dd></div>
-        {% if quote.total_usd %}<div class="flex items-baseline justify-between gap-3 text-lead"><dt>En dólares</dt><dd class="font-semibold tabular-nums">US${{ quote.total_usd }}</dd></div>{% endif %}
+        <div class="flex items-baseline justify-between gap-3 text-lead"><dt>Total</dt><dd class="font-semibold tabular-nums">${{ quote.total_mxn|floatformat:"2g" }} MXN</dd></div>
+        {% if quote.total_usd %}<div class="flex items-baseline justify-between gap-3 text-lead"><dt>En dólares</dt><dd class="font-semibold tabular-nums">US${{ quote.total_usd|floatformat:"2g" }}</dd></div>{% endif %}
       </dl>
       {% endif %}
       {% else %}
@@ -202,7 +215,7 @@
         {% if order_form.currency.errors %}<p class="text-meta text-red-text">{{ order_form.currency.errors.0 }}</p>{% endif %}
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
           <span class="text-meta text-text-muted">Se cobra en {{ currency }}</span>
-          <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" type="submit"{% if blocked %} disabled{% endif %}>Procesar pedido</button>
+          <button class="caja-accion inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" type="submit"{% if blocked %} disabled{% endif %}>Procesar pedido</button>
         </div>
       </form>
     </section>
