@@ -14,20 +14,19 @@ Supabase handoff opened gets in, not just any Django user.
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from inventory import packages, pricing, services, storage, views_sizes
 from inventory.forms import CutSpecForm, ProductForm
-from inventory.models import Category, CutSpec, LandingPick, Product
+from inventory.models import CutSpec, LandingPick, Product
 from inventory.sources import InventoryError
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
+from panel.views_inventario import row_target
 from ventas import services as ventas_services
 from ventas.views.acceso import publishable_key
-
-PRODUCTS_PER_PAGE = 20
 
 
 def _photo_upload(product):
@@ -159,41 +158,94 @@ def _render_form(request, product_form, spec_form, product=None):
 
 @panel_admin_required
 def product_list(request):
-    """List products, paginated, with optional free-text search and category filter."""
-    query = request.GET.get("q", "").strip()
-    category_id = request.GET.get("category", "").strip()
+    """The old list is now the Inventario: one view, one table (T15a).
 
-    # The pk breaks ties between products with the same name, so a product
-    # cannot appear on two pages (or on none) when the list is paginated.
-    products = Product.objects.select_related("category", "package").order_by("name", "pk")
+    Search, category and page go along, so a saved link keeps its filter.
+    """
+    target = reverse("panel:inventario")
+    query = request.META.get("QUERY_STRING", "")
+    return redirect(f"{target}?{query}" if query else target)
 
-    if query:
-        products = products.filter(Q(name__icontains=query) | Q(description__icontains=query))
 
-    # A hand-edited or stale query string must not break the list: a category
-    # that is not a number is ignored instead of raising ValueError. It has to
-    # be isdecimal(), not isdigit(): "²" passes isdigit() but int("²") raises.
-    if category_id.isdecimal():
-        products = products.filter(category_id=int(category_id))
+def _bound_data(form):
+    """What a form shows for the instance it was built with, as the data a POST would carry."""
+    return {name: form.initial[name] for name in form.fields if form.initial.get(name) is not None}
+
+
+@panel_admin_required
+@require_POST
+def product_price(request, product_id):
+    """Change only the price of a product, from its row in the Inventario.
+
+    It is the same path as the product form: the form validates the number, a changed price is
+    confirmed first (`PriceChange`, `product_confirm_price_change.html`) and `save_product` writes
+    it. Everything else in the form is posted back exactly as the product has it, so nothing but
+    the price changes and the stock difference is zero (no ledger row).
+    """
+    product = get_object_or_404(Product, pk=product_id)
+    spec = CutSpec.objects.filter(product=product).first() or CutSpec(product=product)
+    product_data = _bound_data(ProductForm(instance=product))
+    spec_data = _bound_data(CutSpecForm(instance=spec))
+    if product.price_unit != Product.PriceUnit.KG:
+        # A piece or a package always sells by the piece; the switch is only for kilo products.
+        spec_data["sells_by_piece"] = False
+    price = request.POST.get("price", "").strip()
+    old_price_per_kg = product.price_per_kg
+    old_min_quantity_kg = product.min_quantity_kg
+    old_price_unit = product.price_unit
+    product_form = ProductForm({**product_data, "price_per_kg": price}, instance=product)
+    spec_form = CutSpecForm(spec_data, instance=spec)
+    back = row_target(request, product.pk)
+    if "#" not in back:
+        back = f"{back}#p-{product.pk}"
+
+    if not product_form.is_valid() or not spec_form.is_valid():
+        errors = [
+            error
+            for form in (product_form, spec_form)
+            for errs in form.errors.values()
+            for error in errs
+        ]
+        messages.error(request, errors[0] if errors else "No se pudo guardar el precio.")
+        return redirect(back)
+
+    change = services.PriceChange(
+        old_price_per_kg=old_price_per_kg,
+        new_price_per_kg=product_form.cleaned_data["price_per_kg"],
+        old_min_quantity_kg=old_min_quantity_kg,
+        new_min_quantity_kg=product_form.cleaned_data["min_quantity_kg"],
+        old_price_unit=old_price_unit,
+        new_price_unit=product_form.instance.price_unit,
+    )
+    if not change.needs_confirmation:
+        messages.info(request, f"El precio de {product.name} no cambió.")
+        return redirect(back)
+
+    if request.POST.get("confirm") != "1":
+        context = {
+            "product": product,
+            "price_changed": change.price_changed,
+            "min_quantity_changed": change.min_quantity_changed,
+            "unit_changed": change.unit_changed,
+            "old_unit_label": Product.PriceUnit(change.old_price_unit).label,
+            "new_unit_label": Product.PriceUnit(change.new_price_unit).label,
+            "old_price_per_kg": change.old_price_per_kg,
+            "new_price_per_kg": change.new_price_per_kg,
+            "old_min_quantity_kg": change.old_min_quantity_kg,
+            "new_min_quantity_kg": change.new_min_quantity_kg,
+            "hidden_fields": [("price", price), ("next", request.POST.get("next", ""))],
+        }
+        return render(request, "inventory/product_confirm_price_change.html", context)
+
+    try:
+        product = services.save_product(
+            product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+        )
+    except (InventoryError, ventas_services.GatewayError) as error:
+        messages.error(request, _stock_refusal(error))
     else:
-        category_id = ""
-
-    # get_page() never raises: a non-numeric page falls back to the first one
-    # and a page below 1 or past the end to the last, so a stale link still
-    # shows a list.
-    paginator = Paginator(products, PRODUCTS_PER_PAGE)
-    page_obj = paginator.get_page(request.GET.get("page"))
-
-    context = {
-        "products": page_obj,
-        "page_obj": page_obj,
-        # The chips count every product of a category, whatever the search says.
-        "categories": Category.objects.annotate(product_count=Count("products")),
-        "total_products": Product.objects.count(),
-        "query": query,
-        "selected_category": category_id,
-    }
-    return render(request, "inventory/product_list.html", context)
+        messages.success(request, f'El precio de "{product.name}" ahora es ${price}.')
+    return redirect(back)
 
 
 @panel_admin_required
@@ -342,9 +394,14 @@ def product_delete(request, product_id):
                 ),
             )
         elif outcome.deactivated:
+            kept_for = (
+                "entradas o conteos en el historial"
+                if outcome.only_stock_history
+                else "pedidos registrados"
+            )
             messages.warning(
                 request,
-                f'"{product.name}" tiene pedidos registrados, así que se desactivó '
+                f'"{product.name}" tiene {kept_for}, así que se desactivó '
                 "en lugar de eliminarse para conservar el historial.",
             )
         else:
@@ -358,7 +415,7 @@ def product_delete(request, product_id):
                 )
             messages.success(request, success)
 
-        return redirect("inventory:list")
+        return redirect("panel:inventario")
 
     references = services.find_references(product)
     packages_with_it = packages.brought_by(product)
@@ -367,6 +424,8 @@ def product_delete(request, product_id):
         "order_count": references.orders,
         "favorite_count": references.favorites,
         "packages_with_it": packages_with_it,
-        "deactivates": bool(references.orders or packages_with_it),
+        "deactivates": bool(
+            references.orders or packages_with_it or services.has_stock_history(product)
+        ),
     }
     return render(request, "inventory/product_confirm_delete.html", context)

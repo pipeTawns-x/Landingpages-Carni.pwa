@@ -11,6 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from inventory.models import Category, Product
+from panel.inventario import address
 from panel.tests import sign_in_as_panel_admin
 from ventas.models import StockMovement
 
@@ -48,6 +49,49 @@ class InventarioFormCase(TestCase):
 
 
 class RecibirTests(InventarioFormCase):
+    def test_a_thousand_is_typed_with_its_comma(self):
+        before = self.arrachera.stock
+
+        self.post("panel:inv_recibir", {"product_id": self.arrachera.pk, "qty": "1,000"})
+        self.arrachera.refresh_from_db()
+        self.assertEqual(self.arrachera.stock, before + 1000)
+
+        count = {"product_id": self.arrachera.pk, "qty": "1,250.5", "reason": "Conteo"}
+        self.post("panel:inv_conteo", count)
+        self.arrachera.refresh_from_db()
+        self.assertEqual(self.arrachera.stock, Decimal("1250.5"))
+
+    def test_a_transfer_and_a_cut_take_the_comma_too(self):
+        count = {"product_id": self.arrachera.pk, "qty": "2,500", "reason": "Conteo"}
+        self.post("panel:inv_conteo", count)
+        whole = self.stock(self.pollo)
+
+        self.post(
+            "panel:inv_traspasar",
+            {
+                "from_id": self.arrachera.pk,
+                "to_id": self.pollo.pk,
+                "qty": "1,000",
+                "to_qty": "1,200",
+                "reason": "Se acomoda",
+            },
+        )
+        self.assertEqual(self.stock(self.arrachera), Decimal("1500"))
+        self.assertEqual(self.stock(self.pollo), whole + 1200)
+
+        self.post(
+            "panel:inv_despiece",
+            {
+                "source_id": self.arrachera.pk,
+                "source_qty": "1,050",
+                "output_id": self.pollo.pk,
+                "output_qty": "1,100",
+                "note": "Corte",
+            },
+        )
+        self.assertEqual(self.stock(self.arrachera), Decimal("450"))
+        self.assertEqual(self.stock(self.pollo), whole + 2300)
+
     def test_receiving_4_over_3_gives_7_and_writes_one_movement(self):
         response = self.post(
             "panel:inv_recibir", {"product_id": self.arrachera.pk, "qty": "4", "note": "Rancho"}
@@ -120,7 +164,9 @@ class TraspasarTests(InventarioFormCase):
             },
         )
 
-        self.assertRedirects(response, reverse("panel:inventario"), fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="traspaso"), fetch_redirect_response=False
+        )
         self.assertEqual(self.stock(self.arrachera), Decimal("2.000"))
         self.assertEqual(self.stock(self.molida), Decimal("2.000"))
         self.assertEqual(StockMovement.objects.count(), 2)
@@ -149,7 +195,9 @@ class DisponibilidadTests(InventarioFormCase):
     def test_out_until_notice(self):
         response = self.mark(availability="out_until_notice")
 
-        self.assertRedirects(response, reverse("panel:inventario"), fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="disponibilidad"), fetch_redirect_response=False
+        )
         self.assertEqual(self.product().availability, "out_until_notice")
         self.assertIsNone(self.product().available_from)
         self.assertEqual(self.said(response)[0][0], "success")
@@ -227,7 +275,9 @@ class DespieceTests(InventarioFormCase):
     def test_the_cut_moves_the_stock_and_writes_one_movement_per_product(self):
         response = self.cut()
 
-        self.assertRedirects(response, reverse("panel:inventario"), fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="despiece"), fetch_redirect_response=False
+        )
         self.assertEqual(self.stock(self.pollo), Decimal("0"))
         self.assertEqual(self.stock(self.pechuga), Decimal("1.200"))
         self.assertEqual(self.stock(self.pierna), Decimal("1.900"))

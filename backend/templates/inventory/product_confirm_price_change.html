@@ -16,14 +16,6 @@
 {% block titulo %}Confirmar cambio de precio{% endblock %}
 {% block contenido %}
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 lg:gap-6">
-  <nav aria-label="Ruta" class="flex flex-wrap items-center gap-x-2 text-ui">
-    <a href="{% url 'inventory:list' %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">Productos</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <a href="{% url 'inventory:detail' product.id %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">{{ product.name }}</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <span aria-current="page" class="min-w-0 text-text">Confirmar cambio</span>
-  </nav>
-
   <section aria-labelledby="confirmar-titulo" class="relative flex flex-col gap-5 rounded-dialog border border-border bg-surface-1 p-5 lg:p-8">
     <a href="{% url 'inventory:list' %}" aria-label="Cerrar y volver a la lista de productos" class="absolute top-3 right-3 grid size-11 place-items-center rounded-pill text-text-muted transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 hover:text-text active:scale-[0.97] motion-reduce:transition-none"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></a>
     <h2 id="confirmar-titulo" class="pr-12 font-display text-titulo font-medium">Confirmar cambios en “{{ product.name }}”</h2>
@@ -32,7 +24,7 @@
     <ul role="list" class="flex flex-col gap-5">
       {% if price_changed %}
       <li class="flex flex-col gap-2">
-        <p class="text-ui font-semibold">Precio por kg</p>
+        <p class="text-ui font-semibold">Precio por {{ product.unit_label }}</p>
         <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
           <div class="flex min-w-0 flex-col gap-1 rounded-control border border-border bg-bg p-4">
             <span class="text-meta text-text-muted">Antes</span>

@@ -21,18 +21,6 @@
 {% block titulo %}{% if is_update %}Editar producto{% else %}Nuevo producto{% endif %}{% endblock %}
 {% block contenido %}
 <div class="flex max-w-4xl flex-col gap-5 lg:gap-6">
-  <nav aria-label="Ruta" class="flex flex-wrap items-center gap-x-2 text-ui">
-    <a href="{% url 'inventory:list' %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">Productos</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    {% if is_update %}
-    <a href="{% url 'inventory:detail' product.id %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">{{ product.name }}</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <span aria-current="page" class="min-w-0 text-text">Editar</span>
-    {% else %}
-    <span aria-current="page" class="min-w-0 text-text">Nuevo producto</span>
-    {% endif %}
-  </nav>
-
   <form method="post" class="flex flex-col gap-5 lg:gap-6">
     {% csrf_token %}
 
@@ -144,7 +132,7 @@
       <legend class="float-left mb-4 w-full p-0 font-sans text-ui font-semibold">Especificación de corte (opcional)</legend>
       <div class="clear-both mb-5 flex flex-col gap-1">
         <label for="{{ spec_form.sells_by_piece.id_for_label }}" class="inline-flex min-h-11 items-center gap-3 text-ui font-semibold">{{ spec_form.sells_by_piece }}Se vende por pieza</label>
-        <p class="text-meta text-text-muted">Actívalo solo si este corte se vende por pieza. Pide el peso promedio de una pieza; el grosor mínimo, máximo y por defecto definen el control del grosor en la tienda.</p>
+        <p class="text-meta text-text-muted">Actívalo solo si este corte se vende por pieza. Pide el peso promedio de una pieza; el grosor mínimo, el máximo y el habitual son los que ofrece la tienda.</p>
       </div>
       <p class="clear-both mb-4 text-meta text-text-muted">Déjala en blanco si no aplica. Si llenas algún campo, se guarda junto con el producto.</p>
       <div class="clear-both grid gap-5 lg:grid-cols-3">
@@ -158,26 +146,26 @@
           <p id="help-avg_piece_weight_kg" class="text-meta text-text-muted">Lo necesita la tienda para calcular los kilos de un pedido por piezas.</p>
         </div>
         <div class="flex flex-col gap-2">
-          <label for="{{ spec_form.thickness_min_in.id_for_label }}" class="text-ui font-semibold">Grosor mínimo (in)</label>
+          <label for="{{ spec_form.thickness_min_in.id_for_label }}" class="text-ui font-semibold">Grosor mínimo<span class="sr-only"> en pulgadas</span></label>
           <div class="relative">
             {{ spec_form.thickness_min_in }}
-            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">in</span>
+            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">pulg</span>
           </div>
           {% include "inventory/_field_error.html" with field=spec_form.thickness_min_in %}
         </div>
         <div class="flex flex-col gap-2">
-          <label for="{{ spec_form.thickness_max_in.id_for_label }}" class="text-ui font-semibold">Grosor máximo (in)</label>
+          <label for="{{ spec_form.thickness_max_in.id_for_label }}" class="text-ui font-semibold">Grosor máximo<span class="sr-only"> en pulgadas</span></label>
           <div class="relative">
             {{ spec_form.thickness_max_in }}
-            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">in</span>
+            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">pulg</span>
           </div>
           {% include "inventory/_field_error.html" with field=spec_form.thickness_max_in %}
         </div>
         <div class="flex flex-col gap-2">
-          <label for="{{ spec_form.thickness_default_in.id_for_label }}" class="text-ui font-semibold">Grosor por defecto (in)</label>
+          <label for="{{ spec_form.thickness_default_in.id_for_label }}" class="text-ui font-semibold">Grosor habitual<span class="sr-only"> en pulgadas</span></label>
           <div class="relative">
             {{ spec_form.thickness_default_in }}
-            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">in</span>
+            <span aria-hidden="true" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-text-muted">pulg</span>
           </div>
           {% include "inventory/_field_error.html" with field=spec_form.thickness_default_in %}
         </div>

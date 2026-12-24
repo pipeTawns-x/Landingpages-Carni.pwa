@@ -14,6 +14,7 @@ from django.urls import reverse
 from inventory import packages
 from inventory.models import Category, Product
 from panel import metrics
+from panel.inventario import address
 from panel.test_compras import PurchasesTestCase
 from ventas.models import StockMovement
 
@@ -55,7 +56,8 @@ class PackageInPanelTests(PurchasesTestCase):
         self.assertNotIn("Paquete Uno", names)
 
     def test_a_package_can_still_be_paused_there(self):
-        self.assertIn("Paquete Uno", self.names_in("panel:inventario", "sellable"))
+        page = self.client.get(address("entradas", registrar="disponibilidad"))
+        self.assertContains(page, "Paquete Uno")
 
         data = {"product_id": self.package.pk, "availability": "out_until_notice"}
         self.client.post(reverse("panel:inv_disponibilidad"), data)
@@ -82,10 +84,10 @@ class PackageInPanelTests(PurchasesTestCase):
         self.assertNotIn("Paquete Uno", names)
 
     def test_a_package_is_not_something_the_store_buys(self):
-        html = self.client.get(self.url).content.decode()
+        html = self.client.get(address("entradas")).content.decode()
 
         self.assertIn("Rib Eye K", html)
         self.assertNotIn("Paquete Uno", html)
 
     def test_a_package_can_still_be_discounted(self):
-        self.assertContains(self.client.get(reverse("panel:descuentos")), "Paquete Uno")
+        self.assertContains(self.client.get(address("descuentos")), "Paquete Uno")

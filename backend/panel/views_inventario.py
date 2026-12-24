@@ -1,109 +1,116 @@
-"""The Inventario page of the panel: the real stock, its ledger and the history (rule 4).
+"""Inventario (/panel/inventario/, panel:inventario): the page and the forms that move the stock.
 
-Eduardo's rule 4: `products.stock` is the sum of `stock_movements`; the panel says so, and names
-the products where it does not add up. The forms of the page (recibir, conteo, traspaso,
-despiece, disponibilidad) post to their own views as they are wired.
+One page with five sections (`panel.inventario`). Both forms of «Stock +» (what arrived, the right
+total) answer on that row, and one of Entradas on the same form. Everything is a plain POST through
+the stock service: a row lock and one ledger row per change in the same transaction, and back with
+a message.
 """
 
-from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.contrib import messages
-from django.db.models import Sum
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from inventory import availability, cut, packages, stock
 from inventory.models import Product
 from inventory.sources import InventoryError
+from panel import inventario as pages
+from panel import views_compras, views_descuentos
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
-from panel.metrics import LOW_STOCK_THRESHOLD
+from panel.inventario import COUNTED, RECEIVED
 from ventas import domain, services
-from ventas.models import StockMovement
-
-HISTORY = 50
-ZERO = Decimal("0")
+from ventas.numeros import ungroup
 
 
-def _stock(product):
-    """Pieces are whole numbers (rule 5); kilos keep their three decimals."""
-    if product.stock_unit == "piece":
-        return int(product.stock)
-    return product.stock
+def _products(request):
+    """Productos: the page, or only its next rows with `?partial=1`."""
+    filters = pages.product_filters(request)
+    paginator = Paginator(pages.find_products(filters), pages.PRODUCTS_PAGE)
+    partial = request.GET.get("partial") == "1"
+    if partial:
+        # A page past the end is empty, never the last page again: the script would repeat rows.
+        try:
+            page = paginator.page(request.GET.get("page") or 1)
+        except (EmptyPage, PageNotAnInteger):
+            return HttpResponse("")
+    else:
+        page = paginator.get_page(request.GET.get("page"))
 
-
-def _products(products):
-    return [
-        {
-            "id": product.id,
-            "name": product.name,
-            "unit": "piece" if product.stock_unit == "piece" else "kg",
-            "stock": _stock(product),
-            "availability": product.availability,
-            "available_from": None
-            if product.available_from is None
-            else timezone.localtime(product.available_from).time(),
-            # The same rule as "Stock bajo" on the home of the panel (panel.metrics.low_stock).
-            "is_low": product.stock <= LOW_STOCK_THRESHOLD,
-        }
-        for product in products
-    ]
-
-
-def _movements():
-    rows = StockMovement.objects.select_related("product", "via_product").order_by(
-        "-created_at", "-id"
-    )[:HISTORY]
-    return [
-        {
-            "product_name": row.product.name,
-            "delta": row.delta,
-            "reason": row.reason,
-            "note": row.note,
-            "staff_ref": row.staff_ref,
-            "created_at": row.created_at,
-            "via_product_name": row.via_product.name if row.via_product_id else None,
-        }
-        for row in rows
-    ]
-
-
-def _ledger_mismatches(products):
-    sums = dict(
-        StockMovement.objects.values("product_id")
-        .annotate(total=Sum("delta"))
-        .values_list("product_id", "total")
+    rows = pages.product_rows(page, pages.address(**filters, page=page.number))
+    after = page.next_page_number() if page.has_next() else None
+    next_link = pages.address(**filters, page=after) if after else ""
+    if partial:
+        response = render(request, "panel/parciales/inventario_filas.html", {"products": rows})
+        if next_link:
+            response.headers["X-Siguiente"] = f"{next_link}&partial=1"
+        return response
+    return pages.draw(
+        request,
+        "productos",
+        products=rows,
+        page_obj=page,
+        next_link=next_link,
+        previous_link=pages.address(**filters, page=page.previous_page_number())
+        if page.has_previous()
+        else "",
+        filters=filters,
+        level_text=pages.LEVELS[filters["estado"]][0] if filters["estado"] else "",
+        categories=[
+            {
+                "id": one.pk,
+                "name": one.name,
+                "count": one.product_count,
+                "url": pages.address(**(filters | {"category": one.pk})),
+                "active": filters["category"] == str(one.pk),
+            }
+            for one in pages.categories()
+        ],
+        all_url=pages.address(**(filters | {"category": ""})),
+        stats=pages.product_stats(),
+        ledger_mismatches=pages.ledger_mismatches(),
     )
-    return [
-        {"name": product.name, "stock": product.stock, "ledger_sum": sums.get(product.id, ZERO)}
-        for product in products
-        if product.stock != sums.get(product.id, ZERO)
-    ]
+
+
+def _packages(request):
+    return pages.draw(
+        request, "paquetes", packages=pages.package_cards(), places=pages.landing_places()
+    )
+
+
+def _history(request):
+    return pages.draw(request, "historial", **pages.history(request.GET))
 
 
 def inventario(request):
-    """Draw the page. Called by `panel.views.inventario`, which guards it."""
-    products = list(Product.objects.select_related("package").order_by("name"))
-    mismatches = _ledger_mismatches(products)
-    context = {
-        # What is received, counted and moved; a package only has the stock of its cuts.
-        "products": _products([one for one in products if not packages.is_package(one)]),
-        # What the customer sees as available or not: a package can be paused like the rest.
-        "sellable": [{"id": one.id, "name": one.name} for one in products],
-        "movements": _movements(),
-        "ledger_ok": not mismatches,
-        "ledger_mismatches": mismatches,
-        # A cut by product (3 chickens -> breasts, legs, wings) has no mapping yet; the lot cut
-        # lives in Compras (`cut_lot`).
-        "cut_sources": [],
-    }
-    return render(request, "panel/inventario.html", context)
+    """The section of the address, called by `panel.views`. An unknown one is Productos."""
+    section = {
+        "entradas": views_compras.page,
+        "paquetes": _packages,
+        "descuentos": views_descuentos.page,
+        "historial": _history,
+    }.get(request.GET.get("seccion", ""), _products)
+    return section(request)
 
 
-# The forms of the page: plain POST, through the stock service (row lock and one ledger row per
-# change in the same transaction), and back to the page with a message.
-RECEIVED = "Recibí"
-COUNTED = "Conteo físico"
+def row_target(request, product_id):
+    """Where a form of a row sends the admin back: the page that holds the row, at the row.
+
+    `next` is only followed inside the Inventario (a path of this site that is the page itself);
+    anything else, a full address included, falls back to the page without a query string.
+    """
+    home = reverse("panel:inventario")
+    target = request.POST.get("next")
+    if not target:
+        return home
+    parts = urlsplit(target)
+    inside = not parts.scheme and not parts.netloc and parts.path == home and "\\" not in target
+    return f"{target if inside else home}#p-{product_id}"
+
+
 COUNT_NEEDS_REASON = "El conteo físico necesita un motivo."
 
 
@@ -111,10 +118,15 @@ def _id(value):
     return int(value) if isinstance(value, str) and value.isdecimal() else None
 
 
-def _back(request, outcome):
+def _back(request, outcome, product_id=None, task=""):
     level, text = outcome
     (messages.success if level == "success" else messages.error)(request, text)
-    return redirect("panel:inventario")
+    if task:
+        return redirect(pages.address("entradas", registrar=task))
+    if product_id is None:
+        return redirect("panel:inventario")
+    # A form of a row says where it was (`next`), so the admin lands back on that row.
+    return redirect(row_target(request, product_id))
 
 
 def _apply(request, operation, *args, done):
@@ -151,10 +163,11 @@ def recibir(request):
             stock.change_stock,
             product.pk,
             "add",
-            request.POST.get("qty", ""),
+            ungroup(request.POST.get("qty", "")),
             reason,
             done=f"Se recibió {request.POST.get('qty', '').strip()} de {product.name}.",
         ),
+        product.pk,
     )
 
 
@@ -167,7 +180,7 @@ def conteo(request):
         return _back(request, ("error", domain.ERROR_MESSAGES["product_not_found"]))
     reason = request.POST.get("reason", "").strip()
     if not reason:
-        return _back(request, ("error", COUNT_NEEDS_REASON))
+        return _back(request, ("error", COUNT_NEEDS_REASON), product.pk)
     return _back(
         request,
         _apply(
@@ -175,10 +188,11 @@ def conteo(request):
             stock.change_stock,
             product.pk,
             "set",
-            request.POST.get("qty", ""),
+            ungroup(request.POST.get("qty", "")),
             f"{COUNTED}: {reason}",
             done=f"Se registró el conteo de {product.name}.",
         ),
+        product.pk,
     )
 
 
@@ -189,7 +203,9 @@ def traspasar(request):
     source = _product_or_none(request.POST.get("from_id"))
     target = _product_or_none(request.POST.get("to_id"))
     if source is None or target is None:
-        return _back(request, ("error", domain.ERROR_MESSAGES["product_not_found"]))
+        return _back(
+            request, ("error", domain.ERROR_MESSAGES["product_not_found"]), task="traspaso"
+        )
     return _back(
         request,
         _apply(
@@ -197,11 +213,12 @@ def traspasar(request):
             stock.transfer_stock,
             source.pk,
             target.pk,
-            request.POST.get("qty", ""),
-            request.POST.get("to_qty", ""),
+            ungroup(request.POST.get("qty", "")),
+            ungroup(request.POST.get("to_qty", "")),
             request.POST.get("reason", ""),
             done=f"Se traspasó de {source.name} a {target.name}.",
         ),
+        task="traspaso",
     )
 
 
@@ -211,7 +228,9 @@ def disponibilidad(request):
     """ "Sin stock hasta nuevo aviso" or "disponible a partir de HH:MM" (Mexico City)."""
     product = _product_or_none(request.POST.get("product_id"), Product.objects)
     if product is None:
-        return _back(request, ("error", domain.ERROR_MESSAGES["product_not_found"]))
+        return _back(
+            request, ("error", domain.ERROR_MESSAGES["product_not_found"]), task="disponibilidad"
+        )
     return _back(
         request,
         _apply(
@@ -223,6 +242,7 @@ def disponibilidad(request):
             request.POST.get("available_from", ""),
             done=f"Se actualizó la disponibilidad de {product.name}.",
         ),
+        task="disponibilidad",
     )
 
 
@@ -232,23 +252,26 @@ def despiece(request):
     """Cut one product into others: the source goes down, each output up, with the note."""
     source = _product_or_none(request.POST.get("source_id"))
     if source is None:
-        return _back(request, ("error", domain.ERROR_MESSAGES["product_not_found"]))
+        return _back(
+            request, ("error", domain.ERROR_MESSAGES["product_not_found"]), task="despiece"
+        )
     rows = list(
         zip(request.POST.getlist("output_id"), request.POST.getlist("output_qty"), strict=False)
     )
     # The form draws three rows with no script: an unused row posts "" and "" and is skipped.
     rows = [(i, q) for i, q in rows if i.strip() or q.strip()]
-    ids, quantities = [i for i, _ in rows], [q for _, q in rows]
+    ids, quantities = [i for i, _ in rows], [ungroup(q) for _, q in rows]
     if not ids or not all(_id(i) for i in ids):
-        return _back(request, ("error", domain.ERROR_MESSAGES["invalid_amount"]))
+        return _back(request, ("error", domain.ERROR_MESSAGES["invalid_amount"]), task="despiece")
     return _back(
         request,
         _apply(
             request,
             lambda qty, outputs, note, staff: cut.cut_product(source.pk, qty, outputs, note, staff),
-            request.POST.get("source_qty", ""),
+            ungroup(request.POST.get("source_qty", "")),
             list(zip((_id(i) for i in ids), quantities, strict=True)),
             request.POST.get("note", ""),
             done=f"Se registró el despiece de {source.name}.",
         ),
+        task="despiece",
     )

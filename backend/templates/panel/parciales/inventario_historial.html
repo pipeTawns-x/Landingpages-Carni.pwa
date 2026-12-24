@@ -1,0 +1,43 @@
+{% comment %}
+  Historial: every movement of the stock, from the newest to the first one, fifty by page. What was
+  bought also says its cost and what it leaves. Context (panel.inventario.history): movements, page,
+  newer, older, kind, kinds and query.
+{% endcomment %}
+<section aria-labelledby="historial-titulo" class="vidrio vidrio--denso bloque">
+  <header class="bloque__cabeza">
+    <div>
+      <h2 id="historial-titulo" class="font-display text-titulo">Historial</h2>
+      <p class="text-meta text-text-muted">Todo lo que entró y salió, del más nuevo al primero.</p>
+    </div>
+    <form method="get" action="{% url 'panel:inventario' %}" role="search" class="inv-buscar">
+      <input type="hidden" name="seccion" value="historial" />
+      {% if kind %}<input type="hidden" name="tipo" value="{{ kind }}" />{% endif %}
+      <label for="historial-q" class="sr-only">Buscar un producto en el historial</label>
+      <input type="search" id="historial-q" name="q" value="{{ query }}" maxlength="80" placeholder="Buscar producto" autocomplete="off" enterkeyhint="search" class="vidrio-campo" />
+      <button type="submit" class="boton-vidrio">Buscar</button>
+    </form>
+  </header>
+  <nav aria-label="Qué movimientos ver" class="segmentos vidrio-suave">{% for one in kinds %}<a href="{{ one.url }}"{% if one.active %} aria-current="true"{% endif %}>{{ one.label }}</a>{% endfor %}</nav>
+  {% if movements %}
+  <table class="tabla" role="table" data-table="historial">
+    <caption class="sr-only">Movimientos del stock, del más reciente al más antiguo</caption>
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Fecha</th><th role="columnheader" scope="col">Producto</th><th role="columnheader" scope="col">Qué pasó</th><th role="columnheader" scope="col">Nota</th><th role="columnheader" scope="col">Costo</th><th role="columnheader" scope="col">Margen</th><th role="columnheader" scope="col" data-celda="valor">Cambio</th></tr></thead>
+    <tbody role="rowgroup">
+      {% for one in movements %}
+      <tr role="row">
+        <td role="cell" class="tabular-nums"><time datetime="{{ one.at|date:'c' }}">{{ one.at|date:"d/m/Y H:i" }}</time></td>
+        <td role="cell" data-celda="titulo" class="font-semibold">{{ one.product }}</td>
+        <td role="cell" data-celda="estado"><span class="chip">{{ one.what }}</span></td>
+        <td role="cell" data-celda="nota"><span class="solo-telefono tabular-nums">{{ one.at|date:"d/m/Y H:i" }}{% if one.other or one.note %} · {% endif %}</span>{% if one.other %}{{ one.other }}{% if one.note %} · {% endif %}{% endif %}{{ one.note }}{% if one.cost %}<span class="solo-telefono"> · costó ${{ one.cost.total_cost|floatformat:"2g" }}</span>{% endif %}</td>
+        <td role="cell" class="tabular-nums">{% if one.cost %}${{ one.cost.total_cost|floatformat:"2g" }}{% endif %}</td>
+        <td role="cell" class="tabular-nums">{% if one.cost.expected_margin_pct is not None %}{{ one.cost.expected_margin_pct|floatformat:"0" }} %{% endif %}</td>
+        <td role="cell" data-celda="valor" class="font-semibold tabular-nums">{% if one.is_in %}+{% endif %}{{ one.delta }} {{ one.unit }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "panel/parciales/paginas.html" with thing="movimientos" %}
+  {% else %}
+  <p class="text-ui">{% if kind or query %}Ningún movimiento coincide.{% else %}Aún no hay movimientos.{% endif %}</p>
+  {% endif %}
+</section>

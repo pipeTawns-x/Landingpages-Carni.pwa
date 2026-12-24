@@ -18,6 +18,7 @@ from inventory.forms import PackageForm
 from inventory.models import Product
 from inventory.views import _photo_upload, landing_block, resend_fields, save_landing
 from panel.access import panel_admin_required
+from panel.inventario import address
 from ventas.templatetags import vite
 
 logger = logging.getLogger("inventory.packages")
@@ -107,7 +108,7 @@ def package_create(request):
     form = PackageForm(request.POST if request.method == "POST" else None)
     if form.is_valid() and (product := _save(form)):
         messages.success(request, f'Paquete "{product.name}" creado correctamente.')
-        return redirect("inventory:list")
+        return redirect(address("paquetes"))
     return _page(request, form)
 
 
@@ -144,5 +145,5 @@ def package_update(request, product_id):
             return render(request, "inventory/product_confirm_price_change.html", context)
         if _save(form):
             messages.success(request, f'Paquete "{product.name}" actualizado correctamente.')
-            return redirect("inventory:list")
+            return redirect(address("paquetes"))
     return _page(request, form, product)

@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from inventory import packages, stock
 from inventory.forms import CutSpecForm, ProductForm
@@ -72,6 +73,18 @@ def find_references(product: Product) -> ProductReferences:
     )
 
 
+def has_stock_history(product: Product) -> bool:
+    """Whether the stock ledger names the product: what came in, a count, a transfer.
+
+    `stock_movements.product_id` is ON DELETE RESTRICT, like the order items: the ledger is never
+    rewritten, so a product that was received once is switched off and not deleted.
+    """
+    # ventas imports this app; importing it here at load time would close the circle.
+    from ventas.models import StockMovement
+
+    return StockMovement.objects.filter(Q(product=product) | Q(via_product=product)).exists()
+
+
 @dataclass(frozen=True)
 class DeleteOutcome:
     """What `delete_or_deactivate` did to a product."""
@@ -83,24 +96,34 @@ class DeleteOutcome:
     # The packages that bring a deactivated product, by name: they stop being
     # sold until the owner changes them, so the panel names them.
     packages: tuple[str, ...] = ()
+    # Nobody ever ordered it: what keeps it is its own stock history.
+    only_stock_history: bool = False
 
 
-def _deactivate(product: Product, packages_with_it: tuple[str, ...] = ()) -> DeleteOutcome:
+def _deactivate(
+    product: Product,
+    packages_with_it: tuple[str, ...] = (),
+    *,
+    only_stock_history: bool = False,
+) -> DeleteOutcome:
     """Hide a product from the shop by turning `is_active` off."""
     product.is_active = False
     # Write only that column: a full save would put back every other value
     # as it was read, and overwrite whatever changed in the meantime.
     product.save(update_fields=["is_active"])
-    return DeleteOutcome(deactivated=True, packages=packages_with_it)
+    return DeleteOutcome(
+        deactivated=True, packages=packages_with_it, only_stock_history=only_stock_history
+    )
 
 
 def delete_or_deactivate(product: Product) -> DeleteOutcome:
-    """Delete a product, unless it has order history or goes in a package: then deactivate it.
+    """Delete a product, unless it has history or goes in a package: then deactivate it.
 
-    The database refuses to delete a product that an order item points at, and
-    an order is history worth keeping, so that product is hidden from the shop
-    by turning `is_active` off. A product inside a package is kept too: deleting
-    it would leave the package selling something it no longer brings.
+    The database refuses to delete a product that an order item or a row of the
+    stock ledger points at, and both are history worth keeping, so that product
+    is hidden from the shop by turning `is_active` off. A product inside a
+    package is kept too: deleting it would leave the package selling something
+    it no longer brings.
 
     Counting the references and deleting are two separate statements, so a
     customer can place an order for the product between them. The database
@@ -113,6 +136,8 @@ def delete_or_deactivate(product: Product) -> DeleteOutcome:
 
     if references.orders or packages_with_it:
         return _deactivate(product, packages_with_it)
+    if has_stock_history(product):
+        return _deactivate(product, only_stock_history=True)
 
     try:
         # A savepoint, not just a try/except: on Postgres a statement that

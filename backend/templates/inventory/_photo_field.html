@@ -1,32 +1,38 @@
 {% load static %}
 {% comment %}
-  The photo of a product or of a package: what it shows now, the uploader (static/panel/foto.js)
-  and the address it writes. Include with form, title and noun ("producto" or "paquete").
+  The photo of a product or of a package: what it shows now in a square, the button that uploads
+  another (static/panel/foto.js) and, folded, the address it writes, which is also the way in with
+  no script. Include with form, title and noun ("producto" or "paquete").
 {% endcomment %}
-        <div class="flex flex-col gap-2 lg:col-span-2">
-          <span class="text-ui font-semibold">{{ title }}</span>
-          {% if form.instance.image_src %}
-          <img src="{{ form.instance.image_src }}" alt="Foto actual de {{ form.instance.name|default:'este producto' }}" class="h-32 rounded-control border border-border object-cover" loading="lazy" data-foto-vista />
-          {% endif %}
+        <div class="foto-campo lg:col-span-2">
+          <p class="foto-campo__titulo">{{ title }}</p>
+          <span class="foto-campo__marco">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h3.2L9 5h6l1.8 2.5H20V19H4ZM12 16a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z" /></svg>
+            <img{% if form.instance.image_src %} src="{{ form.instance.image_src }}"{% else %} hidden{% endif %} alt="Foto actual de {{ form.instance.name|default:'este producto' }}" width="176" height="176" loading="lazy" data-foto-vista />
+          </span>
+          <div class="foto-campo__lado">
           {% if photo_upload %}
-          <div id="foto-producto" class="flex flex-col gap-2" data-supabase-url="{{ photo_upload.supabase_url }}" data-supabase-key="{{ photo_upload.supabase_key }}" data-supabase-js="{% static 'tienda/vendor/supabase-js.mjs' %}" data-bucket="{{ photo_upload.bucket }}" data-producto="{{ photo_upload.product_id }}" data-max-bytes="{{ photo_upload.max_bytes }}" data-destino="{{ form.image_url.id_for_label }}" hidden>
-            <label for="foto-archivo" class="text-meta text-text-muted">Elige una foto nueva</label>
-            <input type="file" id="foto-archivo" class="min-h-11 w-full py-2 text-ui" accept="{{ photo_upload.accept }}" aria-describedby="help-photo foto-estado" />
-            <progress class="w-full" max="100" value="0" data-foto-progreso hidden></progress>
-            <p id="foto-estado" class="text-ui text-text" role="status" aria-live="polite" data-foto-estado></p>
+          <div id="foto-producto" class="foto-campo__subir" data-supabase-url="{{ photo_upload.supabase_url }}" data-supabase-key="{{ photo_upload.supabase_key }}" data-supabase-js="{% static 'tienda/vendor/supabase-js.mjs' %}" data-bucket="{{ photo_upload.bucket }}" data-producto="{{ photo_upload.product_id }}" data-max-bytes="{{ photo_upload.max_bytes }}" data-destino="{{ form.image_url.id_for_label }}" hidden>
+            <label for="foto-archivo" class="boton-vidrio"><svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" /></svg>{% if form.instance.image_src %}Cambiar foto{% else %}Subir foto{% endif %}<input type="file" id="foto-archivo" class="sr-only" accept="{{ photo_upload.accept }}" aria-describedby="help-photo foto-estado" /></label>
+            <progress max="100" value="0" data-foto-progreso hidden></progress>
+            <p id="foto-estado" class="text-ui" role="status" aria-live="polite" data-foto-estado></p>
           </div>
-          <p id="help-photo" class="text-meta text-text-muted">JPG, PNG, WebP o AVIF de hasta 5 MB. Se sube con tu sesión de administrador y su dirección queda en «Imagen (ruta)»; guarda el {{ noun }} para conservarla.</p>
-          <noscript><p class="text-meta text-text-muted">Sin JavaScript no se puede subir la foto desde aquí. Escribe la ruta de una imagen de la tienda en «Imagen (ruta)».</p></noscript>
+          <p id="help-photo" class="nota">JPG, PNG, WebP o AVIF, hasta 5 MB. Se queda cuando guardas el {{ noun }}.</p>
+          <noscript><p class="nota">Sin JavaScript no se puede subir desde aquí: escribe la dirección de una imagen de la tienda.</p></noscript>
           <script type="module" src="{% static 'panel/foto.js' %}"></script>
           {% elif form.instance.pk and is_update %}
-          <p id="help-photo" class="text-meta text-text-muted">La subida de fotos no está configurada en este sitio (falta la llave publicable de Supabase). Puedes escribir una ruta de la tienda en «Imagen (ruta)».</p>
+          <p id="help-photo" class="nota">En este sitio todavía no se pueden subir fotos: falta la llave pública de Supabase. Puedes usar una imagen de la tienda.</p>
           {% else %}
-          <p id="help-photo" class="text-meta text-text-muted">Guarda el {{ noun }} para poder subir su foto.</p>
+          <p id="help-photo" class="nota">Guarda el {{ noun }} para poder subir su foto.</p>
           {% endif %}
-        </div>
-        <div class="flex flex-col gap-2 lg:col-span-2">
-          <label for="{{ form.image_url.id_for_label }}" class="text-ui font-semibold">Imagen (ruta)</label>
-          {{ form.image_url }}
-          {% include "inventory/_field_error.html" with field=form.image_url %}
-          <p id="help-image_url" class="text-meta text-text-muted">Ruta de la imagen en la tienda, por ejemplo /img/products/tomahawk.webp, o la dirección de la foto que subiste aquí.</p>
+          <details class="foto-campo__ruta"{% if form.image_url.errors %} open{% endif %}>
+            <summary>Usar una imagen que ya está en la tienda</summary>
+            <div class="campo">
+              <label for="{{ form.image_url.id_for_label }}">Dirección de la imagen</label>
+              {{ form.image_url }}
+              {% include "inventory/_field_error.html" with field=form.image_url %}
+              <p id="help-image_url" class="nota">Por ejemplo, /img/products/tomahawk.webp</p>
+            </div>
+          </details>
+          </div>
         </div>

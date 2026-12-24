@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from inventory import packages
 from inventory.models import Category, LandingPick, PackageItem, Product
+from panel.inventario import address
 from panel.tests import sign_in_as_panel_admin
 
 CREATE = "/panel/productos/paquetes/nuevo/"
@@ -115,7 +116,7 @@ class BuilderTests(Case):
         response = self.client.post(CREATE, self.data(portada=["new", "popular"]))
 
         product = Product.objects.get(name="Paquete Uno")
-        self.assertRedirects(response, reverse("inventory:list"))
+        self.assertRedirects(response, address("paquetes"))
         self.assertEqual((product.price_unit, product.price_per_kg), ("package", Decimal("1225")))
         self.assertEqual((product.category, product.stock), (self.offers, 0))
         self.assertEqual(product.image_url, self.rib_eye.image_url)
@@ -140,7 +141,7 @@ class BuilderTests(Case):
             ),
         )
 
-        self.assertRedirects(response, reverse("inventory:list"))
+        self.assertRedirects(response, address("paquetes"))
         product.refresh_from_db()
         self.assertEqual(product.name, "Paquete Dos")
         self.assertEqual([i.amount for i in packages.contents(product)], [Decimal(2)])
@@ -224,11 +225,11 @@ class BuilderTests(Case):
     def test_the_list_offers_the_builder_and_names_the_package(self):
         product = self.saved()
 
-        response = self.client.get(reverse("inventory:list"))
+        response = self.client.get(address("paquetes"))
 
         self.assertContains(response, f'href="{CREATE}"')
         self.assertContains(response, "Armar paquete")
-        self.assertContains(response, "Paquete · 10 personas")
+        self.assertContains(response, "10 personas")
         self.assertContains(response, f'href="{update_url(product)}"')
 
 
@@ -427,7 +428,7 @@ class UnitOfACutTests(FormCase):
 class DetailTests(Case):
     """The page of a package says what it brings; it has no stock, minimum or cost to show."""
 
-    OF_A_CUT = ("Cantidad mínima", "Existencia", "Ir a Compras", "Especificación de corte")
+    OF_A_CUT = ("Cantidad mínima", "Existencia", "Registrar una compra", "Especificación de corte")
 
     def setUp(self):
         sign_in_as_panel_admin(self.client)

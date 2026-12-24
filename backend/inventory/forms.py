@@ -23,6 +23,7 @@ from inventory.models import (
     price_per_kg_from,
     store_image_url,
 )
+from ventas.numeros import AmountField
 
 # The shell of every control of the panel: 48 px tall, the control radius, the border of a control
 # (never the decorative one), and text that is larger on a phone so the browser does not zoom.
@@ -72,6 +73,7 @@ class ProductForm(LandingFields, forms.ModelForm):
 
     class Meta:
         model = Product
+        field_classes = {"price_per_kg": AmountField, "stock": AmountField}
         fields = [
             "name",
             "category",
@@ -305,6 +307,7 @@ class PackageForm(LandingFields, forms.ModelForm):
 
     class Meta:
         model = Product
+        field_classes = {"price_per_kg": AmountField}
         fields = ["name", "description", "category", "price_per_kg", "image_url", "is_active"]
         widgets = {
             name: ProductForm.Meta.widgets[name]

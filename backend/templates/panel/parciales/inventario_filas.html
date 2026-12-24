@@ -1,0 +1,78 @@
+{% load l10n %}{% comment %}
+  The rows of Productos: the page draws the first twenty and `?partial=1` answers only these for the
+  script. Context: products (panel.inventario.product_rows). The price posts to inventory:price (the
+  rule of the product form, with its confirmation); «Stock +» adds what arrived or corrects the
+  total, and the bin asks before it takes the product out of the catalog. Every
+  form carries `next`, so the answer lands back on this row, and all of them work with no script.
+{% endcomment %}{% for row in products %}
+<tr id="p-{{ row.id }}" class="inv-fila" data-estado="{{ row.state }}">
+  <th scope="row" class="inv-fila__producto">
+    <span class="inv-persona">{% include "panel/parciales/inventario_foto.html" with photo=row.photo %}
+      <span class="inv-persona__texto">
+        <a class="enlace" href="{% url 'inventory:detail' row.id %}">{{ row.name }}</a>
+        <span class="nota">{{ row.category }}{% if row.category %}, {% endif %}{{ row.mode }}</span>
+        {% if not row.is_active or row.availability != "available" %}<span class="inv-avisos">{% if not row.is_active %}<span class="chip">Fuera de la tienda</span>{% endif %}{% if row.availability == "out_until_notice" %}<span class="chip">Oculto hasta nuevo aviso</span>{% elif row.availability == "available_from" %}<span class="chip">Desde las {{ row.available_from|time:"H:i" }}</span>{% endif %}</span>{% endif %}
+      </span>
+    </span>
+  </th>
+  <td class="inv-fila__precio">
+    <form method="post" action="{% url 'inventory:price' row.id %}" class="inv-editor" data-editor>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ row.next }}" />
+      <label class="sr-only" for="precio-{{ row.id }}">Precio de {{ row.name }} por {{ row.price_unit }}</label>
+      <span aria-hidden="true">$</span>
+      <input id="precio-{{ row.id }}" class="vidrio-campo" name="price" type="text" inputmode="decimal" autocomplete="off" value="{{ row.price|unlocalize }}" required />
+      <span class="nota">/ {{ row.price_unit }}</span>
+      <button type="submit" class="boton-vidrio boton-chico">Guardar<span class="sr-only"> el precio de {{ row.name }}</span></button>
+    </form>
+    {% if row.discount is not None %}<p class="nota">Hoy con descuento: <strong>${{ row.discount|floatformat:"2g" }}</strong></p>{% endif %}
+  </td>
+  <td class="inv-fila__stock">
+    <p class="inv-stock"><span class="tabular-nums"><strong>{{ row.stock }}</strong> {{ row.unit }}</span>{% if row.state == "agotado" %}<span class="chip chip--atrasado">{{ row.state_text }}</span>{% elif row.state == "bajo" %}<span class="chip chip--lote">{{ row.state_text }}</span>{% endif %}</p>
+    <div class="inv-medidor" data-estado="{{ row.state }}" data-nivel="{{ row.level }}" aria-hidden="true"><span></span></div>
+  </td>
+  <td class="inv-fila__acciones">
+    <div class="inv-acciones">
+      <details class="inv-accion">
+        <summary class="boton-vidrio boton-chico">{% include "panel/parciales/icono_vivo.html" with icono="stock" chico=1 only %}Stock +<span class="sr-only"> de {{ row.name }}: sumar o corregir</span></summary>
+        <div class="inv-panel">
+          <form method="post" action="{% url 'panel:inv_recibir' %}" data-form="inv_recibir">
+            {% csrf_token %}
+            <input type="hidden" name="product_id" value="{{ row.id }}" />
+            <input type="hidden" name="next" value="{{ row.next }}" />
+            <label for="suma-{{ row.id }}">Sumar lo que llegó ({{ row.unit }})</label>
+            <div class="inv-panel__linea">
+              <input id="suma-{{ row.id }}" class="vidrio-campo" name="qty" type="text" inputmode="{% if row.unit == "pz" %}numeric{% else %}decimal{% endif %}" autocomplete="off" required />
+              <button type="submit" class="boton-vidrio boton-vidrio--primario">Sumar</button>
+            </div>
+            <label class="sr-only" for="nota-{{ row.id }}">Nota (opcional)</label>
+            <input id="nota-{{ row.id }}" class="vidrio-campo" name="note" type="text" maxlength="200" placeholder="Nota (opcional)" />
+          </form>
+          <form method="post" action="{% url 'panel:inv_conteo' %}" data-form="inv_conteo">
+            {% csrf_token %}
+            <input type="hidden" name="product_id" value="{{ row.id }}" />
+            <input type="hidden" name="next" value="{{ row.next }}" />
+            <label for="total-{{ row.id }}">Corregir el total ({{ row.unit }})</label>
+            <div class="inv-panel__linea">
+              <input id="total-{{ row.id }}" class="vidrio-campo" name="qty" type="text" inputmode="{% if row.unit == "pz" %}numeric{% else %}decimal{% endif %}" autocomplete="off" placeholder="{{ row.stock }}" required />
+              <button type="submit" class="boton-vidrio">Corregir</button>
+            </div>
+            <label class="sr-only" for="motivo-{{ row.id }}">Motivo de la corrección</label>
+            <input id="motivo-{{ row.id }}" class="vidrio-campo" name="reason" type="text" maxlength="200" placeholder="Motivo, por ejemplo merma" required />
+          </form>
+        </div>
+      </details>
+      <a class="boton-vidrio boton-chico" href="{% url 'inventory:update' row.id %}">{% include "panel/parciales/icono_vivo.html" with icono="editar" chico=1 only %}Editar<span class="sr-only"> {{ row.name }}</span></a>
+      <a class="boton-vidrio boton-chico inv-basura" href="{% url 'inventory:delete' row.id %}" aria-label="Quitar {{ row.name }} del catálogo" title="Quitar del catálogo">{% include "panel/parciales/icono_vivo.html" with icono="basura" chico=1 only %}</a>
+      <details class="inv-accion inv-accion--menu">
+        <summary class="boton-vidrio boton-chico" aria-label="Más para {{ row.name }}"><svg class="icono" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></summary>
+        <ul role="list" class="inv-panel">
+          <li><a href="{{ row.discount_url }}">Ponerle un descuento</a></li>
+          <li><a href="{{ row.availability_url }}">Cambiar disponibilidad</a></li>
+          <li><a href="{% url 'inventory:detail' row.id %}">Ver la ficha</a></li>
+        </ul>
+      </details>
+    </div>
+  </td>
+</tr>
+{% endfor %}

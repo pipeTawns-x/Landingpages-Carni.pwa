@@ -1,27 +1,31 @@
-"""Compras y stock (/panel/compras/, panel:compras): what came in and what is on the shelf.
+"""Entradas y conteo, a section of Inventario: what came in and what is on the shelf.
 
-Four POST forms with Django's CSRF token share the page, told apart by `action`:
-`purchase` calls `register_purchase` (the function applies the yield, the cost per kilo and the
-stock), `lot` calls `register_lot` (a bag counted by the piece with the weight of one piece: each
-piece costs that weight times the price per kilo) and `count` calls `adjust_stock` (a physical
-count with its reason). `cut` calls `cut_lot` (despiece: pieces of a lot become lots of other
-products, listed in the formset `salida`). Every action goes through the
-gateway, then redirects (POST/redirect/GET). The lots come from `panel_purchase_performance`.
+The POST forms share the address `panel:compras`, told apart by `action`: `purchase` calls
+`register_purchase` (the function applies the yield, the cost per kilo and the stock), `lot` calls
+`register_lot` (a bag counted by the piece with the weight of one piece: each piece costs that
+weight times the price per kilo), `count` calls `adjust_stock` (a physical count with its reason)
+and `cut` calls `cut_lot` (pieces of a lot become lots of other products, listed in the formset
+`salida`). Every action goes through the gateway and redirects to its own form; one with errors
+draws the section again. A GET lands in Inventario (`panel.views_redirects`).
 """
+
+from dataclasses import dataclass
 
 from django import forms
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpResponseBadRequest
-from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.shortcuts import redirect
+from django.views.decorators.http import require_POST
 
 from inventory import packages
 from inventory.forms import NUMBER, SELECT, TEXT
-from inventory.models import ProductCost
+from inventory.models import Product, ProductCost
 from inventory.pricing import piece_price
+from panel import inventario as pages
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import domain, services
+from ventas.numeros import AmountField
 
 MAX_AMOUNT_DIGITS = 10
 
@@ -40,7 +44,7 @@ def _product_field():
 
 
 def _amount_field(label, decimals, help_text=""):
-    return forms.DecimalField(
+    return AmountField(
         label=label,
         max_digits=MAX_AMOUNT_DIGITS,
         decimal_places=decimals,
@@ -300,24 +304,75 @@ class StockCountForm(forms.Form):
         return stock
 
 
-def _recent_lots(request):
-    try:
-        return services.get_gateway().recent_purchases()
-    except services.GatewayError as error:
-        messages.error(request, domain.message_for(error.code))
-    except services.GatewayUnavailable:
-        messages.error(request, domain.UNAVAILABLE_MESSAGE)
-    return []
+@dataclass(frozen=True)
+class Task:
+    """Something to write down in the section: its name, what it does and, if any, its form."""
+
+    label: str
+    help: str
+    submit: str = ""
+    action: str = ""
+    form: type | None = None
 
 
-def _open_lots(request):
-    try:
-        return services.get_gateway().open_lots()
-    except services.GatewayError as error:
-        messages.error(request, domain.message_for(error.code))
-    except services.GatewayUnavailable:
-        messages.error(request, domain.UNAVAILABLE_MESSAGE)
-    return []
+TASKS = {
+    "mercancia": Task(
+        "Llegó mercancía",
+        "Sube el stock y guarda lo que te costó.",
+        "Guardar entrada",
+        "purchase",
+        PurchaseForm,
+    ),
+    "conteo": Task(
+        "Conteo de stock",
+        "Deja el stock en lo que contaste.",
+        "Guardar conteo",
+        "count",
+        StockCountForm,
+    ),
+    "pieza": Task(
+        "Llegó por pieza",
+        "Una bolsa contada por piezas, con el peso de una.",
+        "Guardar piezas",
+        "lot",
+        LotForm,
+    ),
+    "despiece": Task("Despiece", "Un producto se corta en otros."),
+    "traspaso": Task("Traspaso", "Pasa stock de un producto a otro."),
+    "disponibilidad": Task("Disponibilidad", "Lo que el cliente ve en la tienda."),
+}
+
+
+def page(request, key=None, form=None, **context):
+    """Entradas with one task open: the one of `?registrar=`, or the one whose form had errors."""
+    key = key or request.GET.get("registrar", "")
+    key = key if key in TASKS else "mercancia"
+    task = TASKS[key]
+    product = pages.chosen_product(request)
+    if form is None and task.form:
+        form = task.form(auto_id=f"{key}_%s", initial={"product": product})
+    names = Product.objects.order_by("name").values("id", "name")
+    return pages.draw(
+        request,
+        "entradas",
+        task_key=key,
+        task=task,
+        form=form,
+        tasks=[
+            {
+                "label": one.label,
+                "help": one.help,
+                "url": pages.address("entradas", registrar=name),
+                "current": name == key,
+            }
+            for name, one in TASKS.items()
+        ],
+        chosen=product,
+        # Traspaso and Despiece move a stock, so no packages; a package can be paused like the rest.
+        stocked=names.filter(package__isnull=True),
+        sellable=names,
+        **context,
+    )
 
 
 def _send(request, call, success):
@@ -335,13 +390,13 @@ def _send(request, call, success):
 
 
 @panel_admin_required
-@require_http_methods(["GET", "HEAD", "POST"])
+@require_POST
 def compras(request):
-    action = request.POST.get("action") if request.method == "POST" else None
-    if action not in (None, "purchase", "lot", "cut", "count"):
+    action = request.POST.get("action")
+    if action not in ("purchase", "lot", "cut", "count"):
         return HttpResponseBadRequest("Acción desconocida.")
-    purchase = PurchaseForm(request.POST if action == "purchase" else None, auto_id="compra_%s")
-    lot = LotForm(request.POST if action == "lot" else None, auto_id="lote_%s")
+    purchase = PurchaseForm(request.POST if action == "purchase" else None, auto_id="mercancia_%s")
+    lot = LotForm(request.POST if action == "lot" else None, auto_id="pieza_%s")
     cut = CutForm(request.POST if action == "cut" else None, auto_id="despiece_%s")
     cut_outputs = CutOutputFormSet(request.POST if action == "cut" else None, prefix="salida")
     count = StockCountForm(request.POST if action == "count" else None, auto_id="conteo_%s")
@@ -366,8 +421,8 @@ def compras(request):
                 )
 
         detail = f" (rendimiento {yield_pct.normalize():f} %)" if yield_pct is not None else ""
-        if _send(request, register, f"Compra registrada: {product.name}{detail}."):
-            return redirect("panel:compras")
+        if _send(request, register, f"Entrada guardada: {product.name}{detail}."):
+            return redirect(pages.address("entradas", registrar="mercancia"))
     if action == "lot" and lot.is_valid():
         data = lot.cleaned_data
         product = data["product"]
@@ -388,7 +443,7 @@ def compras(request):
             ),
             success,
         ):
-            return redirect("panel:compras")
+            return redirect(pages.address("entradas", registrar="pieza"))
     if action == "cut" and cut.is_valid() and cut_outputs.is_valid():
         data = cut.cleaned_data
         rows = [form.cleaned_data for form in cut_outputs.forms if form.cleaned_data]
@@ -412,7 +467,7 @@ def compras(request):
             ),
             success,
         ):
-            return redirect("panel:compras")
+            return redirect(pages.address("entradas", registrar="despiece"))
     if action == "count" and count.is_valid():
         data = count.cleaned_data
         product = data["product"]
@@ -423,15 +478,12 @@ def compras(request):
             ),
             f"Stock actualizado: {product.name}.",
         ):
-            return redirect("panel:compras")
+            return redirect(pages.address("entradas", registrar="conteo"))
 
-    context = {
-        "purchase": purchase,
-        "lot": lot,
-        "cut": cut,
-        "cut_outputs": cut_outputs,
-        "count": count,
-        "lots": _recent_lots(request),
-        "open_lots": _open_lots(request),
-    }
-    return render(request, "panel/compras.html", context)
+    key, form = {
+        "purchase": ("mercancia", purchase),
+        "lot": ("pieza", lot),
+        "count": ("conteo", count),
+        "cut": ("despiece", None),
+    }[action]
+    return page(request, key, form, cut=cut, cut_outputs=cut_outputs)

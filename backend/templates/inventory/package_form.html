@@ -11,12 +11,6 @@
 {% block head_extra %}{{ builder_assets }}{% endblock %}
 {% block contenido %}
 <div class="flex max-w-4xl flex-col gap-5 lg:gap-6">
-  <nav aria-label="Ruta" class="flex flex-wrap items-center gap-x-2 text-ui">
-    <a href="{% url 'inventory:list' %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">Productos</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <span aria-current="page" class="min-w-0 break-words text-text">{% if product %}{{ product.name }}{% else %}Paquete nuevo{% endif %}</span>
-  </nav>
-
   <form method="post" class="flex flex-col gap-5 lg:gap-6" data-package-form>
     {% csrf_token %}
     {% if form.errors %}
@@ -94,7 +88,7 @@
 
     <div class="flex flex-col gap-3 sm:flex-row">
       <button type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-red px-6 text-ui font-semibold text-white transition-[background-color,scale] duration-160 ease-out-strong hover:bg-red-hover active:scale-[0.97] motion-reduce:transition-none">Guardar paquete</button>
-      <a href="{% url 'inventory:list' %}" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-sand px-6 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">Cancelar</a>
+      <a href="{% url 'panel:inventario' %}?seccion=paquetes" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill border border-sand px-6 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none">Cancelar</a>
     </div>
   </form>
   {{ catalog|json_script:"package-catalog" }}

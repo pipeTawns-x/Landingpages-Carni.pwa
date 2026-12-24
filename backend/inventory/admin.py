@@ -89,16 +89,17 @@ class ProductAdminForm(forms.ModelForm):
         return " y ".join(parts)
 
 
-def _deactivated_notice(names: list[str]) -> str:
-    """Say which products were deactivated instead of deleted, and why."""
+def _deactivated_notice(names: list[str], only_stock_history: bool = False) -> str:
+    """Say which products were deactivated instead of deleted, and what keeps them."""
+    kept_for = "entradas o conteos en el historial" if only_stock_history else "pedidos registrados"
     if len(names) == 1:
         return (
-            f'"{names[0]}" tiene pedidos registrados, así que se desactivó '
+            f'"{names[0]}" tiene {kept_for}, así que se desactivó '
             "en lugar de eliminarse para conservar el historial."
         )
     listed = ", ".join(f'"{name}"' for name in names)
     return (
-        f"{listed} tienen pedidos registrados, así que se desactivaron "
+        f"{listed} tienen {kept_for}, así que se desactivaron "
         "en lugar de eliminarse para conservar el historial."
     )
 
@@ -136,15 +137,19 @@ class ProductAdmin(admin.ModelAdmin):
 
     def delete_model(self, request, obj):
         """Delete the product, or deactivate it when it has orders, and say which."""
-        if services.delete_or_deactivate(obj).deactivated:
-            self.message_user(request, _deactivated_notice([obj.name]), messages.WARNING)
+        outcome = services.delete_or_deactivate(obj)
+        if outcome.deactivated:
+            notice = _deactivated_notice([obj.name], outcome.only_stock_history)
+            self.message_user(request, notice, messages.WARNING)
 
     def delete_queryset(self, request, queryset):
         """Apply `delete_model`'s rule to every selected product and name the deactivated ones."""
-        deactivated = [
-            product.name
-            for product in queryset
-            if services.delete_or_deactivate(product).deactivated
-        ]
-        if deactivated:
-            self.message_user(request, _deactivated_notice(deactivated), messages.WARNING)
+        kept = {False: [], True: []}
+        for product in queryset:
+            outcome = services.delete_or_deactivate(product)
+            if outcome.deactivated:
+                kept[outcome.only_stock_history].append(product.name)
+        for only_stock_history, names in kept.items():
+            if names:
+                notice = _deactivated_notice(names, only_stock_history)
+                self.message_user(request, notice, messages.WARNING)

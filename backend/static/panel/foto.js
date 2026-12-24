@@ -127,7 +127,10 @@ export function iniciar({ documento, abrirSupabase, XHR, aleatorio }) {
       if (resultado.ok) {
         destino.value = resultado.url;
         const vista = documento.querySelector("[data-foto-vista]");
-        if (vista) vista.src = resultado.url;
+        if (vista) {
+          vista.src = resultado.url;
+          vista.hidden = false;
+        }
       } else {
         progreso.hidden = true;
         entrada.value = "";

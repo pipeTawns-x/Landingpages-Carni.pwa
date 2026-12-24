@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from inventory.models import Product, ProductCost
 from panel.access import PANEL_SESSION_KEY
+from panel.inventario import address
 from panel.tests import sign_in_as_panel_admin
 from ventas.domain import UNAVAILABLE_MESSAGE, message_for
 from ventas.services import GatewayError, GatewayUnavailable
@@ -58,54 +59,6 @@ class PurchasesTestCase(TestCase):
 
 
 class PageTests(PurchasesTestCase):
-    def test_it_shows_both_forms_and_the_lots_without_inline_code(self):
-        self.gateway.lots = [lot("Bistec")]
-
-        response = self.client.get(self.url)
-        html = response.content.decode()
-
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "panel/compras.html")
-        self.assertContains(response, "Registrar compra")
-        self.assertContains(response, "Conteo de stock")
-        self.assertContains(response, "Bistec")
-        self.assertContains(response, "$1,500.00")
-        self.assertContains(response, "25.0 %")
-        for forbidden in FORBIDDEN_IN_HTML:
-            self.assertNotIn(forbidden, html)
-
-    def test_the_product_list_offers_every_product_by_name(self):
-        html = self.client.get(self.url).content.decode()
-
-        for key in ("bistec", "molida", "camiseta"):
-            product = self.store[key]
-            self.assertIn(f'<option value="{product.pk}">{product.name}</option>', html)
-
-    def test_a_product_name_in_a_lot_is_drawn_as_text(self):
-        self.gateway.lots = [lot("<b onmouseover=x>")]
-
-        html = self.client.get(self.url).content.decode()
-
-        self.assertIn("&lt;b onmouseover=x&gt;", html)
-        self.assertNotIn("<b onmouseover=x>", html)
-
-    def test_without_lots_it_says_so(self):
-        self.assertContains(self.client.get(self.url), "Todavía no hay compras registradas.")
-
-    def test_when_the_lots_cannot_be_read_the_forms_still_work(self):
-        self.gateway.errors["recent_purchases"] = GatewayUnavailable()
-
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Registrar compra")
-        self.assertIn(UNAVAILABLE_MESSAGE, self.messages_of(response))
-
-    def test_the_sidebar_links_it_and_marks_it_current(self):
-        html = self.client.get(self.url).content.decode()
-
-        self.assertIn('href="/panel/compras/" aria-current="page"', html)
-
     def test_an_anonymous_visitor_is_sent_to_the_access_bridge(self):
         self.client.logout()
 
@@ -124,7 +77,9 @@ class PurchaseTests(PurchasesTestCase):
     def test_a_valid_purchase_is_sent_to_the_store_and_redirects(self):
         response = self.post(qty="10", total_cost="1500", note="Proveedor del rastro")
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="mercancia"), fetch_redirect_response=False
+        )
         self.assertEqual(
             self.gateway.purchases,
             [
@@ -137,7 +92,7 @@ class PurchaseTests(PurchasesTestCase):
                 )
             ],
         )
-        self.assertEqual(self.messages_of(response), ["Compra registrada: Bistec."])
+        self.assertEqual(self.messages_of(response), ["Entrada guardada: Bistec."])
 
     def test_an_empty_note_is_sent_as_none(self):
         self.post(qty="2.5", total_cost="300")
@@ -193,7 +148,9 @@ class CountTests(PurchasesTestCase):
     def test_a_valid_count_is_sent_to_the_store_and_redirects(self):
         response = self.post(new_stock="7.5", reason="Conteo del sábado")
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="conteo"), fetch_redirect_response=False
+        )
         self.assertEqual(
             self.gateway.counts,
             [
@@ -248,13 +205,15 @@ class YieldTests(PurchasesTestCase):
     def test_a_yield_is_saved_before_the_purchase_is_sent(self):
         response = self.post(yield_pct="80")
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="mercancia"), fetch_redirect_response=False
+        )
         cost = ProductCost.objects.get(product=self.store["bistec"])
         self.assertEqual(cost.yield_pct, Decimal("80"))
         self.assertEqual(cost.updated_by, self.client.session[PANEL_SESSION_KEY])
         self.assertEqual(len(self.gateway.purchases), 1)
         self.assertEqual(
-            self.messages_of(response), ["Compra registrada: Bistec (rendimiento 80 %)."]
+            self.messages_of(response), ["Entrada guardada: Bistec (rendimiento 80 %)."]
         )
 
     def test_a_new_yield_keeps_the_cost_already_known(self):
@@ -319,28 +278,21 @@ class LotTests(PurchasesTestCase):
 
     def lot_errors(self, response):
         """Every error of the lot form, flattened (the template that draws it is Codex's)."""
-        return [e for errors in response.context["lot"].errors.values() for e in errors]
+        return [e for errors in response.context["form"].errors.values() for e in errors]
 
     def post(self, **data):
         payload = {"action": "lot", "product": self.pollo.pk}
         payload.update(data)
         return self.client.post(self.url, payload)
 
-    def test_the_page_offers_the_lot_form(self):
-        response = self.client.get(self.url)
-
-        self.assertIn("lot", response.context)
-        self.assertEqual(
-            list(response.context["lot"].fields),
-            ["product", "pieces", "piece_weight_kg", "total_cost", "note"],
-        )
-
     def test_a_valid_lot_is_sent_to_the_store_and_says_what_one_piece_costs(self):
         response = self.post(
             pieces="20", piece_weight_kg="2.5", total_cost="3000", note="Bolsa nueva"
         )
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="pieza"), fetch_redirect_response=False
+        )
         self.assertEqual(
             self.gateway.piece_lots,
             [
@@ -519,16 +471,6 @@ class CutTests(PurchasesTestCase):
             errors += [e for errs in f.errors.values() for e in errs]
         return errors
 
-    def test_the_page_lists_the_open_lots_and_offers_the_cut_form(self):
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.context["open_lots"], self.gateway.open_lot_rows)
-        self.assertEqual(list(response.context["cut"].fields), ["source_lot", "pieces", "note"])
-        self.assertEqual(
-            list(response.context["cut_outputs"].forms[0].fields),
-            ["product", "pieces", "piece_weight_kg"],
-        )
-
     def test_eduardos_cut_is_sent_to_the_store_and_redirects(self):
         response = self.post(
             [
@@ -539,7 +481,9 @@ class CutTests(PurchasesTestCase):
             note="Despiece del lote viejo",
         )
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(
+            response, address("entradas", registrar="despiece"), fetch_redirect_response=False
+        )
         self.assertEqual(
             self.gateway.cuts,
             [
@@ -622,14 +566,6 @@ class CutTests(PurchasesTestCase):
         self.assertIn(
             "Ese lote ya no tiene piezas o no es un lote por pieza.", self.messages_of(response)
         )
-
-    def test_when_the_open_lots_cannot_be_read_the_page_still_works(self):
-        self.gateway.errors["open_lots"] = GatewayUnavailable()
-
-        response = self.client.get(self.url)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["open_lots"], [])
 
 
 class OpenLotsGatewayTests(TestCase):

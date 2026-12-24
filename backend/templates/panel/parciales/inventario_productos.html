@@ -1,0 +1,73 @@
+{% comment %}
+  Productos: the numbers, the search and one table where the price and the stock are edited in the
+  row. Context (panel.views_inventario._products): products, page_obj, next_link, previous_link,
+  filters, level_text, categories, all_url, stats and ledger_mismatches. The script appends the next
+  rows; without it a link walks the pages.
+{% endcomment %}
+{% if ledger_mismatches %}
+<section role="alert" aria-labelledby="libro-alerta" class="vidrio vidrio--alerta bloque">
+  <h2 id="libro-alerta" class="bloque__titulo">El stock no cuadra con el historial</h2>
+  <p class="text-meta">{{ ledger_mismatches|length }} producto{{ ledger_mismatches|length|pluralize }} no cuadra{{ ledger_mismatches|length|pluralize:"n" }}: su stock es distinto de la suma de sus movimientos. Haz un conteo físico con su motivo para corregirlo.</p>
+  <details>
+    <summary class="enlace">Ver productos</summary>
+    <ul role="list" class="inv-descuadre">
+      {% for row in ledger_mismatches %}<li><span class="font-semibold">{{ row.name }}</span><span class="tabular-nums">stock {{ row.stock }} · historial {{ row.ledger_sum }}</span></li>{% endfor %}
+    </ul>
+  </details>
+</section>
+{% endif %}
+
+<section aria-labelledby="resumen-titulo" class="vidrio franja-numeros">
+  <h2 id="resumen-titulo" class="sr-only">Resumen del inventario</h2>
+  <dl class="numeros numeros--pares">
+    <div class="numero" data-stat="productos"><dt class="numero__nombre">Activos{% if stats.active != stats.total %} de {{ stats.total }}{% endif %}</dt><dd class="numero__valor tabular-nums">{{ stats.active }}</dd></div>
+    <div class="numero" data-stat="bajo"><dt class="numero__nombre" title="5 o menos">Stock bajo</dt><dd class="numero__valor tabular-nums">{% if stats.low %}<a class="enlace" href="{{ stats.low_url }}">{{ stats.low }}</a>{% else %}0{% endif %}</dd></div>
+    <div class="numero" data-stat="agotado"><dt class="numero__nombre" title="Por reponer">Sin stock</dt><dd class="numero__valor tabular-nums{% if stats.out %} numero__valor--alerta{% endif %}">{% if stats.out %}<a href="{{ stats.out_url }}">{{ stats.out }}</a>{% else %}0{% endif %}</dd></div>
+    <div class="numero" data-stat="valor"><dt class="numero__nombre" title="El stock a precio de venta">Valor en venta</dt><dd class="numero__valor tabular-nums">${{ stats.value|floatformat:"0g" }}</dd></div>
+  </dl>
+</section>
+
+<section aria-labelledby="tabla-titulo" class="vidrio vidrio--denso bloque">
+  <h2 id="tabla-titulo" class="sr-only">Productos, precios y stock</h2>
+  <form method="get" action="{% url 'panel:inventario' %}" role="search" class="inv-buscar">
+    <label for="q" class="sr-only">Buscar por nombre o descripción</label>
+    <input type="search" id="q" name="q" value="{{ filters.q }}" placeholder="¿Qué buscas?" autocomplete="off" enterkeyhint="search" class="vidrio-campo" />
+    {% if filters.estado %}<input type="hidden" name="estado" value="{{ filters.estado }}" />{% endif %}
+    <button type="submit" class="boton-vidrio">Buscar</button>
+    {# A phone shows the categories as this list; a wide screen shows the links below instead. #}
+    <label for="categoria" class="sr-only">Categoría</label>
+    <select id="categoria" name="category" class="vidrio-campo lista-flecha inv-buscar__categoria" data-al-cambiar>
+      <option value="">Todas las categorías</option>
+      {% for one in categories %}<option value="{{ one.id }}"{% if one.active %} selected{% endif %}>{{ one.name }} ({{ one.count }})</option>{% endfor %}
+    </select>
+  </form>
+  <nav aria-label="Filtrar por categoría" class="inv-categorias">
+    <ul role="list" class="inv-chips">
+      <li><a class="vidrio-chip" href="{{ all_url }}"{% if not filters.category %} aria-current="true"{% endif %}>Todas</a></li>
+      {% for one in categories %}<li><a class="vidrio-chip" href="{{ one.url }}"{% if one.active %} aria-current="true"{% endif %}>{{ one.name }} <span class="inv-chips__cuenta tabular-nums">{{ one.count }}</span></a></li>{% endfor %}
+    </ul>
+  </nav>
+  {% if filters.q or filters.category or filters.estado %}<p class="text-meta">{% if level_text %}Solo los que están: <strong>{{ level_text|lower }}</strong>. {% endif %}{% if filters.q %}Búsqueda: <strong>{{ filters.q }}</strong>. {% endif %}<a class="enlace" href="{% url 'panel:inventario' %}">Quitar filtros</a></p>{% endif %}
+
+  {% if products %}
+  {% if previous_link %}<p class="text-meta"><a class="enlace" href="{{ previous_link }}">Ver los productos anteriores</a></p>{% endif %}
+  <table class="inv-tabla" data-table="productos">
+    <caption class="sr-only">Un renglón por producto: el precio y el stock se cambian en el mismo renglón</caption>
+    <thead><tr><th scope="col">Producto</th><th scope="col">Precio</th><th scope="col">Stock</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
+    <tbody data-filas>{% include "panel/parciales/inventario_filas.html" %}</tbody>
+  </table>
+  <p class="text-meta text-text-muted tabular-nums" aria-live="polite">Mostrando <span data-contador>{{ page_obj.end_index }}</span> de {{ page_obj.paginator.count }} productos</p>
+  {% if next_link %}
+  <nav aria-label="Más productos" class="inv-mas" data-siguiente="{{ next_link }}">
+    <a class="boton-vidrio" href="{{ next_link }}">Ver los siguientes</a>
+    <p role="status" hidden>Cargando más productos…</p>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="vacio">
+    <p class="bloque__titulo">Ningún producto coincide</p>
+    <p class="text-meta">Revisa cómo está escrito, elige otra categoría o búscalo en <a class="enlace" href="{% url 'panel:inventario' %}?seccion=paquetes">Paquetes</a>.</p>
+    <a href="{% url 'panel:inventario' %}" class="boton-vidrio">Ver todos</a>
+  </div>
+  {% endif %}
+</section>

@@ -21,7 +21,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from inventory.models import CENTS, LandingPick, Package, PackageItem, Product
+from inventory.models import CENTS, LandingPick, Package, PackageItem, Product, Promotion
 
 MAX_LINES = 30
 MAX_AMOUNT = Decimal("1000")
@@ -249,7 +249,7 @@ def picks(section: str) -> list[Product]:
             section=section, product__is_active=True, product__category__is_active=True
         )
         .select_related("product__category", "product__spec", "product__package")
-        .prefetch_related("product__package__items")
+        .prefetch_related("product__package__items", Promotion.of_today("product__promotions"))
         .order_by("position", "pk")[: SECTION_LIMITS[section]]
     )
     return [pick.product for pick in chosen]

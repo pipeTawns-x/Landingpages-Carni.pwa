@@ -15,6 +15,7 @@ table.
 """
 
 import json
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import NoReturn
 from urllib.parse import urlsplit
@@ -23,6 +24,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import CheckConstraint, F, Q
+from django.utils import timezone
 
 # 1 lb is exactly 0.45359237 kg: the one pound factor of the store. The SQL quote converts pounds
 # to kilos with it, so the price per pound shown is the price per pound charged. The price the
@@ -263,6 +265,29 @@ class Product(models.Model):
     def unit_label(self) -> str:
         """The unit the price is for, read from `price_unit`: "kg", "pieza" or "paquete"."""
         return {"piece": "pieza", "package": "paquete"}.get(self.price_unit, "kg")
+
+    @property
+    def sale_price(self) -> Decimal | None:
+        """What the discount that runs now leaves, or None when nothing lowers the price.
+
+        It reads `running_promotions`, which `Promotion.of_today` brings with a list of products:
+        a product read without it says None instead of costing one query per row.
+        """
+        running = getattr(self, "running_promotions", None)
+        if not running:
+            return None
+        price = running[-1].price_for(self.price_per_kg)
+        return price if price < self.price_per_kg else None
+
+    @property
+    def current_price(self) -> Decimal:
+        """The price the store charges today: the one every page shows."""
+        return self.price_per_kg if self.sale_price is None else self.sale_price
+
+    @property
+    def current_price_per_lb(self) -> Decimal:
+        """The price of today per pound (the stored one, without a discount)."""
+        return self.price_per_lb if self.sale_price is None else price_per_lb_for(self.sale_price)
 
     @property
     def price_equivalents(self) -> dict[str, Decimal]:
@@ -524,6 +549,18 @@ class Promotion(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_kind_display()} {self.value} · {self.product_id}"
+
+    @classmethod
+    def running(cls, now: datetime | None = None) -> models.QuerySet:
+        """The ones the store charges at `now`: switched on and `starts_at <= now < ends_at`."""
+        now = now or timezone.now()
+        return cls.objects.filter(is_active=True, starts_at__lte=now, ends_at__gt=now)
+
+    @classmethod
+    def of_today(cls, path: str = "promotions") -> models.Prefetch:
+        """What to prefetch so that each product knows its price of today (`current_price`)."""
+        running = cls.running().order_by("starts_at")
+        return models.Prefetch(path, queryset=running, to_attr="running_promotions")
 
     def price_for(self, base: Decimal) -> Decimal:
         """The price `quote_cart` charges with this promotion, for display in the panel.

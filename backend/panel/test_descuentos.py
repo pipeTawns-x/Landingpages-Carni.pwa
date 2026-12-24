@@ -5,7 +5,6 @@ shows the price that rule gives. Dates are whole days in the time of the store: 
 typed "del 1 al 30" counts from the 1st at 00:00 to the end of the 30th.
 """
 
-import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -15,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from inventory.models import Promotion
+from panel.inventario import address
 from panel.tests import sign_in_as_panel_admin
 from ventas.tests.support import make_store
 
@@ -67,7 +67,7 @@ class CreateTests(DiscountsTestCase):
     def test_a_valid_discount_is_saved_with_whole_days_and_redirects(self):
         response = self.create()
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(response, address("descuentos"), fetch_redirect_response=False)
         promo = Promotion.objects.get()
         self.assertEqual(promo.product, self.store["bistec"])
         self.assertEqual(
@@ -130,44 +130,6 @@ class CreateTests(DiscountsTestCase):
 
 
 class ListTests(DiscountsTestCase):
-    def test_it_lists_each_discount_with_its_state_and_its_price(self):
-        self.create()
-        self.create(
-            product=self.store["molida"].pk,
-            kind="amount_off",
-            value="40",
-            starts_on=(self.today + timedelta(days=3)).isoformat(),
-            ends_on=(self.today + timedelta(days=4)).isoformat(),
-        )
-
-        response = self.client.get(self.url)
-        html = response.content.decode()
-
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "panel/descuentos.html")
-        self.assertContains(response, "10 %")
-        text = re.sub(r"<[^>]+>", "", html)
-        self.assertIn("$200.00 → $180.00", text)
-        self.assertIn("$140.00 → $100.00", text)
-        self.assertContains(response, "Vigente")
-        self.assertContains(response, "Programado")
-        for forbidden in FORBIDDEN_IN_HTML:
-            self.assertNotIn(forbidden, html)
-
-    def test_the_last_day_shown_is_the_one_typed(self):
-        last = self.today + timedelta(days=6)
-        self.create()
-
-        self.assertContains(self.client.get(self.url), f"al {last:%d/%m/%Y}")
-
-    def test_without_discounts_it_says_so(self):
-        self.assertContains(self.client.get(self.url), "Todavía no hay descuentos.")
-
-    def test_the_sidebar_links_it_and_marks_it_current(self):
-        html = self.client.get(self.url).content.decode()
-
-        self.assertIn('href="/panel/descuentos/" aria-current="page"', html)
-
     def test_an_anonymous_visitor_is_sent_to_the_access_bridge(self):
         self.client.logout()
 
@@ -183,11 +145,11 @@ class SwitchOffTests(DiscountsTestCase):
 
         response = self.client.post(self.url, {"action": "off", "promotion": promo.pk})
 
-        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertRedirects(response, address("descuentos"), fetch_redirect_response=False)
         promo.refresh_from_db()
         self.assertFalse(promo.is_active)
         self.assertIn("Descuento desactivado: Bistec.", self.messages_of(response))
-        self.assertContains(self.client.get(self.url), "Desactivado")
+        self.assertContains(self.client.get(address("descuentos")), "Desactivado")
 
     def test_an_unknown_discount_is_a_404(self):
         response = self.client.post(self.url, {"action": "off", "promotion": "999999"})

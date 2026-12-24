@@ -50,6 +50,7 @@ from inventory.models import (
 from panel.test_frame import anchors, current_links
 from panel.tests import hand_off, insert_profile, sign_in_as_panel_admin
 from ventas.models import StockMovement
+from ventas.tests.support import without_scene_script
 
 # What every title of the panel ends with.
 PANEL_TITLE = "Panel · Carnicería El Señor de La Misericordia"
@@ -382,7 +383,7 @@ class ProductDeleteViewTests(TestCase):
     def setUp(self):
         self.product = make_product()
         self.url = reverse("inventory:delete", args=[self.product.pk])
-        self.list_url = reverse("inventory:list")
+        self.list_url = reverse("panel:inventario")
         sign_in_as_panel_admin(self.client)
 
     def test_the_confirmation_page_counts_the_orders_and_the_favorites(self):
@@ -496,7 +497,25 @@ class ProductDeleteViewTests(TestCase):
         self.assertTrue(self.product.is_active)
 
 
+def inventario_rows(html):
+    """The product rows of the Inventario table, as {product name: row html}."""
+    rows = re.findall(r'<tr[^>]*id="p-\d+"[^>]*>.*?</tr>', html, flags=re.S)
+    names = {}
+    for row in rows:
+        link = re.search(r'class="inv-enlace" href="[^"]*">([^<]*)</a>', row)
+        names[unescape(link.group(1))] = row
+    return names
+
+
+def page_crumbs(html):
+    """The breadcrumb of the frame, the only one (R13): the pages no longer draw their own."""
+    assert html.count('<nav aria-label="Ruta"') == 1, "one breadcrumb"
+    return html_between(html, '<nav aria-label="Ruta"', "</nav>")
+
+
 class ProductListPaginationTests(TestCase):
+    """The old list is the Inventario now (T15a): the same 500 products, 20 rows a page."""
+
     fixtures = ["categories.json"]
 
     @classmethod
@@ -519,8 +538,11 @@ class ProductListPaginationTests(TestCase):
         Product.objects.bulk_create(products)
 
     def setUp(self):
-        self.url = reverse("inventory:list")
+        self.url = reverse("panel:inventario")
         sign_in_as_panel_admin(self.client)
+
+    def names(self, response):
+        return list(inventario_rows(response.content.decode()))
 
     def test_anonymous_user_is_redirected_to_the_access_bridge(self):
         self.client.logout()
@@ -529,31 +551,10 @@ class ProductListPaginationTests(TestCase):
 
         self.assertRedirects(response, reverse("panel:acceso"), fetch_redirect_response=False)
 
-    def test_first_page_has_20_of_500_products(self):
-        response = self.client.get(self.url)
-
-        page = response.context["page_obj"]
-        self.assertEqual(len(response.context["products"]), 20)
-        self.assertEqual(page.number, 1)
-        self.assertEqual(page.paginator.count, 500)
-        self.assertEqual(page.paginator.num_pages, 25)
-        self.assertContains(response, "Producto 001")
-        self.assertContains(response, "Producto 020")
-        self.assertNotContains(response, "Producto 021")
-
-    def test_shows_the_range_and_the_page_number(self):
+    def test_the_page_counts_the_rows_shown_out_of_all_of_them(self):
         response = self.client.get(self.url, {"page": 2})
 
-        self.assertContains(response, "Mostrando 21–40 de 500 productos")
-        self.assertContains(response, 'Página <span class="font-semibold text-text">2</span> de 25')
-
-    def test_last_page_has_the_remaining_rows(self):
-        response = self.client.get(self.url, {"page": 25})
-
-        page = response.context["page_obj"]
-        self.assertEqual(len(response.context["products"]), 20)
-        self.assertEqual(page.number, 25)
-        self.assertContains(response, "Producto 500")
+        self.assertContains(response, "<span data-contador>40</span> de 500 productos")
 
     def test_a_page_out_of_range_falls_back_to_the_last_page(self):
         # Past the end, zero and negative all land on the last page.
@@ -570,62 +571,143 @@ class ProductListPaginationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["page_obj"].number, 1)
 
-    def test_a_category_that_is_not_a_plain_number_is_ignored(self):
-        # "²" passes str.isdigit() but int("²") raises ValueError, so the view
-        # has to test with isdecimal(). Both values must show the whole list.
-        for value in ("²", "abc"):
-            with self.subTest(category=value):
-                response = self.client.get(self.url, {"category": value})
 
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.context["selected_category"], "")
-                self.assertEqual(response.context["page_obj"].paginator.count, 500)
+class ProductListPageTests(TestCase):
+    """What the old list showed, now in the rows of the Inventario, filled with real products."""
 
-    def pagination(self, response):
-        """Return the HTML of the pagination nav of a response."""
+    fixtures = ["categories.json"]
+
+    @classmethod
+    def setUpTestData(cls):
+        by_slug = {category.slug: category for category in Category.objects.all()}
+        cls.pollo = by_slug["pollo"]
+        cls.ofertas = by_slug["ofertas"]
+        cls.merch = by_slug["merch"]
+        make = Product.objects.create
+        cls.alas = make(
+            category=cls.pollo, name="Alas Adobadas", price_per_kg=Decimal("129.00"), stock=80
+        )
+        cls.asador = make(
+            category=cls.ofertas,
+            name="Paquete Asador 4 a 6 Personas",
+            price_per_kg=Decimal("1599.00"),
+            price_unit="package",
+            stock=12,
+        )
+        cls.carnitas = make(
+            category=cls.ofertas, name="Paquete Carnitas por Kilo", price_per_kg=Decimal("389.00")
+        )
+        cls.gorra = make(
+            category=cls.merch,
+            name="Gorra Bordada",
+            price_per_kg=Decimal("250.00"),
+            price_unit="piece",
+            stock=40,
+        )
+        cls.retirado = make(
+            category=cls.pollo,
+            name="Pechuga Retirada",
+            price_per_kg=Decimal("99.00"),
+            is_active=False,
+        )
+
+    def setUp(self):
+        self.url = reverse("panel:inventario")
+        sign_in_as_panel_admin(self.client)
+
+    def get(self, **params):
+        return self.client.get(self.url, params)
+
+    def rows(self, **params):
+        return inventario_rows(self.get(**params).content.decode())
+
+    def chips(self, response):
+        return html_between(
+            response.content.decode(), '<nav aria-label="Filtrar por categoría"', "</nav>"
+        )
+
+    def test_unfiltered_page_has_no_filter_reset_and_loads_its_styles(self):
+        response = self.get()
+
+        self.assertNotContains(response, "Limpiar filtros")
+        self.assertContains(response, 'href="/static/panel/inventario.css"')
+
+    def test_the_page_is_served_on_the_panel_frame(self):
+        response = self.get()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "panel/inventario.html")
+        self.assertTemplateUsed(response, "panel/base.html")
         html = response.content.decode()
-        return re.search(r'<nav aria-label="Paginación de productos".*?</nav>', html, re.S).group(0)
+        self.assertEqual(re.findall(r"<h1[^>]*>\s*(.*?)\s*</h1>", html, flags=re.S), ["Inventario"])
 
-    def test_a_link_only_appears_where_there_is_a_page_to_go_to(self):
-        # Where there is none the control stays in place, switched off (aria-disabled).
-        first = self.pagination(self.client.get(self.url))
-        self.assertEqual([a["href"] for a in anchors(first)], ["?page=2"])
-        self.assertEqual(first.count('aria-disabled="true"'), 1)
+    def test_the_top_bar_offers_a_new_product(self):
+        html = self.get().content.decode()
 
-        middle = self.pagination(self.client.get(self.url, {"page": 2}))
-        self.assertEqual([a["href"] for a in anchors(middle)], ["?page=1", "?page=3"])
-        self.assertNotIn("aria-disabled", middle)
+        self.assertIn(
+            f'href="{reverse("inventory:create")}"', html_between(html, "<header", "</header>")
+        )
 
-        last = self.pagination(self.client.get(self.url, {"page": 25}))
-        self.assertEqual([a["href"] for a in anchors(last)], ["?page=24"])
-        self.assertEqual(last.count('aria-disabled="true"'), 1)
+    def test_todas_is_the_current_chip_when_no_category_is_chosen(self):
+        chips = self.chips(self.get(q="Alas"))
 
-    def test_search_and_category_survive_a_page_change(self):
-        params = {"q": "Producto", "category": self.category.pk, "page": 2}
+        self.assertEqual(current_links(chips), {"/panel/inventario/?q=Alas": "true"})
 
-        response = self.client.get(self.url, params)
+    def test_a_category_that_matches_no_chip_leaves_none_current(self):
+        self.assertEqual(current_links(self.chips(self.get(category=999))), {})
 
-        self.assertEqual(response.context["page_obj"].number, 2)
-        # {% querystring %} keeps q and category and only swaps the page.
-        base = f"?q=Producto&category={self.category.pk}&page="
-        hrefs = [a["href"] for a in anchors(self.pagination(response))]
-        self.assertEqual(hrefs, [f"{base}1", f"{base}3"])
+    def test_the_chips_keep_the_search_and_drop_the_page(self):
+        chips = self.chips(self.get(q="a", category=self.pollo.pk, page=2))
 
-    def test_a_short_result_shows_the_summary_with_both_controls_switched_off(self):
-        # "Producto 04" matches 040 to 049, so ten products fit on one page.
-        response = self.client.get(self.url, {"q": "Producto 04"})
+        hrefs = [a["href"] for a in anchors(chips)]
+        self.assertEqual(hrefs[0], "/panel/inventario/?q=a")
+        self.assertTrue(all("page=" not in href for href in hrefs))
+        self.assertTrue(all("q=a" in href for href in hrefs))
 
-        self.assertContains(response, "Mostrando 1–10 de 10 productos")
-        self.assertContains(response, 'Página <span class="font-semibold text-text">1</span> de 1')
-        navigation = self.pagination(response)
-        self.assertEqual(anchors(navigation), [])
-        self.assertEqual(navigation.count('aria-disabled="true"'), 2)
+    def test_an_empty_category_is_the_same_as_none(self):
+        # The list of the phone sends category= when «Todas las categorías» is chosen.
+        chips = self.chips(self.get(category=""))
 
-    def test_no_matches_shows_the_empty_state(self):
-        response = self.client.get(self.url, {"q": "no existe"})
+        self.assertEqual(current_links(chips), {"/panel/inventario/": "true"})
 
-        self.assertContains(response, "Ningún producto coincide con la búsqueda")
-        self.assertNotContains(response, "Mostrando")
+    def test_what_is_typed_in_the_search_is_escaped(self):
+        html = self.get(q='"><script>alert(1)</script>').content.decode()
+
+        self.assertNotIn("<script>alert", html)
+        self.assertIn('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"', html)
+
+    def test_the_example_rows_of_the_design_are_not_there(self):
+        html = self.get().content.decode()
+
+        for name in ("Alas Naturales", "Arrachera", "Tomahawk"):
+            with self.subTest(name=name):
+                self.assertNotIn(name, html)
+
+    def test_the_old_list_url_sends_every_filter_to_the_inventario(self):
+        response = self.client.get(reverse("inventory:list"), {"q": "alas", "category": 4})
+
+        self.assertRedirects(
+            response, "/panel/inventario/?q=alas&category=4", fetch_redirect_response=False
+        )
+
+    def test_the_page_runs_the_same_queries_whatever_the_number_of_products(self):
+        with CaptureQueriesContext(connection) as few:
+            self.get()
+        Product.objects.bulk_create(
+            Product(
+                category=self.merch if i % 2 else self.pollo,
+                name=f"Extra {i:02d}",
+                price_per_kg=Decimal("10.00"),
+                price_per_lb=price_per_lb_for(Decimal("10.00")),
+            )
+            for i in range(15)
+        )
+
+        with CaptureQueriesContext(connection) as many:
+            response = self.get()
+
+        self.assertEqual(len(response.context["products"]), 20)
+        self.assertEqual(len(many), len(few))
 
 
 class ProductUnitLabelTests(TestCase):
@@ -1042,256 +1124,6 @@ def row_text(html, name):
     raise AssertionError(f"No row for {name!r}")
 
 
-class ProductListPageTests(TestCase):
-    """The list as the redesign drew it (admin-products.html), filled with real products."""
-
-    fixtures = ["categories.json"]
-
-    @classmethod
-    def setUpTestData(cls):
-        by_slug = {category.slug: category for category in Category.objects.all()}
-        cls.pollo = by_slug["pollo"]
-        cls.ofertas = by_slug["ofertas"]
-        cls.merch = by_slug["merch"]
-        make = Product.objects.create
-        cls.alas = make(
-            category=cls.pollo, name="Alas Adobadas", price_per_kg=Decimal("129.00"), stock=80
-        )
-        cls.asador = make(
-            category=cls.ofertas,
-            name="Paquete Asador 4 a 6 Personas",
-            price_per_kg=Decimal("1599.00"),
-            price_unit="package",
-            stock=12,
-        )
-        cls.carnitas = make(
-            category=cls.ofertas, name="Paquete Carnitas por Kilo", price_per_kg=Decimal("389.00")
-        )
-        cls.gorra = make(
-            category=cls.merch,
-            name="Gorra Bordada",
-            price_per_kg=Decimal("250.00"),
-            price_unit="piece",
-            stock=40,
-        )
-        cls.retirado = make(
-            category=cls.pollo,
-            name="Pechuga Retirada",
-            price_per_kg=Decimal("99.00"),
-            is_active=False,
-        )
-
-    def setUp(self):
-        self.url = reverse("inventory:list")
-        sign_in_as_panel_admin(self.client)
-
-    def get(self, **params):
-        return self.client.get(self.url, params)
-
-    def chips(self, response):
-        return html_between(
-            response.content.decode(), '<nav aria-label="Filtrar por categoría"', "</nav>"
-        )
-
-    def test_the_page_is_served_on_the_panel_frame(self):
-        response = self.get()
-
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "inventory/product_list.html")
-        self.assertTemplateUsed(response, "panel/base.html")
-        self.assertContains(
-            response, "<title>Productos · Panel · Carnicería El Señor de La Misericordia</title>"
-        )
-        html = response.content.decode()
-        self.assertEqual(re.findall(r"<h1[^>]*>\s*(.*?)\s*</h1>", html, flags=re.S), ["Productos"])
-
-    def test_the_productos_entry_of_both_navigations_is_the_current_one(self):
-        html = self.get().content.decode()
-
-        self.assertEqual(
-            current_links(html_between(html, "<aside", "</aside>")), {"/panel/productos/": "page"}
-        )
-
-    def test_the_top_bar_offers_a_new_product(self):
-        html = self.get().content.decode()
-
-        header = html_between(html, "<header", "</header>")
-        self.assertEqual(
-            [a["href"] for a in anchors(header)],
-            [reverse("inventory:package_create"), reverse("inventory:create")],
-        )
-        self.assertIn("Armar paquete", header)
-        self.assertIn("Nuevo producto", header)
-
-    def test_every_product_is_a_row_with_its_data(self):
-        html = self.get().content.decode()
-
-        self.assertEqual(
-            row_text(html, "Alas Adobadas"),
-            "Alas Adobadas Pollo $129.00 / kg Existencia 80 Activo "
-            "Ver Alas Adobadas Editar Alas Adobadas",
-        )
-        self.assertEqual(
-            len(re.findall(r'<tr role="row"', html)), 5 + 1
-        )  # the products and the header
-
-    def test_a_price_over_a_thousand_is_grouped_and_every_price_names_its_unit(self):
-        html = self.get().content.decode()
-
-        self.assertIn("$1,599.00 / paquete", row_text(html, "Paquete Asador 4 a 6 Personas"))
-        self.assertIn("$389.00 / kg", row_text(html, "Paquete Carnitas por Kilo"))
-        self.assertIn("$250.00 / pieza", row_text(html, "Gorra Bordada"))
-
-    def test_a_product_that_is_off_says_inactivo(self):
-        html = self.get().content.decode()
-
-        self.assertIn("Inactivo", row_text(html, "Pechuga Retirada"))
-        self.assertNotIn("Activo", row_text(html, "Pechuga Retirada").replace("Inactivo", ""))
-
-    def test_the_links_of_a_row_go_to_the_detail_and_the_edit_page(self):
-        html = self.get().content.decode()
-
-        row = next(
-            row
-            for row in re.findall(r'<tr role="row".*?</tr>', html, flags=re.S)
-            if f">{self.alas.name}</a>" in row
-        )
-        self.assertEqual(
-            [a["href"] for a in anchors(row)],
-            [
-                reverse("inventory:detail", args=[self.alas.pk]),
-                reverse("inventory:detail", args=[self.alas.pk]),
-                reverse("inventory:update", args=[self.alas.pk]),
-            ],
-        )
-
-    def test_the_chips_count_the_products_of_every_category_and_the_total(self):
-        chips = self.chips(self.get())
-
-        pairs = re.findall(
-            r'<span>([^<]+)</span><span class="tabular-nums[^>]*>(\d+)</span>', chips
-        )
-        self.assertEqual(
-            pairs,
-            [
-                ("Todas", "5"),
-                ("Carnes Rojas", "0"),
-                ("Cortes Especiales", "0"),
-                ("Cerdo", "0"),
-                ("Pollo", "2"),
-                ("Embutidos", "0"),
-                ("Preparadas", "0"),
-                ("Ofertas", "2"),
-                ("Merch", "1"),
-                ("Otros", "0"),
-            ],
-        )
-
-    def test_the_counts_do_not_follow_the_search_or_the_filter(self):
-        response = self.get(q="Gorra", category=self.merch.pk)
-
-        self.assertEqual(response.context["total_products"], 5)
-        counts = {
-            category.name: category.product_count for category in response.context["categories"]
-        }
-        self.assertEqual(counts["Pollo"], 2)
-        self.assertEqual(counts["Merch"], 1)
-        self.assertEqual(response.context["page_obj"].paginator.count, 1)
-
-    def test_todas_is_the_current_chip_when_no_category_is_chosen(self):
-        chips = self.chips(self.get(q="Alas"))
-
-        self.assertEqual(current_links(chips), {"/panel/productos/?q=Alas": "true"})
-
-    def test_the_chosen_category_is_the_current_chip(self):
-        chips = self.chips(self.get(category=self.pollo.pk))
-
-        self.assertEqual(current_links(chips), {f"?category={self.pollo.pk}": "true"})
-
-    def test_a_category_that_matches_no_chip_leaves_none_current(self):
-        self.assertEqual(current_links(self.chips(self.get(category=999))), {})
-
-    def test_the_chips_keep_the_search_and_drop_the_page(self):
-        chips = self.chips(self.get(q="a", category=self.pollo.pk, page=2))
-
-        hrefs = [a["href"] for a in anchors(chips)]
-        self.assertEqual(hrefs[0], "/panel/productos/?q=a")
-        self.assertEqual(hrefs[1], f"?q=a&category={Category.objects.order_by('order')[0].pk}")
-        self.assertTrue(all("page=" not in href for href in hrefs))
-        self.assertTrue(all("q=a" in href for href in hrefs))
-
-    def test_the_search_form_keeps_the_text_and_the_chosen_category(self):
-        html = self.get(q="alas", category=self.pollo.pk).content.decode()
-
-        form = html_between(html, '<form method="get"', "</form>")
-        self.assertIn('action="/panel/productos/"', form)
-        self.assertIn('role="search"', form)
-        self.assertIn('name="q" value="alas"', form)
-        self.assertIn(f'<input type="hidden" name="category" value="{self.pollo.pk}" />', form)
-
-    def test_the_search_form_sends_no_category_when_none_is_chosen(self):
-        html = self.get().content.decode()
-
-        form = html_between(html, '<form method="get"', "</form>")
-        self.assertNotIn('name="category"', form)
-        self.assertIn('name="q" value=""', form)
-
-    def test_what_is_typed_in_the_search_is_escaped(self):
-        html = self.get(q='"><script>alert(1)</script>').content.decode()
-
-        self.assertNotIn("<script>alert", html)
-        self.assertIn('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"', html)
-
-    def test_a_product_name_is_escaped(self):
-        Product.objects.create(
-            category=self.pollo, name="<img src=x onerror=alert(1)>", price_per_kg=Decimal("1.00")
-        )
-
-        html = self.get().content.decode()
-
-        self.assertNotIn("<img src=x", html)
-        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
-
-    def test_no_match_shows_the_empty_state_with_its_two_ways_out(self):
-        response = self.get(q="nada de esto")
-
-        self.assertContains(response, "Ningún producto coincide con la búsqueda")
-        html = response.content.decode()
-        self.assertNotIn("<table", html)
-        empty = html_between(html, '<section aria-labelledby="vacio-titulo"', "</section>")
-        self.assertEqual(
-            [(a["href"], a.get("class") is not None) for a in anchors(empty)],
-            [("/panel/productos/", True), ("/panel/productos/nuevo/", True)],
-        )
-
-    def test_the_example_rows_of_the_design_are_not_there(self):
-        # The redesign drew the first 20 real products; none of them is in this database.
-        html = self.get().content.decode()
-
-        for name in ("Alas Naturales", "Arrachera", "Tomahawk"):
-            with self.subTest(name=name):
-                self.assertNotIn(name, html)
-
-    def test_the_list_runs_the_same_queries_whatever_the_number_of_products(self):
-        with CaptureQueriesContext(connection) as few:
-            self.get()
-        Product.objects.bulk_create(
-            Product(
-                category=self.merch if i % 2 else self.pollo,
-                name=f"Extra {i:02d}",
-                price_per_kg=Decimal("10.00"),
-                price_per_lb=price_per_lb_for(Decimal("10.00")),
-            )
-            for i in range(15)
-        )
-
-        with CaptureQueriesContext(connection) as many:
-            response = self.get()
-
-        self.assertEqual(len(response.context["page_obj"]), 20)
-        self.assertEqual(len(many), len(few))
-
-
 class StoreImageUrlTests(SimpleTestCase):
     """Django is the store now: it serves the store's public/ folder at the root (WHITENOISE_ROOT),
     so a product picture is a path of this same site."""
@@ -1406,10 +1238,13 @@ class ProductDetailPageTests(TestCase):
         product = product or self.tomahawk
         return self.client.get(reverse("inventory:detail", args=[product.pk]))
 
+    def main(self, response):
+        """The content of the page: the panel frame around it draws the background pictures."""
+        return html_between(response.content.decode(), "<main", "</main>")
+
     def text(self, response):
         """The text of the page, with the tags and the extra whitespace gone."""
-        main = html_between(response.content.decode(), "<main", "</main>")
-        return " ".join(unescape(strip_tags(main)).split())
+        return " ".join(unescape(strip_tags(self.main(response))).split())
 
     def test_the_page_is_served_on_the_panel_frame(self):
         response = self.page()
@@ -1424,15 +1259,15 @@ class ProductDetailPageTests(TestCase):
         html = response.content.decode()
         self.assertEqual(re.findall(r"<h1[^>]*>\s*(.*?)\s*</h1>", html, flags=re.S), ["Tomahawk"])
         self.assertEqual(
-            current_links(html_between(html, "<aside", "</aside>")), {"/panel/productos/": "page"}
+            current_links(html_between(html, "<aside", "</aside>")), {"/panel/inventario/": "true"}
         )
 
     def test_the_breadcrumb_goes_back_to_the_list(self):
         html = self.page().content.decode()
 
-        crumbs = html_between(html, '<nav aria-label="Ruta"', "</nav>")
-        self.assertEqual([a["href"] for a in anchors(crumbs)], ["/panel/productos/"])
-        self.assertIn('<span aria-current="page" class="min-w-0 text-text">Tomahawk</span>', crumbs)
+        crumbs = page_crumbs(html)
+        self.assertEqual([a["href"] for a in anchors(crumbs)], ["/panel/inventario/"])
+        self.assertIn('<span aria-current="page">Tomahawk</span>', crumbs)
 
     def test_the_data_of_the_product_are_shown(self):
         text = self.text(self.page())
@@ -1490,7 +1325,7 @@ class ProductDetailPageTests(TestCase):
 
         response = self.page(sin_foto)
 
-        self.assertNotContains(response, "<img")
+        self.assertNotIn("<img", self.main(response))
         self.assertIn("Este producto no tiene imagen registrada.", self.text(response))
 
     def test_a_picture_that_is_not_an_address_is_not_pointed_at(self):
@@ -1503,7 +1338,7 @@ class ProductDetailPageTests(TestCase):
 
         response = self.page(raro)
 
-        self.assertNotContains(response, "<img")
+        self.assertNotIn("<img", self.main(response))
         self.assertNotContains(response, 'src="javascript:')
 
     def test_an_inactive_product_says_inactivo(self):
@@ -1539,9 +1374,9 @@ class ProductDetailPageTests(TestCase):
         text = self.text(self.page())
 
         self.assertIn("Peso promedio por pieza (kg) 1.350", text)
-        self.assertIn("Grosor mínimo (in) 1.00", text)
-        self.assertIn("Grosor máximo (in) 2.00", text)
-        self.assertIn("Grosor por defecto (in) 1.50", text)
+        self.assertIn("Grosor mínimo (pulgadas) 1.00", text)
+        self.assertIn("Grosor máximo (pulgadas) 2.00", text)
+        self.assertIn("Grosor habitual (pulgadas) 1.50", text)
         self.assertIn("Proveedor Rancho Sur", text)
         self.assertIn("Presentación Pieza", text)
         self.assertIn("Notas Madurada 21 días.", text)
@@ -1553,7 +1388,7 @@ class ProductDetailPageTests(TestCase):
         text = self.text(self.page())
 
         self.assertIn("Peso promedio por pieza (kg) 0.000", text)
-        self.assertIn("Grosor mínimo (in) —", text)
+        self.assertIn("Grosor mínimo (pulgadas) —", text)
         self.assertIn("Proveedor —", text)
         self.assertIn("Presentación —", text)
         self.assertIn("Notas —", text)
@@ -1729,7 +1564,7 @@ class ProductFormPageTests(TestCase):
             re.findall(r"<h1[^>]*>\s*(.*?)\s*</h1>", html, flags=re.S), ["Nuevo producto"]
         )
         self.assertEqual(
-            current_links(html_between(html, "<aside", "</aside>")), {"/panel/productos/": "page"}
+            current_links(html_between(html, "<aside", "</aside>")), {"/panel/inventario/": "true"}
         )
 
     def test_the_create_page_has_no_confirmation_and_calculates_the_price_per_pound(self):
@@ -1743,9 +1578,9 @@ class ProductFormPageTests(TestCase):
     def test_the_create_page_breadcrumb_and_cancel_go_back_to_the_list(self):
         html = self.create_page()
 
-        crumbs = html_between(html, '<nav aria-label="Ruta"', "</nav>")
-        self.assertEqual([a["href"] for a in anchors(crumbs)], ["/panel/productos/"])
-        self.assertIn('aria-current="page" class="min-w-0 text-text">Nuevo producto</span>', crumbs)
+        crumbs = page_crumbs(html)
+        self.assertEqual([a["href"] for a in anchors(crumbs)], ["/panel/inventario/"])
+        self.assertIn('<span aria-current="page">Nuevo producto</span>', crumbs)
         form = html_between(html_between(html, "<main", "</main>"), "<form", "</form>")
         self.assertEqual([a["href"] for a in anchors(form)], ["/panel/productos/"])
 
@@ -1757,10 +1592,10 @@ class ProductFormPageTests(TestCase):
             f"<title>Editar producto · Productos · {PANEL_TITLE}</title>",
         )
         html = response.content.decode()
-        crumbs = html_between(html, '<nav aria-label="Ruta"', "</nav>")
+        crumbs = page_crumbs(html)
         detail = reverse("inventory:detail", args=[self.tomahawk.pk])
-        self.assertEqual([a["href"] for a in anchors(crumbs)], ["/panel/productos/", detail])
-        self.assertIn("Tomahawk", crumbs)
+        self.assertEqual([a["href"] for a in anchors(crumbs)], ["/panel/inventario/", detail])
+        self.assertIn('<span aria-current="page">Editar</span>', crumbs)
         form = html_between(html_between(html, "<main", "</main>"), "<form", "</form>")
         self.assertEqual([a["href"] for a in anchors(form)], [detail])
 
@@ -1997,7 +1832,7 @@ class ProductConfirmPricePageTests(TestCase):
             ["Confirmar cambio de precio"],
         )
         self.assertEqual(
-            current_links(html_between(html, "<aside", "</aside>")), {"/panel/productos/": "page"}
+            current_links(html_between(html, "<aside", "</aside>")), {"/panel/inventario/": "true"}
         )
 
     def test_a_new_price_shows_before_and_after_and_nothing_about_the_minimum(self):
@@ -2092,13 +1927,13 @@ class ProductConfirmPricePageTests(TestCase):
         self.assertEqual(close["href"], "/panel/productos/")
         self.assertEqual(close["aria-label"], "Cerrar y volver a la lista de productos")
         self.assertEqual(anchors(main_form(html))[0]["href"], self.detail_url)
-        crumbs = html_between(html, '<nav aria-label="Ruta"', "</nav>")
-        self.assertEqual(
-            [a["href"] for a in anchors(crumbs)], ["/panel/productos/", self.detail_url]
-        )
+        crumbs = page_crumbs(html)
+        links = [a["href"] for a in anchors(crumbs)]
+        self.assertEqual(links, ["/panel/inventario/", self.detail_url])
+        self.assertIn('<span aria-current="page">Editar</span>', crumbs)
 
     def test_the_page_has_no_script_and_no_inline_style(self):
-        html = self.post(price_per_kg="679.00").content.decode()
+        html = without_scene_script(self.post(price_per_kg="679.00").content.decode())
 
         for forbidden in ("<script", "<style", " style=", " onclick="):
             with self.subTest(forbidden=forbidden):
@@ -2212,11 +2047,11 @@ class ProductConfirmDeletePageTests(TestCase):
     def test_the_breadcrumb_goes_back_to_the_list_and_the_detail(self):
         html = self.get().content.decode()
 
-        crumbs = html_between(html, '<nav aria-label="Ruta"', "</nav>")
-        self.assertEqual(
-            [a["href"] for a in anchors(crumbs)], ["/panel/productos/", self.detail_url]
-        )
-        self.assertIn("Confirmar", crumbs)
+        crumbs = page_crumbs(html)
+        links = [a["href"] for a in anchors(crumbs)]
+        self.assertEqual(links, ["/panel/inventario/", self.detail_url])
+        self.assertIn('<span aria-current="page">Confirmar</span>', crumbs)
+        self.assertEqual(anchors(main_form(html))[0]["href"], self.detail_url)
 
     def test_the_name_is_escaped(self):
         raro = make_product(name='<img src=x onerror="alert(1)">')
@@ -2235,7 +2070,7 @@ class ProductConfirmDeletePageTests(TestCase):
         self.assertEqual(category_queries, [])
 
     def test_the_page_has_no_script_and_no_inline_style(self):
-        html = self.get().content.decode()
+        html = without_scene_script(self.get().content.decode())
 
         for forbidden in ("<script", "<style", " style=", " onclick="):
             with self.subTest(forbidden=forbidden):
@@ -2276,7 +2111,9 @@ class ProductAccessTests(TestCase):
 
         for name, url in self.routes.items():
             with self.subTest(route=name):
-                self.assertEqual(self.client.get(url).status_code, 200)
+                # The old list is the Inventario now: it answers with a redirect to it.
+                expected = 302 if name == "list" else 200
+                self.assertEqual(self.client.get(url).status_code, expected)
 
     def test_an_anonymous_visitor_is_sent_to_the_bridge_from_every_route(self):
         for name, url in self.routes.items():

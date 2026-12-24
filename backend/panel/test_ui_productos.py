@@ -54,13 +54,13 @@ class ProductPageTests(DiscountsTestCase):
         card = text_of(section(self.html(product), "costo-titulo"))
 
         self.assertIn("$150.00", card)
-        self.assertIn("Compras", card)
+        self.assertIn("«Entradas y conteo»", card)
 
     def test_without_a_cost_the_page_points_to_compras(self):
         card = section(self.html(self.store["bistec"]), "costo-titulo")
 
         self.assertIn("Sin costo registrado", card)
-        self.assertIn(reverse("panel:compras"), card)
+        self.assertIn("/panel/inventario/?seccion=entradas", card)
 
     def test_the_product_lists_its_promotions_and_links_to_descuentos(self):
         self.create()  # 10 % on bistec, from today for seven days.
@@ -68,7 +68,7 @@ class ProductPageTests(DiscountsTestCase):
         card = section(self.html(self.store["bistec"]), "promos-titulo")
 
         self.assertIn("10 %", text_of(card))
-        self.assertIn(reverse("panel:descuentos"), card)
+        self.assertIn("/panel/inventario/?seccion=descuentos", card)
 
     def test_without_promotions_it_says_so(self):
         card = section(self.html(self.store["molida"]), "promos-titulo")

@@ -1,0 +1,64 @@
+{% comment %}
+  Entradas y conteo: what to write down on the left, its form on the right. Context
+  (panel.views_compras.page): tasks, task, task_key, form (a Django form, or None for the three that
+  post on their own), chosen (the product of the link), stocked and sellable (the selects).
+{% endcomment %}
+<div class="inv-entradas">
+  <nav aria-label="Qué quieres registrar" class="vidrio inv-tareas">
+    <ul role="list">
+      {% for one in tasks %}<li><a href="{{ one.url }}"{% if one.current %} aria-current="true"{% endif %}><span class="inv-tareas__nombre">{{ one.label }}</span><span class="inv-tareas__ayuda">{{ one.help }}</span></a></li>{% endfor %}
+    </ul>
+  </nav>
+
+  <section aria-labelledby="tarea-titulo" class="vidrio vidrio--denso bloque">
+    <div>
+      <h2 id="tarea-titulo" class="font-display text-titulo">{{ task.label }}</h2>
+      <p class="text-meta text-text-muted">{{ task.help }}</p>
+    </div>
+    {% if form %}
+    <form method="post" action="{% url 'panel:compras' %}" novalidate class="forma" data-form="{{ task.action }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="{{ task.action }}" />
+      {% for field in form %}{% if field.name == "product" or field.name == "note" or field.name == "reason" %}{% include "panel/parciales/campo.html" with wide=True %}{% else %}{% include "panel/parciales/campo.html" with wide=False %}{% endif %}{% endfor %}
+      <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">{{ task.submit }}</button></p>
+    </form>
+    {% elif task_key == "traspaso" %}
+    <form method="post" action="{% url 'panel:inv_traspasar' %}" class="forma" data-form="inv_traspasar">
+      {% csrf_token %}
+      <div class="campo"><label for="traspaso-de">De</label><select id="traspaso-de" name="from_id" required class="vidrio-campo"><option value="">Elige un producto</option>{% for one in stocked %}<option value="{{ one.id }}">{{ one.name }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="traspaso-sale">Cantidad que sale</label><input id="traspaso-sale" name="qty" type="text" inputmode="decimal" autocomplete="off" required class="vidrio-campo" /></div>
+      <div class="campo"><label for="traspaso-a">A</label><select id="traspaso-a" name="to_id" required class="vidrio-campo"><option value="">Elige un producto</option>{% for one in stocked %}<option value="{{ one.id }}">{{ one.name }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="traspaso-entra">Cantidad que entra <span class="font-normal">(opcional)</span></label><input id="traspaso-entra" name="to_qty" type="text" inputmode="decimal" autocomplete="off" aria-describedby="traspaso-entra-ayuda" class="vidrio-campo" /><p id="traspaso-entra-ayuda" class="nota">Vacío: la misma cantidad que sale.</p></div>
+      <div class="campo forma__ancho"><label for="traspaso-motivo">Motivo</label><input id="traspaso-motivo" name="reason" type="text" maxlength="200" required class="vidrio-campo" /></div>
+      <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Traspasar</button></p>
+    </form>
+    {% elif task_key == "despiece" %}
+    <form method="post" action="{% url 'panel:inv_despiece' %}" class="forma" data-form="inv_despiece">
+      {% csrf_token %}
+      <div class="campo"><label for="despiece-de">Se despieza</label><select id="despiece-de" name="source_id" required class="vidrio-campo"><option value="">Elige un producto</option>{% for one in stocked %}<option value="{{ one.id }}">{{ one.name }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="despiece-cantidad">Cantidad</label><input id="despiece-cantidad" name="source_qty" type="text" inputmode="decimal" autocomplete="off" required class="vidrio-campo" /></div>
+      {% for n in "1234" %}
+      <div class="campo"><label for="corte-{{ n }}">Sale: corte {{ n }}</label><select id="corte-{{ n }}" name="output_id" class="vidrio-campo"><option value="">Ninguno</option>{% for one in stocked %}<option value="{{ one.id }}">{{ one.name }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="corte-{{ n }}-cantidad">Cantidad del corte {{ n }}</label><input id="corte-{{ n }}-cantidad" name="output_qty" type="text" inputmode="decimal" autocomplete="off" class="vidrio-campo" /></div>
+      {% endfor %}
+      <p class="nota forma__ancho">Por ejemplo, 3 pollos en pechugas, piernas y alitas. Deja vacías las filas que no uses. Piezas: solo números enteros.</p>
+      <div class="campo forma__ancho"><label for="despiece-nota">Nota</label><input id="despiece-nota" name="note" type="text" maxlength="200" required class="vidrio-campo" /></div>
+      <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Registrar despiece</button></p>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'panel:inv_disponibilidad' %}" class="forma" data-form="inv_disponibilidad">
+      {% csrf_token %}
+      <div class="campo forma__ancho"><label for="disponible-producto">Producto</label><select id="disponible-producto" name="product_id" required class="vidrio-campo"><option value="">Elige un producto</option>{% for one in sellable %}<option value="{{ one.id }}"{% if chosen.pk == one.id %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></div>
+      <fieldset class="opciones forma__ancho">
+        <legend>En la tienda se ve</legend>
+        <label><input type="radio" name="availability" value="available" checked /> Disponible</label>
+        <label><input type="radio" name="availability" value="out_until_notice" /> Sin stock hasta nuevo aviso</label>
+        <label><input type="radio" name="availability" value="available_from" /> Disponible a partir de una hora</label>
+      </fieldset>
+      <div class="campo"><label for="disponible-desde">Hora <span class="font-normal">(solo si elegiste a partir de una hora)</span></label><input id="disponible-desde" type="time" name="available_from" class="vidrio-campo" /></div>
+      <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Guardar disponibilidad</button></p>
+    </form>
+    {% endif %}
+  </section>
+</div>
+<p class="vidrio-tira text-meta">Todo lo que registras aquí queda en el <a class="enlace" href="{% url 'panel:inventario' %}?seccion=historial">Historial</a>, con su fecha y su nota.</p>

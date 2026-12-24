@@ -1,0 +1,48 @@
+{% comment %}
+  Paquetes: a card for each package and what the landing shows. Context (panel.inventario): packages
+  (package_cards) and places (landing_places).
+{% endcomment %}
+{% if packages %}
+<ul role="list" class="inv-paquetes">
+  {% for one in packages %}
+  <li class="vidrio vidrio--denso inv-paquete" data-paquete="{{ one.id }}">
+    <div class="inv-paquete__cabeza">
+      {% include "panel/parciales/inventario_foto.html" with photo=one.photo big=True %}
+      <div>
+        <h2 class="bloque__titulo">{{ one.name }}</h2>
+        <p class="inv-paquete__precio tabular-nums">${{ one.price|floatformat:"2g" }}</p>
+        <p class="nota tabular-nums">{% if one.serves %}{{ one.serves }} persona{{ one.serves|pluralize }}{% if one.apart > one.price %}, {% endif %}{% endif %}{% if one.apart > one.price %}por separado ${{ one.apart|floatformat:"2g" }}{% endif %}</p>
+      </div>
+    </div>
+    <ul role="list" class="inv-paquete__trae">{% for line in one.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+    <p class="inv-avisos">{% if not one.is_active %}<span class="chip">Fuera de la tienda</span>{% endif %}<span class="chip{% if one.state == "agotado" %} chip--atrasado{% endif %}">{{ one.state_text }}</span>{% for place in one.places %}<span class="chip">{{ place }}</span>{% endfor %}</p>
+    <p class="inv-paquete__acciones"><a class="boton-vidrio boton-chico" href="{% url 'inventory:package_update' one.id %}">Editar<span class="sr-only"> {{ one.name }}</span></a><a class="boton-vidrio boton-chico" href="{% url 'panel:inventario' %}?seccion=descuentos&amp;producto={{ one.id }}">Descuento<span class="sr-only"> para {{ one.name }}</span></a><a class="boton-vidrio boton-chico" href="{% url 'inventory:delete' one.id %}">Quitar<span class="sr-only"> {{ one.name }}</span></a></p>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<section class="vidrio vidrio--denso vacio">
+  <h2 class="bloque__titulo">Todavía no hay paquetes</h2>
+  <p class="text-meta">Elige los productos, pon cuánto lleva de cada uno y su precio.</p>
+  <a class="boton-vidrio boton-vidrio--primario" href="{% url 'inventory:package_create' %}">Armar el primero</a>
+</section>
+{% endif %}
+
+<section aria-labelledby="portada-titulo" class="vidrio vidrio--denso bloque">
+  <div>
+    <h2 id="portada-titulo" class="font-display text-titulo">En la portada</h2>
+    <p class="text-meta text-text-muted">Lo que la gente ve primero en la tienda. Se elige al editar cada producto o paquete.</p>
+  </div>
+  <ul role="list" class="inv-portada">
+    {% for place in places %}
+    <li>
+      <h3 class="bloque__titulo">{{ place.label }} <span class="chip tabular-nums">{{ place.products|length }} de {{ place.limit }}</span></h3>
+      {% if place.products %}
+      <ul role="list">{% for one in place.products %}<li><a class="inv-persona" href="{{ one.url }}">{% include "panel/parciales/inventario_foto.html" with photo=one.photo %}<span class="enlace">{{ one.name }}{% if not one.is_active %} (fuera de la tienda){% endif %}</span></a></li>{% endfor %}</ul>
+      {% else %}
+      <p class="text-meta text-text-muted">{% if place.label == "Lo nuevo" %}No sale en la tienda hasta que elijas algo.{% else %}Se llena solo con lo que más se vende.{% endif %}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>

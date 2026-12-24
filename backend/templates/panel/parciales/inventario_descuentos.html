@@ -1,0 +1,49 @@
+{% comment %}
+  Descuentos: the form on the left and the list on the right, what the customer sees today first.
+  Context (panel.views_descuentos.page): form and groups (label, rows). The store applies them alone.
+{% endcomment %}
+<div class="inv-descuentos">
+  <section aria-labelledby="nuevo-titulo" class="vidrio vidrio--denso bloque">
+    <div>
+      <h2 id="nuevo-titulo" class="font-display text-titulo">Nuevo descuento</h2>
+      <p class="text-meta text-text-muted">Sirve para un producto o para un paquete. La tienda lo aplica y lo quita sola.</p>
+    </div>
+    <form method="post" action="{% url 'panel:descuentos' %}" novalidate class="forma">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create" />
+      {% if form.non_field_errors %}<p role="alert" class="forma__ancho font-semibold">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+      {% for field in form %}{% if field.name == "product" %}{% include "panel/parciales/campo.html" with wide=True %}{% else %}{% include "panel/parciales/campo.html" with wide=False %}{% endif %}{% endfor %}
+      <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Guardar descuento</button></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="lista-titulo" class="vidrio vidrio--denso bloque">
+    <h2 id="lista-titulo" class="font-display text-titulo">Descuentos</h2>
+    {% for group in groups %}
+    <div data-grupo="{{ group.label }}">
+      <h3 class="bloque__titulo">{{ group.label }} <span class="chip tabular-nums">{{ group.rows|length }}</span></h3>
+      <ul role="list" class="inv-rebajas">
+        {% for row in group.rows %}
+        <li>
+          <div>
+            <p class="font-semibold">{{ row.promo.product.name }}{% if row.state == "Desactivado" %} <span class="chip">Desactivado</span>{% endif %}</p>
+            <p class="nota tabular-nums">{% if row.promo.kind == "percent" %}{{ row.promo.value|floatformat:"-2" }} % menos{% elif row.promo.kind == "amount_off" %}${{ row.promo.value|floatformat:"2g" }} menos{% else %}Precio fijo{% endif %}, del {{ row.first_day|date:"d/m/Y" }} al {{ row.last_day|date:"d/m/Y" }}</p>
+          </div>
+          <p class="inv-rebajas__precio tabular-nums"><s>${{ row.list_price|floatformat:"2g" }}</s> <strong>${{ row.price|floatformat:"2g" }}</strong> <span class="nota">/ {{ row.unit }}</span></p>
+          {% if row.promo.is_active and row.state != "Terminado" %}
+          <form method="post" action="{% url 'panel:descuentos' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="off" />
+            <input type="hidden" name="promotion" value="{{ row.promo.pk }}" />
+            <button type="submit" class="boton-vidrio boton-chico">Desactivar<span class="sr-only"> el descuento de {{ row.promo.product.name }}</span></button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% empty %}
+    <p class="text-ui">Todavía no hay descuentos. Elige un producto, cuánto baja y sus días.</p>
+    {% endfor %}
+  </section>
+</div>

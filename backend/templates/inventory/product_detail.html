@@ -21,12 +21,6 @@
 {% block titulo %}{{ product.name }}{% endblock %}
 {% block contenido %}
 <div class="flex flex-col gap-5 lg:gap-6">
-  <nav aria-label="Ruta" class="flex flex-wrap items-center gap-x-2 text-ui">
-    <a href="{% url 'inventory:list' %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">Productos</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <span aria-current="page" class="min-w-0 text-text">{{ product.name }}</span>
-  </nav>
-
   <div class="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
     <section aria-label="Imagen del producto" class="flex flex-col gap-3">
       {% if product.image_src %}
@@ -119,11 +113,11 @@
       <h2 id="costo-titulo" class="font-sans text-ui font-semibold">Costo</h2>
       {% if product.cost.cost_per_kg or product.cost.cost_per_piece %}
       <p class="flex flex-wrap items-baseline gap-x-2 tabular-nums"><span class="text-seccion font-semibold">${% if product.cost.cost_per_kg %}{{ product.cost.cost_per_kg|floatformat:"2g" }}</span><span class="text-ui text-text-muted">/ kg{% else %}{{ product.cost.cost_per_piece|floatformat:"2g" }}</span><span class="text-ui text-text-muted">/ pieza{% endif %}{% if product.cost.yield_pct %} · rendimiento {{ product.cost.yield_pct|floatformat:"-1" }} %{% endif %}</span></p>
-      <p class="text-meta text-text-muted">Lo registra Compras al capturar cada compra; aquí solo se consulta.</p>
+      <p class="text-meta text-text-muted">Sale de lo que registras en Inventario, en «Entradas y conteo»; aquí solo se consulta.</p>
       {% else %}
       <p class="text-ui text-text-muted">Sin costo registrado. El margen aparece cuando registras una compra de este producto.</p>
       {% endif %}
-      <a class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2" href="{% url 'panel:compras' %}">Ir a Compras</a>
+      <a class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2" href="{% url 'panel:inventario' %}?seccion=entradas&amp;producto={{ product.pk }}">Registrar una compra</a>
     </section>
     {% endif %}
 
@@ -136,7 +130,7 @@
         <li class="py-2 text-ui text-text-muted">Sin descuentos para este producto.</li>
         {% endfor %}
       </ul>
-      <a class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2" href="{% url 'panel:descuentos' %}">Gestionar descuentos</a>
+      <a class="inline-flex min-h-11 w-fit items-center justify-center rounded-pill border border-sand px-5 text-ui font-semibold text-text hover:bg-surface-2" href="{% url 'panel:inventario' %}?seccion=descuentos&amp;producto={{ product.pk }}">Ponerle un descuento</a>
     </section>
   </div>
 
@@ -150,15 +144,15 @@
         <dd class="min-w-0 text-ui"><span class="tabular-nums">{{ spec.avg_piece_weight_kg|floatformat:"3"|default:"—" }}</span></dd>
       </div>
       <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-        <dt class="text-ui text-text-muted">Grosor mínimo (in)</dt>
+        <dt class="text-ui text-text-muted">Grosor mínimo (pulgadas)</dt>
         <dd class="min-w-0 text-ui"><span class="tabular-nums">{{ spec.thickness_min_in|floatformat:"2"|default:"—" }}</span></dd>
       </div>
       <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-        <dt class="text-ui text-text-muted">Grosor máximo (in)</dt>
+        <dt class="text-ui text-text-muted">Grosor máximo (pulgadas)</dt>
         <dd class="min-w-0 text-ui"><span class="tabular-nums">{{ spec.thickness_max_in|floatformat:"2"|default:"—" }}</span></dd>
       </div>
       <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-        <dt class="text-ui text-text-muted">Grosor por defecto (in)</dt>
+        <dt class="text-ui text-text-muted">Grosor habitual (pulgadas)</dt>
         <dd class="min-w-0 text-ui"><span class="tabular-nums">{{ spec.thickness_default_in|floatformat:"2"|default:"—" }}</span></dd>
       </div>
       <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">

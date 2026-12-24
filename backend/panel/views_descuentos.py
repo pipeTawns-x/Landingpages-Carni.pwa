@@ -1,10 +1,11 @@
-"""Descuentos (/panel/descuentos/, panel:descuentos): discounts by product and by dates.
+"""Descuentos, a section of Inventario: discounts by product and by dates.
 
 The owner types whole days ("del 1 al 30") in the time of the store. They are stored as the
 window `quote_cart` reads, `starts_at <= now() < ends_at`, from 00:00 of the first day to 00:00
 of the day after the last, so the last day counts complete. Two POST actions with Django's CSRF
 token: `create` writes a row of `product_promotions` and `off` switches one off (the row stays,
-for the record). Both redirect (POST/redirect/GET).
+for the record). Both redirect to the section. A GET of `panel:descuentos` lands there too
+(`panel.views_redirects`).
 """
 
 from datetime import datetime, time, timedelta
@@ -14,13 +15,15 @@ from django import forms
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.http import HttpResponseBadRequest
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST
 
 from inventory.forms import NUMBER, SELECT
 from inventory.models import Product, Promotion
+from panel import inventario as pages
 from panel.access import panel_admin_required
+from ventas.numeros import AmountField
 
 OVERLAP_MESSAGE = "Ya hay un descuento activo de este producto en esas fechas."
 DATE = NUMBER.replace("tabular-nums", "")
@@ -50,7 +53,7 @@ class PromotionForm(forms.Form):
         widget=forms.Select(attrs={"class": SELECT}),
         error_messages={"required": "Elige el tipo.", "invalid_choice": "Ese tipo no existe."},
     )
-    value = forms.DecimalField(
+    value = AmountField(
         label="Valor",
         max_digits=12,
         decimal_places=2,
@@ -129,11 +132,33 @@ def _rows():
     ]
 
 
+# The groups of the list, from what the customer sees today to what is over.
+GROUPS = (
+    ("Vigentes", ("Vigente",)),
+    ("Programados", ("Programado",)),
+    ("Terminados", ("Terminado", "Desactivado")),
+)
+
+
+def page(request, form=None):
+    """Descuentos: the form (with the product of `?producto=` chosen) and the list by state."""
+    rows = _rows()
+    groups = [
+        {"label": label, "rows": [row for row in rows if row["state"] in states]}
+        for label, states in GROUPS
+    ]
+    if form is None:
+        form = PromotionForm(initial={"product": pages.chosen_product(request)})
+    return pages.draw(
+        request, "descuentos", form=form, groups=[one for one in groups if one["rows"]]
+    )
+
+
 @panel_admin_required
-@require_http_methods(["GET", "HEAD", "POST"])
+@require_POST
 def descuentos(request):
-    action = request.POST.get("action") if request.method == "POST" else None
-    if action not in (None, "create", "off"):
+    action = request.POST.get("action")
+    if action not in ("create", "off"):
         return HttpResponseBadRequest("Acción desconocida.")
 
     if action == "off":
@@ -142,10 +167,10 @@ def descuentos(request):
         promo.is_active = False
         promo.save(update_fields=["is_active"])
         messages.success(request, f"Descuento desactivado: {promo.product.name}.")
-        return redirect("panel:descuentos")
+        return redirect(pages.address("descuentos"))
 
-    form = PromotionForm(request.POST if action == "create" else None)
-    if action == "create" and form.is_valid():
+    form = PromotionForm(request.POST)
+    if form.is_valid():
         data = form.cleaned_data
         start, end = data["window"]
         try:
@@ -162,6 +187,6 @@ def descuentos(request):
             form.add_error(None, OVERLAP_MESSAGE)
         else:
             messages.success(request, f"Descuento guardado: {data['product'].name}.")
-            return redirect("panel:descuentos")
+            return redirect(pages.address("descuentos"))
 
-    return render(request, "panel/descuentos.html", {"form": form, "rows": _rows()})
+    return page(request, form)

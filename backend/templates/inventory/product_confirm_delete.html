@@ -5,9 +5,9 @@
   (pruebas 0f7ed9ca, sync point S3), applied over the light template of the M13.
 
   Context of the view: product, order_count, favorite_count, packages_with_it (names) and
-  deactivates. The rule lives in inventory.services.delete_or_deactivate: order_items.product_id is
-  ON DELETE RESTRICT, so a product with orders, or inside a package, is deactivated and any other
-  one is deleted, and its favorites go with it. The
+  deactivates. The rule lives in inventory.services.delete_or_deactivate: order_items.product_id and
+  stock_movements.product_id are ON DELETE RESTRICT, so a product with orders, with stock history or
+  inside a package is deactivated and any other one is deleted, and its favorites go with it. The
   title, the breadcrumb and the button say "desactivar" or "eliminar" according to the branch, so
   that the page never says one thing and does another. The cross closes and goes back to the list,
   "Cancelar" goes back to the detail.
@@ -16,14 +16,6 @@
 {% block titulo %}{% if deactivates %}Desactivar{% else %}Eliminar{% endif %} producto{% endblock %}
 {% block contenido %}
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 lg:gap-6">
-  <nav aria-label="Ruta" class="flex flex-wrap items-center gap-x-2 text-ui">
-    <a href="{% url 'inventory:list' %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">Productos</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <a href="{% url 'inventory:detail' product.id %}" class="inline-flex min-h-11 items-center text-text-muted underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:text-text">{{ product.name }}</a>
-    <span aria-hidden="true" class="text-text-muted">/</span>
-    <span aria-current="page" class="min-w-0 text-text">Confirmar</span>
-  </nav>
-
   <section aria-labelledby="eliminar-titulo" class="relative flex flex-col gap-5 rounded-dialog border border-border bg-surface-1 p-5 lg:p-8">
     <a href="{% url 'inventory:list' %}" aria-label="Cerrar y volver a la lista de productos" class="absolute top-3 right-3 grid size-11 place-items-center rounded-pill text-text-muted transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 hover:text-text active:scale-[0.97] motion-reduce:transition-none"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg></a>
     <h2 id="eliminar-titulo" class="pr-12 font-display text-titulo font-medium">{% if deactivates %}¿Desactivar{% else %}¿Eliminar{% endif %} “{{ product.name }}”?</h2>
@@ -33,6 +25,8 @@
       <svg class="mt-0.5 size-5 shrink-0 text-sand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 9v4M12 16.5h.01M10.3 4.2 2.8 17.5A2 2 0 0 0 4.5 20.5h15a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" /></svg>
       {% if packages_with_it %}
       <span>Este producto va dentro de {{ packages_with_it|join:", " }}, así que <strong class="font-semibold">no se va a eliminar</strong>: se desactivará y dejará de verse en la tienda. {% if packages_with_it|length == 1 %}Ese paquete deja de venderse{% else %}Esos paquetes dejan de venderse{% endif %} hasta que lo cambies por otro.</span>
+      {% elif not order_count %}
+      <span>Este producto tiene entradas o conteos en el historial de inventario, así que <strong class="font-semibold">no se va a eliminar</strong>: se desactivará y dejará de verse en la tienda.</span>
       {% else %}
       <span>Este producto aparece en <span class="font-semibold tabular-nums">{{ order_count }}</span> pedido{{ order_count|pluralize }}, así que <strong class="font-semibold">no se va a eliminar</strong>: se desactivará para conservar el historial. Dejará de verse en la tienda.</span>
       {% endif %}
@@ -47,7 +41,7 @@
         <dd class="min-w-0 text-ui"><span>{{ product.category.name }}</span></dd>
       </div>
       <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-        <dt class="text-ui text-text-muted">Precio por kg</dt>
+        <dt class="text-ui text-text-muted">Precio por {{ product.unit_label }}</dt>
         <dd class="min-w-0 text-ui"><span class="tabular-nums">${{ product.price_per_kg|floatformat:"2g" }}</span></dd>
       </div>
       <div class="grid gap-1 py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
