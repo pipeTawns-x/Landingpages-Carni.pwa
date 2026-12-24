@@ -26,11 +26,26 @@
     "file": "assets/client-qoJOnyWg.js",
     "name": "client"
   },
-  "_index-BOhzYGQm.js": {
-    "file": "assets/index-BOhzYGQm.js",
+  "_cn-2dOUpm6k.js": {
+    "file": "assets/cn-2dOUpm6k.js",
+    "name": "cn"
+  },
+  "_formato-BYqBSZ-l.js": {
+    "file": "assets/formato-BYqBSZ-l.js",
+    "name": "formato",
+    "imports": [
+      "_index-H-y0-b8S.js"
+    ]
+  },
+  "_index-H-y0-b8S.js": {
+    "file": "assets/index-H-y0-b8S.js",
+    "name": "index"
+  },
+  "_index-VO7gGW3T.js": {
+    "file": "assets/index-VO7gGW3T.js",
     "name": "index",
     "imports": [
-      "_client-qoJOnyWg.js"
+      "_index-H-y0-b8S.js"
     ]
   },
   "_montar-B56ykleg.js": {
@@ -267,13 +282,13 @@
     ]
   },
   "src/entry/armar-paquete.tsx": {
-    "file": "assets/paquetes-Yw2WVtd5.js",
+    "file": "assets/paquetes-jBv8qTya.js",
     "name": "paquetes",
     "src": "src/entry/armar-paquete.tsx",
     "isEntry": true,
     "imports": [
-      "_client-qoJOnyWg.js",
-      "_index-BOhzYGQm.js"
+      "_index-H-y0-b8S.js",
+      "_index-VO7gGW3T.js"
     ]
   },
   "src/entry/auth.tsx": {
@@ -311,12 +326,13 @@
     ]
   },
   "src/entry/grafica-ventas.tsx": {
-    "file": "assets/grafica-BmkmgQAP.js",
+    "file": "assets/grafica-Cq_QleqI.js",
     "name": "grafica",
     "src": "src/entry/grafica-ventas.tsx",
     "isEntry": true,
     "imports": [
-      "_client-qoJOnyWg.js"
+      "_index-H-y0-b8S.js",
+      "_formato-BYqBSZ-l.js"
     ]
   },
   "src/entry/home.tsx": {
@@ -341,6 +357,49 @@
       "assets/bootstrap-icons-Drp84nVS.woff2",
       "assets/bootstrap-icons-D8ioIzQS.woff",
       "assets/mesquite-hearth-CkXh7HMZ.jpg"
+    ]
+  },
+  "src/entry/panel-caja.tsx": {
+    "file": "assets/panelCaja-DF89EfjE.js",
+    "name": "panelCaja",
+    "src": "src/entry/panel-caja.tsx",
+    "isEntry": true,
+    "imports": [
+      "_index-H-y0-b8S.js",
+      "_formato-BYqBSZ-l.js",
+      "_cn-2dOUpm6k.js"
+    ]
+  },
+  "src/entry/panel-fondo.ts": {
+    "file": "assets/panelFondo-CKF_kAvx.js",
+    "name": "panelFondo",
+    "src": "src/entry/panel-fondo.ts",
+    "isEntry": true,
+    "css": [
+      "assets/panelFondo-D_G-x97b.css"
+    ],
+    "assets": [
+      "assets/1-1440-DdMGUmB_.webp",
+      "assets/1-768-BJi4HmzK.webp",
+      "assets/2-1440-Do6tGglA.webp",
+      "assets/2-768-BqnPjT_Z.webp",
+      "assets/3-1440-BHmsg9H5.webp",
+      "assets/3-768-S6pCbWsO.webp",
+      "assets/4-1440-BtPCToHf.webp",
+      "assets/4-768-C6a6iwgX.webp",
+      "assets/5-1440-DN2jY_P1.webp",
+      "assets/5-768-D9EU9hr_.webp"
+    ]
+  },
+  "src/entry/panel-pedidos.tsx": {
+    "file": "assets/panelPedidos-DLorwaoP.js",
+    "name": "panelPedidos",
+    "src": "src/entry/panel-pedidos.tsx",
+    "isEntry": true,
+    "imports": [
+      "_index-H-y0-b8S.js",
+      "_cn-2dOUpm6k.js",
+      "_index-VO7gGW3T.js"
     ]
   },
   "src/entry/products.tsx": {
