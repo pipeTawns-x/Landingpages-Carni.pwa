@@ -20,7 +20,7 @@ afterEach(() => {
 describe('montarGrafica cuando la isla falla', () => {
   test('deja la página del servidor a la vista', () => {
     document.body.innerHTML = `
-      <section data-grafica-ventas data-endpoint="/panel/ventas/grafica/" data-dias="7">
+      <section data-grafica-ventas data-endpoint="/panel/ventas/grafica/" data-por="dia">
         <div data-grafica-isla></div>
         <div data-grafica-respaldo hidden>respaldo</div>
       </section>`;

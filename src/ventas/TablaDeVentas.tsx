@@ -6,7 +6,8 @@
 import {
   formatearCantidad,
   formatearDinero,
-  formatearVendido
+  formatearVendido,
+  kilosDeTabla
 } from './formato';
 import type { Ventas } from './tipos';
 
@@ -40,7 +41,7 @@ export function TablaDeVentas({ ventas }: { ventas: Ventas }): JSX.Element {
             <th scope="row" className="py-2 pr-3 text-left font-normal">
               {corte.nombre}
             </th>
-            <td className="whitespace-nowrap py-2 pr-3 text-right">{formatearCantidad(corte)}</td>
+            <td className="whitespace-nowrap py-2 pr-3 text-right">{formatearCantidad(corte, kilosDeTabla)}</td>
             <td className="py-2 pr-3 text-right">{formatearDinero(corte.ingresos_mxn)}</td>
             <td className="py-2 text-right">{corte.pedidos}</td>
           </tr>
@@ -51,7 +52,7 @@ export function TablaDeVentas({ ventas }: { ventas: Ventas }): JSX.Element {
           <th scope="row" className="py-2 pr-3 text-left">
             Total
           </th>
-          <td className="whitespace-nowrap py-2 pr-3 text-right">{formatearVendido(totales.kilos, totales.piezas)}</td>
+          <td className="whitespace-nowrap py-2 pr-3 text-right">{formatearVendido(totales.kilos, totales.piezas, kilosDeTabla)}</td>
           <td className="py-2 pr-3 text-right">{formatearDinero(totales.ingresos_mxn)}</td>
           <td className="py-2 text-right">{totales.pedidos}</td>
         </tr>

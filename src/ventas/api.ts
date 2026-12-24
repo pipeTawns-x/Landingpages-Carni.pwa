@@ -4,7 +4,13 @@
  * en la pestaña de red de las herramientas del navegador se ve la petición con su respuesta.
  */
 import { leerVentas } from './leer';
-import type { Ventas } from './tipos';
+import type { Temporalidad, Ventas } from './tipos';
+
+/** Qué tablero se pide: cuánto junta cada barra y en qué día termina (sin él, hoy). */
+export interface Peticion {
+  por: Temporalidad;
+  hasta: string | null;
+}
 
 export const MENSAJE_GENERICO = 'No se pudieron cargar las ventas. Inténtalo de nuevo en un momento.';
 
@@ -22,9 +28,10 @@ async function mensajeDe(respuesta: Response): Promise<string> {
   }
 }
 
-export async function pedirVentas(endpoint: string, dias: number, senal: AbortSignal): Promise<Ventas> {
+export async function pedirVentas(endpoint: string, { por, hasta }: Peticion, senal: AbortSignal): Promise<Ventas> {
   const url = new URL(endpoint, window.location.href);
-  url.searchParams.set('dias', String(dias));
+  url.searchParams.set('por', por);
+  if (hasta) url.searchParams.set('hasta', hasta);
 
   let respuesta: Response;
   try {

@@ -1,51 +1,63 @@
 /**
- * «¿Qué cortes se venden más?»: las tarjetas de estadísticas del periodo y el ranking de cortes.
+ * El tablero de la tienda, en sus dos versiones. En el Inicio, donde se ve todo de una vez: cuánto se
+ * vendió, cuándo, por dónde llegó, qué cortes, a qué hora y quién compró. En la página de ventas,
+ * los cortes a detalle: el que más se vende, la lista completa y la tabla con todos los números.
+ *
+ * Se lee como la gráfica de una casa de bolsa: en seis temporalidades (cada barra es una hora, un día,
+ * una semana, un mes, seis meses o un año) y con flechas para caminar hacia atrás en el tiempo. Una sola
+ * temporalidad y una sola medida (ingresos, kilos, pedidos o piezas) mandan en todo el tablero; la medida
+ * se elige tocando una de las cuatro tarjetas.
  *
  * La isla le pide los datos al servidor con un GET de Ajax a la misma dirección de la página (en la
  * pestaña de red de las herramientas del navegador se ven la petición y su respuesta en JSON) y los
- * dibuja. No suma nada: todo total, participación y serie por día ya viene sumado por el servidor
- * con Decimal; aquí solo se ordena, se mide una barra contra otra y se escriben los números.
+ * dibuja. No suma dinero ni kilos: cada total, cada participación y cada barra ya vienen sumados por
+ * el servidor con Decimal. Aquí solo se ordena, se mide una barra contra otra, se juntan los
+ * porcentajes de los cortes que comparten loseta y se escriben los números.
  * Las tarjetas, la tabla y la suma de los pedidos dicen lo mismo porque salen de la misma respuesta.
  *
  * Si la primera carga falla no oculta nada: la página que dibujó el servidor sigue a la vista.
  */
 import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ErrorDeVentas, MENSAJE_GENERICO, pedirVentas } from './api';
-import { Cifra } from './Cifra';
-import {
-  dineroDeNumero,
-  enteroDeNumero,
-  formatearDinero,
-  formatearFecha,
-  formatearPiezas,
-  formatearPorcentaje,
-  kilosDeNumero
-} from './formato';
+import { ErrorDeVentas, MENSAJE_GENERICO, pedirVentas, type Peticion } from './api';
+import { BarrasDeVentas } from './BarrasDeVentas';
+import { tamanoDeCifras } from './CifraGrande';
+import { repartirTintas } from './colores';
+import { CortesPorPedido } from './CortesPorPedido';
+import { EnlaceATodos } from './EnlaceATodos';
+import { Flecha } from './Flecha';
+import { ListaDeCortes } from './ListaDeCortes';
+import { MapaDeHoras } from './MapaDeHoras';
+import { MediaLuna } from './MediaLuna';
+import { formatoDe, MEDIDAS, valorEn } from './medidas';
+import { Mosaico } from './Mosaico';
 import { usarMovimientoReducido } from './movimiento';
 import { Opciones } from './Opciones';
+import { QuienCompra } from './QuienCompra';
 import { ordenarCortes } from './ranking';
-import { Sparkline } from './Sparkline';
 import { TablaDeVentas } from './TablaDeVentas';
-import { TarjetaCorte } from './TarjetaCorte';
-import { TarjetaEstadistica } from './TarjetaEstadistica';
-import type { Medida, Orden, Ventas } from './tipos';
+import { TarjetaLider } from './TarjetaLider';
+import { TarjetaMedida } from './TarjetaMedida';
+import { TEMPORALIDADES, TODAS, compararCon, nombrarDuracion, nombrarRango } from './temporalidad';
+import { Tiempo } from './Tiempo';
+import type { Medida, Orden, Temporalidad, Ventas } from './tipos';
 
-/** Cuántos cortes enseña el ranking antes de ofrecer los demás. */
-const CORTES_VISIBLES = 9;
+/** Cuántos cortes enseña la lista antes de ofrecer los demás; en el Inicio, los demás van en su página. */
+const CORTES_VISIBLES = 8;
+const CORTES_EN_EL_INICIO = 5;
 
-const PERIODOS_POR_DEFECTO: ReadonlyArray<number> = [7, 30];
-
-const MEDIDAS: ReadonlyArray<{ valor: Medida; etiqueta: string }> = [
-  { valor: 'kilos', etiqueta: 'Kilos' },
-  { valor: 'piezas', etiqueta: 'Piezas' },
-  { valor: 'ingresos', etiqueta: 'Ingresos' },
-  { valor: 'pedidos', etiqueta: 'Pedidos' }
-];
+const BOTON =
+  'inline-flex min-h-11 w-fit items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-border-control px-4 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none';
 
 const ORDENES: ReadonlyArray<{ valor: Orden; etiqueta: string }> = [
   { valor: 'mas', etiqueta: 'Más vendidos' },
   { valor: 'menos', etiqueta: 'Menos vendidos' }
+];
+
+/** En el Inicio el título ya dice de qué es el orden, y las fichas caben a su lado. */
+const ORDENES_DEL_INICIO: ReadonlyArray<{ valor: Orden; etiqueta: string }> = [
+  { valor: 'mas', etiqueta: 'Más' },
+  { valor: 'menos', etiqueta: 'Menos' }
 ];
 
 /** Qué decir cuando ningún corte tiene nada en la medida elegida. */
@@ -56,7 +68,7 @@ const SIN_CORTES: Record<Medida, string> = {
   pedidos: 'En este periodo ningún corte tuvo pedidos.'
 };
 
-/** Los cortes que se quedan fuera del ranking porque no tienen esa medida: los de la otra forma de venta. */
+/** Los cortes que se quedan fuera de la lista porque no tienen esa medida: los de la otra forma de venta. */
 const QUIENES_NO_ENTRAN: Partial<Record<Medida, string>> = {
   kilos: 'Los cortes que se venden por pieza',
   piezas: 'Los cortes que se venden por kilo'
@@ -68,109 +80,157 @@ function contarCortes(cuenta: number): string {
   return cuenta === 0 ? 'ningún corte' : `${cuenta} ${cuenta === 1 ? 'corte' : 'cortes'}`;
 }
 
-function fraseDelPeriodo(ventas: Ventas): string {
-  const dias = `Ventas de los últimos ${ventas.dias} días`;
-  return ventas.cortes.length === 0 ? `${dias}: sin ventas.` : `${dias}: ${contarCortes(ventas.cortes.length)}.`;
+function fraseDelTablero(ventas: Ventas): string {
+  const cuales = `Ventas ${TEMPORALIDADES[ventas.por].cada}, ${nombrarRango(ventas)}`;
+  return `${cuales}: ${ventas.cortes.length === 0 ? 'sin ventas' : contarCortes(ventas.cortes.length)}.`;
+}
+
+function fraseSinVentas({ por, en_curso: enCurso }: Ventas): string {
+  if (por !== 'hora') return 'Aún no hay ventas en este periodo.';
+  return enCurso === null ? 'Ese día no hubo ventas.' : 'Hoy todavía no hay ventas.';
+}
+
+/** El tablero que se pide, como se escribe en una dirección. */
+function comoDireccion({ por, hasta }: Peticion): string {
+  return `?por=${por}${hasta ? `&hasta=${hasta}` : ''}`;
+}
+
+/** El día en que termina lo que se está mirando, o null si llega a hoy: mañana, ese hoy será otro. */
+function terminaEn(ventas: Ventas): string | null {
+  return ventas.despues === null ? null : ventas.hasta;
 }
 
 function fraseDelRanking(cuenta: number, medida: Medida, orden: Orden): string {
   const sentido = orden === 'mas' ? 'de más a menos vendido' : 'de menos a más vendido';
-  return `Ranking por ${medida}, ${sentido}: ${contarCortes(cuenta)}.`;
+  return `Cortes por ${medida}, ${sentido}: ${contarCortes(cuenta)}.`;
 }
 
 interface Fallo {
-  /** El periodo que se estaba pidiendo, para volver a pedirlo. */
-  dias: number;
-  /** Si lo pidió la persona al cambiar de periodo, y no la primera carga. */
+  /** Lo que se estaba pidiendo, para volver a pedirlo. */
+  peticion: Peticion;
+  /** Si lo pidió la persona al elegir otro tablero, y no la primera carga. */
   porUsuario: boolean;
   mensaje: string;
 }
 
+/** `completo` es la página de ventas, corte por corte; `resumen` es el Inicio, con todo lo que pasa. */
+export type Modo = 'completo' | 'resumen';
+
+const CUADRICULA = 'grid min-w-0 gap-3 @2xl/tablero:grid-cols-2 @4xl/tablero:grid-cols-12 @4xl/tablero:gap-4';
+
+/** Cuánto ocupa cada pieza en la cuadrícula: dos columnas en una tableta, doce en una computadora. */
+const LUGARES = {
+  completo: '@2xl/tablero:col-span-2 @4xl/tablero:col-span-12',
+  barras: '@2xl/tablero:col-span-2 @4xl/tablero:col-span-8',
+  ancho: '@2xl/tablero:col-span-2 @4xl/tablero:col-span-7',
+  mediano: '@4xl/tablero:col-span-5',
+  angosto: '@4xl/tablero:col-span-4',
+  quien: '@2xl/tablero:col-span-2 @4xl/tablero:col-span-5'
+} as const;
+
+/** Cómo va la isla: espera la primera respuesta, ya tiene datos en pantalla o no los consiguió. */
+export type Estado = 'esperando' | 'listo' | 'fallo';
+
 export interface GraficaVentasProps {
   /** La dirección que contesta con JSON cuando la petición trae `X-Requested-With: XMLHttpRequest`. */
   endpoint: string;
-  /** El periodo con el que llegó la página. */
-  diasInicial: number;
-  /** Los periodos que el servidor acepta: él es quien los decide, la isla solo los ofrece. */
-  periodos?: ReadonlyArray<number>;
-  /** Lo que el servidor avisó de un periodo mal escrito en la dirección. */
+  /** La temporalidad con la que llegó la página. */
+  por: Temporalidad;
+  /** El día en que termina el tablero de la página, si es de otro tiempo. */
+  hasta?: string | null;
+  /** Las temporalidades que el servidor acepta: él es quien las decide, la isla solo las ofrece. */
+  temporalidades?: ReadonlyArray<Temporalidad>;
+  /** Lo que el servidor avisó de una dirección mal escrita. */
   aviso?: string;
-  /** Dice si la isla ya tiene datos en pantalla, para que la página del servidor se esconda o se quede. */
-  alEstado?: (listo: boolean) => void;
+  modo?: Modo;
+  /** Dice cómo va la isla, para que la página quite la espera y esconda o deje su propia versión. */
+  alEstado?: (estado: Estado) => void;
 }
 
 export function GraficaVentas({
   endpoint,
-  diasInicial,
-  periodos = PERIODOS_POR_DEFECTO,
+  por: porInicial,
+  hasta: hastaInicial = null,
+  temporalidades = TODAS,
   aviso: avisoInicial,
+  modo = 'completo',
   alEstado
 }: GraficaVentasProps): JSX.Element {
   const id = useId();
   const reducido = usarMovimientoReducido();
   const [ventas, setVentas] = useState<Ventas | null>(null);
-  const [pedido, setPedido] = useState<number | null>(diasInicial);
+  // La temporalidad que ya se pidió y todavía no llega: su ficha se marca desde que se toca.
+  const [pedida, setPedida] = useState<Temporalidad | null>(porInicial);
   const [cargando, setCargando] = useState(true);
   const [fallo, setFallo] = useState<Fallo | null>(null);
+  const [tropezo, setTropezo] = useState(false);
   const [aviso, setAviso] = useState(avisoInicial);
   const [medida, setMedida] = useState<Medida>('ingresos');
   const [orden, setOrden] = useState<Orden>('mas');
   const [verTodos, setVerTodos] = useState(false);
+  // El corte que se está señalando, en el mosaico o en la lista: se resalta en los dos.
+  const [senalado, setSenalado] = useState<number | null>(null);
   // Lo único que se anuncia a un lector de pantalla, en una sola región viva: el resultado de cada
   // cambio, no cada tarjeta que se movió.
   const [anuncio, setAnuncio] = useState(CARGANDO);
   const peticion = useRef<{ numero: number; control: AbortController | null }>({ numero: 0, control: null });
 
   const cargar = useCallback(
-    (dias: number, porUsuario: boolean) => {
+    (tablero: Peticion, porUsuario: boolean) => {
       peticion.current.control?.abort();
       const control = new AbortController();
       const numero = peticion.current.numero + 1;
       peticion.current = { numero, control };
-      setPedido(dias);
+      setPedida(tablero.por);
       setCargando(true);
       setFallo(null);
       setAnuncio(CARGANDO);
 
-      pedirVentas(endpoint, dias, control.signal).then(
+      pedirVentas(endpoint, tablero, control.signal).then(
         (datos) => {
           // Una respuesta que llega tarde, de una petición que ya no es la última, no se pinta.
           if (peticion.current.numero !== numero) return;
           setVentas(datos);
-          setPedido(null);
+          setPedida(null);
           setCargando(false);
-          setAnuncio(fraseDelPeriodo(datos));
-          if (porUsuario) {
-            setAviso(undefined);
-            window.history.replaceState(null, '', `${window.location.pathname}?dias=${datos.dias}`);
+          setAnuncio(fraseDelTablero(datos));
+          if (porUsuario) setAviso(undefined);
+          // Solo la página de ventas guarda lo que se mira en su dirección; el Inicio no lo lleva.
+          if (porUsuario && modo === 'completo') {
+            const direccion = comoDireccion({ por: datos.por, hasta: terminaEn(datos) });
+            window.history.replaceState(null, '', `${window.location.pathname}${direccion}`);
           }
         },
         (error: unknown) => {
           if (peticion.current.numero !== numero) return;
-          setPedido(null);
+          setPedida(null);
           setCargando(false);
           setAnuncio('');
-          setFallo({ dias, porUsuario, mensaje: error instanceof ErrorDeVentas ? error.message : MENSAJE_GENERICO });
+          setTropezo(true);
+          setFallo({ peticion: tablero, porUsuario, mensaje: error instanceof ErrorDeVentas ? error.message : MENSAJE_GENERICO });
         }
       );
     },
-    [endpoint]
+    [endpoint, modo]
   );
 
   useEffect(() => {
-    cargar(diasInicial, false);
+    cargar({ por: porInicial, hasta: hastaInicial }, false);
     return () => {
       peticion.current.control?.abort();
       peticion.current = { numero: peticion.current.numero + 1, control: null };
     };
-  }, [cargar, diasInicial]);
+  }, [cargar, porInicial, hastaInicial]);
 
-  const hayDatos = ventas !== null;
+  const estado: Estado = ventas ? 'listo' : fallo ? 'fallo' : 'esperando';
+  const reintentando = estado === 'esperando' && tropezo;
   useEffect(() => {
-    alEstado?.(hayDatos);
-  }, [hayDatos, alEstado]);
+    alEstado?.(estado);
+  }, [estado, alEstado]);
 
-  const ranking = useMemo(() => (ventas ? ordenarCortes(ventas.cortes, medida, orden) : null), [ventas, medida, orden]);
+  const lista = useMemo(() => (ventas ? ordenarCortes(ventas.cortes, medida, orden) : null), [ventas, medida, orden]);
+  const deMasAMenos = useMemo(() => (ventas ? ordenarCortes(ventas.cortes, medida, 'mas').filas : []), [ventas, medida]);
+  const tintas = useMemo(() => repartirTintas(ventas?.cortes ?? []), [ventas]);
 
   const elegirMedida = (nueva: Medida): void => {
     setMedida(nueva);
@@ -182,239 +242,257 @@ export function GraficaVentas({
     if (ventas) setAnuncio(fraseDelRanking(ordenarCortes(ventas.cortes, medida, nuevo).total, medida, nuevo));
   };
 
-  const periodoMarcado = pedido ?? ventas?.dias ?? diasInicial;
+  const marcada = pedida ?? ventas?.por ?? porInicial;
+  const elegirTemporalidad = (por: Temporalidad): void => cargar({ por, hasta: ventas ? terminaEn(ventas) : hastaInicial }, true);
   const mensajeDelFallo = fallo
     ? ventas && fallo.porUsuario
-      ? `No se pudieron cargar los últimos ${fallo.dias} días. Se sigue mostrando el periodo anterior.`
+      ? `No se pudieron cargar las ventas ${TEMPORALIDADES[fallo.peticion.por].cada}. Se sigue mostrando lo de antes.`
       : fallo.mensaje
     : null;
+
+  const fuera = QUIENES_NO_ENTRAN[medida];
+  const tamano = tamanoDeCifras(
+    ventas ? MEDIDAS.map(({ valor }) => formatoDe(valor)(valorEn(ventas.totales, valor))) : ['']
+  );
+  const enElInicio = modo === 'resumen';
+  // En el Inicio la lista completa vive en otra página: la de ventas, con lo mismo que se está mirando.
+  const paginaDeVentas =
+    enElInicio && ventas ? `${endpoint}${comoDireccion({ por: ventas.por, hasta: terminaEn(ventas) })}` : undefined;
+  // Un solo día ya se ve por hora en las barras: el mapa de las horas de la semana diría lo mismo.
+  const unSoloDia = ventas?.por === 'hora';
+  // En un teléfono la lista del Inicio, que va justo antes, ya dice cuánto pesa cada corte.
+  const lugarDelMosaico = enElInicio ? `${LUGARES.ancho} @max-2xl/tablero:hidden` : LUGARES.ancho;
 
   return (
     <LazyMotion features={domMax}>
       <MotionConfig reducedMotion={reducido ? 'always' : 'never'}>
         <div
-          className="flex min-w-0 flex-col gap-4 lg:gap-6"
+          className="@container/tablero flex min-w-0 flex-col gap-3 lg:gap-4"
           data-movimiento={reducido ? 'reducido' : 'completo'}
           aria-busy={cargando}
         >
-          <p role="status" className="sr-only">
+          {/* La primera vez la espera la dibuja la página; al reintentar tras un fallo se lee aquí. */}
+          <p role="status" className={`${reintentando ? 'text-ui text-text-muted' : 'sr-only'}`}>
             {anuncio}
           </p>
 
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="font-display text-titulo">¿Qué cortes se venden más?</h2>
-              {ventas ? (
-                <p className="text-meta tabular-nums text-text-muted">
-                  Del <time dateTime={ventas.desde}>{formatearFecha(ventas.desde)}</time> al{' '}
-                  <time dateTime={ventas.hasta}>{formatearFecha(ventas.hasta)}</time>
-                </p>
-              ) : null}
+          {estado === 'esperando' ? null : (
+            <div className="vidrio flex flex-col gap-1 p-2 @2xl/tablero:gap-2 @5xl/tablero:flex-row @5xl/tablero:items-center @5xl/tablero:justify-between">
+              <div className="grid min-w-0 grid-cols-[1fr_auto] items-center @2xl/tablero:flex @2xl/tablero:gap-x-3">
+                <h2 className="flex min-h-11 items-center pl-2 font-display text-titulo leading-tight @2xl/tablero:mr-auto @4xl/tablero:pl-4 @5xl/tablero:mr-3">
+                  {enElInicio ? 'Cómo va la tienda' : '¿Qué cortes se venden más?'}
+                </h2>
+                {ventas ? <Tiempo ventas={ventas} alIr={(hasta) => cargar({ por: ventas.por, hasta }, true)} /> : null}
+              </div>
+              <Opciones
+                leyenda="Cada barra es"
+                nombre={`${id}-temporalidad`}
+                valor={marcada}
+                opciones={temporalidades.map((por) => ({ valor: por, etiqueta: TEMPORALIDADES[por].ficha }))}
+                alElegir={elegirTemporalidad}
+                repartidas
+              />
             </div>
-            <Opciones
-              leyenda="Periodo"
-              nombre={`${id}-periodo`}
-              valor={periodoMarcado}
-              opciones={periodos.map((dias) => ({ valor: dias, etiqueta: `Últimos ${dias} días` }))}
-              alElegir={(dias) => cargar(dias, true)}
-            />
-          </div>
+          )}
 
           {aviso && ventas ? (
-            <p className="rounded-control border border-border bg-surface-2 p-3 text-meta text-text-muted">
-              {`${aviso} Se muestran los últimos ${ventas.dias} días.`}
+            <p className="vidrio p-3 text-meta text-text-muted">
+              {`${aviso} Se muestran los últimos 7 días.`}
             </p>
           ) : null}
 
           {fallo && mensajeDelFallo ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-danger bg-surface-2 p-3 text-ui text-text"
+              className="flex flex-wrap items-center justify-between gap-3 vidrio vidrio--alerta p-3 text-ui text-text"
             >
               <p>{mensajeDelFallo}</p>
-              <button
-                type="button"
-                onClick={() => cargar(fallo.dias, fallo.porUsuario)}
-                className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-control border border-border-control bg-surface-3 px-3 text-ui font-semibold text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-2 active:scale-[0.97] motion-reduce:transition-none"
-              >
+              <button type="button" onClick={() => cargar(fallo.peticion, fallo.porUsuario)} className={BOTON}>
                 Reintentar
               </button>
             </div>
           ) : null}
 
-          {ventas === null ? (
-            fallo ? null : (
-              <Esqueleto />
-            )
-          ) : ventas.cortes.length === 0 ? (
-            <p className="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">
-              Aún no hay ventas en este periodo.
-            </p>
+          {ventas === null ? null : ventas.cortes.length === 0 ? (
+            <p className="vidrio p-6 text-ui text-text-muted">{fraseSinVentas(ventas)}</p>
           ) : (
             <>
-              <section className="flex min-w-0 flex-col gap-3">
-                <h3 className="sr-only">Resumen del periodo</h3>
-                <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <TarjetaEstadistica
-                    indice={0}
-                    etiqueta="Kilos vendidos"
-                    valor={<Cifra valor={Number(ventas.totales.kilos)} formato={kilosDeNumero} reducido={reducido} />}
-                    detalle={ventas.totales.piezas > 0 ? `y ${formatearPiezas(ventas.totales.piezas)}` : undefined}
-                    grafica={
-                      <Sparkline
-                        etiqueta="Kilos vendidos"
-                        valores={ventas.serie.map((dia) => Number(dia.kilos))}
-                        desde={ventas.desde}
-                        hasta={ventas.hasta}
-                        retraso={0.1}
-                      />
-                    }
-                  />
-                  <TarjetaEstadistica
-                    indice={1}
-                    etiqueta="Ingresos"
-                    valor={<Cifra valor={Number(ventas.totales.ingresos_mxn)} formato={dineroDeNumero} reducido={reducido} />}
-                    grafica={
-                      <Sparkline
-                        etiqueta="Ingresos"
-                        valores={ventas.serie.map((dia) => Number(dia.ingresos_mxn))}
-                        desde={ventas.desde}
-                        hasta={ventas.hasta}
-                        retraso={0.15}
-                      />
-                    }
-                  />
-                  <TarjetaEstadistica
-                    indice={2}
-                    etiqueta="Pedidos"
-                    valor={<Cifra valor={ventas.totales.pedidos} formato={enteroDeNumero} reducido={reducido} />}
-                    detalle="Cada pedido cuenta una vez"
-                    grafica={
-                      <Sparkline
-                        etiqueta="Pedidos"
-                        valores={ventas.serie.map((dia) => dia.pedidos)}
-                        desde={ventas.desde}
-                        hasta={ventas.hasta}
-                        retraso={0.2}
-                      />
-                    }
-                  />
-                  <TarjetaEstadistica
-                    indice={3}
-                    etiqueta="Corte líder"
-                    valor={ventas.cortes[0].nombre}
-                    detalle={
-                      ventas.cortes[0].participacion.ingresos !== null
-                        ? `${formatearDinero(ventas.cortes[0].ingresos_mxn)} · ${formatearPorcentaje(ventas.cortes[0].participacion.ingresos)} de los ingresos`
-                        : formatearDinero(ventas.cortes[0].ingresos_mxn)
-                    }
-                  />
-                </dl>
-              </section>
-
-              <section aria-labelledby={`${id}-ranking`} className="flex min-w-0 flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 id={`${id}-ranking`} className="text-lead font-semibold">
-                    Ranking de cortes
-                  </h3>
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                    <Opciones
-                      leyenda="Medida del ranking"
-                      nombre={`${id}-medida`}
-                      valor={medida}
-                      opciones={MEDIDAS}
-                      alElegir={elegirMedida}
+              <fieldset className="min-w-0">
+                <legend className="sr-only">Medida del tablero</legend>
+                <div className="grid grid-cols-2 gap-3 @4xl/tablero:grid-cols-4 @4xl/tablero:gap-4">
+                  {MEDIDAS.map(({ valor, etiqueta }, indice) => (
+                    <TarjetaMedida
+                      key={valor}
+                      grupo={`${id}-medida`}
+                      etiqueta={etiqueta}
+                      valor={valorEn(ventas.totales, valor)}
+                      formato={formatoDe(valor)}
+                      cambio={ventas.cambio[valor]}
+                      comparacion={compararCon(ventas)}
+                      serie={ventas.serie.map((barra) => valorEn(barra, valor))}
+                      resaltada={ventas.en_curso ?? ventas.serie.length - 1}
+                      tamano={tamano}
+                      elegida={valor === medida}
+                      alElegir={() => elegirMedida(valor)}
+                      indice={indice}
+                      reducido={reducido}
                     />
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className={CUADRICULA}>
+                {deMasAMenos.length > 0 ? (
+                  <>
+                    <BarrasDeVentas
+                      key={`${ventas.por}-${ventas.hasta}`}
+                      ventas={ventas}
+                      medida={medida}
+                      id={`${id}-barras`}
+                      lugar={LUGARES.barras}
+                    />
+                    {enElInicio ? null : (
+                      <TarjetaLider
+                        mayor={deMasAMenos[0]}
+                        menor={deMasAMenos.length > 1 ? deMasAMenos[deMasAMenos.length - 1] : null}
+                        medida={medida}
+                        id={`${id}-lider`}
+                      />
+                    )}
+                    <MediaLuna
+                      ventas={ventas}
+                      medida={medida}
+                      id={`${id}-canales`}
+                      lugar={enElInicio ? LUGARES.angosto : LUGARES.mediano}
+                    />
+                    {enElInicio && lista ? (
+                      <section
+                        aria-labelledby={`${id}-cortes`}
+                        className={`flex min-w-0 flex-col gap-4 vidrio p-4 @4xl/tablero:p-6 ${LUGARES.mediano}`}
+                      >
+                        <div className="flex min-h-13 flex-wrap items-center justify-between gap-3">
+                          <h3 id={`${id}-cortes`} className="text-titulo">
+                            {orden === 'mas' ? 'Lo que más se vende' : 'Lo que menos se vende'}
+                          </h3>
+                          <Opciones
+                            leyenda="Orden de los cortes"
+                            nombre={`${id}-orden`}
+                            valor={orden}
+                            opciones={ORDENES_DEL_INICIO}
+                            alElegir={elegirOrden}
+                          />
+                        </div>
+                        <ListaDeCortes
+                          filas={lista.filas.slice(0, CORTES_EN_EL_INICIO)}
+                          medida={medida}
+                          tintas={tintas}
+                          senalado={senalado}
+                          alSenalar={setSenalado}
+                          id={`${id}-lista`}
+                          titulo={`${id}-cortes`}
+                          unaColumna
+                        />
+                        {paginaDeVentas ? <EnlaceATodos href={paginaDeVentas} /> : null}
+                      </section>
+                    ) : null}
+                    {medida === 'pedidos' ? (
+                      <CortesPorPedido
+                        filas={deMasAMenos}
+                        pedidos={ventas.totales.pedidos}
+                        tintas={tintas}
+                        id={`${id}-mosaico`}
+                        lugar={lugarDelMosaico}
+                      />
+                    ) : (
+                      <Mosaico
+                        filas={deMasAMenos}
+                        medida={medida}
+                        tintas={tintas}
+                        senalado={senalado}
+                        alSenalar={setSenalado}
+                        id={`${id}-mosaico`}
+                        duracion={nombrarDuracion(ventas)}
+                        verTodos={paginaDeVentas}
+                        lugar={lugarDelMosaico}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <p className={`vidrio p-6 text-ui text-text-muted ${LUGARES.completo}`}>{SIN_CORTES[medida]}</p>
+                )}
+                {enElInicio ? (
+                  <>
+                    {unSoloDia ? null : <MapaDeHoras ventas={ventas} id={`${id}-horas`} lugar={LUGARES.ancho} />}
+                    <QuienCompra
+                      ventas={ventas}
+                      id={`${id}-quien`}
+                      lugar={unSoloDia ? LUGARES.completo : LUGARES.quien}
+                      extendida={unSoloDia}
+                    />
+                  </>
+                ) : null}
+              </div>
+
+              {modo === 'completo' && lista && lista.total > 0 ? (
+                <section
+                  aria-labelledby={`${id}-cortes`}
+                  className="flex min-w-0 flex-col gap-4 vidrio p-4 @4xl/tablero:p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 id={`${id}-cortes`} className="text-titulo">
+                      Todos los cortes
+                    </h3>
                     <Opciones
-                      leyenda="Orden del ranking"
+                      leyenda="Orden de los cortes"
                       nombre={`${id}-orden`}
                       valor={orden}
                       opciones={ORDENES}
                       alElegir={elegirOrden}
                     />
                   </div>
-                </div>
-
-                {ranking && ranking.total > 0 ? (
-                  <>
-                    <ol
-                      role="list"
-                      id={`${id}-lista`}
-                      aria-labelledby={`${id}-ranking`}
-                      className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                  <ListaDeCortes
+                    filas={lista.filas.slice(0, verTodos ? undefined : CORTES_VISIBLES)}
+                    medida={medida}
+                    tintas={tintas}
+                    senalado={senalado}
+                    alSenalar={setSenalado}
+                    id={`${id}-lista`}
+                    titulo={`${id}-cortes`}
+                  />
+                  {lista.total > CORTES_VISIBLES ? (
+                    <button
+                      type="button"
+                      aria-expanded={verTodos}
+                      aria-controls={`${id}-lista`}
+                      onClick={() => setVerTodos((abierto) => !abierto)}
+                      className={BOTON}
                     >
-                      {ranking.filas.slice(0, verTodos ? undefined : CORTES_VISIBLES).map((fila, indice) => (
-                        <TarjetaCorte
-                          key={fila.corte.id}
-                          fila={fila}
-                          posicion={indice + 1}
-                          medida={medida}
-                          esLider={fila.fraccion === 1}
-                        />
-                      ))}
-                    </ol>
-                    {ranking.total > CORTES_VISIBLES ? (
-                      <button
-                        type="button"
-                        aria-expanded={verTodos}
-                        aria-controls={`${id}-lista`}
-                        onClick={() => setVerTodos((abierto) => !abierto)}
-                        className="inline-flex min-h-11 w-fit items-center justify-center whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] motion-reduce:transition-none"
-                      >
-                        {verTodos ? `Ver solo los ${CORTES_VISIBLES} primeros` : `Ver los ${ranking.total} cortes`}
-                      </button>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="rounded-control border border-border bg-surface-2 p-4 text-ui text-text-muted">
-                    {SIN_CORTES[medida]}
-                  </p>
-                )}
+                      {verTodos ? `Ver solo los ${CORTES_VISIBLES} primeros` : `Ver los ${lista.total} cortes`}
+                    </button>
+                  ) : null}
+                  {lista.total < ventas.cortes.length && fuera ? (
+                    <p className="text-meta text-text-muted">
+                      {`${fuera} (${ventas.cortes.length - lista.total}) no tienen ${medida} y no entran en esta lista.`}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
 
-                {ranking && ranking.total > 0 && ranking.total < ventas.cortes.length && QUIENES_NO_ENTRAN[medida] ? (
-                  <p className="text-meta text-text-muted">
-                    {`${QUIENES_NO_ENTRAN[medida]} (${ventas.cortes.length - ranking.total}) no tienen ${medida} y no entran en este ranking.`}
-                  </p>
-                ) : null}
-              </section>
-
-              <section
-                aria-labelledby={`${id}-tabla`}
-                className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface-1 p-4 lg:p-6"
-              >
-                <h3 id={`${id}-tabla`} className="text-lead font-semibold">
-                  Tabla de ventas
-                </h3>
-                <TablaDeVentas ventas={ventas} />
-              </section>
+              {modo === 'completo' ? (
+                <details className="group vidrio p-4 @4xl/tablero:px-6">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-ui font-semibold marker:content-none">
+                    Ver la tabla con todos los números
+                    <Flecha className="size-5 rotate-90 transition-transform duration-160 group-open:rotate-0 motion-reduce:transition-none" />
+                  </summary>
+                  <div className="pt-3">
+                    <TablaDeVentas ventas={ventas} />
+                  </div>
+                </details>
+              ) : null}
             </>
           )}
         </div>
       </MotionConfig>
     </LazyMotion>
-  );
-}
-
-/** Lo que se ve mientras llega la primera respuesta: la forma de lo que va a aparecer, sin cifras. */
-function Esqueleto(): JSX.Element {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((tarjeta) => (
-          <div
-            key={tarjeta}
-            className="h-28 animate-pulse rounded-card border border-border bg-surface-1 motion-reduce:animate-none"
-          />
-        ))}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((tarjeta) => (
-          <div
-            key={tarjeta}
-            className="h-24 animate-pulse rounded-card border border-border bg-surface-2 motion-reduce:animate-none"
-          />
-        ))}
-      </div>
-    </div>
   );
 }

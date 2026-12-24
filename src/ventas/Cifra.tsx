@@ -5,6 +5,7 @@
  */
 import { animate } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { CifraGrande } from './CifraGrande';
 import { CURVA } from './movimiento';
 
 const DURACION = 0.9;
@@ -43,5 +44,5 @@ export function Cifra({ valor, formato, reducido }: CifraProps): JSX.Element {
     return () => cuenta.stop();
   }, [valor, formato, reducido]);
 
-  return <>{texto}</>;
+  return <CifraGrande texto={texto} />;
 }
