@@ -1,110 +1,130 @@
 {% extends "panel/base.html" %}
+{% load static vite %}
 {% comment %}
-  "Hoy en la tienda" (/panel/pedidos/, orders:board): the kanban of the paid orders. Rule 1 of the
-  owner: an order is born paid, so the board draws four columns, Pagado (the `confirmed` status,
-  or `paid` once the webhook names it so), En preparación, Listo and Entregado; an unpaid or
-  cancelled order never shows here. Each card moves forward only with the moves
-  `set_order_status` allows; there is no cancel button, because a paid order is undone with a
-  Stripe refund from its modal (rule 3). The modal is a native <dialog> opened with invoker
-  commands (command="show-modal"), so the page still needs no script under the panel's CSP. The
-  customer's name links to the full detail page, which works in any browser.
-  Rule 2: an order sold beyond the stock carries `second_batch` and the "Segundo lote" mark.
+  Pedidos (/panel/pedidos/, orders:board): the numbers of the day, the kanban whole on one screen
+  and, under it, the deliveries (#entregas), the orders that wait for stock (#segundo-lote) and
+  every paid order from the newest to the first (#historial).
+
+  Rule 1 of the owner: an order is born paid, so an unpaid or cancelled one never shows here. A card
+  moves only where `set_order_status` lets it, and nothing cancels: a paid order is undone with a
+  Stripe refund from its ticket (rule 3). Rule 2: an order sold beyond the stock carries
+  `second_batch`; while the stock cannot fill it, it waits in its own block and not on the board
+  (ventas/segundo_lote.py), and the next draw after the stock covers it puts it in its column.
+
+  Two layers, one look (static/panel/operaciones.css): `data-board-fallback` is the board drawn by the
+  server, with plain forms to `orders:mover`, and works with no script. The island (src/panel/pedidos)
+  takes its place, reads the json_script and moves the ticket dialogs to `data-board-dialogs`.
 {% endcomment %}
-{% block title %}<title>Hoy en la tienda · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
-{% block titulo %}Hoy en la tienda{% endblock %}
-{% block accion %}<a class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" href="{% url 'ventas:nueva' %}">Nueva venta</a>{% endblock %}
+{% block title %}<title>Pedidos · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'panel/operaciones.css' %}">
+<link rel="stylesheet" href="{% static 'panel/ticket.css' %}">
+{% vite_asset "src/entry/panel-pedidos.tsx" %}{% endblock %}
+{% block lienzo %} lienzo-abierto{% endblock %}
+{% block titulo %}Pedidos{% endblock %}
+{% block accion %}{% url "ventas:nueva" as nueva_url %}{% include "panel/parciales/accion.html" with url=nueva_url texto="Venta" nombre="Nueva venta" icono="venta" %}{% endblock %}
 {% block contenido %}
-{% if open_count is not None or late_count is not None or today_count is not None or avg_stage_label %}
-<dl data-board-summary class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-  {% if open_count is not None %}
-  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
-    <dt class="text-meta text-text-muted">Abiertos</dt>
-    <dd class="font-display text-titulo tabular-nums">{{ open_count }}</dd>
+<div class="pedidos">
+  <section class="vidrio franja-numeros" aria-label="Los pedidos en números">
+    <dl data-board-summary class="numeros">
+      {% for card in kpis %}
+      <div class="numero" data-kpi="{{ card.key }}" role="group" aria-label="{{ card.label }}">
+        <dt class="numero__nombre">{% if card.short != card.title %}<span class="solo-telefono">{{ card.short }}</span><span class="solo-amplio">{{ card.title }}</span>{% else %}{{ card.title }}{% endif %}</dt>
+        <dd class="numero__valor tabular-nums{% if card.alert %} numero__valor--alerta{% endif %}"{% if card.key == "atrasados" %} data-late-count{% endif %}>{{ card.value }}</dd>
+        <dd data-kpi-bars class="kpi-bars" aria-hidden="true">{% for bar in card.bars %}<span class="kpi-bar"{% if bar.is_today %} data-today{% endif %}>{% include "ventas/_step_h.html" with step=bar.step|stringformat:"d" %}</span>{% endfor %}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    <div class="franja-accesos">
+      <a class="vidrio-chip" href="#entregas">Entregas</a>
+      <a class="vidrio-chip" href="#historial">Historial</a>
+      <button type="button" class="vidrio-boton ayuda-boton" popovertarget="ayuda-tablero" aria-label="Cómo funciona el tablero">?</button>
+    </div>
+  </section>
+  <div id="ayuda-tablero" popover class="vidrio-modal ayuda" aria-labelledby="ayuda-titulo">
+    <h2 id="ayuda-titulo" class="font-display text-titulo">Cómo funciona el tablero</h2>
+    <ul role="list">
+      <li>Arrastra un pedido a otra etapa, o usa el botón de su tarjeta.</li>
+      <li>Con el teclado: espacio levanta la tarjeta, las flechas eligen la etapa y espacio la suelta.</li>
+      <li data-late-rule>Se marca como atrasado un pedido pagado que pasa de {{ late_after_hours }} h sin entregarse. Solo cuentan las horas en que la tienda está abierta.</li>
+    </ul>
+    <button type="button" class="boton-vidrio" popovertarget="ayuda-tablero" popovertargetaction="hide">Entendido</button>
   </div>
-  {% endif %}
-  {% if late_count is not None %}
-  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
-    <dt class="text-meta text-text-muted">Atrasados</dt>
-    <dd data-late-count class="font-display text-titulo tabular-nums{% if late_count %} text-red-text{% endif %}">{{ late_count }}</dd>
-  </div>
-  {% endif %}
-  {% if today_count is not None %}
-  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
-    <dt class="text-meta text-text-muted">Pedidos hoy</dt>
-    <dd class="font-display text-titulo tabular-nums">{{ today_count }}</dd>
-  </div>
-  {% endif %}
-  {% if avg_stage_label %}
-  <div class="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface-1 p-4">
-    <dt class="text-meta text-text-muted">Tiempo medio en etapa</dt>
-    <dd class="font-display text-titulo">{{ avg_stage_label }}</dd>
-  </div>
-  {% endif %}
-</dl>
-{% endif %}
-{% if late_after_minutes %}
-<details data-late-rule class="mb-4 text-meta text-text-muted">
-  <summary class="inline-flex min-h-11 cursor-pointer items-center underline decoration-border-control underline-offset-4 hover:decoration-sand">¿Cuándo se marca un pedido como atrasado?</summary>
-  <p class="pb-2">Se marca como atrasado un pedido pagado que lleva más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %} sin entregarse.</p>
-</details>
-{% endif %}
-<div class="-mx-4 mb-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 lg:mx-0 lg:px-0">
-  {% for column in columns %}{% if column.status == "paid" or column.status == "confirmed" or column.status == "preparing" or column.status == "ready" or column.status == "out_for_delivery" or column.status == "delivered" %}
-  <section class="flex w-[85%] min-w-0 shrink-0 snap-start flex-col gap-3 rounded-card border border-border bg-surface-1 p-3.5 sm:w-80" aria-labelledby="col-{{ column.status }}" data-kanban-col="{{ column.status }}">
-    <h2 id="col-{{ column.status }}" class="flex items-center justify-between gap-2 font-sans text-ui font-semibold">
-      <span>{% if column.status == "paid" or column.status == "confirmed" %}Pagado{% else %}{{ column.label }}{% endif %}</span>
-      <span class="inline-flex h-6 items-center rounded-control border border-border bg-surface-2 px-2 text-meta font-semibold tabular-nums">{{ column.orders|length }}</span>
-    </h2>
-    {% if column.orders %}
-    <ul role="list" class="flex flex-col gap-3 lg:max-h-[65vh] lg:overflow-y-auto lg:overscroll-contain">
-      {% for order in column.orders %}
-      <li data-order-card="{{ order.pk }}" data-order-status="{{ order.status }}"{% if order.second_batch %} data-second-lot{% endif %} class="flex flex-col gap-2 rounded-control border border-border {% if order.is_late %}bg-surface-3{% else %}bg-surface-2{% endif %} p-3">
-        <div class="flex items-start justify-between gap-3">
-          <a class="min-w-0 font-semibold text-text underline decoration-transparent underline-offset-4 transition-colors duration-160 hover:decoration-sand" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }}</a>
-          <span class="shrink-0 font-semibold tabular-nums">${{ order.total_mxn }}</span>
+
+  <section id="kanban" aria-labelledby="kanban-titulo">
+    <h2 id="kanban-titulo" class="sr-only">Tablero de pedidos</h2>
+    <div data-board-fallback>
+      <div class="tablero-etapas">
+        {% for column in columns %}
+        <section class="vidrio etapa" aria-labelledby="col-{{ column.status }}" data-kanban-col="{{ column.status }}">
+          <h3 id="col-{{ column.status }}" class="etapa__titulo"><span class="col-dot" aria-hidden="true"></span><span class="etapa__nombre">{{ column.label }}</span><span class="etapa__corto">{{ column.short }}</span><span class="etapa__cuenta tabular-nums">{{ column.orders|length }}</span></h3>
+          <ul role="list" class="etapa__lista">
+            {% for order in column.orders %}
+            <li class="etapa__tarjeta" data-order-card="{{ order.pk }}" data-order-status="{{ order.status }}"{% if order.second_batch %} data-second-lot{% endif %}>
+              <article class="tp vidrio-suave{% if order.is_late %} tarjeta-atrasada{% endif %}">
+                <div class="tp__fila">
+                  <a class="tp__cliente" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }}</a>
+                  <span class="tabular-nums">${{ order.total_mxn|floatformat:"2g" }}</span>
+                </div>
+                {% if order.items_summary %}<p class="tp__productos">{{ order.items_summary }}</p>{% endif %}
+                <div class="tp__datos">
+                  <span class="chip" title="{% if order.is_delivery %}Domicilio{% else %}Recoger en tienda{% endif %}">{% include "panel/parciales/icono_entrega.html" with home=order.is_delivery %}<span class="tp__entrega">{% if order.is_delivery %}Domicilio{% else %}Recoger en tienda{% endif %}</span></span>
+                  {% if order.is_late %}<span data-late class="chip chip--atrasado"><span>Atrasado</span> <time datetime="{{ order.created_at|date:'c' }}">{{ order.paid_short }}</time></span>
+                  {% else %}<time class="chip" datetime="{{ order.created_at|date:'c' }}">hace {{ order.stage_short }}</time>{% endif %}
+                  {% if order.second_batch %}<span class="chip chip--lote">Segundo lote</span>{% endif %}
+                  <span class="tp__numero tabular-nums">#{{ order.short_id }}</span>
+                  {% if not order.moves %}<button type="button" class="tp__ticket" aria-label="Ver ticket" title="Ver ticket" commandfor="pedido-{{ order.pk }}" command="show-modal">{% include "panel/parciales/icono_ticket.html" %}</button>{% endif %}
+                </div>
+                {% if order.assignee %}<p data-assignee class="tp__despacha"><span class="avatar-iniciales avatar-iniciales--chico" aria-hidden="true">{{ order.assignee_initials }}</span><span>Despacha {{ order.assignee.staff_name|default:"alguien sin nombre registrado" }}</span></p>{% endif %}
+                {% if order.moves %}<div class="tp__acciones">
+                  {% for to, label in order.moves %}
+                  <form data-advance method="post" action="{% url 'orders:mover' order.pk %}">
+                    {% csrf_token %}
+                    <button class="tp__mover" type="submit" name="status" value="{{ to }}"><span>{{ label }}</span>{% include "panel/parciales/icono_flecha.html" %}</button>
+                  </form>
+                  {% endfor %}
+                  <button type="button" class="tp__ticket" aria-label="Ver ticket" title="Ver ticket" commandfor="pedido-{{ order.pk }}" command="show-modal">{% include "panel/parciales/icono_ticket.html" %}</button>
+                </div>{% endif %}
+              </article>
+              {% include "panel/parciales/pedido_modal.html" %}
+            </li>
+            {% empty %}
+            <li class="etapa__vacia">Nada por aquí por ahora.</li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endfor %}
+      </div>
+    </div>
+    <div data-board-island></div>
+    {{ board|json_script:"tablero-datos" }}
+    <div data-board-dialogs></div>
+  </section>
+
+  {% if second_lot %}
+  <section id="segundo-lote" data-second-lot-monitor aria-labelledby="segundo-lote-titulo" class="vidrio bloque">
+    <header class="bloque__cabeza">
+      <div>
+        <h2 id="segundo-lote-titulo" class="font-display text-titulo">Esperan mercancía</h2>
+        <p class="text-meta text-text-muted">Pagados, pero el stock de hoy no alcanzó. Cuando lo repongas pasan solos al tablero.</p>
+      </div>
+      <span class="chip chip--lote tabular-nums" data-second-lot-count>{{ second_lot|length }} en espera</span>
+    </header>
+    <ol role="list" class="lote-lista">
+      {% for row in second_lot %}
+      <li class="lote-fila" data-second-lot-row="{{ row.order.pk }}">
+        <span class="avatar-iniciales" aria-hidden="true">{{ row.initials }}</span>
+        <div class="min-w-0">
+          <a class="enlace" href="{% url 'ventas:pedido_detalle' row.order.pk %}">{{ row.customer }}</a>
+          <p class="text-meta text-text-muted">Falta {% for item in row.missing %}{{ item.text }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
         </div>
-        <p class="text-meta text-text"><span class="font-semibold tabular-nums">{{ order.lines|length }} producto{{ order.lines|length|pluralize }}</span>{% if order.lines %} · <span class="text-text-muted">{% for line in order.lines|slice:":2" %}{{ line.product_name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if order.lines|length > 2 %} y {{ order.lines|length|add:"-2" }} más{% endif %}</span>{% endif %}</p>
-        <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
-          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{{ order.channel_label }}</li>
-          <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">{% if order.delivery_label %}{{ order.delivery_label }}{% elif order.delivery_type == "delivery" %}Envío a domicilio{% else %}Recoger en tienda{% endif %}</li>
-          {% if order.second_batch %}<li class="inline-flex h-6 items-center rounded-control border border-sand px-2 font-semibold text-sand"><span>Segundo lote</span></li>{% endif %}
-          {% if order.is_late %}<li data-late class="inline-flex h-6 items-center gap-1 rounded-control border border-danger px-2 text-red-text"><span class="font-semibold">Atrasado</span><span>· más de {% if late_after_minutes|divisibleby:60 %}{% widthratio late_after_minutes 60 1 %} h{% else %}{{ late_after_minutes }} min{% endif %}</span></li>{% endif %}
-        </ul>
-        <p class="flex items-center justify-between gap-2 text-meta text-text-muted"><time datetime="{{ order.created_at|date:'c' }}">Pagado hace {% if order.paid_ago %}{{ order.paid_ago }}{% else %}{{ order.created_at|timesince }}{% endif %}</time><span class="tabular-nums">{{ order.short_id }}</span></p>
-        {% if order.status == "preparing" or order.status == "ready" or order.status == "out_for_delivery" %}<p class="text-meta text-text-muted"><time datetime="{% if order.status == "ready" %}{{ order.ready_at|default:order.updated_at|date:'c' }}{% else %}{{ order.updated_at|date:'c' }}{% endif %}">{% if order.status == "preparing" %}En preparación{% else %}{{ order.status_label|default:"Listo" }}{% endif %} desde hace {% if order.stage_ago %}{{ order.stage_ago }}{% elif order.status == "ready" %}{{ order.ready_at|default:order.updated_at|timesince }}{% else %}{{ order.updated_at|timesince }}{% endif %}</time></p>{% endif %}
-        <div class="flex flex-wrap items-center gap-2">
-          {% for to, label in order.moves %}{% if to != "cancelled" %}
-          <form data-advance method="post" action="{% url 'orders:mover' order.pk %}">
-            {% csrf_token %}
-            <input type="hidden" name="status" value="{{ to }}">
-            <button class="inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-11 px-4 bg-red text-white hover:bg-red-hover" type="submit">{{ label }}</button>
-          </form>
-          {% endif %}{% endfor %}
-          <button type="button" class="inline-flex min-h-11 shrink-0 items-center px-2 text-ui font-semibold text-text underline decoration-border-control underline-offset-4 transition-colors duration-160 hover:decoration-sand" commandfor="pedido-{{ order.pk }}" command="show-modal">Ver ticket</button>
-        </div>
-        {% include "panel/parciales/pedido_modal.html" %}
+        <p class="lote-espera text-meta">{% if row.order.is_late %}<span data-late class="chip chip--atrasado">Atrasado</span> {% endif %}<strong class="tabular-nums">${{ row.order.total_mxn|floatformat:"2g" }}</strong> <time class="text-text-muted" datetime="{{ row.order.created_at|date:'c' }}">espera hace {{ row.waited }}</time></p>
       </li>
       {% endfor %}
-    </ul>
-    {% else %}
-    <p class="text-meta text-text-muted">Sin pedidos.</p>
-    {% endif %}
+    </ol>
   </section>
-  {% endif %}{% endfor %}
+  {% endif %}
+
+  {% include "panel/parciales/entregas.html" %}
+  {% include "panel/parciales/historial.html" %}
 </div>
-<details data-example-lot open class="rounded-card border border-dashed border-border-control bg-surface-1 p-4">
-  <summary class="flex min-h-11 cursor-pointer items-center gap-3 text-ui font-semibold">Ejemplo: así se ve un pedido de segundo lote</summary>
-  <p class="mt-2 flex flex-wrap items-center gap-2 text-meta text-text-muted"><span class="inline-flex h-6 items-center rounded-control border border-border-control px-2 font-semibold text-text">Ejemplo</span><span>No es un pedido real: no cuenta en las columnas y no se puede mover.</span></p>
-  <div class="mt-3 flex max-w-prose flex-col gap-2 rounded-control border border-dashed border-sand bg-surface-2 p-3">
-    <div class="flex items-start justify-between gap-3"><span class="min-w-0 font-semibold">Cliente de ejemplo</span><span class="shrink-0 font-semibold tabular-nums">$385.00</span></div>
-    <p class="text-meta text-text"><span class="font-semibold tabular-nums">2 productos</span> · <span class="text-text-muted">Arrachera, Chorizo</span></p>
-    <ul role="list" class="flex flex-wrap gap-1.5 text-meta">
-      <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">Sitio web</li>
-      <li class="inline-flex h-6 items-center rounded-control bg-surface-3 px-2 text-text-muted">Recoger en tienda</li>
-      <li class="inline-flex h-6 items-center rounded-control border border-sand px-2 font-semibold text-sand"><span>Segundo lote</span></li>
-    </ul>
-    <p class="text-meta text-text-muted">Pagado hace 2 horas · En preparación desde hace 40 minutos</p>
-  </div>
-  <p class="mt-3 max-w-prose text-meta text-text-muted">Segundo lote: se vendió sin stock; puede tardar más. En un pedido real, su ticket dice qué producto falta y cuánto.</p>
-</details>
 {% endblock %}

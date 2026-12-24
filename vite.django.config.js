@@ -36,7 +36,12 @@ export default defineConfig({
         // The sales chart of the panel: a React island animated with Motion (src/ventas).
         grafica: resolve(root, 'src/entry/grafica-ventas.tsx'),
         // «Armar paquete» of the panel: the builder of a package's contents (src/paquetes).
-        paquetes: resolve(root, 'src/entry/armar-paquete.tsx')
+        paquetes: resolve(root, 'src/entry/armar-paquete.tsx'),
+        // Panel islands: the orders board and the counter sale.
+        panelPedidos: resolve(root, 'src/entry/panel-pedidos.tsx'),
+        panelCaja: resolve(root, 'src/entry/panel-caja.tsx'),
+        // The store's scene behind every page of the panel.
+        panelFondo: resolve(root, 'src/entry/panel-fondo.ts')
       }
     }
   }

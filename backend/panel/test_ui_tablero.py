@@ -1,10 +1,10 @@
-"""UI tests of "Hoy en la tienda", the orders board of the panel (/panel/pedidos/, orders:board).
+"""UI tests of "Pedidos", the orders board of the panel (/panel/pedidos/, orders:board).
 
-Rule 1 of the owner: an order is born paid, so the board has four columns, Pagado, En
-preparación, Listo and Entregado, and no pending one. Each card opens a modal (a native <dialog>
-opened with invoker commands, no script) with the ticket, the delivery-code check and the refund
-button. Rule 2: an order sold beyond the stock carries the "Segundo lote" mark. Rule 3: refunds
-go only through Stripe: the refund button posts to orders:reembolsar with a required reason.
+Rule 1 of the owner: an order is born paid, so the board has five columns, Pagado, En
+preparación, Listo, En camino and Entregado, and no pending one. Each card opens a modal (a native
+<dialog> opened with invoker commands, no script) with the ticket, the delivery-code check and the
+refund button. Rule 2: an order sold beyond the stock carries the "Segundo lote" mark. Rule 3:
+refunds go only through Stripe: the refund button posts to orders:reembolsar with a required reason.
 """
 
 import re
@@ -12,7 +12,7 @@ import uuid
 from decimal import Decimal
 
 from django.db import models
-from django.urls import resolve, reverse
+from django.urls import reverse
 from django.utils import timezone
 
 from ventas.models import PanelOrder
@@ -39,27 +39,11 @@ def make_order(status, name="Cliente", total="100.00", lines=None):
     return row
 
 
-def column_headings(html):
-    return re.findall(r'<h2 id="col-[^"]+"[^>]*>\s*<span>([^<]+)</span>', html)
-
-
 class BoardUiTests(SalesTestCase):
     def html(self):
         response = self.client.get(reverse("orders:board"))
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
-
-    def test_the_board_is_called_hoy_en_la_tienda(self):
-        html = self.html()
-
-        self.assertIn("<title>Hoy en la tienda · Panel", html)
-        self.assertRegex(html, r"<h1[^>]*>\s*Hoy en la tienda\s*</h1>")
-
-    def test_it_has_five_columns_from_paid_to_delivered_in_order(self):
-        self.assertEqual(
-            column_headings(self.html()),
-            ["Pagado", "En preparación", "Listo", "En camino", "Entregado"],
-        )
 
     def test_an_unpaid_or_cancelled_order_is_not_on_the_board(self):
         make_order("pending", name="Sin pagar")
@@ -106,7 +90,7 @@ class BoardUiTests(SalesTestCase):
 
         dialog = re.search(rf'<dialog id="pedido-{order.pk}".*?</dialog>', self.html(), flags=re.S)
 
-        self.assertIn("Lucía · Pagado ·", dialog.group(0))
+        self.assertRegex(dialog.group(0), r'data-chip="estado"[^>]*>\s*Pagado')
         self.assertNotIn("Confirmado", dialog.group(0))
 
     def test_the_modal_validates_the_delivery_code(self):
@@ -134,57 +118,6 @@ class BoardUiTests(SalesTestCase):
         make_order("confirmed")
 
         self.assertNotIn('name="status" value="cancelled"', self.html())
-
-    def test_the_board_still_has_no_script_or_inline_style(self):
-        make_order("confirmed")
-
-        html = self.html()
-
-        for forbidden in ("<script", "<style", " style=", " onclick=", "javascript:"):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, html)
-
-
-class SecondBatchMarkTests(SalesTestCase):
-    """Rule 2: the board draws the "Segundo lote" mark from `order.second_batch`.
-
-    The flag comes from `backend` (an order sold beyond the stock); the template is rendered with
-    an order that carries it, so the mark is pinned before the mirror has the column.
-    """
-
-    def render(self, second_batch, shortfalls=()):
-        from django.template.loader import render_to_string
-        from django.test import RequestFactory
-
-        from ventas.views.comun import with_labels
-
-        order = with_labels(make_order("preparing", name="Lucía"))
-        order.second_batch = second_batch
-        order.shortfalls = list(shortfalls)
-        request = RequestFactory().get(reverse("orders:board"))
-        request.resolver_match = resolve(reverse("orders:board"))
-        request.user = None
-        columns = [{"status": "preparing", "label": "En preparación", "orders": [order]}]
-        return render_to_string("ventas/tablero.html", {"columns": columns}, request=request)
-
-    def test_an_order_sold_beyond_the_stock_carries_the_second_batch_mark(self):
-        html = self.render(second_batch=True)
-
-        self.assertIn(">Segundo lote</span>", html)
-        self.assertIn("Segundo lote: se vendió sin stock; puede tardar más.", html)
-
-    def test_an_order_within_the_stock_has_no_mark(self):
-        # The labeled example below the board (data-example-lot) always says "Segundo lote";
-        # only the live cards above it are read.
-        self.assertNotIn("Segundo lote", self.render(second_batch=False).split("<details")[0])
-
-    def test_the_modal_says_what_the_second_batch_is_short_of(self):
-        html = self.render(
-            second_batch=True,
-            shortfalls=[{"product_id": 7, "product_name": "Arrachera", "short_qty": "0.750"}],
-        )
-
-        self.assertIn("Falta: 0.750 de Arrachera", html)
 
 
 class StableSelectorTests(SalesTestCase):

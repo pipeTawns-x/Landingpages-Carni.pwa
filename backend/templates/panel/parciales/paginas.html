@@ -1,0 +1,13 @@
+{% comment %}
+  The foot of a list by pages. Context: page (a page of `django.core.paginator`), newer and older
+  (the addresses of the pages beside it, empty at the ends) and thing (what the list counts).
+{% endcomment %}
+<nav aria-label="Páginas de {{ thing }}" class="paginas">
+  <p class="text-meta text-text-muted tabular-nums">Del {{ page.start_index }} al {{ page.end_index }} de {{ page.paginator.count }} {{ thing }}</p>
+  {% if page.has_other_pages %}
+  <p class="paginas__botones">
+    {% if newer %}<a class="vidrio-chip" rel="prev" href="{{ newer }}">Más nuevos</a>{% endif %}
+    {% if older %}<a class="vidrio-chip" rel="next" href="{{ older }}">Más antiguos</a>{% endif %}
+  </p>
+  {% endif %}
+</nav>

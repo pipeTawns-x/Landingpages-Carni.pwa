@@ -1,0 +1,217 @@
+/*
+ * Pedidos (ventas/tablero.html): the kanban and its cards, the orders that wait for stock, the
+ * deliveries and the history; and the ranking of Productividad. The glass is vidrio.css and the
+ * chips, numbers and blocks piezas.css. The board of the server and the island (src/panel/pedidos)
+ * draw the same classes, so one takes the place of the other and nothing jumps.
+ */
+
+@layer components {
+  .pedidos {display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem}
+  .franja-accesos {display: flex; align-items: center; gap: .5rem; padding-right: .25rem}
+  .franja-accesos a {min-height: 2.75rem}
+  .ayuda-boton {width: 2.75rem; padding: 0; font-size: 1rem}
+  .ayuda {width: min(27rem, calc(100vw - 2rem)); padding: 1.5rem}
+  .ayuda ul {display: grid; gap: .75rem; margin: .75rem 0 1.25rem; padding: 0 0 0 1.125rem; list-style: disc; font-size: .9375rem; line-height: 1.45}
+
+  /* ---------- The board: five stages side by side, as tall as what is left of the screen ---------- */
+
+  .tablero-etapas {display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem}
+  .etapa {--vidrio-radio: 1.25rem; display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: .25rem; padding: .5rem}
+  .etapa__titulo {display: flex; flex: none; align-items: center; gap: .5rem; min-height: 2rem; margin: 0; padding: 0 .375rem; font-family: var(--font-sans); font-size: .875rem; font-weight: 650; line-height: 1.2}
+  .etapa__nombre {min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+  .etapa__corto {display: none; min-width: 0; flex: 1; font-size: .75rem; white-space: nowrap}
+  .etapa__cuenta {min-width: 1.625rem; padding: .1875rem .4375rem; border-radius: .4375rem; font-size: .75rem; font-weight: 650; line-height: 1.25; text-align: center; background: rgb(255 255 255 / .56)}
+  .etapa__lista {display: flex; min-height: 5rem; flex: 1; flex-direction: column; gap: .5rem; margin: 0; padding: 0; list-style: none}
+  .etapa__tarjeta {touch-action: manipulation; list-style: none; border-radius: .75rem}
+  .etapa__tarjeta:focus-visible {outline: 2px solid var(--vidrio-foco); outline-offset: 2px}
+  .etapa__vacia {display: grid; place-items: center; min-height: 4.5rem; padding: 1rem .5rem; border: 1px dashed rgb(11 11 12 / .34); border-radius: .75rem; font-size: .8125rem; text-align: center; list-style: none}
+
+  /* A card: who and how much, what to cut, how it leaves and for how long, and the next step. */
+  .tp {display: flex; flex-direction: column; gap: .3125rem; padding: .625rem}
+  .tp p, .tp form {margin: 0}
+  .tp .tabular-nums {flex: none; white-space: nowrap}
+  .tp .chip {min-width: 0; max-width: 100%}
+  .tp__fila {display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; font-size: .875rem; font-weight: 650; line-height: 1.3}
+  .tp__cliente {display: -webkit-box; min-width: 0; flex: 1 1 5.5rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: inherit; overflow-wrap: break-word; text-decoration: none}
+  .tp__cliente:hover {text-decoration: underline; text-underline-offset: .2em}
+  .tp__productos {display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .8125rem; line-height: 1.35; color: var(--color-text-muted)}
+  .tp__datos {display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .3125rem}
+  .tp__entrega {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap}
+  .tp__numero {margin-left: auto; font-size: .6875rem; color: var(--color-text-muted)}
+  .tp__despacha {display: flex; min-width: 0; align-items: center; gap: .375rem; font-size: .75rem}
+  .tp__despacha > :last-child {overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+  .tp__acciones {display: flex; align-items: stretch; gap: .375rem; margin-top: .125rem}
+  .tp__acciones form {display: flex; min-width: 0; flex: 1}
+  .tp__mover, .tp__ticket {display: inline-flex; align-items: center; justify-content: center; min-height: 2.25rem; border: 0; border-radius: .5625rem; font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.15; color: var(--color-text); background: rgb(255 255 255 / .66); cursor: pointer}
+  .tp__mover {min-width: 0; flex: 1; justify-content: space-between; gap: .375rem; padding: .25rem .625rem; text-align: left}
+  .tp__ticket {width: 2.25rem; flex: none; margin-left: auto}
+  .tp__datos .tp__ticket {width: 1.75rem; min-height: 1.75rem; margin-left: 0}
+  .tp__mover:disabled {opacity: .55; cursor: progress}
+  @media (min-width: 100rem) {
+    .tp__entrega {position: static; width: auto; height: auto; clip-path: none}
+  }
+
+  /* On a phone the stages are five buttons, and one column shows at a time. */
+  .etapas-movil {display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .125rem; margin-bottom: .625rem; padding: .25rem}
+  .etapa-boton {display: flex; min-width: 0; min-height: 3rem; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; padding: .25rem 0; border: 0; border-radius: 1rem; font: inherit; color: var(--color-text); background: none; cursor: pointer}
+  .etapa-boton[aria-pressed="true"] {color: #fff; background: var(--color-red)}
+  .etapa-boton__cuenta {font-size: 1.0625rem; font-weight: 650; line-height: 1.1}
+  .etapa-boton__nombre {max-width: 100%; overflow: hidden; font-size: .6875rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap}
+  @media (min-width: 48rem) {
+    .etapas-movil {display: none}
+    .tablero-etapas {grid-template-columns: repeat(5, minmax(0, 1fr)); height: max(27rem, calc(100dvh - 19.5rem))}
+    /* A delivered card has no buttons, so its ticket closes the row of its number. */
+    .tp__datos:has(> .tp__ticket) .tp__numero {flex: 1 1 calc(100% - 2.5rem); margin-left: 0}
+    .etapa__lista {overflow-y: auto; margin-inline: -.25rem; padding: .125rem .25rem .25rem; scrollbar-width: thin; scrollbar-color: rgb(11 11 12 / .4) transparent}
+  }
+  @media (min-width: 64rem) {
+    .tablero-etapas {height: max(27rem, calc(100dvh - 14rem))}
+  }
+
+  /* Five columns in a tablet: the short name, the ticket beside the number as in a delivered card,
+     and the whole width for the button that moves the order. */
+  @media (min-width: 48rem) and (max-width: 79.99rem) {
+    .numeros .solo-telefono {display: inline}
+    .numeros .solo-amplio {display: none}
+    .tp:has(> .tp__acciones) {display: grid; grid-template-columns: minmax(0, 1fr) auto}
+    .tp:has(> .tp__acciones) > * {grid-column: 1 / -1}
+    .tp:has(> .tp__acciones) > .tp__datos {grid-row: 3}
+    .tp:has(> .tp__acciones) > .tp__despacha {grid-row: 4}
+    .tp > .tp__acciones {display: contents}
+    .tp__acciones > :not(.tp__ticket) {grid-column: 1 / -1; grid-row: 5}
+    .tp__acciones > .tp__ticket {grid-column: 2; grid-row: 3; align-self: end; width: 1.75rem; min-height: 1.75rem}
+    .tp__acciones .tp__mover {width: 100%}
+    /* The last line of the data: the number, and at its right end the ticket. */
+    .tp:has(> .tp__acciones) .tp__numero {flex: 1 1 100%; margin-left: 0; line-height: 1.75rem}
+    .tp__despacha > :last-child {white-space: normal}
+    .etapa__titulo {gap: .3125rem; padding: 0 .1875rem}
+    .etapa__nombre, .tp__mover .icono {display: none}
+    .etapa__corto {display: block}
+    .etapa__cuenta {min-width: 1.25rem; padding-inline: .25rem}
+    .tp__mover {justify-content: center; text-align: center}
+  }
+
+  /* What happened with a move: over the board, so the cards stay where they are. */
+  .aviso-tablero {position: fixed; bottom: 6.5rem; left: 50%; z-index: 30; max-width: calc(100vw - 2rem); padding: .75rem 1.125rem; border-radius: 1rem; font-size: .9375rem; font-weight: 550; color: #fff; background: #0b0b0c; box-shadow: 0 1rem 2.5rem -.5rem rgb(11 11 12 / .6); translate: -50% 0}
+  .aviso-tablero--error {background: var(--color-danger)}
+  @media (min-width: 64rem) {.aviso-tablero {bottom: 1.5rem; left: calc(50% + 7.75rem)}}
+
+  /* ---------- Orders that wait for stock ---------- */
+
+  .lote-lista {display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none}
+  .lote-fila {display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .625rem 0}
+  .lote-fila + .lote-fila {border-top: 1px solid var(--color-border)}
+  .lote-espera {text-align: right}
+  @media (max-width: 39.99rem) {
+    .lote-fila {grid-template-columns: 2.25rem minmax(0, 1fr)}
+    .lote-espera {grid-column: 2; text-align: left}
+  }
+
+  /* ---------- Deliveries ---------- */
+
+  .entregas {display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem}
+  .entregas__grupos, .entregas__resumen {display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem}
+  .entregas__lista {display: flex; min-height: 5rem; flex-direction: column; margin: 0; padding: 0; list-style: none}
+  .entrega {display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; gap: .25rem .75rem; padding: .75rem 0; font-size: .875rem; line-height: 1.4}
+  .entrega + .entrega {border-top: 1px solid var(--color-border)}
+  .entrega p {margin: 0}
+  .entrega__quien {min-width: 0}
+  .entrega__telefono {display: inline-flex; align-items: center; min-height: 1.75rem; color: inherit; text-underline-offset: .2em}
+  .entrega__cuando {display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; font-size: .8125rem; text-align: right}
+  .entrega__cuando strong {font-size: .875rem}
+  .entregas__cifras {display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; margin: 0}
+  .entregas__cifras > div {--vidrio-radio: 1.375rem; display: flex; min-width: 0; flex-direction: column; padding: .75rem .875rem; font-size: .8125rem}
+  .entregas__cifras dd {margin: 0}
+  .entregas__cifras > div > :last-child {margin-top: auto; padding-top: .5rem}
+  @media (min-width: 48rem) {
+    .entregas__grupos {grid-template-columns: repeat(2, minmax(0, 1fr))}
+    .entregas__lista {max-height: 27rem; margin-inline: -.5rem; padding-inline: .5rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(11 11 12 / .4) transparent}
+  }
+  @media (min-width: 64rem) {
+    .entregas__resumen {grid-template-columns: minmax(0, 3fr) minmax(0, 2fr)}
+  }
+
+  /* ---------- History ---------- */
+
+  .hist-filtros {display: flex; flex-wrap: wrap; gap: .5rem}
+  /* ---------- Productividad: one line for each person, with their share of the orders ---------- */
+
+  .rank-list {display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none}
+  .rank-row {display: grid; grid-template-columns: 2.25rem minmax(7rem, 14rem) minmax(0, 1fr) 3rem; align-items: center; gap: .5rem .75rem; padding: .875rem 0}
+  .rank-row + .rank-row {border-top: 1px solid var(--color-border)}
+  .rank-name {display: flex; min-width: 0; flex-direction: column; line-height: 1.25}
+  .rank-detalle {display: none}
+  .rank-track {display: block; height: .75rem; overflow: hidden; border-radius: 9999px; background: rgb(11 11 12 / .12)}
+  .rank-pct {text-align: right}
+  .colab-cifras {display: flex; grid-column: 2 / -1; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; padding: 0; list-style: none; font-size: .8125rem}
+  .colab-cifras li {display: flex; align-items: center; gap: .375rem}
+  .colab-cifras .val {font-weight: 650}
+  .colab-razones__lista {display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none}
+  .colab-razones__lista li {display: grid; grid-template-columns: .5625rem minmax(0, 1fr); gap: 0 .75rem}
+  .colab-razones__lista li::before {content: ""; width: .5625rem; height: .5625rem; margin-top: .4375rem; border-radius: 9999px; background: var(--color-red)}
+  .colab-razones__lista p {grid-column: 2; margin: 0}
+  @media (min-width: 40rem) {.rank-detalle {display: block}}
+  @media (max-width: 39.99rem) {.colab-cifras {grid-column: 1 / -1}}
+}
+
+[data-board-fallback][hidden] {display: none}
+@media (max-width: 47.99rem) {
+  .etapa[data-oculta] {display: none}
+}
+.etapa[data-destino] {outline: 2px solid var(--vidrio-foco); outline-offset: -2px}
+
+/* A late card is tinted, never outlined. */
+.tarjeta-atrasada::after {content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgb(220 38 38 / .16); pointer-events: none}
+/* The card in the hand: solid, a touch bigger and lifted off the board. */
+.tarjeta-flotante .tp {background: #fff7ec; box-shadow: 0 1.125rem 2.5rem -.25rem rgb(38 16 6 / .55); transform: rotate(1.2deg) scale(1.02)}
+.tarjeta-flotante {cursor: grabbing}
+
+@media (pointer: coarse) {
+  :is(.tp__mover, .tp__ticket, .tp__datos .tp__ticket, .tp__acciones > .tp__ticket) {min-height: 2.75rem}
+  :is(.tp__ticket, .tp__datos .tp__ticket, .tp__acciones > .tp__ticket) {width: 2.75rem}
+  .entrega__telefono {min-height: 2.75rem}
+  @media (min-width: 48rem) and (max-width: 79.99rem) {
+    .tp:has(> .tp__acciones) .tp__numero {line-height: 2.75rem}
+  }
+  /* The name opens the order from the whole head of the card. */
+  .tp {position: relative}
+  .tp__cliente::after {content: ""; position: absolute; inset: 0 0 auto; height: 3.25rem}
+}
+@media (hover: hover) {
+  .tp__mover:hover, .tp__ticket:hover {color: #fff; background: #0b0b0c}
+  .etapa__tarjeta[aria-roledescription] {cursor: grab}
+}
+
+/* Bars of the deliveries: today, and the strongest hour, are the strong ones. */
+[data-stat-bars] {display: block; width: 100%; height: 1.75rem}
+[data-stat-bar], [data-hour-bar] {fill: var(--color-text); opacity: .34; transform-box: fill-box; transform-origin: bottom}
+[data-stat-bar][data-today] {opacity: 1}
+[data-hour-bar][data-peak] {fill: var(--color-red); opacity: 1}
+:is([data-stat-bar], [data-hour-bar])[data-zero] {opacity: .18}
+[data-hour-chart] {display: flex; flex-direction: column; gap: .5rem; margin: 0}
+[data-hour-chart] svg {display: block; width: 100%; height: auto; max-height: 15rem}
+[data-hour-label] {fill: var(--color-text); font-size: 9px}
+
+.rank-bar {display: block; height: 100%; border-radius: 9999px; background: var(--color-text); transform-origin: left; transform: scaleX(0)}
+.rank-row:first-child .rank-bar {background: var(--color-red)}
+/* 20 steps of 5 % each: the bar is as wide as the share, with no inline style. */
+.rank-bar[data-step="1"] {transform: scaleX(.05)} .rank-bar[data-step="2"] {transform: scaleX(.1)}
+.rank-bar[data-step="3"] {transform: scaleX(.15)} .rank-bar[data-step="4"] {transform: scaleX(.2)}
+.rank-bar[data-step="5"] {transform: scaleX(.25)} .rank-bar[data-step="6"] {transform: scaleX(.3)}
+.rank-bar[data-step="7"] {transform: scaleX(.35)} .rank-bar[data-step="8"] {transform: scaleX(.4)}
+.rank-bar[data-step="9"] {transform: scaleX(.45)} .rank-bar[data-step="10"] {transform: scaleX(.5)}
+.rank-bar[data-step="11"] {transform: scaleX(.55)} .rank-bar[data-step="12"] {transform: scaleX(.6)}
+.rank-bar[data-step="13"] {transform: scaleX(.65)} .rank-bar[data-step="14"] {transform: scaleX(.7)}
+.rank-bar[data-step="15"] {transform: scaleX(.75)} .rank-bar[data-step="16"] {transform: scaleX(.8)}
+.rank-bar[data-step="17"] {transform: scaleX(.85)} .rank-bar[data-step="18"] {transform: scaleX(.9)}
+.rank-bar[data-step="19"] {transform: scaleX(.95)} .rank-bar[data-step="20"] {transform: scaleX(1)}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tp__mover, .tp__ticket, .etapa-boton {transition: color 160ms ease-out, background-color 160ms ease-out}
+  .aviso-tablero {animation: aviso-entra 220ms cubic-bezier(.23, 1, .32, 1)}
+  [data-stat-bar], [data-hour-bar] {animation: columna-crece 320ms ease-out both}
+  .rank-bar {animation: rango-crece 280ms cubic-bezier(.23, 1, .32, 1) backwards}
+  @keyframes aviso-entra {from {opacity: 0; transform: translateY(.5rem)}}
+  @keyframes columna-crece {from {transform: scaleY(0)}}
+  @keyframes rango-crece {from {transform: scaleX(0)}}
+}

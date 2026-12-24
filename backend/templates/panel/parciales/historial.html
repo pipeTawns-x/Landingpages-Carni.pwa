@@ -1,0 +1,39 @@
+{% comment %}
+  «Historial», a section of Pedidos (#historial): every paid order, from the newest to the first,
+  twenty by page. The filters and the pages are plain links to GET parameters (`historial`,
+  `entrega`, `pagina`) that the server validates (ventas/historial.py), so they work with no script
+  and survive a reload. Context: history (rows, page, total, views, kinds, newer, older).
+{% endcomment %}
+<section id="historial" aria-labelledby="historial-titulo" class="vidrio vidrio--denso bloque">
+  <header class="bloque__cabeza">
+    <div>
+      <h2 id="historial-titulo" class="font-display text-titulo">Historial</h2>
+      <p class="text-meta text-text-muted">Todos los pedidos pagados, del más nuevo al primero.</p>
+    </div>
+    <div class="hist-filtros">
+      <nav aria-label="Qué pedidos ver" class="segmentos vidrio-suave">{% for item in history.views %}<a href="{{ item.url }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
+      <nav aria-label="Cómo se entregan" class="segmentos vidrio-suave">{% for item in history.kinds %}<a href="{{ item.url }}"{% if item.active %} aria-current="true"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
+    </div>
+  </header>
+  {% if history.rows %}
+  <table class="tabla" role="table">
+    <caption class="sr-only">Pedidos pagados, del más reciente al más antiguo</caption>
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Pedido</th><th role="columnheader" scope="col">Cliente</th><th role="columnheader" scope="col">Entrega</th><th role="columnheader" scope="col">Estado</th><th role="columnheader" scope="col">Fecha</th><th role="columnheader" scope="col" data-celda="valor">Importe</th></tr></thead>
+    <tbody role="rowgroup">
+      {% for order in history.rows %}
+      <tr role="row" data-historial-row="{{ order.pk }}">
+        <td role="cell" data-celda="nota" class="tabular-nums"><a href="{% url 'ventas:pedido_detalle' order.pk %}" data-ver-ticket="{{ order.pk }}">#{{ order.short_id }}</a><span class="solo-telefono"> · {{ order.created_at|date:"d/m H:i" }}</span></td>
+        <td role="cell" data-celda="titulo" class="hist-cliente">{{ order.customer_name|default:"Sin nombre" }}</td>
+        <td role="cell">{% if order.is_delivery %}Domicilio{% else %}Recoger en tienda{% endif %}</td>
+        <td role="cell" data-celda="estado"><span class="chip" data-estado="{{ order.status }}"><span class="col-dot" aria-hidden="true"></span>{{ order.status_label }}</span></td>
+        <td role="cell" class="tabular-nums"><time datetime="{{ order.created_at|date:'c' }}">{{ order.created_at|date:"d/m/Y H:i" }}</time></td>
+        <td role="cell" data-celda="valor" class="historial-importe tabular-nums">${{ order.total_mxn|floatformat:"2g" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include "panel/parciales/paginas.html" with page=history.page newer=history.newer older=history.older thing="pedidos" %}
+  {% else %}
+  <p class="text-ui text-text-muted">Aún no hay pedidos en este historial. Cuando se pague uno que coincida con los filtros, aparecerá aquí.</p>
+  {% endif %}
+</section>

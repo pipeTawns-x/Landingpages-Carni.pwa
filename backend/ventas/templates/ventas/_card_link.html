@@ -1,0 +1,5 @@
+{% comment %}
+  The round arrow of a card of the home. It is a link whose hit area is the whole card (the card is
+  `relative`). Context: href, action (its name for a screen reader) and lead (the filled card).
+{% endcomment %}
+<a href="{{ href }}" aria-label="{{ action }}" class="grid size-8 shrink-0 place-items-center rounded-pill transition-[background-color,scale] duration-160 ease-out-strong after:absolute after:inset-0 after:rounded-[1.5rem] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-sand active:scale-[0.94] motion-reduce:transition-none lg:size-10 {% if lead %}bg-bg text-sand{% else %}border border-border-control text-text group-hover:bg-surface-1{% endif %}"><svg class="size-4 lg:size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 14 14 6M7.5 6H14v6.5" /></svg></a>

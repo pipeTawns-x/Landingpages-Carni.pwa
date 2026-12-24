@@ -1,0 +1,37 @@
+{% comment %}
+  «Entregas», a section of Pedidos (#entregas): the paid orders that are still in the store, oldest
+  first, split by how they leave, with the address or the pick-up state and the hour they were
+  promised for; then how the day goes. Context: `entregas` (`panel.entregas.page_context`): domicilio
+  and recoger (orders as `ventas.views.comun.with_labels` leaves them, plus is_late, promised_at,
+  initials and items_summary), late_count, summary and the size of the chart. Money is the server's
+  `total_mxn`; nothing is added up here.
+{% endcomment %}
+<section id="entregas" aria-labelledby="entregas-titulo" data-entregas-page class="entregas">
+  <header class="vidrio franja">
+    <div>
+      <h2 id="entregas-titulo" class="font-display text-titulo">Entregas</h2>
+      <p class="text-meta text-text-muted">Lo que falta por entregar, del pedido más antiguo al más nuevo.</p>
+    </div>
+    {% if entregas.late_count %}<span class="chip chip--atrasado">{{ entregas.late_count }} atrasado{{ entregas.late_count|pluralize }}</span>{% endif %}
+  </header>
+  <div class="entregas__grupos">
+    <section aria-labelledby="entregas-domicilio" data-deliveries="delivery" class="vidrio bloque">
+      <h3 id="entregas-domicilio" class="bloque__titulo">{% include "panel/parciales/icono_entrega.html" with home=True %}<span>A domicilio</span><span class="etapa__cuenta tabular-nums">{{ entregas.domicilio|length }}</span></h3>
+      <ul role="list" class="entregas__lista">
+        {% for order in entregas.domicilio %}{% include "panel/parciales/entregas_tarjeta.html" with home=True %}
+        {% empty %}<li class="etapa__vacia">Sin envíos pendientes.</li>{% endfor %}
+      </ul>
+    </section>
+    <section aria-labelledby="entregas-recoger" data-deliveries="pickup" class="vidrio bloque">
+      <h3 id="entregas-recoger" class="bloque__titulo">{% include "panel/parciales/icono_entrega.html" with home=False %}<span>Para recoger en tienda</span><span class="etapa__cuenta tabular-nums">{{ entregas.recoger|length }}</span></h3>
+      <ul role="list" class="entregas__lista">
+        {% for order in entregas.recoger %}{% include "panel/parciales/entregas_tarjeta.html" with home=False %}
+        {% empty %}<li class="etapa__vacia">Sin pedidos para recoger.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+  <div class="entregas__resumen">
+    {% include "panel/parciales/entregas_grafica.html" with summary=entregas.summary chart_width=entregas.chart_width chart_height=entregas.chart_height %}
+    {% include "panel/parciales/entregas_resumen.html" with summary=entregas.summary %}
+  </div>
+</section>

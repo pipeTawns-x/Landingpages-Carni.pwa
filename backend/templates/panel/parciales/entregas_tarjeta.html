@@ -1,0 +1,19 @@
+{% comment %}
+  One order of «Entregas». Context: `order` (as `panel.entregas.open_groups` leaves it) and `home`,
+  true for the orders that go to a home.
+{% endcomment %}
+<li data-delivery-card="{{ order.pk }}" class="entrega">
+  <span data-avatar class="avatar-iniciales" aria-hidden="true">{% firstof order.initials "·" %}</span>
+  <div class="entrega__quien">
+    <a class="enlace" href="{% url 'ventas:pedido_detalle' order.pk %}">{{ order.customer_name|default:"Sin nombre" }}</a>
+    {% if home %}<p data-address>{{ order.address|default:"Sin dirección registrada" }}</p>
+    {% else %}<p data-pickup-state="{% if order.pickup_ready %}ready{% else %}preparing{% endif %}">{% if order.pickup_ready %}Listo para recoger{% else %}En preparación{% endif %}</p>{% endif %}
+    {% if order.items_summary %}<p data-items class="text-text-muted">{{ order.items_summary }}</p>{% endif %}
+    {% if order.customer_phone %}<a class="entrega__telefono tabular-nums" href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>{% endif %}
+  </div>
+  <div class="entrega__cuando">
+    <strong class="tabular-nums">${{ order.total_mxn|floatformat:"2g" }}</strong>
+    {% if order.is_late %}<span data-late class="chip chip--atrasado">Atrasado</span>{% elif home %}<span class="chip">{{ order.status_label }}</span>{% endif %}
+    <time class="text-text-muted tabular-nums" datetime="{{ order.promised_at|date:'c' }}">Para el {{ order.promised_at|date:"d/m, H:i" }}</time>
+  </div>
+</li>

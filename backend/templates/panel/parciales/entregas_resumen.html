@@ -1,0 +1,20 @@
+{% comment %}
+  How the deliveries go: a big number, its description and seven bars (the last one is today) each.
+  Context: `summary.tiles`; «Pedidos de hoy» is already in the numbers of the page. The bars are SVG
+  sized by the server and decorative: the same numbers are in the aria-label.
+{% endcomment %}
+<section aria-labelledby="entregas-resumen" class="vidrio bloque">
+  <h3 id="entregas-resumen" class="bloque__titulo"><span>El día en entregas</span></h3>
+  <dl data-stat-tiles class="entregas__cifras">
+    {% for tile in summary.tiles %}{% if tile.key != "hoy" %}
+    <div data-stat-tile="{{ tile.key }}" class="vidrio-suave">
+      <dt>{{ tile.label }}</dt>
+      <dd class="numero__valor tabular-nums">{{ tile.value }}</dd>
+      <dd class="numero__nombre">{{ tile.detail }}</dd>
+      <dd>
+        <svg data-stat-bars viewBox="0 0 68 24" role="img" aria-label="Últimos 7 días, de hace seis días a hoy: {% for bar in tile.bars %}{{ bar.value }}{% if not forloop.last %}, {% endif %}{% endfor %}"><title>Últimos 7 días</title>{% for bar in tile.bars %}<rect data-stat-bar{% if bar.today %} data-today{% endif %}{% if bar.zero %} data-zero{% endif %} x="{{ bar.x }}" y="{{ bar.y }}" width="8" height="{{ bar.h }}" rx="2"/>{% endfor %}</svg>
+      </dd>
+    </div>
+    {% endif %}{% endfor %}
+  </dl>
+</section>
