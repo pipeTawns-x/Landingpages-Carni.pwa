@@ -18,9 +18,9 @@
     {% if producto.description %}<p class="tw-card-shell__description producto-card__description">{{ producto.description }}</p>{% endif %}
     <div class="tw-card-shell__footer">
       <div>
-        <strong class="tw-card-shell__price">${{ producto.price_per_kg|floatformat:"-2g" }}</strong>
-        <span class="tw-card-shell__unit">/ {{ producto.unit_label }}</span>
-        {% if producto.unit_label == "kg" %}<span class="tw-card-shell__price-alt">${{ producto.price_per_lb|floatformat:"-2" }} / lb</span>{% elif producto.package.serves %}<span class="tw-card-shell__price-alt">Para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}</span>{% endif %}
+        <strong class="tw-card-shell__price">${{ producto.current_price|floatformat:"-2g" }}</strong>
+        <span class="tw-card-shell__unit">/ {{ producto.unit_label }}</span>{% include "ventas/parciales/_antes.html" with clase="tw-card-shell__unit" %}
+        {% if producto.unit_label == "kg" %}<span class="tw-card-shell__price-alt">${{ producto.current_price_per_lb|floatformat:"-2g" }} / lb</span>{% elif producto.package.serves %}<span class="tw-card-shell__price-alt">Para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}</span>{% endif %}
       </div>
       <a class="tw-button tw-button--ghost tw-card-shell__enlace" href="{% url 'ventas:producto' producto.pk %}" aria-label="Configurar y agregar {{ producto.name }}"><span aria-hidden="true">+</span></a>
     </div>

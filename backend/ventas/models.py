@@ -16,11 +16,23 @@ unmanaged: Django never emits DDL for them, except the throwaway SQLite preview 
 SQLite. The CHECKs below only exist so that those SQLite tables refuse what Postgres refuses.
 """
 
+from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import CheckConstraint, F, Q, UniqueConstraint
+from django.db.models import (
+    Avg,
+    CheckConstraint,
+    Count,
+    DurationField,
+    ExpressionWrapper,
+    F,
+    Q,
+    Sum,
+    UniqueConstraint,
+)
 from django.db.models.functions import Length, Trim
 from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 from django.utils import timezone
@@ -248,6 +260,8 @@ class ShopSettings(models.Model):
     max_line_weight_kg = models.DecimalField(max_digits=8, decimal_places=3, null=True, blank=True)
     checkout_minutes = models.PositiveIntegerField(default=30)
     delivery_window_hours = models.PositiveIntegerField(default=4)
+    updated_at = models.DateTimeField(default=timezone.now)
+    updated_by = models.CharField(max_length=100, null=True, blank=True)  # noqa: DJ001
 
     class Meta:
         managed = False
@@ -577,3 +591,310 @@ class StoreSettings(models.Model):
 
     def minimum_for(self, delivery_type: str) -> Decimal:
         return self.min_order_delivery if delivery_type == "delivery" else self.min_order_pickup
+
+
+class StoreProfile(models.Model):
+    """What every public page says about the store, as the admin saved it in Ajustes (one row).
+
+    Managed, so it lives in the `django` schema like `OrderAssignment`; with no row the pages use
+    `ventas.negocio.DEFAULTS`. A phone is its ten digits and the days are digits too, Monday "1"
+    to Sunday "7": `ventas.negocio` writes them the way each page needs them.
+    """
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    phone = models.CharField(max_length=10)
+    whatsapp = models.CharField(max_length=10)
+    email = models.EmailField()
+    street = models.CharField(max_length=80)
+    city = models.CharField(max_length=80)
+    open_days = models.CharField(max_length=7)
+    opens = models.TimeField()
+    closes = models.TimeField()
+    closed_on_holidays = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        constraints = [
+            CheckConstraint(condition=Q(id=1), name="store_profile_one_row"),
+            CheckConstraint(condition=Q(closes__gt=F("opens")), name="store_profile_hours"),
+        ]
+
+    def __str__(self) -> str:
+        return "store profile"
+
+
+class OrderAssignment(models.Model):
+    """Who is dispatching an order, and for how long (T5 of panel-pedidos-y-caja).
+
+    A managed table, like `StoreProfile`: it lives in the `django` schema, so Django owns it and
+    `public` stays Supabase's. `order_id` is the id of the order in `public.orders` kept as a
+    plain UUID (no foreign key across schemas). The click that moves an order to "En preparación"
+    creates the row (`claim_order`); moving it to "Listo" closes it (`finish_order`); cancelling
+    it, or taking it back, releases it (`release_order`). `lines_count` and `kilos` are a snapshot
+    taken at the claim, so the ranking never has to read the Supabase view. The photo of a
+    collaborator does not exist in Supabase (`profiles` has no avatar and Django may not read the
+    name), so only `staff_name` is kept, for the initials.
+    """
+
+    order_id = models.UUIDField(unique=True, verbose_name="pedido")
+    staff_ref = models.CharField(max_length=100, verbose_name="colaborador (id de Supabase)")
+    staff_name = models.CharField(max_length=100, blank=True, default="", verbose_name="nombre")
+    lines_count = models.PositiveIntegerField(default=0, verbose_name="productos (renglones)")
+    kilos = models.DecimalField(
+        max_digits=10, decimal_places=3, default=Decimal("0"), verbose_name="kilos"
+    )
+    started_at = models.DateTimeField(default=timezone.now, verbose_name="tomado el")
+    finished_at = models.DateTimeField(null=True, blank=True, verbose_name="terminado el")
+    released_at = models.DateTimeField(null=True, blank=True, verbose_name="liberado el")
+
+    class Meta:
+        ordering = ["-started_at"]
+        verbose_name = "asignación de pedido"
+        verbose_name_plural = "asignaciones de pedidos"
+        indexes = [
+            models.Index(fields=["finished_at", "staff_ref"], name="ventas_assign_fin_staff_idx"),
+        ]
+        constraints = [
+            CheckConstraint(
+                condition=GreaterThanOrEqual(Length(Trim("staff_ref")), 1),
+                name="ventas_assign_staff_not_empty",
+            ),
+            CheckConstraint(condition=Q(kilos__gte=0), name="ventas_assign_kilos_not_negative"),
+            CheckConstraint(
+                condition=Q(finished_at__isnull=True) | Q(finished_at__gte=F("started_at")),
+                name="ventas_assign_end_after_start",
+            ),
+            CheckConstraint(
+                condition=Q(finished_at__isnull=True) | Q(released_at__isnull=True),
+                name="ventas_assign_not_finished_and_released",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"order {self.order_id} -> {self.staff_name or self.staff_ref}"
+
+    @property
+    def duration(self):
+        """How long the order took, or None while it is still open."""
+        if self.finished_at is None:
+            return None
+        return self.finished_at - self.started_at
+
+
+class PhonePoints(models.Model):
+    """Points earned by a sale identified only by a phone number (T12 of panel-pedidos-y-caja).
+
+    A managed table of the `django` schema. One row per order (`order_id` is unique: an order earns
+    once), kept as a plain UUID of `public.orders`, with no foreign key across schemas. `phone` is
+    the canonical ten digits (`ventas.puntos_telefono`). A row is `pending` while nobody owns the
+    phone and `credited` once the points went to a web account through the existing
+    `adjust_loyalty_points` door; `account_id` and `credited_at` are then set. The balance and the
+    history of an account stay in Supabase's `loyalty_movements`.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "pendiente"
+        CREDITED = "credited", "acreditado a una cuenta"
+
+    phone = models.CharField(max_length=10, verbose_name="teléfono")
+    order_id = models.UUIDField(unique=True, verbose_name="pedido")
+    order_total = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="total (MXN)")
+    points = models.PositiveIntegerField(verbose_name="puntos")
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, verbose_name="estado"
+    )
+    account_id = models.UUIDField(null=True, blank=True, verbose_name="cuenta (id de Supabase)")
+    credited_at = models.DateTimeField(null=True, blank=True, verbose_name="acreditado el")
+    staff_ref = models.CharField(max_length=100, blank=True, default="", verbose_name="vendedor")
+    created_at = models.DateTimeField(default=timezone.now, verbose_name="creado el")
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "puntos por teléfono"
+        verbose_name_plural = "puntos por teléfono"
+        indexes = [models.Index(fields=["phone", "status"], name="ventas_phonepts_phone_st_idx")]
+        constraints = [
+            CheckConstraint(
+                condition=Q(phone__regex=r"^[2-9][0-9]{9}$"), name="ventas_phonepts_phone"
+            ),
+            CheckConstraint(condition=Q(points__gte=1), name="ventas_phonepts_points_positive"),
+            CheckConstraint(
+                condition=Q(order_total__gte=0), name="ventas_phonepts_total_not_negative"
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(status="pending", account_id__isnull=True, credited_at__isnull=True)
+                    | Q(status="credited", account_id__isnull=False, credited_at__isnull=False)
+                ),
+                name="ventas_phonepts_status_matches_account",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.points} points of order {self.order_id} ({self.status})"
+
+
+def initials_of(name: str) -> str:
+    """The first letter of the first and of the last word of a name, upper case; "?" when empty.
+
+    The panel shows these where a photo would go: there is no photo to show.
+    """
+    words = name.split()
+    if not words:
+        return "?"
+    letters = words[0][0] if len(words) == 1 else words[0][0] + words[-1][0]
+    return letters.upper()
+
+
+def claim_order(
+    order_id,
+    staff_ref: str,
+    *,
+    staff_name: str = "",
+    lines_count: int = 0,
+    kilos: Decimal = Decimal("0"),
+    now=None,
+) -> OrderAssignment:
+    """Record that `staff_ref` took the order; the first claim wins and a repeat changes nothing."""
+    row, _ = OrderAssignment.objects.get_or_create(
+        order_id=order_id,
+        defaults={
+            "staff_ref": staff_ref,
+            "staff_name": staff_name[:100],
+            "lines_count": lines_count,
+            "kilos": kilos,
+            "started_at": now or timezone.now(),
+        },
+    )
+    return row
+
+
+def finish_order(order_id, *, now=None) -> OrderAssignment | None:
+    """Close the assignment of an order. None when nobody took it or it was released.
+
+    The first end is kept: finishing twice changes nothing.
+    """
+    row = OrderAssignment.objects.filter(order_id=order_id, released_at__isnull=True).first()
+    if row is not None and row.finished_at is None:
+        row.finished_at = now or timezone.now()
+        row.save(update_fields=["finished_at"])
+    return row
+
+
+def release_order(order_id, *, now=None) -> OrderAssignment | None:
+    """Drop an open assignment (the order was cancelled): it counts for nobody. Rows are kept."""
+    row = OrderAssignment.objects.filter(order_id=order_id).first()
+    if row is not None and row.finished_at is None and row.released_at is None:
+        row.released_at = now or timezone.now()
+        row.save(update_fields=["released_at"])
+    return row
+
+
+def assignees_for(order_ids) -> dict:
+    """`{order_id: OrderAssignment}` for the orders that someone took: one query for the board."""
+    ids = list(order_ids)
+    if not ids:
+        return {}
+    rows = OrderAssignment.objects.filter(order_id__in=ids, released_at__isnull=True)
+    return {row.order_id: row for row in rows}
+
+
+@dataclass(frozen=True)
+class CollaboratorRank:
+    """One bar of the ranking. `share` is orders / the leader's orders, from 0 to 1."""
+
+    rank: int
+    staff_ref: str
+    name: str
+    initials: str
+    orders: int
+    lines: int
+    kilos: Decimal
+    avg_seconds: int | None
+    in_progress: int
+    share: Decimal
+
+
+def _seconds(value) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, timedelta):
+        return round(value.total_seconds())
+    return round(value / 1_000_000)  # SQLite hands back microseconds
+
+
+def collaborator_ranking(since, until=None, *, limit: int | None = None) -> list[CollaboratorRank]:
+    """Rank collaborators by the orders they finished with `since <= finished_at < until`.
+
+    Order: more orders, then more lines (products), then a shorter average time, then name.
+    `in_progress` counts the orders a collaborator holds open now, whatever the window. An empty
+    list means nobody dispatched anything.
+    """
+    window = {"finished_at__gte": since}
+    if until is not None:
+        window["finished_at__lt"] = until
+    spent = ExpressionWrapper(F("finished_at") - F("started_at"), output_field=DurationField())
+    done = {
+        row["staff_ref"]: row
+        for row in OrderAssignment.objects.filter(**window)
+        .order_by()
+        .values("staff_ref")
+        .annotate(orders=Count("id"), lines=Sum("lines_count"), kilos=Sum("kilos"), avg=Avg(spent))
+    }
+    open_now = {
+        row["staff_ref"]: row["n"]
+        for row in OrderAssignment.objects.filter(
+            finished_at__isnull=True, released_at__isnull=True
+        )
+        .order_by()
+        .values("staff_ref")
+        .annotate(n=Count("id"))
+    }
+    refs = set(done) | set(open_now)
+    names = {}  # the latest non-empty name each collaborator gave
+    for staff_ref, staff_name in (
+        OrderAssignment.objects.filter(staff_ref__in=refs)
+        .exclude(staff_name="")
+        .order_by("started_at")
+        .values_list("staff_ref", "staff_name")
+    ):
+        names[staff_ref] = staff_name
+    rows = []
+    for ref in refs:
+        row = done.get(ref, {})
+        name = names.get(ref, "")
+        rows.append(
+            {
+                "staff_ref": ref,
+                "name": name,
+                "initials": initials_of(name),
+                "orders": row.get("orders", 0),
+                "lines": row.get("lines") or 0,
+                "kilos": row.get("kilos") or Decimal("0"),
+                "avg_seconds": _seconds(row.get("avg")),
+                "in_progress": open_now.get(ref, 0),
+            }
+        )
+    rows.sort(
+        key=lambda r: (
+            -r["orders"],
+            -r["lines"],
+            r["avg_seconds"] is None,
+            r["avg_seconds"] or 0,
+            r["name"].lower(),
+            r["staff_ref"],
+        )
+    )
+    if limit is not None:
+        rows = rows[:limit]
+    leader = rows[0]["orders"] if rows else 0
+    ranked = []
+    for position, r in enumerate(rows, start=1):
+        share = (
+            (Decimal(r["orders"]) / Decimal(leader)).quantize(Decimal("0.001"))
+            if leader
+            else Decimal("0")
+        )
+        ranked.append(CollaboratorRank(rank=position, share=share, **r))
+    return ranked

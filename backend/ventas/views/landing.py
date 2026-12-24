@@ -116,8 +116,8 @@ def _showcase():
 
 
 def _pesos(amount):
-    """$150 for a whole amount, $199.50 otherwise."""
-    return f"${amount:.0f}" if amount == amount.to_integral_value() else f"${amount:.2f}"
+    """$1,150 for a whole amount, $199.50 otherwise."""
+    return f"${amount:,.0f}" if amount == amount.to_integral_value() else f"${amount:,.2f}"
 
 
 def minimum_answer(settings=None):

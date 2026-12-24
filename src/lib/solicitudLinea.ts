@@ -39,13 +39,19 @@ export function solicitudInicial(linea: OrderLine): SolicitudLinea {
   );
 }
 
+/** "1,500" or "12,345.50": whole groups of three, so the commas are of thousands. */
+const CON_MILES = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
+
 /**
- * Text typed by a person, ready for the estimator: a decimal comma becomes a
- * point, and a trailing separator ("1.") is dropped so half-typed numbers do not
- * flash an error. Empty stays empty.
+ * Text typed by a person, ready for the estimator: the commas of the thousands go
+ * away ("1,500" pesos are never $1.50), a decimal comma becomes a point ("1,5"),
+ * and a trailing separator ("1.") is dropped so half-typed numbers do not flash an
+ * error. Empty stays empty.
  */
 export function normalizarCantidad(escrito: string): string {
-  return escrito.trim().replace(',', '.').replace(/\.$/, '');
+  const texto = escrito.trim();
+  const plano = CON_MILES.test(texto) ? texto.replace(/,/g, '') : texto.replace(',', '.');
+  return plano.replace(/\.$/, '');
 }
 
 /**
@@ -69,9 +75,10 @@ export function etiquetaUnidad(unidad: OrderLine['unit'], cantidad: number): str
 }
 
 /**
- * What one line costs. A line that went through the editor is priced by its
- * request, exactly as the server will (1 lb of a $200 kilo is $90.72, not
- * 0.454 kg x $200 = $90.80); any other line is quantity x price, as it always was.
+ * What one line costs on screen: an estimate, never the charge. The sheet labels the sum «Total
+ * aproximado» and the store prices every line again when the order arrives. A line that went
+ * through the editor follows its request, with the server's rule, so both agree (1 lb of a $200
+ * kilo is $90.72, not 0.454 kg x $200 = $90.80); any other line is quantity x price.
  */
 export function totalDeLinea(linea: OrderLine): number {
   if (linea.solicitud) {

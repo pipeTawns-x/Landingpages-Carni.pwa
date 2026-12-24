@@ -118,6 +118,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "panel.context_processors.store_origin",
+                "panel.context_processors.agenda_campana",
                 "ventas.context_processors.negocio",
                 "ventas.context_processors.tienda",
             ],
@@ -228,6 +229,10 @@ SUPABASE_URL = parse_http_url(require_env("SUPABASE_URL"), "SUPABASE_URL").rstri
 # goes here. Not required at import (the rest of the site works without it); without it the
 # sign-in page answers 503 and says it is not configured.
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+
+# Webhook (Eduardo's n8n) that forwards the Agenda reminders to WhatsApp. It must be https; empty or
+# anything else means not connected.
+REMINDERS_WHATSAPP_WEBHOOK_URL = os.environ.get("REMINDERS_WHATSAPP_WEBHOOK_URL", "").strip()
 
 # How the signature is checked. Production signs with asymmetric keys that the
 # project publishes (JWKS); the local Supabase signs with a shared secret

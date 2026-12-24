@@ -9,7 +9,7 @@
     </div>
     <div class="showcase-card__body">
       <h3 class="showcase-card__name">{{ producto.name }}</h3>
-      <p class="showcase-card__price">${{ producto.price_per_kg|floatformat:"2g" }}<span class="showcase-card__unit"> / {{ producto.unit_label }}{% if producto.package.serves %} para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}{% endif %}</span></p>
+      <p class="showcase-card__price">${{ producto.current_price|floatformat:"2g" }}<span class="showcase-card__unit"> / {{ producto.unit_label }}{% if producto.package.serves %} para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}{% endif %}</span>{% include "ventas/parciales/_antes.html" with clase="showcase-card__unit" %}</p>
     </div>
   </a>
 </li>

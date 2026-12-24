@@ -27,9 +27,9 @@
           </div>
           <div class="flex flex-wrap items-baseline justify-between gap-x-4">
             <p class="text-ui font-medium">{{ row.product.name|default:"Producto" }}</p>
-            {% if row.quote %}<p class="text-ui tabular-nums text-sand">${{ row.quote.line_total_mxn }} MXN{% if row.quote.line_total_usd is not None %} · US${{ row.quote.line_total_usd }} USD{% endif %}</p>{% endif %}
+            {% if row.quote %}<p class="text-ui tabular-nums text-sand">${{ row.quote.line_total_mxn|floatformat:"2g" }} MXN{% if row.quote.line_total_usd is not None %} · US${{ row.quote.line_total_usd|floatformat:"2g" }} USD{% endif %}</p>{% endif %}
           </div>
-          <p class="text-meta text-text-muted">{% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% elif row.product.unit_label == "paquete" %}{{ row.line.amount }} paquete{{ row.line.amount|pluralize }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.line.note %} · “{{ row.line.note }}”{% endif %}</p>
+          <p class="text-meta text-text-muted">{% if row.line.mode == "money" %}Por dinero: ${{ row.line.amount|floatformat:"2g" }}{% elif row.line.mode == "weight" %}Por peso: {{ row.line.amount }} {{ row.line.unit }}{% elif row.product.unit_label == "paquete" %}{{ row.line.amount }} paquete{{ row.line.amount|pluralize }}{% else %}Por piezas: {{ row.line.amount }}{% if row.line.thickness_in %}, grosor {{ row.line.thickness_in }} in{% endif %}{% endif %}{% if row.line.note %} · “{{ row.line.note }}”{% endif %}</p>
           {% if row.error %}<p role="alert" class="col-start-2 text-ui text-red-text">{{ row.error }}</p>{% endif %}
           {% include "ventas/tienda/_aviso_stock.html" %}
         </li>
@@ -60,7 +60,7 @@
           <label class="grid gap-1 text-ui">Zona de entrega
             <select name="zone_id" data-zone-field class="campo">
               <option value="">Elige tu zona</option>
-              {% for zone in zones %}<option value="{{ zone.pk }}"{% if order_form.zone_id.value|stringformat:"s" == zone.pk|stringformat:"s" %} selected{% endif %}>{{ zone.name }} · ${{ zone.fee }} MXN</option>{% endfor %}
+              {% for zone in zones %}<option value="{{ zone.pk }}"{% if order_form.zone_id.value|stringformat:"s" == zone.pk|stringformat:"s" %} selected{% endif %}>{{ zone.name }} · ${{ zone.fee|floatformat:"2g" }} MXN</option>{% endfor %}
             </select>
             {% for error in order_form.zone_id.errors %}<span class="text-meta text-red-text">{{ error }}</span>{% endfor %}
           </label>
@@ -81,10 +81,10 @@
       {# The final total: src/ui/resumen-total.ts asks the store (checkout:carrito_total) when the delivery or the zone changes and writes its answer here and on the button; the browser never adds. #}
       {% if quote %}
       <div data-pago aria-live="polite" class="mt-3 grid gap-2 text-ui">
-        <div class="flex justify-between gap-4 border-b border-border pb-2"><span class="text-text-muted">Productos</span><span data-pago-subtotal class="tabular-nums">${{ quote.total_mxn }}</span></div>
+        <div class="flex justify-between gap-4 border-b border-border pb-2"><span class="text-text-muted">Productos</span><span data-pago-subtotal class="tabular-nums">${{ quote.total_mxn|floatformat:"2g" }}</span></div>
         <div data-pago-envio-fila class="flex justify-between gap-4 border-b border-border pb-2" hidden><span class="text-text-muted">Envío</span><span data-pago-envio class="tabular-nums"></span></div>
-        <p class="mt-3 font-display text-seccion tabular-nums text-sand"><span data-pago-total>${{ quote.total_mxn }}</span> <span class="text-ui text-text-muted">MXN</span></p>
-        {% if quote.total_usd is not None %}<p class="text-ui tabular-nums text-text-muted">US${{ quote.total_usd }} USD</p>{% endif %}
+        <p class="mt-3 font-display text-seccion tabular-nums text-sand"><span data-pago-total>${{ quote.total_mxn|floatformat:"2g" }}</span> <span class="text-ui text-text-muted">MXN</span></p>
+        {% if quote.total_usd is not None %}<p class="text-ui tabular-nums text-text-muted">US${{ quote.total_usd|floatformat:"2g" }} USD</p>{% endif %}
       </div>
       {% else %}
       <p role="alert" class="mt-3 text-ui text-red-text">No se pudo calcular el total. Revisa los productos marcados.</p>

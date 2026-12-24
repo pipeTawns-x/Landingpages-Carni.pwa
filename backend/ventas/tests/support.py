@@ -6,7 +6,9 @@ applies the rules of `supabase/tests/cotizacion-casos.json`, the file the SQL te
 functions read, so a number the double gives is a number the database has to give.
 """
 
+import datetime
 import json
+import re
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -19,7 +21,8 @@ from django.utils import timezone
 
 from inventory.models import Category, CutSpec, Product
 from panel.tests import sign_in_as_panel_admin
-from ventas.models import PanelOrder
+from ventas import negocio
+from ventas.models import PanelOrder, StoreProfile
 from ventas.services import GatewayError, PostgresGateway, Quote, QuoteLine
 from ventas.tests.payment_doors import PaymentDoors, StockDoors
 
@@ -69,6 +72,28 @@ EMPTY_KPIS = {
     "top5": [],
     "serie_7d": [{"dia": f"2026-11-{day:02d}", "total": "0.00"} for day in range(10, 17)],
 }
+
+
+# What the content security policy of the panel refuses: code or styles written in the page itself.
+INLINE_CODE = re.compile(r"""<script(?![^>]*\ssrc=)|<style|\sstyle=|\son[a-z]+=["']|javascript:""")
+
+
+def never_closes(test):
+    """A store open day and night, for a test with orders some hours old: the delivery window runs
+    in opening hours, and with the real ones the answer would depend on the time of the run."""
+    always = {
+        "open_days": "1234567",
+        "opens": datetime.time.min,
+        "closes": datetime.time(23, 59, 59),
+    }
+    StoreProfile.objects.update_or_create(pk=1, defaults=negocio.DEFAULTS | always)
+    negocio.forget()
+    test.addCleanup(negocio.forget)
+
+
+def inline_code(html):
+    """The inline scripts, handlers and styles of a page. A script with its own file is allowed."""
+    return INLINE_CODE.findall(html)
 
 
 def q2(value):
@@ -135,6 +160,7 @@ class FakeGateway(PaymentDoors, StockDoors):
         self.moves = []
         self.kpis = None
         self.manual_rates = []
+        self.minimums = []
         self.recorded_rates = []
         self.purchases = []
         self.piece_lots = []
@@ -219,6 +245,11 @@ class FakeGateway(PaymentDoors, StockDoors):
         kept = self.fx.get("buffer_pct", Decimal("2")) if self.fx else Decimal("2")
         self.fx = {"rate": rate, "buffer_pct": kept, "age_days": 0}
         return len(self.manual_rates)
+
+    def set_store_minimums(self, pickup, delivery, staff_ref):
+        """Record the minimums the way `set_store_minimums` receives them."""
+        self._fail_if_asked("set_store_minimums")
+        self.minimums.append((pickup, delivery, staff_ref))
 
     def record_fx_rate(self, rate, source, fetched_on):
         """Record a rate a public source gave, refusing what record_fx_rate refuses."""
@@ -441,6 +472,41 @@ class FakeGateway(PaymentDoors, StockDoors):
 def messages_of(response):
     """Return the (level, text) pairs of the messages the request queued."""
     return [(m.level_tag, str(m)) for m in get_messages(response.wsgi_request)]
+
+
+# The two script tags of the board's React island (src/panel/pedidos): the Vite module and the
+# board data in a `json_script`, which `script-src 'self'` never runs. Nothing else is allowed.
+BOARD_ISLAND_TAGS = (
+    r'<script type="module" src="[^"]*/panelPedidos-[^"]*\.js"></script>',
+    r'<script id="tablero-datos" type="application/json">.*?</script>',
+)
+
+
+def without_board_island(html):
+    """The board page minus its island's two script tags, each required exactly once.
+
+    The board itself still works without JavaScript (its forms post to `orders:mover`), so the
+    no-script checks run on what is left.
+    """
+    for pattern in BOARD_ISLAND_TAGS:
+        html, found = re.subn(pattern, "", html, flags=re.S)
+        assert found == 1, f"expected the board island tag once, found {found}: {pattern}"
+    return html
+
+
+SCENE_SCRIPT_TAG = r'<script type="module" src="[^"]*panel-?[Ff]ondo[^"]*\.js"></script>'
+
+
+def without_scene_script(html):
+    """The panel page minus the background scene of the store: its canvas and its one script.
+
+    The frame loads the store's own scene (src/boutique/scene.js) through the `panel-fondo` Vite
+    entry, once; everything else on a panel page stays free of script, so the no-script checks
+    run on what is left (and still fail if any other script appears).
+    """
+    html, found = re.subn(SCENE_SCRIPT_TAG, "", html)
+    assert found == 1, f"expected the scene script once, found {found}"
+    return re.sub(r'<div class="boutique-scene".*?</div>', "", html, flags=re.S)
 
 
 def make_store():

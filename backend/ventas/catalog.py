@@ -8,9 +8,9 @@ panel (`products.sale_modes` lists it) and its cut spec says what a piece weighs
 is only asked for when the spec has a default thickness to compare it with.
 """
 
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
 
-from inventory.models import CutSpec, Product
+from inventory.models import CutSpec, Product, Promotion
 
 MODES = ("money", "weight", "pieces")
 # What the public pages accept from the address bar. A search longer than this is cut, and a
@@ -47,13 +47,14 @@ def asks_thickness(product):
 def active_products():
     """The products the store sells now: active, in an active category.
 
-    A package comes with what it brings (`inventory.packages`): one more query for the whole list
-    when there is a package in it, and none when there is not.
+    Each one knows its price of today (`Product.current_price`): one more query for the whole list.
+    A package comes with what it brings (`inventory.packages`): one more when there is a package in
+    it, and none when there is not.
     """
     return (
         Product.objects.filter(is_active=True, category__is_active=True)
         .select_related("category", "spec", "package")
-        .prefetch_related("package__items")
+        .prefetch_related("package__items", Promotion.of_today())
         .order_by("name", "pk")
     )
 
@@ -66,11 +67,16 @@ def clean_query(text):
 def filtered(products, query, category_id):
     """Narrow `products` by free text (name or description) and by category.
 
+    With a text, the products that carry it in their name go first: «rib» finds Rib Eye before a
+    package that only mentions it.
     Return the queryset and the category id that was applied, as plain digits ("" when there is
     none, or it is not a number, or it has more digits than an id can).
     """
     if query:
-        products = products.filter(Q(name__icontains=query) | Q(description__icontains=query))
+        in_name = Q(name__icontains=query)
+        products = products.filter(in_name | Q(description__icontains=query)).order_by(
+            Case(When(in_name, then=Value(0)), default=Value(1)), "name", "pk"
+        )
     if category_id.isdecimal() and len(category_id) <= CATEGORY_ID_MAX_DIGITS:
         category = int(category_id)
         return products.filter(category_id=category), str(category)
@@ -90,19 +96,9 @@ def running_offers():
     category at their list price, so the section never invents a discount. Each offer is
     `{producto, precio, antes, hasta}`; `antes` and `hasta` are None for the fallback.
     """
-    from django.utils import timezone
-
-    from inventory.models import Promotion
-
-    now = timezone.now()
     running = (
-        Promotion.objects.filter(
-            is_active=True,
-            starts_at__lte=now,
-            ends_at__gt=now,
-            product__is_active=True,
-            product__category__is_active=True,
-        )
+        Promotion.running()
+        .filter(product__is_active=True, product__category__is_active=True)
         .select_related("product", "product__category")
         .order_by("ends_at", "pk")
     )

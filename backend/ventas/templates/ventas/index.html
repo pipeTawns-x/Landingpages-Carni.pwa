@@ -32,15 +32,15 @@
     "name": "Carnicería El Señor de La Misericordia",
     "address": {
       "@type": "PostalAddress",
-      "streetAddress": "Agua Marina 110, Manuel J. Othon",
+      "streetAddress": "{{ negocio.direccion.0|escapejs }}",
       "addressLocality": "San Luis Potosí",
       "addressRegion": "S.L.P.",
-      "postalCode": "78150",
+      "postalCode": "{{ negocio.codigo_postal }}",
       "addressCountry": "MX"
     },
-    "telephone": "+524442715470",
+    "telephone": "{{ negocio.telefono_e164 }}",
     "priceRange": "$$$",
-    "openingHours": "Mo-Sa 08:00-17:00"
+    "openingHours": "{{ horario.schema }}"
   }
   </script>
 
@@ -146,7 +146,7 @@
                   <span class="showcase__edition-total" aria-hidden="true">/ {{ diapositivas|length|stringformat:"02d" }}</span>
                 </p>
                 <h3 class="showcase__slide-title">{{ producto.name }}</h3>
-                <p class="showcase__slide-price">${{ producto.price_per_kg|floatformat:"2g" }}<span class="showcase__slide-unit">/ {{ producto.unit_label }}{% if producto.package.serves %} para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}{% endif %}</span></p>
+                <p class="showcase__slide-price">${{ producto.current_price|floatformat:"2g" }}<span class="showcase__slide-unit">/ {{ producto.unit_label }}{% if producto.package.serves %} para {{ producto.package.serves }} persona{{ producto.package.serves|pluralize }}{% endif %}</span>{% include "ventas/parciales/_antes.html" with clase="showcase__slide-unit" %}</p>
                 <p class="showcase__slide-desc">{{ producto.description|default:"" }}</p>
                 <a class="btn showcase__slide-cta" href="{% url 'ventas:producto' producto.pk %}">{% if producto.package %}Ver qué trae{% else %}Conocer el corte{% endif %} <span aria-hidden="true">&rarr;</span></a>
               </div>

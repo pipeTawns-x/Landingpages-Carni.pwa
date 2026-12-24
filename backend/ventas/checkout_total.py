@@ -198,6 +198,25 @@ def from_session_line(line: Mapping) -> dict[str, object]:
     return base
 
 
+def lines_in(lines, currency) -> list[dict[str, object]]:
+    """The lines of the counter with each money amount in `currency`, the one of the order.
+
+    What the cashier types is pesos, and `create_order_staff` reads a money amount in the currency
+    of the order: in one charged in dollars, 1,500 pesos would be sold as 1,500 dollars. Raises
+    `QuoteRefused("fx_unavailable")` when an amount has to change and there is no rate in force.
+    """
+    ready, rate = [], None
+    for line in lines:
+        typed_in = line.get("amount_currency") or domain.DEFAULT_CURRENCY
+        line = {key: value for key, value in line.items() if key != "amount_currency"}
+        if line["mode"] == "money" and typed_in != currency:
+            rate = rate or _house_rate(services.get_gateway())
+            change = usd_total if currency == "USD" else sources.mxn_for_usd
+            line["amount"] = format(change(Decimal(line["amount"]), rate), "f")
+        ready.append(line)
+    return ready
+
+
 def _pricing_line(raw: object) -> dict[str, object]:
     """Check the client's fields and turn a weight with its unit into whole grams."""
     if not isinstance(raw, Mapping):
@@ -239,9 +258,9 @@ def _check_items(items: object) -> list:
 
 
 def _promotion_prices(products, now) -> dict[int, Decimal]:
-    promotions = Promotion.objects.filter(
-        product_id__in=[p.id for p in products], is_active=True, starts_at__lte=now, ends_at__gt=now
-    ).order_by("starts_at")
+    promotions = (
+        Promotion.running(now).filter(product_id__in=[p.id for p in products]).order_by("starts_at")
+    )
     by_product = {p.id: p for p in products}
     return {
         promo.product_id: promo.price_for(by_product[promo.product_id].price_per_kg)

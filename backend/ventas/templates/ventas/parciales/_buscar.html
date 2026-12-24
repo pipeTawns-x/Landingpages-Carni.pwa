@@ -38,7 +38,7 @@
       <ul class="search-discovery__grid">
       {% for item in items %}<li>
         <a href="{% url 'ventas:producto' item.pk %}"><span class="search-discovery__photo">{% if item.image_src %}<img src="{{ item.image_src }}" alt="" loading="lazy" decoding="async" width="220" height="250">{% endif %}</span>
-        <strong>{{ item.name }}</strong>{% if item.description %}<span class="search-description">{{ item.description }}</span>{% endif %}<small>${{ item.price_per_kg|floatformat:2 }} / {{ item.unit_label }}</small></a>
+        <strong>{{ item.name }}</strong>{% if item.description %}<span class="search-description">{{ item.description }}</span>{% endif %}<small>${{ item.current_price|floatformat:"2g" }} / {{ item.unit_label }}</small></a>
         <button type="button" class="store-heart" data-store-favorite="{% url 'ventas:producto' item.pk %}" aria-label="Favorito: {{ item.name }}" aria-pressed="false">♥</button>
       </li>{% empty %}<li class="search-discovery__empty">No hay productos disponibles en esta selección. <a href="{% url 'ventas:catalogo' %}">Explorar el catálogo</a></li>{% endfor %}
       </ul>

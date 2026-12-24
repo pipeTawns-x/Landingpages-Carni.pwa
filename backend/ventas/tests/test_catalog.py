@@ -136,6 +136,15 @@ class PublicCatalogTests(TestCase):
         self.assertContains(by_description, "Ribeye")
         self.assertNotContains(by_description, "Bistec")
 
+    def test_what_carries_the_word_in_its_name_goes_before_what_only_mentions_it(self):
+        Product.objects.filter(name="Bistec").update(description="Va bien con ribeye")
+
+        html = self.client.get(self.url, {"q": "ribeye"}).content.decode()
+        live = self.client.get(reverse("ventas:buscar"), {"q": "ribeye"}).json()["resultados"]
+
+        self.assertLess(html.index("Ribeye</"), html.index("Bistec</"))
+        self.assertEqual([row["nombre"] for row in live], ["Ribeye", "Bistec"])
+
     def test_the_category_filter_keeps_only_that_category(self):
         response = self.client.get(self.url, {"category": self.store["merch"].pk})
 

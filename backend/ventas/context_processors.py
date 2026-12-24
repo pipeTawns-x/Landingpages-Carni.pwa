@@ -5,13 +5,16 @@ from django.utils.functional import SimpleLazyObject
 
 from inventory.models import Category
 from ventas import catalog, checkout_total, domain, services
+from ventas import negocio as business
 from ventas.cart import public_lines
-from ventas.negocio import HORARIO, NEGOCIO
 
 
 def negocio(request):
     """The business data for the header and the footer of the public pages."""
-    return {"negocio": NEGOCIO, "horario": HORARIO}
+    return {
+        "negocio": SimpleLazyObject(lambda: business.current()[0]),
+        "horario": SimpleLazyObject(lambda: business.current()[1]),
+    }
 
 
 def _amount_of(line, product):

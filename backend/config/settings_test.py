@@ -12,8 +12,8 @@ import os
 import secrets
 
 # The panel's configuration is required by the regular settings, which read it
-# from the environment while they are imported. The tests set their own values
-# first, so they never depend on backend/.env or on the shell they run from.
+# from the environment while they are imported. The tests set the values below
+# first, so these never come from backend/.env or from the shell they run from.
 # The signing secret is random on every run: nothing here can be mistaken for a
 # real one, and no test can rely on a value it did not read from the settings.
 os.environ["SUPABASE_URL"] = "http://supabase.test"
@@ -58,7 +58,7 @@ DATABASES = {
 # Build the inventory and panel tables straight from the models instead of
 # running their migrations: the mirrored tables are unmanaged, so the
 # migrations never create them, and the tests need them to exist.
-MIGRATION_MODULES = {"inventory": None, "panel": None}
+MIGRATION_MODULES = {"inventory": None, "panel": None, "ventas": None}
 
 TEST_RUNNER = "config.test_runner.UnmanagedModelsTestRunner"
 

@@ -39,7 +39,7 @@ export function Finder({ catalog, added, onAdd }: FinderProps): JSX.Element {
           <input id="package-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" enterKeyHint="search" placeholder="Ej. arrachera" className="h-12 w-full rounded-control border border-border-control bg-surface-1 pr-4 pl-12 text-lead text-text placeholder:text-text-muted lg:text-ui" />
         </div>
       </div>
-      <div role="group" aria-label="Categorías" className="-my-1 flex gap-2 overflow-x-auto py-1 sm:flex-wrap sm:overflow-visible">
+      <div role="group" aria-label="Categorías" className="flex flex-wrap gap-2">
         {categories.map((name) => (
           <button key={name} type="button" aria-pressed={category === name} onClick={() => setCategory(category === name ? '' : name)} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text transition-[background-color,scale] duration-160 ease-out-strong hover:bg-surface-3 active:scale-[0.97] aria-pressed:border-red aria-pressed:bg-red aria-pressed:font-semibold aria-pressed:text-white motion-reduce:transition-none">
             {name}

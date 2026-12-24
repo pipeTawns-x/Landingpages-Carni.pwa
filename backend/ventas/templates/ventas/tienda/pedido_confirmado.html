@@ -24,7 +24,7 @@
   <p class="mt-4 text-lead text-text-muted">Tu pago quedó confirmado y tu pedido ya está en la carnicería. Te avisamos al teléfono que dejaste cuando esté listo.</p>
   <dl class="mt-8 grid max-w-md gap-3 text-ui">
     <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Número de pedido</dt><dd class="font-medium text-sand">{{ short_id }}</dd></div>
-    <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Total</dt><dd class="font-medium">${{ order.total_mxn }} MXN{% if order.total_usd is not None and order.currency == "USD" %} · US${{ order.total_usd }} USD{% endif %}</dd></div>
+    <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Total</dt><dd class="font-medium">${{ order.total_mxn|floatformat:"2g" }} MXN{% if order.total_usd is not None and order.currency == "USD" %} · US${{ order.total_usd|floatformat:"2g" }} USD{% endif %}</dd></div>
     <div class="flex justify-between gap-4 border-b border-border pb-2"><dt class="text-text-muted">Entrega</dt><dd>{{ delivery_label }}</dd></div>
   </dl>
   {% if delivery_code %}

@@ -178,7 +178,7 @@ def buscar(request):
                 {
                     "nombre": product.name,
                     "url": reverse("ventas:producto", args=[product.pk]),
-                    "precio": f"{product.price_per_kg:.2f}",
+                    "precio": f"{product.current_price:.2f}",
                     "unidad": product.unit_label,
                     "imagen": product.image_src,
                 }

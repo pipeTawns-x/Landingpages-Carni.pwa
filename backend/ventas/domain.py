@@ -18,14 +18,20 @@ STATUSES = (
     "cancelled",
 )
 STATUS_LABELS = {
-    "pending": "Pendiente",
-    "confirmed": "Confirmado",
+    "pending": "Por cobrar",
+    "confirmed": "Pagado",
     "preparing": "En preparación",
     "ready": "Listo",
     "out_for_delivery": "En camino",
     "delivered": "Entregado",
     "cancelled": "Cancelado",
 }
+# What a sale is: a web order is born paid ("confirmed") and a counter sale becomes one when its
+# payment is confirmed, so one that is still pending was not charged yet, and a cancelled one is
+# not a sale. The board, the charts and the home count these.
+SALE_STATUSES = ("confirmed", "preparing", "ready", "out_for_delivery", "delivered")
+# The ones that have not reached the customer yet.
+OPEN_STATUSES = SALE_STATUSES[:-1]
 # "Listo" alone says nothing: an order is ready to be picked up or ready to be sent out.
 READY_LABELS = {"pickup": "Listo para recoger", "delivery": "Listo para envío"}
 # Where an order can go from each status, by how it leaves the store: the map of
@@ -52,7 +58,7 @@ TRANSITIONS = {
     },
 }
 MOVE_LABELS = {
-    "confirmed": "Confirmar",
+    "confirmed": "Confirmar pago",
     "preparing": "A preparar",
     "out_for_delivery": "En camino",
     "delivered": "Entregado",

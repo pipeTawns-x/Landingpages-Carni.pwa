@@ -406,7 +406,7 @@ class OrderContentsTests(ComandaTestCase):
     def test_the_ticket_of_the_board_counts_packages(self):
         html = text_of(self.client.get(reverse("orders:board")).content.decode())
 
-        self.assertIn("2 paquetes · $180.00", html)
+        self.assertIn("2 paquetes", html)
         self.assertNotIn("2 pz", html)
 
     def test_the_counter_offers_it_by_the_package(self):

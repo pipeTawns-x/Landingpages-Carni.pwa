@@ -22,7 +22,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#363432" />
   {% if product %}<title>{{ product.name }} · {{ negocio.nombre }}</title>
-  <meta name="description" content="{{ product.name }}: ${{ product.price_per_kg }} / {{ product.unit_label }}. {{ negocio.nombre }}, San Luis Potosí.">
+  <meta name="description" content="{{ product.name }}: ${{ product.current_price|floatformat:"2g" }} / {{ product.unit_label }}. {{ negocio.nombre }}, San Luis Potosí.">
   {% else %}<title>Productos · {{ negocio.nombre }}</title>
   <meta name="description" content="Productos cárnicos frescos de la más alta calidad. Cortes de res, cerdo, pollo y más.">
   {% endif %}

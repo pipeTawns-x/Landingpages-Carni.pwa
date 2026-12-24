@@ -1,0 +1,4 @@
+{% comment %}
+  The list price crossed out, beside the price of today, when a discount runs (`Product.sale_price`).
+  Pass `producto` and, if the place has one, the `clase` of its small text.
+{% endcomment %}{% if producto.sale_price is not None %} <s{% if clase %} class="{{ clase }}"{% endif %}>Antes ${{ producto.price_per_kg|floatformat:"-2g" }}</s>{% endif %}

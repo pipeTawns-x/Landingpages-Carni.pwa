@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 
 from ventas import cart, domain
+from ventas.numeros import AmountField
 
 
 def _choices(labels):
@@ -19,7 +20,7 @@ def _choices(labels):
 
 class CartLineForm(forms.Form):
     mode = forms.ChoiceField(choices=_choices(domain.MODE_LABELS))
-    amount = forms.DecimalField(max_digits=10, decimal_places=3, min_value=Decimal("0.001"))
+    amount = AmountField(max_digits=10, decimal_places=3, min_value=Decimal("0.001"))
     unit = forms.ChoiceField(choices=[(u, u) for u in domain.UNITS], required=False)
     thickness_in = forms.DecimalField(
         max_digits=4, decimal_places=2, min_value=Decimal("0.01"), required=False
