@@ -19,6 +19,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import DatabaseError, models
 from django.test import SimpleTestCase, TestCase
 from django.urls import resolve, reverse
@@ -26,11 +27,11 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from inventory.models import Product
-from panel import metrics
 from panel.tests import hand_off, insert_profile, sign_in_as_panel_admin
+from ventas import temporalidades
 from ventas.models import PanelOrder
-from ventas.tests.support import make_store
-from ventas.views.grafica import CHART_ENTRY, sales_by_cut
+from ventas.tests.support import make_store, without_scene_script
+from ventas.views.grafica import CHART_ENTRY, _change, sales_by_cut, sales_in
 
 URL = "/panel/ventas/grafica/"
 # What jQuery, axios and `fetch` callers add so the server knows the answer is wanted as data.
@@ -50,12 +51,18 @@ CUSTOMER = {
 OLD_CUT_FIELDS = {"nombre", "kilos", "piezas", "ingresos_mxn", "pedidos"}
 OLD_PAYLOAD_FIELDS = {"dias", "desde", "hasta", "cortes"}
 # What the cards added, and nothing else: the id of the product (a name is not unique), the share
-# of each cut, the totals of the window and the sales of each of its days.
-CUT_FIELDS = OLD_CUT_FIELDS | {"id", "participacion"}
-PAYLOAD_FIELDS = OLD_PAYLOAD_FIELDS | {"totales", "serie"}
+# of each cut, the totals of the window and the sales of each of its days. The board added the
+# picture and the page of each cut, the window before this one and the channels.
+CUT_FIELDS = OLD_CUT_FIELDS | {"id", "participacion", "foto", "url", "unidad"}
+PAYLOAD_FIELDS = OLD_PAYLOAD_FIELDS | {"totales", "serie", "anterior", "cambio", "canales"}
+# What the home added: how the store was used.
+PAYLOAD_FIELDS |= {"compra_promedio_mxn", "horas", "entregas", "clientes", "reembolsos"}
+# What the six timeframes added: which one it is, the bar that is still running and the way to the
+# windows before and after (`ventas.temporalidades`, tests/test_temporalidades.py).
+PAYLOAD_FIELDS |= {"por", "en_curso", "antes", "despues"}
 SHARE_FIELDS = {"kilos", "piezas", "ingresos", "pedidos"}
 TOTAL_FIELDS = {"kilos", "piezas", "ingresos_mxn", "pedidos"}
-DAY_FIELDS = {"fecha"} | TOTAL_FIELDS
+DAY_FIELDS = {"fecha", "hora"} | TOTAL_FIELDS
 
 
 def local(day, hour=12, minute=0, second=0):
@@ -78,12 +85,12 @@ def line(product, mode, kg, subtotal, pieces=None, note=None):
     }
 
 
-def seed_order(created_at, lines, total, status="confirmed"):
+def seed_order(created_at, lines, total, status="confirmed", channel="mostrador"):
     """Write an order into the `panel_orders` mirror the way the database would."""
     row = PanelOrder(
         order_id=uuid.uuid4(),
         status=status,
-        channel="mostrador",
+        channel=channel,
         customer_name=CUSTOMER["name"],
         customer_phone=CUSTOMER["phone"],
         delivery_type="delivery",
@@ -210,7 +217,7 @@ class CutsCase(TestCase):
                 local(on(2026, 12, 8), 18),
                 [line(bistec, "pieces", "0.300", "60.00", pieces=2)],
                 "60.00",
-                status="pending",
+                status="confirmed",
             ),
             "cancelled": seed_order(
                 local(on(2026, 12, 9), 10),
@@ -256,7 +263,12 @@ class CutsCase(TestCase):
         """GET the chart as `fetch` does and return the response."""
         return self.client.get(URL, params, headers=AJAX)
 
-    def payload(self, **params):
+    def payload(self, dias=None, **params):
+        """The answer to an Ajax GET or, with `dias`, the sales of that many days as it writes them:
+        the address offers the six timeframes, and the home and the assistant ask for any number."""
+        if dias is not None:
+            sales = sales_by_cut(TODAY, int(dias))
+            return json.loads(json.dumps(sales, cls=DjangoJSONEncoder))
         response = self.ajax(**params)
         self.assertEqual(response.status_code, 200)
         return json.loads(response.content)
@@ -416,6 +428,12 @@ class AjaxAnswerTests(CutsCase):
         for secret in CUSTOMER.values():
             with self.subTest(secret=secret):
                 self.assertNotIn(secret, body)
+        # How many customers there were is told, never who they are: three numbers.
+        payload = json.loads(body)
+        customers = payload.pop("clientes")
+        self.assertEqual(set(customers), {"nuevos", "regresan", "sin_telefono"})
+        self.assertEqual({type(count) for count in customers.values()}, {int})
+        rest = json.dumps(payload).lower()
         for word in (
             "customer",
             "cliente",
@@ -427,7 +445,7 @@ class AjaxAnswerTests(CutsCase):
             "nota",
         ):
             with self.subTest(word=word):
-                self.assertNotIn(word, body.lower())
+                self.assertNotIn(word, rest)
 
     def test_a_window_with_no_sales_answers_an_empty_list_and_not_an_error(self):
         with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2030, 1, 1)):
@@ -441,6 +459,7 @@ def day_of(iso, kilos="0.000", piezas=0, ingresos="0.00", pedidos=0):
     """A row of `serie`: the sales of one local day. A day with no sales has only zeros."""
     return {
         "fecha": iso,
+        "hora": None,
         "kilos": kilos,
         "piezas": piezas,
         "ingresos_mxn": ingresos,
@@ -449,7 +468,7 @@ def day_of(iso, kilos="0.000", piezas=0, ingresos="0.00", pedidos=0):
 
 
 # The seven days of CutsCase, worked out by hand from its orders (Monday 7 to Sunday 13):
-# the first instant of Monday, the pending order of Tuesday, the cancelled one of Wednesday (it is
+# the first instant of Monday, the order of Tuesday, the cancelled one of Wednesday (it is
 # in no day), the midweek order of Thursday, and on Sunday the order of noon and the one of 23:30.
 SERIES_7 = [
     day_of("2026-12-07", kilos="0.500", ingresos="70.00", pedidos=1),
@@ -625,27 +644,129 @@ class ShareTests(CutsCase):
         self.assertEqual(sum(shares), Decimal("100.0"))
 
 
-class PeriodTests(CutsCase):
-    """The query `dias` is 7 or 30. Anything else is refused to a caller of the JSON."""
+class PreviousWindowTests(CutsCase):
+    """The same number of days right before the window, and how much each measure moved."""
 
-    def test_without_dias_the_seven_days_are_answered(self):
-        self.assertEqual(self.payload()["dias"], 7)
+    def test_the_seven_days_before_are_the_numbers_worked_out_by_hand(self):
+        self.assertEqual(
+            self.payload()["anterior"],
+            {
+                "desde": "2026-11-30",
+                "hasta": "2026-12-06",
+                "kilos": "0.000",
+                "piezas": 1,
+                "ingresos_mxn": "250.00",
+                "pedidos": 1,
+            },
+        )
 
-    def test_dias_seven_and_thirty_are_the_two_periods(self):
-        for days in (7, 30):
-            with self.subTest(dias=days):
-                self.assertEqual(self.payload(dias=str(days))["dias"], days)
+    def test_the_change_is_a_whole_percentage_against_those_days(self):
+        self.assertEqual(
+            self.payload()["cambio"],
+            # 1,990 against 250, 2 pieces against 1 and 5 orders against 1; no kilos before.
+            {"kilos": None, "piezas": "100", "ingresos": "696", "pedidos": "400"},
+        )
 
-    def test_any_other_dias_is_a_400_with_a_message_and_no_data(self):
-        for raw in ("0", "1", "14", "31", "-7", "07", "7.0", " 7", "7 ", "abc", "", "7,30", "1e1"):
-            with self.subTest(dias=raw):
-                response = self.ajax(dias=raw)
+    def test_a_fall_is_negative_and_the_thirty_days_compare_with_the_thirty_before(self):
+        payload = self.payload(dias=30)
 
-                self.assertEqual(response.status_code, 400)
-                self.assertEqual(response["Content-Type"], "application/json")
-                self.assertEqual(
-                    json.loads(response.content), {"error": "El periodo debe ser de 7 o 30 días."}
-                )
+        self.assertEqual(
+            (payload["anterior"]["desde"], payload["anterior"]["hasta"]),
+            ("2026-10-15", "2026-11-13"),
+        )
+        self.assertEqual(payload["anterior"]["ingresos_mxn"], "7000.00")
+        self.assertEqual(
+            payload["cambio"],
+            {"kilos": "-82", "piezas": None, "ingresos": "-68", "pedidos": "500"},
+        )
+
+    def test_a_change_under_half_a_percent_is_zero_without_a_sign(self):
+        self.assertEqual(_change(Decimal("99.8"), Decimal("100")), "0")
+
+    def test_a_cancelled_order_of_those_days_counts_for_nothing(self):
+        seed_order(
+            local(datetime.date(2026, 12, 5)),
+            [line(self.store["bistec"], "weight", "9.000", "1800.00")],
+            "1800.00",
+            status="cancelled",
+        )
+
+        self.assertEqual(self.payload()["anterior"]["ingresos_mxn"], "250.00")
+
+    def test_what_was_sold_only_before_is_not_a_cut_of_the_window(self):
+        # A week later the window holds one sale of Molida, and all the others are before it.
+        payload = sales_by_cut(datetime.date(2026, 12, 20), 7)
+
+        self.assertEqual([cut["nombre"] for cut in payload["cortes"]], ["Molida"])
+        self.assertEqual(payload["anterior"]["ingresos_mxn"], "1990.00")
+
+    def test_it_takes_four_queries_however_many_orders_there_are(self):
+        with self.assertNumQueries(4):
+            sales_by_cut(TODAY, 7)
+
+
+class ChannelTests(CutsCase):
+    """Where the sales came from: the store, the counter or WhatsApp."""
+
+    def test_the_channels_come_with_the_most_revenue_first_and_their_share(self):
+        seed_order(
+            local(datetime.date(2026, 12, 11)),
+            [line(self.store["bistec"], "weight", "1.200", "240.00")],
+            "240.00",
+            channel="web",
+        )
+
+        counter, web = self.payload()["canales"]
+
+        self.assertEqual((counter["canal"], counter["nombre"]), ("mostrador", "Mostrador"))
+        self.assertEqual((web["canal"], web["nombre"]), ("web", "Tienda en línea"))
+        self.assertEqual(
+            (web["ingresos_mxn"], web["kilos"], web["pedidos"]), ("240.00", "1.200", 1)
+        )
+        # 240 of 2,230 pesos, 1.2 of 10 kilos, none of the 2 pieces, 1 of 6 orders.
+        self.assertEqual(
+            web["participacion"],
+            {"kilos": "12.0", "piezas": "0.0", "ingresos": "10.8", "pedidos": "16.7"},
+        )
+
+    def test_a_channel_the_shop_does_not_know_is_named_without_its_code(self):
+        seed_order(
+            local(TODAY),
+            [line(self.store["bistec"], "weight", "1.000", "9000.00")],
+            "9000.00",
+            channel="x-9",
+        )
+
+        self.assertEqual(self.payload()["canales"][0]["nombre"], "Otro canal")
+
+    def test_a_window_with_no_sales_has_no_channels(self):
+        self.assertEqual(sales_by_cut(datetime.date(2027, 6, 1), 7)["canales"], [])
+
+
+class CutPictureTests(CutsCase):
+    """Each cut carries its picture, when it has one, and the page of the panel it leads to."""
+
+    def test_the_picture_is_the_address_the_store_uses_and_empty_without_one(self):
+        Product.objects.filter(pk=self.store["bistec"].pk).update(image_url="img/products/b.webp")
+        Product.objects.filter(pk=self.store["molida"].pk).update(image_url="javascript:alert(1)")
+
+        cuts = self.cuts()
+
+        self.assertEqual(cuts["Bistec"]["foto"], "/img/products/b.webp")
+        self.assertEqual(cuts["Molida"]["foto"], "")
+
+    def test_the_unit_says_what_it_is_counted_in_and_a_package_is_not_a_piece(self):
+        Product.objects.filter(pk=self.store["camiseta"].pk).update(price_unit="package")
+
+        cuts = self.cuts()
+
+        self.assertEqual((cuts["Bistec"]["unidad"], cuts["Camiseta"]["unidad"]), ("kg", "paquete"))
+        self.assertContains(self.client.get(URL), "2 paquetes")
+
+    def test_the_address_is_the_page_of_the_product(self):
+        bistec = self.store["bistec"]
+
+        self.assertEqual(self.cuts()["Bistec"]["url"], f"/panel/productos/{bistec.pk}/")
 
 
 class FailureTests(CutsCase):
@@ -654,7 +775,7 @@ class FailureTests(CutsCase):
     def test_a_database_failure_is_a_503_with_a_generic_message_on_ajax(self):
         boom = DatabaseError("password authentication failed for user django at 10.0.0.5")
         with (
-            mock.patch("ventas.views.grafica.sales_by_cut", side_effect=boom),
+            mock.patch("ventas.views.grafica.sales_in", side_effect=boom),
             self.assertLogs("ventas.grafica", level="ERROR"),
         ):
             response = self.ajax()
@@ -719,11 +840,12 @@ class PageTests(PageCase):
 
     def test_the_sale_leads_to_it_from_the_products_and_not_from_the_header(self):
         html = self.client.get(reverse("ventas:nueva")).content.decode()
-        header, content = html.split('id="productos-titulo"')
+        header = re.search(r"<header.*?</header>", html, re.DOTALL).group(0)
+        products = html.split('id="productos-titulo"')[1]
 
         link = f'href="{reverse("ventas:grafica")}"'
         self.assertNotIn(link, header)
-        self.assertIn(link, content)
+        self.assertIn(link, products)
 
     def test_it_leads_back_to_the_sale(self):
         _, html = self.page()
@@ -733,7 +855,7 @@ class PageTests(PageCase):
     def test_it_has_no_canvas_and_leaves_an_empty_place_for_the_island_before_the_table(self):
         _, html = self.page()
 
-        self.assertNotIn("<canvas", html)
+        self.assertNotIn("<canvas", without_scene_script(html))
         places = re.findall(r"<div\b[^>]*data-grafica-isla[^>]*></div>", html)
         self.assertEqual(len(places), 1)
         before, after = html.split("data-grafica-respaldo")
@@ -799,46 +921,42 @@ class PageTests(PageCase):
         self.assertRegex(html, r'<time[^>]*datetime="2026-12-07"[^>]*>07/12/2026</time>')
         self.assertRegex(html, r'<time[^>]*datetime="2026-12-13"[^>]*>13/12/2026</time>')
 
-    def test_the_two_periods_are_links_that_work_without_script(self):
-        _, html = self.page()
+    def test_each_timeframe_is_a_page_and_its_link_is_the_marked_one(self):
+        _, html = self.page(por="semana")
 
-        links = re.findall(r'<a href="\?dias=(\d+)"([^>]*)>(.*?)</a>', html)
-        self.assertEqual(
-            [(days, text) for days, _, text in links],
-            [("7", "Últimos 7 días"), ("30", "Últimos 30 días")],
-        )
-        self.assertIn("aria-current", links[0][1])
-        self.assertNotIn("aria-current", links[1][1])
-
-    def test_thirty_days_is_the_page_of_the_thirty_days(self):
-        _, html = self.page(dias="30")
-
-        self.assertIn("14/11/2026", html)
+        self.assertIn("19/10/2026", html)
         self.assertEqual(
             table_rows(html),
             [
+                ["Molida", "54.500 kg", "$7,630.00", "4"],
                 ["Bistec", "4.300 kg", "$860.00", "3"],
                 ["Camiseta", "3 piezas", "$750.00", "2"],
-                ["Molida", "4.500 kg", "$630.00", "3"],
             ],
         )
-        links = re.findall(r'<a href="\?dias=(\d+)"([^>]*)>', html)
-        self.assertNotIn("aria-current", links[0][1])
-        self.assertIn("aria-current", links[1][1])
+        marked = re.findall(r'<a href="\?por=(\w+)" aria-current="true"', html)
+        self.assertEqual(marked, ["semana"])
 
-    def test_a_bad_dias_falls_back_to_seven_on_the_page_and_says_so(self):
-        for raw in ("14", "abc", "", "7.0"):
-            with self.subTest(dias=raw):
-                response, html = self.page(dias=raw)
+    def test_the_page_hands_the_island_what_it_shows_and_what_it_may_ask_for(self):
+        def root(**params):
+            _, html = self.page(**params)
+            return re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
 
-                self.assertContains(response, "El periodo debe ser de 7 o 30 días.")
-                self.assertIn("07/12/2026", html)
-                self.assertEqual(len(table_rows(html)), 3)
+        self.assertIn('data-endpoint="/panel/ventas/grafica/"', root())
+        self.assertIn('data-por="mes"', root(por="mes"))
+        self.assertIn('data-temporalidades="hora,dia,semana,mes,semestre,anio"', root())
+        # A window of the past says where it ends; the one of today does not, so it stays today's.
+        self.assertIn('data-hasta="2025-12-31"', root(por="mes", hasta="2025-12-10"))
+        self.assertNotIn("data-hasta", root(por="mes"))
 
-    def test_a_valid_dias_shows_no_warning(self):
-        response, _ = self.page(dias="30")
+    def test_a_wrong_address_reaches_the_island_as_the_warning_to_show(self):
+        def root(**params):
+            _, html = self.page(**params)
+            return re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
 
-        self.assertNotContains(response, "El periodo debe ser")
+        wrong = root(por="14")
+        self.assertIn('data-aviso="Elige hora, día, semana, mes, 6 meses o año."', wrong)
+        self.assertIn('data-por="dia"', wrong)
+        self.assertNotIn("data-aviso", root(por="mes"))
 
     def test_it_says_what_the_revenue_leaves_out(self):
         response, _ = self.page()
@@ -855,28 +973,14 @@ class PageTests(PageCase):
         self.assertEqual(table_rows(html), [])
         self.assertRegex(html, r"<div data-grafica-tabla[^>]* hidden")
 
-    def test_the_page_hands_its_script_the_address_and_the_period_in_data_attributes(self):
-        _, html = self.page(dias="30")
-
-        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
-        self.assertIn('data-endpoint="/panel/ventas/grafica/"', root)
-        self.assertIn('data-dias="30"', root)
-
-    def test_the_page_tells_the_island_which_periods_the_server_accepts(self):
-        _, html = self.page()
-
-        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
-        self.assertIn('data-periodos="7,30"', root)
-        # The same two the links of the page offer: the server decides, the island only shows them.
-        self.assertEqual(re.findall(r'<a href="\?dias=(\d+)"', html), ["7", "30"])
-
     def test_the_note_about_the_revenue_is_not_inside_the_table_the_island_hides(self):
         _, html = self.page()
 
         # The island hides [data-grafica-respaldo] once it has the data; the note must outlive it.
         self.assertRegex(
             html,
-            r"</table>\s*</div>\s*</div>\s*<p[^>]*>Los ingresos suman los productos de cada pedido",
+            r"</table>\s*</div>\s*</div>\s*</div>\s*"
+            r"<p[^>]*>Los ingresos suman los productos de cada pedido",
         )
 
     def test_the_page_has_no_control_that_does_nothing_without_script(self):
@@ -889,8 +993,8 @@ class PageTests(PageCase):
         _, html = self.page()
 
         self.assertEqual(table_foot(html), ["Total", "8.800 kg y 2 piezas", "$1,990.00", "5"])
-        _, html = self.page(dias="30")
-        self.assertEqual(table_foot(html), ["Total", "8.800 kg y 3 piezas", "$2,240.00", "6"])
+        _, html = self.page(por="semana")
+        self.assertEqual(table_foot(html), ["Total", "58.800 kg y 3 piezas", "$9,240.00", "7"])
 
     def test_the_total_of_orders_counts_each_order_once_and_the_page_says_so(self):
         response, html = self.page()
@@ -910,19 +1014,10 @@ class PageTests(PageCase):
 
         self.assertEqual(table_foot(html), ["Total", "2.000 kg", "$280.00", "1"])
 
-    def test_a_bad_dias_reaches_the_island_as_the_warning_to_show(self):
-        _, html = self.page(dias="14")
-        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
-        self.assertIn('data-aviso="El periodo debe ser de 7 o 30 días."', root)
-
-        _, html = self.page(dias="30")
-        root = re.search(r"<section[^>]*data-grafica-ventas[^>]*>", html).group(0)
-        self.assertNotIn("data-aviso", root)
-
     def test_a_database_failure_keeps_the_frame_and_shows_a_message_not_the_reason(self):
         boom = DatabaseError("connection to server at 10.0.0.5 refused")
         with (
-            mock.patch("ventas.views.grafica.sales_by_cut", side_effect=boom),
+            mock.patch("ventas.views.grafica.sales_in", side_effect=boom),
             self.assertLogs("ventas.grafica", level="ERROR"),
         ):
             response, html = self.page()
@@ -930,7 +1025,7 @@ class PageTests(PageCase):
         self.assertTemplateUsed(response, "panel/base.html")
         self.assertContains(response, "No se pudieron cargar las ventas")
         self.assertNotIn("10.0.0.5", html)
-        self.assertNotIn("<canvas", html)
+        self.assertNotIn("<canvas", without_scene_script(html))
         self.assertEqual(re.findall(r"<table", html), [])
 
     def test_the_response_is_never_cached_and_varies_with_the_ajax_header(self):
@@ -996,9 +1091,9 @@ class ScriptTests(PageCase):
 class AggregationTests(CutsCase):
     """The sum itself: how many queries it takes and what it does with a line it cannot read."""
 
-    def test_the_sum_takes_two_queries_however_many_orders_there_are(self):
-        # One for the orders of the window, one for the products in them.
-        with self.assertNumQueries(2):
+    def test_the_sum_takes_four_queries_however_many_orders_there_are(self):
+        # The orders of both windows, their products, who had bought before and the refunds.
+        with self.assertNumQueries(4):
             sales_by_cut(TODAY, 30)
 
     def test_a_line_that_is_not_a_line_is_skipped_and_the_chart_still_draws(self):
@@ -1031,42 +1126,31 @@ class AggregationTests(CutsCase):
         )
 
 
-class AgreementWithTheWeeklyChartTests(CutsCase):
-    """The panel has two charts of sales. They have to agree on which orders are sales."""
+class AgreementOfThePeriodsTests(CutsCase):
+    """The same sales in days and in weeks: the periods have to agree on what was sold."""
 
-    def revenue(self):
-        return sum((Decimal(cut["ingresos_mxn"]) for cut in self.payload()["cortes"]), Decimal(0))
+    def last_week(self):
+        """The last bar of the eight weeks: on the Sunday of these tests, Monday 7 to Sunday 13."""
+        return sales_in(temporalidades.window("semana"))["serie"][-1]
 
-    def test_on_a_sunday_the_seven_days_are_the_current_week_of_the_weekly_chart(self):
-        week = metrics.weekly_sales(TODAY)[-1]
+    def test_the_last_of_the_eight_weeks_is_the_seven_days(self):
+        week = self.last_week()
 
-        self.assertEqual(week["start"], datetime.date(2026, 12, 7))
+        self.assertEqual(week["fecha"], datetime.date(2026, 12, 7))
         # Five orders: today, midweek, by_pieces, last_minute (23:30 of Sunday) and first_instant
-        # (00:00:00 of Monday). Neither chart takes the cancelled one, the one at 23:59:59 of the
+        # (00:00:00 of Monday). Neither period takes the cancelled one, the one at 23:59:59 of the
         # Sunday before, nor the one at 00:00:00 of the next Monday.
-        self.assertEqual((week["total"], week["orders"]), (Decimal("1990.00"), 5))
-        self.assertEqual(self.revenue(), week["total"])
+        self.assertEqual((week["ingresos_mxn"], week["pedidos"]), ("1990.00", 5))
+        self.assertEqual({name: week[name] for name in TOTAL_FIELDS}, self.payload()["totales"])
 
-    def test_a_cancelled_order_counts_in_neither_chart(self):
-        cancelled = self.orders["cancelled"]
-        week = metrics.weekly_sales(TODAY)[-1]
-
-        self.assertEqual(
-            (cancelled.status, cancelled.total_mxn), ("cancelled", Decimal("20000.00"))
-        )
-        self.assertLess(week["total"], cancelled.total_mxn)
-        self.assertLess(self.revenue(), cancelled.total_mxn)
-
-    def test_the_two_charts_still_agree_when_the_cancelled_order_is_not_cancelled(self):
-        # The control of the test above: with the status changed, both charts do move, and by the
+    def test_they_still_agree_when_the_cancelled_order_is_not_cancelled(self):
+        # The control of the test above: with the status changed both periods do move, and by the
         # same amount, so the agreement is not two zeros.
         self.orders["cancelled"].status = "delivered"
         models.Model.save(self.orders["cancelled"], update_fields=["status"])
 
-        week = metrics.weekly_sales(TODAY)[-1]
-
-        self.assertEqual(week["total"], Decimal("21990.00"))
-        self.assertEqual(self.revenue(), week["total"])
+        self.assertEqual(self.last_week()["ingresos_mxn"], "21990.00")
+        self.assertEqual(self.payload()["totales"]["ingresos_mxn"], "21990.00")
 
 
 class ViteEntryTests(SimpleTestCase):

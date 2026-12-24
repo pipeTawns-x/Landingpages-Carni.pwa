@@ -15,11 +15,18 @@ from django.test import Client
 from django.urls import resolve, reverse
 from django.utils import timezone
 
+from inventory.models import ProductCost
 from panel.tests import sign_in_as_panel_admin
 from ventas import domain
 from ventas.models import PanelOrder
 from ventas.services import GatewayUnavailable
-from ventas.tests.support import SalesTestCase, messages_of
+from ventas.tests.support import (
+    SalesTestCase,
+    inline_code,
+    messages_of,
+    without_board_island,
+    without_scene_script,
+)
 
 KPIS = {
     "ventas_hoy": {"total": "450.00", "pedidos": 3},
@@ -89,13 +96,14 @@ class HomeTests(SalesTestCase):
 
     def test_it_shows_the_metrics_of_the_store(self):
         self.gateway.kpis = KPIS
+        ProductCost.objects.create(product=self.store["bistec"], cost_per_kg=Decimal("100"))
 
         response = self.client.get(self.url)
 
-        for text in ("450.00", "3 pedidos", "240.00", "220.00", "44.0", "Arrachera", "1000.00"):
+        for text in ("450.00", "220.00", "44.0", "Arrachera", "1,000.00"):
             with self.subTest(text=text):
                 self.assertContains(response, text)
-        self.assertContains(response, "Por preparar")
+        self.assertContains(response, "Pedidos en curso")
 
     def test_the_week_chart_has_one_bar_per_day_scaled_to_the_best_day(self):
         self.gateway.kpis = KPIS
@@ -110,7 +118,7 @@ class HomeTests(SalesTestCase):
     def test_without_costs_the_margin_says_so_instead_of_zero(self):
         response = self.client.get(self.url)
 
-        self.assertContains(response, "Sin costos registrados")
+        self.assertContains(response, "Registra lo que te cuesta cada corte")
         self.assertContains(response, "Aún no hay ventas en los últimos 30 días")
 
     def test_the_latest_orders_are_listed_and_link_to_their_detail(self):
@@ -127,23 +135,29 @@ class HomeTests(SalesTestCase):
         self.assertIn(reverse("ventas:nueva"), html)
         self.assertIn(reverse("orders:board"), html)
 
-    def test_when_the_database_is_down_the_page_still_opens_and_says_so(self):
+    def test_when_the_metrics_cannot_be_read_the_page_still_opens(self):
         self.gateway.errors["panel_kpis"] = GatewayUnavailable()
 
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "No se pudieron cargar las métricas")
+        # What the page reads by itself is still there, and so is the place of the board.
+        self.assertContains(response, "Vendido hoy")
+        self.assertContains(response, "data-grafica-isla")
+        self.assertNotContains(response, "Esta semana por día")
 
     def test_it_works_without_javascript(self):
         self.gateway.kpis = KPIS
         make_order()
 
-        html = self.client.get(self.url).content.decode()
+        html = without_scene_script(self.client.get(self.url).content.decode())
 
-        for forbidden in ("<script", "<style", " style=", " onclick=", "javascript:"):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, html)
+        self.assertEqual(inline_code(html), [])
+        # What the island replaces is on the page before any script runs, with its numbers.
+        drawn_by_the_server = html.split("data-grafica-respaldo")[1]
+        for text in ("Esta semana por día", "$450.00", "Arrachera", "$1,000.00", "10.000 kg"):
+            with self.subTest(text=text):
+                self.assertIn(text, drawn_by_the_server)
 
     def test_what_comes_from_the_database_is_drawn_as_text(self):
         self.gateway.kpis = {
@@ -215,6 +229,10 @@ class BoardTests(SalesTestCase):
 
         # E9: a move no stage allows is a 409 with the board drawn again, not a redirect.
         self.assertEqual(response.status_code, 409)
+        # The board of React reads the reason from this mark, not from the first list of the page.
+        self.assertRegex(
+            response.content.decode(), r"(?s)<li data-mensaje[^>]*>.*?<span>[^<]+</span>"
+        )
         self.assertEqual(PanelOrder.objects.get(pk=order.pk).status, "pending")
         self.assertEqual(
             messages_of(response), [("error", domain.ERROR_MESSAGES["invalid_transition"])]
@@ -292,7 +310,8 @@ class BoardTests(SalesTestCase):
     def test_it_works_without_javascript(self):
         make_order("pending")
 
-        html = self.client.get(self.url).content.decode()
+        page = without_scene_script(self.client.get(self.url).content.decode())
+        html = without_board_island(page)
 
         for forbidden in ("<script", "<style", " style=", " onclick=", "javascript:"):
             with self.subTest(forbidden=forbidden):
