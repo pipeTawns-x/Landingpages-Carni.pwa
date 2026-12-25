@@ -66,7 +66,8 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
 | T7 | Unir: venta de M16 con M17 y M20, prueba del recorrido, suite, ruff, `makemigrations --check` | inline | hecho | |
 | T8 | Verificación independiente: seguridad y datos; prueba en el navegador con la vista previa | delegada (seguridad y datos) e inline (navegador) | hecho: tres fallas, corregidas y comprobadas con las pruebas del propio revisor (L13) | |
 | T9 | README, diagramas, mensajes del LMS, commits y etiquetas | inline | hechos: PDF de M17 a M19 y Word de M20 y M21, en `docs/entregas/` (L47) | 91970e8c, c49c2db1, a650551c, f0d78ad9, c950856a |
-| T10 | Push de la rama y las etiquetas | con el OK de Eduardo | rama subida (L37 y L47); las etiquetas esperan el OK de Eduardo | |
+| T10 | Push de la rama y las etiquetas | con el OK de Eduardo | hecho: rama y etiquetas `ebac-m16` a `ebac-m21` en GitHub (L48) | |
+| T11 | Entregar en el LMS | Eduardo | entregadas las cinco el 2026-12-24; en revisión del tutor, sin calificar (L49) | |
 
 ## Fallas conocidas
 
@@ -287,3 +288,8 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
   - Lo que pidió el maestro en la M16 se cumple: una etiqueta por entrega, y en cada README un apartado de funciones futuras por práctica.
   - Pruebas en una copia limpia de cada etiqueta, de la M17 a la M21: 41, 27, 123, 53 y 43 OK. Las 229 de la gráfica en Jest son del 2026-12-23; `src/` no ha cambiado desde entonces.
   - Encontrado: el README de `ebac-m20` y `ebac-m21` describe la M19 con la primera gráfica, la de Chart.js, cuya dependencia no está en `package.json`. Las etiquetas no se mueven; los mensajes de la M20 y la M21 dicen que la gráfica final está en `ebac-m19`.
+- **L49** (2026-12-24) Eduardo: «ya los entregué revisa». Las cinco están en el LMS, en revisión del tutor y sin calificar, en el intento 1 de 3. Enviadas entre las 19:21 y las 19:27.
+  - Comprobado en su Brave, solo leyendo: los cinco textos son idénticos a `docs/entrega-lms-m17.txt` a `docs/entrega-lms-m21.txt`; cada adjunto tiene el nombre y el tamaño en bytes de su archivo en `docs/entregas/`; los 33 enlaces quedaron completos en la página y responden 200 sin sesión.
+  - Sin comprobar: el contenido del adjunto ya subido, porque el LMS niega su lectura directa (401). En la computadora de Eduardo solo hay una versión de cada documento.
+  - Corrección a L45: la M21 sí le llegó al tutor, aunque su enunciado dice que no se envía. El quiz del módulo (21.8) ya aparece completo.
+  - Sigue la calificación. En el curso, el siguiente módulo es el 22, Introducción a REST.
