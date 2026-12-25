@@ -1,41 +1,37 @@
-Práctica M19 · Gráfica de Ventas
+Hola, profesor. Le comparto la práctica M19, Gráfica de Ventas. La hice en el panel de Carni-mvp para contestar una pregunta del negocio: ¿qué cortes se venden más?
 
-Agregué al panel de la carnicería la gráfica de ventas «¿Qué cortes se venden más?». La vista responde JSON a la petición Ajax y la página lo dibuja con React y Motion en lugar de Chart.js: cuatro tarjetas (ingresos, kilos, pedidos y piezas) con su cambio contra el periodo anterior, barras de ventas, una media luna con los canales de venta, un mosaico con la parte que es cada corte y la lista completa, con una tabla que trae los mismos datos. Se elige la medida, el orden y cuánto junta cada barra: una hora, un día, una semana, un mes, seis meses o un año. En la pestaña Red de las herramientas del navegador se ve la petición con su respuesta.
+Durante el desarrollo realicé lo siguiente:
 
-Versión de esta entrega (etiqueta del repositorio):
+- Creé la vista VentasPorCorteView. Su método get() responde JSON cuando la petición es Ajax y la página completa en los demás casos.
+- Configuré su URL y su plantilla HTML.
+- Escribí el JavaScript que pide los datos con Ajax por GET y dibuja la gráfica.
+- Agregué seis formas de ver el tiempo: por hora, día, semana, mes, seis meses o año.
+- Revisé la petición y su respuesta en la pestaña Red de las herramientas del navegador.
+- La probé con 123 pruebas del servidor y 229 de la gráfica, todas satisfactorias.
+
+Hice un cambio respecto al enunciado: en lugar de Chart.js y canvas usé React y Motion, que el proyecto ya tenía. Para el teclado y los lectores de pantalla un canvas es solo una imagen; aquí cada barra es un botón que se puede recorrer y leer. En el README explico el cambio punto por punto.
+
+La etiqueta de esta entrega es la más reciente de todas, porque rehíce la gráfica al final. Por eso esa versión ya trae la M20, la M21 y dos funciones que no son entregas; el README separa cada una.
+
+Versión de esta entrega (etiqueta ebac-m19):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19
 
-Dónde se cumple cada punto del enunciado, qué cambia respecto a Chart.js y qué queda como función futura (README):
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/README.md
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/README.md#m19
 
-Vista con get() que responde a Ajax, y las seis temporalidades:
+Vista con get() que responde a Ajax:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/temporalidades.py
 
-URL:
+URL y plantilla:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/urls.py
-
-Plantilla con el lugar de la gráfica y la tabla:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/grafica_ventas.html
 
-JavaScript que pide los datos con Ajax por GET:
+JavaScript que pide los datos y dibuja la gráfica:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/api.ts
-
-JavaScript que dibuja el tablero (React y Motion):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/GraficaVentas.tsx
 
-Barras de ventas, media luna y mosaico:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/BarrasDeVentas.tsx
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/MediaLuna.tsx
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/Mosaico.tsx
+En el PDF adjunto van el código, las capturas de la gráfica y la petición Ajax con su respuesta.
 
-Entrada que monta la gráfica en la página:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/entry/grafica-ventas.tsx
+Quedo atento a su retroalimentación.
 
-Pruebas del servidor:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/tests/test_grafica.py
-
-Pruebas de la gráfica en el navegador (Jest y Testing Library):
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/__tests__/GraficaVentas.test.tsx
-
-Saludos.
+Salu2

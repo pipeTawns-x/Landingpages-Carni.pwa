@@ -1,12 +1,20 @@
-Práctica M17 · Modelos del e-commerce
+Hola, profesor. Le comparto la práctica M17, Modelos del e-commerce. Sigo trabajando dentro de Carni-mvp, la tienda en línea de la carnicería de mi familia, y esta práctica continúa la venta de mostrador de la M16: ahora cada venta cobrada deja guardados su carrito y su orden.
 
-Creé las aplicaciones order_manager, address, billing_profile, cart y product, con sus modelos y migraciones, dentro de Carni-mvp, la tienda en línea de una carnicería. Continúan la venta de mostrador de la M16: cada venta cobrada deja su carrito y su orden. También seguí la sugerencia de la entrega anterior: esta revisión tiene su propia etiqueta.
+Durante el desarrollo realicé lo siguiente:
 
-Versión de esta entrega (etiqueta del repositorio):
+- Creé las aplicaciones order_manager, address, billing_profile, cart y product, y las registré en el proyecto.
+- Definí sus modelos con las relaciones del enunciado: Order es uno a uno con Cart, Cart tiene un usuario y varios productos, y BillingProfile tiene un usuario y una dirección.
+- Generé las migraciones con makemigrations y las apliqué desde cero con migrate.
+- Conecté los modelos con la venta. El ticket, sus renglones y su orden se guardan en una sola transacción: si algo falla, no queda nada a medias.
+- Probé todo con 41 pruebas automatizadas satisfactorias.
+
+También seguí la sugerencia que recibí en la M16: cada entrega tiene ahora su propia etiqueta, para que la revisión apunte a una versión estable, y el README separa lo que es de cada práctica de las funciones futuras. De esta quedan para después la facturación (CFDI) y poder dejar un ticket en espera.
+
+Versión de esta entrega (etiqueta ebac-m17):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17
 
-Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/README.md
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/README.md#m17
 
 Modelos:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/models.py
@@ -15,18 +23,8 @@ https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/prod
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/address/models.py
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/billing_profile/models.py
 
-Migraciones:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/order_manager/migrations
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/cart/migrations
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/product/migrations
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/address/migrations
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/billing_profile/migrations
+En el PDF adjunto van el código, el diagrama de los modelos, la salida de las migraciones y de las pruebas, y los cambios que hice respecto al ejemplo.
 
-La orden que deja cada venta cobrada:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/services.py
+Quedo atento a su retroalimentación.
 
-Pruebas:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/order_manager/tests
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17/backend/cart/tests
-
-Saludos.
+Salu2

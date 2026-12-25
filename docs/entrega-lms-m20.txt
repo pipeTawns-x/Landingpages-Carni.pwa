@@ -1,30 +1,37 @@
-Práctica M20 · Forms
+Hola, profesor. Le comparto la práctica M20, Forms. En Carni-mvp creé el formulario con el que el mostrador de la carnicería registra a un cliente nuevo.
 
-Creé un ModelForm para registrar clientes nuevos en el mostrador de la carnicería. Al guardarlo, la tienda prepara la invitación para que quien atiende se la mande por WhatsApp, y la venta se abre con sus datos ya puestos. Los registros se revisan en el Django Admin.
+Durante el desarrollo realicé lo siguiente:
 
-Versión de esta entrega (etiqueta del repositorio):
+- Creé AltaClienteForm, un ModelForm sobre el modelo Cliente. Pide el nombre, el WhatsApp y que el cliente acepte el aviso de privacidad.
+- Lo conecté con su vista, su URL y su plantilla.
+- Lo probé seis veces en el navegador: vacío, con un número incompleto, sin aceptar el aviso, con datos correctos, con un número repetido y con el prefijo +52.
+- Revisé los registros en el Django Admin, donde el teléfono solo muestra sus últimos cuatro dígitos.
+- Sumé 53 pruebas automatizadas satisfactorias.
+
+Al guardar, la tienda prepara una invitación para que el cliente abra su cuenta. Quien atiende se la manda por WhatsApp y sigue con la venta, con los datos ya puestos. Quien compra por la web se registra solo, en la página de acceso. Todas las cuentas viven en Supabase, así que Django no guarda contraseñas de clientes.
+
+Quedan como funciones futuras ligar esa cuenta con el registro del mostrador, el historial de compras y el programa de afiliados. La gráfica de la M19 la rehíce después de esta versión; la final está en la etiqueta ebac-m19.
+
+Versión de esta entrega (etiqueta ebac-m20):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20
 
-Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/README.md
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/README.md#m20
 
-Formulario:
+Formulario y modelo:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/forms.py
-
-Modelo:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/models.py
 
-Vistas y URLs:
+Vista, URL y plantilla:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/views.py
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/urls.py
-
-Plantillas:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20/backend/clientes/templates/clientes
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/templates/clientes/alta.html
 
 Registro en el admin:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/admin.py
 
-Pruebas:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20/backend/clientes/tests
+En el Word adjunto van el código, la tabla de los intentos y las capturas del formulario y del admin.
 
-Saludos.
+Quedo atento a su retroalimentación.
+
+Salu2

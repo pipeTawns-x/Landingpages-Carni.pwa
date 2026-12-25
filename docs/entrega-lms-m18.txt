@@ -1,24 +1,30 @@
-Práctica M18 · Registrando modelos en el Django Admin
+Hola, profesor. Le comparto la práctica M18, Registrando modelos en el Django Admin. En Carni-mvp sirve para que la administradora de la carnicería abra una orden y vea qué se cobró y quién lo cobró.
 
-Registré en el Django Admin el modelo Order y los demás modelos de la M17. El administrador de la carnicería revisa cada orden con su carrito, y los datos personales se ven enmascarados.
+Durante el desarrollo realicé lo siguiente:
 
-Versión de esta entrega (etiqueta del repositorio):
+- Tomé el modelo Order y sus migraciones de la M17 y lo registré con admin.site.register. El enunciado lo pide en orders/admin.py; aquí está en order_manager/admin.py, porque así se llama la aplicación desde la M17.
+- Registré también Cart con sus renglones, Product, Address y BillingProfile.
+- Dejé las ventas cobradas solo para consulta: son evidencia, y ni un superusuario puede cambiarlas desde el admin.
+- Oculté los teléfonos de los pedidos: solo se ven los últimos cuatro dígitos.
+- Probé las listas y las fichas con 27 pruebas automatizadas satisfactorias.
+
+Queda como función futura ver también los pagos, los reembolsos y los movimientos de inventario de cada pedido.
+
+Versión de esta entrega (etiqueta ebac-m18):
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18
 
-Dónde se cumple cada punto del enunciado y qué queda como función futura (README):
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/README.md
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/README.md#m18
 
-Registro de Order:
+Registro de Order en el admin:
 https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/admin.py
 
-Los demás modelos:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/cart/admin.py
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/product/admin.py
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/address/admin.py
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/billing_profile/admin.py
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/ventas/admin.py
+Modelo y migraciones de Order:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/models.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18/backend/order_manager/migrations
 
-Pruebas:
-https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/tests/test_admin.py
+En el PDF adjunto van el código y las capturas del admin con una venta de ejemplo.
 
-Saludos.
+Quedo atento a su retroalimentación.
+
+Salu2
