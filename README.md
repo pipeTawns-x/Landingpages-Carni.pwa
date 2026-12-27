@@ -351,8 +351,8 @@ cd backend
 uv run python manage.py test ventas.tests.test_grafica ventas.tests.test_temporalidades
 
 # la isla, siempre dentro de Docker
-docker compose -f .devcontainer/docker-compose.yml run --rm app npm test -- src/ventas
-docker compose -f .devcontainer/docker-compose.yml run --rm app npm run build:django
+docker compose run --rm app npm test -- src/ventas
+docker compose run --rm app npm run build:django
 ```
 
 Para verla sin Supabase, `backend/scripts/preview.sh` levanta el panel sobre una base SQLite desechable con ventas de ejemplo y escribe el enlace de invitado.
@@ -552,7 +552,7 @@ uv run python manage.py test inventory.test_packages inventory.test_views_packag
 cd ..
 
 # el constructor y la ficha, siempre dentro de Docker
-docker compose -f .devcontainer/docker-compose.yml run --rm app npm test -- src/paquetes src/products
+docker compose run --rm app npm test -- src/paquetes src/products
 
 # la base de datos, en una desechable
 supabase/tests/correr.sh
@@ -681,17 +681,18 @@ Un hash nunca llega al servidor. La ruta, `useParams` y `<Link>` funcionan igual
 | **Programa de afiliados**           | 🔲 Pendiente | No implementado aún en UI ni backend                                                                                       |
 | **Supabase**                        | ✅ Operativo | 3 migrations, RLS en 7 tablas, 8 RPCs, triggers auth, seed data con 14 productos reales                                    |
 | **n8n**                             | 🔲 Pendiente | Sin workflows versionados en este repo                                                                                     |
-| **Infraestructura contenedorizada** | 🟡 Base      | `.devcontainer/` contiene `Dockerfile`, `devcontainer.json` y `docker-compose.yml` para trabajar npm dentro del contenedor |
+| **Infraestructura contenedorizada** | ✅ Operativo | `docker compose up` prende la tienda, el panel y el admin con datos de ejemplo; todas las versiones van fijas en `.devcontainer/` |
 
 ### Estructura real del repositorio
 
 ```text
 Carni-mvp/
+├── compose.yaml                 (docker compose up)
 ├── .devcontainer/
-│   ├── Dockerfile
-│   ├── devcontainer.json
-│   └── docker-compose.yml
-├── .env.example
+│   ├── docker-compose.yml       (los dos servicios: tienda y app)
+│   ├── tienda.Dockerfile        (Django)
+│   ├── Dockerfile               (Node)
+│   └── devcontainer.json        (VS Code)
 ├── README.md
 ├── index.html
 ├── products.html
@@ -742,24 +743,57 @@ Los agentes, subagentes, skills y workflows locales viven dentro de `agents/`.
 `.github/` queda reservado para integraciones de plataforma como GitHub Actions.
 `docs/` queda reservado para planes versionados del proyecto.
 
-### Setup local (desarrollo)
+### Prender la tienda con un solo comando
+
+Solo hace falta tener [Docker](https://docs.docker.com/get-started/get-docker/). Node, Python y todas las librerías vienen dentro, cada una con su versión fija; en la computadora no se instala nada más.
 
 ```bash
-# 1. Clonar e instalar
-git clone <repo-url> && cd Carni-mvp
-npm install
+git clone -b practicas-ebac https://github.com/pipeTawns-x/Landingpages-Carni.pwa.git
+cd Landingpages-Carni.pwa
+docker compose up
+```
 
-# 2. Supabase local
-supabase start          # levanta Postgres + Auth + Studio
-cp .env.example .env    # editar con los valores de 'supabase status'
+| Dirección                      | Qué es                                                              | Cómo se entra                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `http://127.0.0.1:8000/`       | La tienda: portada, productos y bolsa                               | Sin cuenta                                                                                                   |
+| `http://127.0.0.1:8000/panel/` | El panel con el que se atiende la carnicería                        | Con el enlace de invitado que escribe el mismo comando; dura un día y cada arranque da uno nuevo             |
+| `http://127.0.0.1:8000/admin/` | El admin de Django, la pantalla azul de quien programa              | Con la clave que cada quien crea: `docker compose exec tienda python manage.py createsuperuser`               |
 
-# 3. Aplicar migrations y seed
-supabase db reset       # corre migrations + seed.sql automáticamente
+- Los productos y precios son los de `supabase/seed.sql`; las ventas y los clientes son inventados y el cobro con tarjeta es simulado. No necesita llaves.
+- Solo la abre la misma computadora. Si el puerto 8000 está ocupado: `CARNI_PUERTO=8010 docker compose up`.
+- Lo que se cambia se conserva al apagar (`docker compose down`). Con `docker compose down -v` se borran los datos de ejemplo y el siguiente arranque los arma otra vez, con la fecha de ese día.
+- Las cuentas de clientes no entran aquí: viven en Supabase, que se prende aparte (más abajo).
 
-# 4. Desarrollo
-npm run dev             # Vite dev server
+Dónde está fija cada versión. `backend/panel/test_preview_docker.py` falla si una imagen se queda sin fijar o si Python deja de ser el mismo en Docker, en Render y en la computadora.
 
-# 5. Cuentas de prueba
+| Qué                                        | Versión                | Dónde se fija                                                               |
+| ------------------------------------------ | ---------------------- | --------------------------------------------------------------------------- |
+| Python                                     | 3.12.11                | `.devcontainer/tienda.Dockerfile`, `backend/.python-version`, `render.yaml` |
+| Django y lo demás de Python                | 5.2.19                 | `backend/uv.lock`                                                           |
+| Node                                       | 20.19.2                | `.devcontainer/Dockerfile`                                                  |
+| React · Tailwind · Vite · TypeScript · Jest | 18.3 · 4.3 · 7.3 · 6.0 · 30.5 | `package-lock.json`                                                  |
+
+### Cambiar el código sin instalar nada
+
+```bash
+docker compose up --watch                          # lo que se guarda en backend/ se ve al recargar la página
+docker compose run --rm app npm test               # las pruebas de las pantallas
+docker compose run --rm app npm run build:django   # arma las pantallas de React que sirve Django
+docker compose run --rm --service-ports app npm run dev   # las páginas heredadas, en http://localhost:3002/
+```
+
+En VS Code, «Reopen in Container» abre el servicio `app` con las librerías ya puestas.
+
+### Con Supabase, para probar cuentas reales
+
+Supabase trae sus propios contenedores y los maneja su herramienta, `supabase`. Las llaves van en `.env` y en `backend/.env`, que son privados y no se suben.
+
+```bash
+supabase start          # Postgres, cuentas y su panel
+supabase db reset       # migraciones y supabase/seed.sql
+supabase status         # los valores que van en .env
+
+# Cuentas de prueba
 # admin@carni.local / Admin12345!  (role=admin)
 # cliente@carni.local / Cliente12345!  (role=customer)
 ```
@@ -1110,7 +1144,7 @@ css/components/         → estilos reutilizables
 
 ### Modo actual del repo
 
-Este proyecto hoy es un frontend estático con tooling Node definido para ejecutarse **dentro del contenedor**. La regla de trabajo para este repo es clara: **no usar `npm` localmente en macOS como flujo canonico**. `npm`, Vite y el servidor local viven en `.devcontainer/`, incluyendo su `docker-compose.yml`.
+Django sirve la tienda, el panel y el admin; React y Tailwind arman sus pantallas. Todo corre **dentro de Docker**: `docker compose up` prende la tienda y el servicio `app` trae `npm`, Vite y Jest. **No se usa `npm` en la computadora.**
 
 ### Navegación actual
 
@@ -1127,9 +1161,9 @@ Este proyecto hoy es un frontend estático con tooling Node definido para ejecut
 
 ### Flujo de trabajo con contenedor
 
-1. abrir el repo en el devcontainer
-2. ejecutar `npm install` dentro del contenedor
-3. usar `npm run dev` para Vite o `npm run serve:static` para servir el root actual
+1. `docker compose up` para ver la tienda; ver «Prender la tienda con un solo comando»
+2. `docker compose run --rm app npm test` o abrir el repo en el devcontainer para cambiar pantallas
+3. las librerías se instalan solas, exactas, desde `package-lock.json`; no hace falta `npm install`
 4. mantener el host limpio de tooling Node operativo para este repo
 
 ### Variables de entorno

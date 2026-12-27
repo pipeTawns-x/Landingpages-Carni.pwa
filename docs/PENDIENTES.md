@@ -474,7 +474,9 @@ Un usuario autenticado puede insertar su propio perfil sin que la política obli
 ---
 
 ### P-49 · `docker compose run` no encuentra `vite` ni `jest`
-**Estado:** abierto · **Evidencia:** `.devcontainer/docker-compose.yml:11`
+**Estado:** resuelto 2026-12-27 · **Evidencia:** `.devcontainer/Dockerfile` y `.devcontainer/app.sh`
+
+La imagen ya trae las librerías de `package-lock.json`, y un volumen nuevo nace como copia de ellas. Si el archivo cambia después, `app.sh` instala otra vez lo que dice antes de correr el comando. Lo que sigue es cómo estaba.
 
 El volumen con nombre `node_modules` nace vacío y tapa el `node_modules` del host: dentro del contenedor no hay dependencias hasta correr `npm ci --ignore-scripts`. Las pruebas del 2026-11-23 corrieron con `docker run -v "$PWD":/workspace`.
 

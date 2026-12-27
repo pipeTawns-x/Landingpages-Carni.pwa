@@ -1,13 +1,51 @@
+# Todo Carni-mvp en Docker. Las versiones están fijas: las imágenes en los Dockerfile de esta
+# carpeta, Django y lo de Python en backend/uv.lock, y React, Tailwind y Vite en package-lock.json.
+#
+#   docker compose up                        prende la tienda con datos de ejemplo
+#   docker compose run --rm app npm test     usa las herramientas de las pantallas
 services:
+  # La tienda, el panel y la pantalla azul de Django. No necesita llaves ni internet.
+  tienda:
+    build:
+      context: ..
+      dockerfile: .devcontainer/tienda.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings_preview
+      CARNI_PREVIEW_DB: /datos/tienda.sqlite3
+      CARNI_PREVIEW_PORT: "${CARNI_PUERTO:-8000}"
+    ports:
+      # Solo esta computadora la puede abrir: al panel de ejemplo se entra con un enlace.
+      - "127.0.0.1:${CARNI_PUERTO:-8000}:8000"
+    volumes:
+      - datos:/datos
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as web; web.urlopen('http://127.0.0.1:8000/', timeout=8)"]
+      interval: 15s
+      timeout: 10s
+      retries: 4
+      start_period: 180s
+    develop:
+      # Con `docker compose up --watch`, lo que se guarda en backend/ se ve al recargar la página.
+      watch:
+        - action: rebuild
+          path: ../backend/uv.lock
+        - action: sync
+          path: ../backend
+          target: /workspace/backend
+          ignore: [.env, .venv/, staticfiles/]
+
+  # Node con React, Tailwind, Vite y Jest, para cambiar y probar las pantallas. Se prende a pedido.
   app:
+    profiles: [pantallas]
     build:
       context: ..
       dockerfile: .devcontainer/Dockerfile
     working_dir: /workspace
     volumes:
       - ..:/workspace:cached
-      # Named volume over node_modules: hides the host symlink (it points to a
-      # macOS path that does not exist here) and keeps Linux binaries off the host.
       - node_modules:/workspace/node_modules
     ports:
       - "3000:3000"
@@ -17,4 +55,5 @@ services:
     tty: true
 
 volumes:
+  datos:
   node_modules:

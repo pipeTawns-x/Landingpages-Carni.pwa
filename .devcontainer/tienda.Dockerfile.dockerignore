@@ -1,0 +1,13 @@
+# A la imagen entra solo lo que la tienda usa. Ninguna llave, ningún entorno de otra computadora.
+*
+!backend
+!public
+!supabase/seed.sql
+!supabase/tests/cotizacion-casos.json
+!.devcontainer/tienda.sh
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/staticfiles
+**/*.sqlite3

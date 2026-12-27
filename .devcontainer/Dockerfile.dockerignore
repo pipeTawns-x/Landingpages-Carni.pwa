@@ -1,0 +1,5 @@
+# The image only needs the list of libraries; the code arrives with the volume of the compose file.
+*
+!package.json
+!package-lock.json
+!.devcontainer/app.sh

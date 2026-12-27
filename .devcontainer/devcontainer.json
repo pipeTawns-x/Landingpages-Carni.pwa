@@ -4,10 +4,10 @@
     "./docker-compose.yml"
   ],
   "service": "app",
+  "runServices": ["app"],
   "workspaceFolder": "/workspace",
   "shutdownAction": "stopCompose",
   "remoteUser": "node",
-  "postCreateCommand": "npm install",
   "customizations": {
     "vscode": {
       "extensions": [

@@ -219,14 +219,17 @@ class LoopbackOnlyMiddleware:
     """Answer 404 to every request that does not come from this machine.
 
     The real barrier of the preview, with runserver bound to 127.0.0.1: ALLOWED_HOSTS only checks
-    the Host header, which the client chooses.
+    the Host header, which the client chooses. In Docker this machine arrives from the gateway of
+    the network of the container (`PREVIEW_GATEWAY`); its other containers are refused too.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
+        gateway = getattr(settings, "PREVIEW_GATEWAY", "")
+        self.allowed = LOOPBACK | {gateway} if gateway else LOOPBACK
 
     def __call__(self, request):
-        if request.META.get("REMOTE_ADDR") not in LOOPBACK:
+        if request.META.get("REMOTE_ADDR") not in self.allowed:
             raise Http404
         return self.get_response(request)
 

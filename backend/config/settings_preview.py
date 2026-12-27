@@ -10,6 +10,7 @@ database file that is not an absolute path outside the repository.
 """
 
 import importlib
+import ipaddress
 import os
 import secrets
 import tempfile
@@ -98,6 +99,27 @@ MIDDLEWARE.insert(
 _preview_port = os.environ.get("CARNI_PREVIEW_PORT", "8000")
 if not _preview_port.isdigit():
     raise ImproperlyConfigured("CARNI_PREVIEW_PORT must be a port number.")
+
+DOCKER_NETWORKS = [
+    ipaddress.ip_network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+]
+
+
+def docker_gateway(raw: str) -> str:
+    """Return the address of the gateway of a Docker network, or "" when there is none."""
+    try:
+        if not raw or any(ipaddress.ip_address(raw) in network for network in DOCKER_NETWORKS):
+            return raw
+    except ValueError:
+        pass
+    raise ImproperlyConfigured(
+        f"CARNI_PREVIEW_GATEWAY must be the private address of a Docker network, not {raw!r}."
+    )
+
+
+# Only .devcontainer/tienda.sh sets it. In the container, what this computer asks for arrives from
+# the gateway of the Docker network, because the port is published on 127.0.0.1 and nowhere else.
+PREVIEW_GATEWAY = docker_gateway(os.environ.get("CARNI_PREVIEW_GATEWAY", ""))
 STORE_ORIGIN = f"http://127.0.0.1:{_preview_port}"
 PANEL_ALLOWED_ORIGINS = [STORE_ORIGIN, f"http://localhost:{_preview_port}"]
 

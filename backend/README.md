@@ -4,6 +4,14 @@ Django backend for Carni-mvp: server-side panel and future API. It shares the
 same Postgres instance as Supabase (Django-owned tables live in the `django`
 schema; existing tables in `public` remain owned by `supabase/migrations`).
 
+## Run it without installing anything
+
+`docker compose up` from the repo root starts the store, the panel and the Django admin on a SQLite
+example database, with every version pinned (`.devcontainer/tienda.Dockerfile`). It runs the preview
+settings, so it needs no key and no Supabase. The port is published on `127.0.0.1` only, and
+`LoopbackOnlyMiddleware` accepts this computer (which arrives from the gateway of the Docker
+network, `CARNI_PREVIEW_GATEWAY`) and nobody else. The rest of this file is the setup with uv.
+
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/) 0.8+
