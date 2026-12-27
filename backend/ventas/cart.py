@@ -11,11 +11,15 @@ less: every number on the page and in the order comes from the quote of the stor
 One line per product. Adding a product that is already in the cart replaces its line.
 """
 
+import uuid
 from decimal import Decimal
 
 SESSION_KEY = "ventas_cart"
 # The customer registered at the counter that the open ticket is for: only the id, never the data.
 CUSTOMER_KEY = "ventas_cliente"
+# The key of the open ticket: it lives and dies with the counter cart, so charging it twice is
+# one sale (`services.register_ticket`).
+TICKET_KEY = "ventas_clave"
 # The cart of the public store, apart from the counter cart of the panel.
 PUBLIC_SESSION_KEY = "tienda_cart"
 # The functions of the store refuse an order of more than 50 lines (`too_many_lines`).
@@ -87,6 +91,8 @@ def put(session, line):
         held.append(line)
     # A new list each time: the session only notices what is assigned to it.
     session[SESSION_KEY] = held
+    if not isinstance(session, PublicSlot):
+        session.setdefault(TICKET_KEY, str(uuid.uuid4()))
 
 
 def remove(session, product_id):
@@ -94,11 +100,24 @@ def remove(session, product_id):
     held = lines(session)
     kept = [line for line in held if line["product_id"] != product_id]
     session[SESSION_KEY] = kept
+    if not kept and not isinstance(session, PublicSlot):
+        session.pop(TICKET_KEY, None)
     return len(kept) != len(held)
 
 
 def clear(session):
     session.pop(SESSION_KEY, None)
+    if not isinstance(session, PublicSlot):
+        session.pop(TICKET_KEY, None)
+
+
+def ticket_key(session):
+    """The key of the open ticket, or None."""
+    return session.get(TICKET_KEY)
+
+
+def renew_ticket_key(session):
+    session[TICKET_KEY] = str(uuid.uuid4())
 
 
 def customer_id(session):
@@ -115,19 +134,28 @@ def drop_customer(session):
 
 
 class PublicSlot:
-    """The session seen through the public key, so the store's cart keeps these same rules."""
+    """The session seen through the public key, so the store's cart keeps these same rules.
+
+    It holds the lines and nothing else: the key and the customer of a ticket are the counter's.
+    """
 
     def __init__(self, session):
         self._session = session
 
+    @staticmethod
+    def _slot(key):
+        if key != SESSION_KEY:
+            raise KeyError(key)
+        return PUBLIC_SESSION_KEY
+
     def get(self, key, default=None):
-        return self._session.get(PUBLIC_SESSION_KEY, default)
+        return self._session.get(self._slot(key), default)
 
     def __setitem__(self, key, value):
-        self._session[PUBLIC_SESSION_KEY] = value
+        self._session[self._slot(key)] = value
 
     def pop(self, key, default=None):
-        return self._session.pop(PUBLIC_SESSION_KEY, default)
+        return self._session.pop(self._slot(key), default)
 
 
 def public_lines(session):

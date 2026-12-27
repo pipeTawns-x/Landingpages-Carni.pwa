@@ -69,7 +69,7 @@ class CounterSaleTests(SalesTestCase):
                 self.assertEqual(PanelOrder.objects.count(), sales)
                 self.assertRegex(response.url, r"^/panel/ventas/pedidos/[0-9a-f-]{36}/$")
                 said = [text for _, text in messages_of(response)]
-                self.assertEqual(said, ["Pedido registrado."])
+                self.assertEqual(said, ["Venta cobrada."])
                 self.assertEqual(self.cart(), [])
         self.assertEqual((Cart.objects.count(), Order.objects.count()), (0, 0))
 

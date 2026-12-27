@@ -23,12 +23,13 @@ from django.db.models import Sum
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
-from ventas import services
+from ventas import domain, services
 from ventas.models import (
     LoyaltyCustomer,
     LoyaltyMovement,
     LoyaltySettings,
     LoyaltyTier,
+    PanelOrder,
     PhonePoints,
 )
 
@@ -178,7 +179,10 @@ def _money(value):
 
 def _spend_before(phone, account_id):
     """What the customer already spent: the account's delivered orders plus the phone's own."""
-    spend = PhonePoints.objects.filter(phone=phone).aggregate(t=Sum("order_total"))["t"]
+    counted = PhonePoints.objects.filter(phone=phone).exclude(
+        status__in=(PhonePoints.Status.WAITING, PhonePoints.Status.VOID)
+    )
+    spend = counted.aggregate(t=Sum("order_total"))["t"]
     spend = spend or Decimal("0")
     if account_id is not None:
         customer = LoyaltyCustomer.objects.filter(pk=account_id).first()
@@ -206,7 +210,9 @@ def _credit(entry, account_id, staff_ref, gateway):
         already = LoyaltyMovement.objects.filter(user_id=account_id, note=note).exists()
         if not already:
             gateway = gateway or services.get_gateway()
-            gateway.adjust_loyalty_points(account_id, entry.points, note, staff_ref or "panel")
+            # Its own savepoint: in Postgres a refused call would abort the transaction around it.
+            with transaction.atomic():
+                gateway.adjust_loyalty_points(account_id, entry.points, note, staff_ref or "panel")
     except (services.GatewayError, services.GatewayUnavailable):
         logger.warning(
             "Points of the phone %s (entry %s) stay pending; try again later",
@@ -247,6 +253,8 @@ def award_phone_points(
     points = _points_for(total, _spend_before(canonical, account_id), settings)
     if points <= 0:
         return AwardResult("not_eligible")
+    # Not paid yet (a WhatsApp order): the points wait, with the account the cashier confirmed.
+    held = PanelOrder.objects.filter(pk=order_id, status__in=("pending", "cancelled")).exists()
     try:
         with transaction.atomic():
             entry = PhonePoints.objects.create(
@@ -255,10 +263,12 @@ def award_phone_points(
                 order_total=total,
                 points=points,
                 staff_ref=(staff_ref or "")[:100],
+                status=PhonePoints.Status.WAITING if held else PhonePoints.Status.PENDING,
+                account_id=account_id if held else None,
             )
     except IntegrityError:
         return AwardResult("already_awarded")
-    if account_id is not None and _credit(entry, account_id, staff_ref, gateway):
+    if not held and account_id is not None and _credit(entry, account_id, staff_ref, gateway):
         return AwardResult("credited_to_account", points, entry)
     return AwardResult("awarded_to_phone", points, entry)
 
@@ -281,3 +291,74 @@ def claim_phone_points(phone, account_id, *, staff_ref, gateway=None) -> ClaimRe
         else:
             failed += 1
     return ClaimResult(claimed, points, failed)
+
+
+def recorded_points(order_id) -> AwardResult | None:
+    """What an order already recorded, as the answer of its sale says it."""
+    entry = PhonePoints.objects.filter(order_id=order_id).first()
+    if entry is None:
+        return None
+    if entry.status == PhonePoints.Status.VOID:
+        return AwardResult("not_eligible")
+    credited = entry.status == PhonePoints.Status.CREDITED
+    outcome = "credited_to_account" if credited else "awarded_to_phone"
+    return AwardResult(outcome, entry.points, entry)
+
+
+def _activate(entry, staff_ref, gateway):
+    """The order is paid: its waiting points count, and go to the account confirmed at the sale."""
+    account_id = entry.account_id
+    PhonePoints.objects.filter(pk=entry.pk).update(
+        status=PhonePoints.Status.PENDING, account_id=None
+    )
+    if account_id is not None:
+        _credit(entry, account_id, staff_ref, gateway)
+
+
+def _take_back(entry, staff_ref, gateway):
+    """The order is cancelled: its points stop counting and leave the account that got them.
+
+    The row is void whatever the account door answers; a reversal that failed is tried again the
+    next time, and the ledger of the account says whether it was already done.
+    """
+    PhonePoints.objects.filter(pk=entry.pk).update(status=PhonePoints.Status.VOID)
+    note = f"{NOTE_PREFIX}{entry.pk}"
+    account_id = entry.account_id if entry.credited_at else None
+    if account_id is None:
+        # The door may have credited them and its answer been lost.
+        credit = LoyaltyMovement.objects.filter(note=note).first()
+        account_id = credit.user_id if credit else None
+    back = f"{note}:void"
+    if account_id is None or LoyaltyMovement.objects.filter(user_id=account_id, note=back).exists():
+        return
+    with transaction.atomic():
+        (gateway or services.get_gateway()).adjust_loyalty_points(
+            account_id, -entry.points, back, staff_ref or "panel"
+        )
+
+
+def settle_phone_points(order_id, status, *, staff_ref, gateway=None) -> None:
+    """Bring the points of an order in line with its status. Safe to repeat; it never raises."""
+    entry = None
+    try:
+        with transaction.atomic():
+            entry = PhonePoints.objects.select_for_update().filter(order_id=order_id).first()
+            if entry is None:
+                return
+            if status == "cancelled":
+                try:
+                    _take_back(entry, staff_ref, gateway)
+                except (services.GatewayError, services.GatewayUnavailable):
+                    logger.warning(
+                        "Points of the phone %s (entry %s) were not taken back from the account",
+                        mask_phone(entry.phone),
+                        entry.pk,
+                    )
+            elif status in domain.SALE_STATUSES and entry.status == PhonePoints.Status.WAITING:
+                _activate(entry, staff_ref, gateway)
+    except Exception:  # noqa: BLE001 - the points never block nor undo a move of the order
+        logger.warning(
+            "Points of the phone %s were not settled (order %s)",
+            mask_phone(entry.phone) if entry else "(unknown)",
+            order_id,
+        )

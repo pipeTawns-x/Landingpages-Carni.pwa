@@ -23,7 +23,7 @@ PANEL_ROUTES = {
     "panel/ventas/carrito/quitar/<int:pk>/": ("ventas:carrito_quitar", {"pk": 1}, "post"),
     "panel/ventas/procesar/": ("ventas:procesar", {}, "post"),
     "panel/ventas/caja/buscar/": ("ventas:caja_buscar", {}, "get"),
-    "panel/ventas/caja/cliente/": ("ventas:caja_cliente", {}, "get"),
+    "panel/ventas/caja/cliente/": ("ventas:caja_cliente", {}, "post"),
     "panel/ventas/caja/cotizar/": ("ventas:caja_cotizar", {}, "post"),
     "panel/ventas/caja/cobrar/": ("ventas:caja_cobrar", {}, "post"),
     "panel/ventas/caja/cuenta/": ("ventas:caja_cuenta", {}, "post"),

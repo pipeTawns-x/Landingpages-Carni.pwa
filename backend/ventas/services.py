@@ -641,3 +641,68 @@ def register_staff_sale(*, channel, items, staff_ref, **order):
         # Opening or committing the transaction failed: outside any call of the gateway.
         raise _error_from(exc) from None
     return order_id, paid
+
+
+class KeyReused(Exception):
+    """The key of a ticket came again with another ticket."""
+
+
+def ticket_key(raw):
+    """The key a register sent for its ticket, or None when it sent none.
+
+    Raise `ValueError` for anything that is not a UUID written as text.
+    """
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str) or len(raw) > 36:
+        raise ValueError("not a ticket key")
+    return uuid.UUID(raw)
+
+
+def ticket_fingerprint(lines, channel, phone) -> str:
+    """A digest of what makes two charges the same ticket."""
+    from django.utils.crypto import salted_hmac
+
+    ticket = json.dumps([lines, channel, phone], sort_keys=True, default=str)
+    return salted_hmac("ventas.ticket", ticket, algorithm="sha256").hexdigest()
+
+
+def sold_ticket(key, fingerprint):
+    """The sale already stored under this key, or None. Raise `KeyReused` for another ticket."""
+    from ventas.models import ChargeKey
+
+    row = None if key is None else ChargeKey.objects.filter(key=key).first()
+    if row is not None and row.fingerprint != fingerprint:
+        raise KeyReused
+    return row
+
+
+def register_ticket(*, key, fingerprint, quote, **sale):
+    """`register_staff_sale`, once per key. Return `(order_id, paid, quote)`.
+
+    The key is written in the same transaction as the order, so there is never one without the
+    other. Of two requests at once, the second waits on the unique key and then reads the row of
+    the first; one refused because the first took the stock reads it too. `quote` is what the
+    first answer prints, kept for the next ones.
+    """
+    from ventas.models import ChargeKey
+
+    if key is None:
+        return (*register_staff_sale(**sale), quote)
+    try:
+        with transaction.atomic():
+            row, fresh = ChargeKey.objects.get_or_create(
+                key=key, defaults={"fingerprint": fingerprint, "quote": quote}
+            )
+            if fresh:
+                row.order_id, row.paid = register_staff_sale(**sale)
+                row.save(update_fields=["order_id", "paid"])
+    except (DatabaseError, GatewayError, GatewayUnavailable) as error:
+        row = sold_ticket(key, fingerprint)
+        if row is None:
+            if isinstance(error, DatabaseError):
+                raise _error_from(error) from None
+            raise
+    if row.fingerprint != fingerprint:
+        raise KeyReused
+    return row.order_id, row.paid, row.quote

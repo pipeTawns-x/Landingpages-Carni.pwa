@@ -528,7 +528,7 @@ class StockMovement(models.Model):
     (`change_product_stock`, `transfer_product_stock`, 20261126000001). The SQLite door of
     `inventory.stock` (tests and local preview) writes it through the ORM, inside the same
     transaction that changes the stock. `via_product_id` is the other product of a transfer.
-    It lives in `ventas`, which has no migrations, so mirroring it adds no migration state.
+    It is an unmanaged mirror: Django reads it and never changes its structure.
     """
 
     product = models.ForeignKey(
@@ -689,13 +689,16 @@ class PhonePoints(models.Model):
     once), kept as a plain UUID of `public.orders`, with no foreign key across schemas. `phone` is
     the canonical ten digits (`ventas.puntos_telefono`). A row is `pending` while nobody owns the
     phone and `credited` once the points went to a web account through the existing
-    `adjust_loyalty_points` door; `account_id` and `credited_at` are then set. The balance and the
-    history of an account stay in Supabase's `loyalty_movements`.
+    `adjust_loyalty_points` door; `account_id` and `credited_at` are then set. It is `waiting`
+    while the order is not paid yet and `void` once the order is cancelled: neither counts. The
+    balance and the history of an account stay in Supabase's `loyalty_movements`.
     """
 
     class Status(models.TextChoices):
+        WAITING = "waiting", "en espera del pago"
         PENDING = "pending", "pendiente"
         CREDITED = "credited", "acreditado a una cuenta"
+        VOID = "void", "retirado"
 
     phone = models.CharField(max_length=10, verbose_name="teléfono")
     order_id = models.UUIDField(unique=True, verbose_name="pedido")
@@ -726,6 +729,10 @@ class PhonePoints(models.Model):
                 condition=(
                     Q(status="pending", account_id__isnull=True, credited_at__isnull=True)
                     | Q(status="credited", account_id__isnull=False, credited_at__isnull=False)
+                    # Waiting may remember the account the cashier confirmed; taken back keeps
+                    # what it had, so a reversal that failed can be tried again.
+                    | Q(status="waiting", credited_at__isnull=True)
+                    | Q(status="void")
                 ),
                 name="ventas_phonepts_status_matches_account",
             ),
@@ -898,3 +905,27 @@ def collaborator_ranking(since, until=None, *, limit: int | None = None) -> list
         )
         ranked.append(CollaboratorRank(rank=position, share=share, **r))
     return ranked
+
+
+class ChargeKey(models.Model):
+    """The key of one ticket of the counter, so the same charge sent twice is one sale.
+
+    A managed table of the `django` schema. The row is written in the transaction that creates the
+    order (`ventas.services.register_ticket`), and keeps what the first answer said.
+    `fingerprint` is a digest of the ticket (lines, channel, phone); `order_id` is a plain UUID of
+    `public.orders`, empty only inside that transaction.
+    """
+
+    key = models.UUIDField(unique=True, verbose_name="clave del ticket")
+    order_id = models.UUIDField(null=True, blank=True, verbose_name="pedido")
+    fingerprint = models.CharField(max_length=64, verbose_name="huella del ticket")
+    paid = models.BooleanField(default=False, verbose_name="pagado")
+    quote = models.JSONField(null=True, blank=True, verbose_name="cuenta impresa")
+    created_at = models.DateTimeField(default=timezone.now, verbose_name="creado el")
+
+    class Meta:
+        verbose_name = "clave de ticket"
+        verbose_name_plural = "claves de ticket"
+
+    def __str__(self) -> str:
+        return f"ticket {self.key} -> order {self.order_id}"

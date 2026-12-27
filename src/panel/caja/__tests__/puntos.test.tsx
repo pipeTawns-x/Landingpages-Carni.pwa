@@ -21,6 +21,7 @@ describe('puntos (the phone rule mirrors normalize_phone of the server)', () => 
 
   it('says what happened with the points, showing only the last four digits', () => {
     expect(mensajeDePuntos({ outcome: 'awarded_to_phone', points: 12 }, '444 123 4321')).toBe('Se registraron 12 puntos al teléfono ···4321');
+    expect(mensajeDePuntos({ outcome: 'credited_to_account', points: 5 }, '4441234321')).toBe('Se abonaron 5 puntos a la cuenta del cliente');
     expect(mensajeDePuntos({ outcome: 'not_eligible', points: 0 }, '4441234321')).toBe('Este pedido no genera puntos.');
     expect(mensajeDePuntos({ outcome: 'program_inactive', points: 0 }, '4441234321')).toMatch(/no está activo/);
     expect(mensajeDePuntos({ outcome: 'invalid_phone', points: 0 }, '4441234321')).toMatch(/no es válido/);

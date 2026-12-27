@@ -33,7 +33,14 @@ from django.views.decorators.http import require_POST, require_safe
 
 from panel import metrics as panel_metrics
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
-from ventas import domain, historial, segundo_lote, services, temporalidades
+from ventas import (
+    domain,
+    historial,
+    puntos_telefono,
+    segundo_lote,
+    services,
+    temporalidades,
+)
 from ventas.models import (
     OrderPayment,
     OrderRefund,
@@ -342,8 +349,8 @@ def tablero(request):
     """The orders board, "Pedidos": Pagado -> En preparación -> Listo -> En camino ->
     Entregado ("En camino" only for the orders that are delivered to the door).
 
-    Rule 1: an order is born paid, so a pending row never shows. No card offers to cancel: a paid
-    order is refunded through Stripe from its modal (rule 3). Delivered orders are the recent ones.
+    Rule 1: only a paid order gets a card; one still unpaid (WhatsApp) waits in the notices of
+    Inicio. No card cancels: a paid order is refunded from its modal (rule 3). Delivered: recent.
     """
     return _render_board(request)
 
@@ -644,7 +651,14 @@ def pedido_mover(request, pk):
         if order.status == status:
             # A second click on the same button: nothing to do, nothing to log, no points twice.
             messages.info(request, ALREADY_THERE)
+            # A reversal of points that failed the first time is tried again here.
+            puntos_telefono.settle_phone_points(
+                pk, status, staff_ref=request.session.get(PANEL_SESSION_KEY)
+            )
             return _back(request)
+        if status != "cancelled" and _refund_under_way(pk):
+            messages.error(request, REFUND_UNDER_WAY)
+            return _render_board(request, 409)
         if status not in domain.allowed_moves(order.status, order.delivery_type):
             return _refused_move(request, order, status)
     try:
@@ -658,6 +672,9 @@ def pedido_mover(request, pk):
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
     else:
         _track_dispatch(request, pk, status, order)
+        puntos_telefono.settle_phone_points(
+            pk, status, staff_ref=request.session.get(PANEL_SESSION_KEY)
+        )
         if status == "delivered":
             from ventas import loyalty
 
@@ -665,6 +682,16 @@ def pedido_mover(request, pk):
         said = domain.status_label(status, order.delivery_type if order else "").lower()
         messages.success(request, f"Pedido {str(pk)[:8]}: {said}.")
     return _back(request)
+
+
+REFUND_UNDER_WAY = (
+    "El reembolso de este pedido sigue en proceso: no se puede avanzar hasta que se resuelva."
+)
+
+
+def _refund_under_way(order_id):
+    """Money going back to the customer: the meat does not leave meanwhile."""
+    return OrderRefund.objects.filter(order_id=order_id, status="requested").exists()
 
 
 def _track_dispatch(request, pk, status, order):
@@ -771,6 +798,9 @@ def validar_codigo(request):
         order_id = uuid.UUID(request.POST.get("order", ""))
     except ValueError:
         messages.error(request, domain.ERROR_MESSAGES["order_not_found"], extra_tags=TAG)
+        return redirect("orders:board")
+    if _refund_under_way(order_id):
+        messages.error(request, REFUND_UNDER_WAY, extra_tags=TAG)
         return redirect("orders:board")
     try:
         outcome = delivery.redeem(

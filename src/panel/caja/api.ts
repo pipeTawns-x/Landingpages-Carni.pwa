@@ -11,8 +11,10 @@ interface Rutas {
   csrf: () => string;
 }
 
-// The answer was lost on the way: the sale may be in the store already.
-const SIN_RESPUESTA = 'No llegó la respuesta de la tienda. Revisa en Pedidos si la venta quedó, antes de repetirla.';
+// The answer was lost or the server failed: the sale may be in the store already. Trying the same
+// ticket again is safe, its key makes it one sale.
+const sinRespuesta = (canal: unknown) =>
+  `No llegó la respuesta de la tienda. Vuelve a tocar «${canal === 'whatsapp' ? 'Guardar pedido' : 'Cobrar'}» en este mismo ticket: la venta no se repite.`;
 // A page instead of data: the session ended, so the sale was never asked for.
 const SIN_SESION = 'Tu acceso al panel terminó y la venta no se registró. Entra otra vez y repítela.';
 
@@ -43,7 +45,7 @@ export function crearApi(rutas: Rutas): ApiCaja {
       return r.ok ? (await r.json()).results : [];
     },
     async buscarClientes(telefono) {
-      const r = await fetch(`${rutas.cliente}?phone=${encodeURIComponent(telefono)}`, { credentials: 'same-origin' });
+      const r = await pedir(rutas.cliente, { phone: telefono });
       return r.ok ? (await r.json()).results : [];
     },
     async buscarCuenta(telefono) {
@@ -58,7 +60,7 @@ export function crearApi(rutas: Rutas): ApiCaja {
     },
     async cobrar(cuerpo) {
       const r = await pedir(rutas.cobrar, cuerpo).catch(() => null);
-      if (!r) return { ok: false, errors: { lines: SIN_RESPUESTA } };
+      if (!r || r.status >= 500) return { ok: false, errors: { lines: sinRespuesta((cuerpo as Record<string, unknown>).channel) } };
       const datos = await r.json().catch(() => ({}));
       if (r.ok && datos.order_url) return { ok: true, paid: datos.paid, order_url: datos.order_url, points: datos.points, quote: datos.quote };
       if (r.ok) return { ok: false, errors: { lines: SIN_SESION } };

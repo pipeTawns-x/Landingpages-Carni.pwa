@@ -32,13 +32,21 @@ export function cuerpoDeCuenta(token: string | null, confirmada: boolean): { acc
   return token && confirmada ? { account_token: token, account_confirmed: true } : {};
 }
 
-/** The line of the ticket after charging: what happened with the points of the phone. */
+/** The line of an order that is still to be paid: its points wait for the payment. */
+export function puntosEnEspera({ outcome, points }: ResultadoPuntos): string | null {
+  if (outcome !== 'awarded_to_phone' && outcome !== 'credited_to_account') return null;
+  return points === 1 ? '1 punto se suma cuando se confirme el pago' : `${points} puntos se suman cuando se confirme el pago`;
+}
+
+/**
+ * The line of the ticket after charging: what happened with the points of the phone. It is the
+ * customer's own ticket, so it shows the last four digits; logs show two (`mask_phone`).
+ */
 export function mensajeDePuntos(resultado: ResultadoPuntos, telefono: string, cuenta?: string | null): string {
   const final = normalizarTelefono(telefono)?.slice(-4);
   switch (resultado.outcome) {
     case 'credited_to_account':
-      if (cuenta) return `Se abonaron ${resultado.points} ${resultado.points === 1 ? 'punto' : 'puntos'} a la cuenta ${cuenta}`;
-    // falls through: without a name to show, the line says where the points were seen first
+      return `Se abonaron ${resultado.points} ${resultado.points === 1 ? 'punto' : 'puntos'} a la cuenta ${cuenta || 'del cliente'}`;
     case 'awarded_to_phone':
       return `Se registraron ${resultado.points} ${resultado.points === 1 ? 'punto' : 'puntos'} al teléfono ···${final ?? ''}`;
     case 'already_awarded':

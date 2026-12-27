@@ -8,7 +8,7 @@ import { Configurador, ETIQUETA_MODO, estimarDeLista, estimarLinea } from './Con
 import { Impresora, type VentaImpresa } from './Impresora';
 import { Precio } from './Precio';
 import { lineasParaServidor } from './api';
-import { cuerpoDeCuenta, cuerpoDePuntos, mensajeDePuntos, puedePedirPuntos } from './puntos';
+import { cuerpoDeCuenta, cuerpoDePuntos, mensajeDePuntos, puedePedirPuntos, puntosEnEspera } from './puntos';
 import { Registro } from './Registro';
 import { Revision } from './Revision';
 import { useBusqueda } from './useBusqueda';
@@ -64,6 +64,14 @@ function Titulo({ id, children }: { id?: string; children: string }): JSX.Elemen
   );
 }
 
+/** A random UUID for a ticket. `randomUUID` exists only on secure pages; the random bytes, on all. */
+function nuevaClave(): string {
+  return (
+    crypto.randomUUID?.() ??
+    '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16))
+  );
+}
+
 /** The counter. Each sale is a new ticket: «Nueva venta» starts it with every field empty. */
 export function Caja(props: Props): JSX.Element {
   const [turno, setTurno] = useState(0);
@@ -80,6 +88,8 @@ interface PropsTicket extends Props {
 
 function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.location.assign(url), enfocar, onTerminar }: PropsTicket): JSX.Element {
   const moneda = useMoneda(config.currency);
+  // One per ticket, the same on every try: charging it twice is one sale.
+  const [claveDeVenta] = useState(nuevaClave);
   const [textoProducto, setTextoProducto] = useState('');
   const [elegido, setElegido] = useState<ProductoCaja | null>(null);
   const [lineas, setLineas] = useState<LineaTicket[]>([]);
@@ -151,14 +161,19 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
 
   const respuesta = cotizada?.respuesta ?? null;
   const alDia = cotizada?.de === lineas;
-  const servidor = respuesta && !('refused' in respuesta) ? respuesta : null;
+  const ultima = respuesta && !('refused' in respuesta) ? respuesta : null;
+  // The quote from before a change says nothing of this ticket: until the new one arrives the
+  // pesos are estimated here, and the dollars wait.
+  const servidor = alDia ? ultima : null;
   // A line still being typed is not worth a sentence: its field already says it.
   const rechazo = alDia && respuesta && 'refused' in respuesta && lineas.every((l) => estimarLinea(l) !== null) ? respuesta.refused : '';
-  const avisos = (alDia && servidor?.checks) || [];
+  // A line without a readable amount has no price yet: there is no total to show nor to charge.
+  const sinTotal = rechazo !== '' || (!servidor && lineas.some((l) => estimarLinea(l) === null));
+  const avisos = servidor?.checks || [];
   const { subtotal, rebaja, total } = useMemo(() => cuentas(lineas, servidor), [lineas, servidor]);
-  const dolares = (moneda === 'USD' && servidor?.total_usd) || null;
+  const dolares = ultima?.total_usd ? (servidor?.total_usd ? formatearDolares(servidor.total_usd) : '…') : null;
   /** What the customer hands over, in the currency of the ticket. */
-  const aCobrar = dolares ? formatearDolares(dolares) : formatearDinero(total);
+  const aCobrar = (moneda === 'USD' && dolares) || formatearDinero(total);
 
   const buscar = () => buscador.current?.querySelector('input')?.focus();
 
@@ -206,8 +221,9 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
       };
     };
     // While the store answers: for these very lines, a quote one step behind does not count.
-    setVenta(enPapel(alDia ? servidor : null, porCobrar));
+    setVenta(enPapel(servidor, porCobrar));
     const resultado = await api.cobrar({
+      sale_key: claveDeVenta,
       lines: lineasParaServidor(lineas),
       customer_name: nombre,
       customer_phone: telefono,
@@ -228,8 +244,11 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
       return;
     }
     // The paper comes out with what the server answered: its numbers, and whether it is paid.
-    setVenta(enPapel(resultado.quote ?? (alDia ? servidor : null), resultado.paid === false));
-    if (resultado.points) setAviso(mensajeDePuntos(resultado.points, telefono, cuentaWeb?.found && cuentaConfirmada ? cuentaWeb.masked_name : null));
+    setVenta(enPapel(resultado.quote ?? servidor, resultado.paid === false));
+    if (resultado.points) {
+      const enEspera = resultado.paid === false ? puntosEnEspera(resultado.points) : null;
+      setAviso(enEspera ?? mensajeDePuntos(resultado.points, telefono, cuentaWeb?.found && cuentaConfirmada ? cuentaWeb.masked_name : null));
+    }
     setPedido({ url: resultado.order_url, folio: folioDe(resultado.order_url) });
   };
 
@@ -293,7 +312,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
             {lineas.map((l, i) => {
               const importe = estimarLinea(l);
               // The server's amount once it answers for these very lines: it is what adds up to the total.
-              const cerrada = alDia ? servidor?.lines[i] : undefined;
+              const cerrada = servidor?.lines[i];
               const hoy = cerrada?.line_total_mxn ?? importe;
               const antes = cerrada ? enPesos(enCentavos(cerrada.line_total_mxn) + enCentavos(cerrada.discount_mxn)) : estimarDeLista(l);
               return (
@@ -353,14 +372,14 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
           <div className="caja-totales__total">
             <dt>Total</dt>
             <dd className="tabular-nums" aria-live="polite" data-testid="total">
-              {rechazo ? '—' : `${formatearDinero(total)} MXN`}
+              {sinTotal ? '—' : `${formatearDinero(total)} MXN`}
             </dd>
           </div>
-          {servidor?.total_usd ? (
+          {dolares ? (
             <div>
               <dt>En dólares</dt>
               <dd className="tabular-nums" data-testid="total-usd">
-                {formatearDolares(servidor.total_usd)}
+                {dolares}
               </dd>
             </div>
           ) : null}
@@ -487,8 +506,8 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
         <p className="caja-barra-pago__cuenta tabular-nums">
           {cuenta} {cuenta === 1 ? 'producto' : 'productos'}
         </p>
-        <button type="button" className="boton-vidrio boton-vidrio--primario caja-cobrar" disabled={cuenta === 0 || venta !== null || rechazo !== ''} onClick={() => cobrar()}>
-          {venta ? (porCobrar ? 'Guardando…' : 'Cobrando…') : porCobrar ? 'Guardar pedido' : rechazo ? 'Cobrar' : `Cobrar ${aCobrar}`}
+        <button type="button" className="boton-vidrio boton-vidrio--primario caja-cobrar" disabled={cuenta === 0 || venta !== null || sinTotal} onClick={() => cobrar()}>
+          {venta ? (porCobrar ? 'Guardando…' : 'Cobrando…') : porCobrar ? 'Guardar pedido' : sinTotal ? 'Cobrar' : `Cobrar ${aCobrar}`}
         </button>
       </div>
     </div>

@@ -109,7 +109,7 @@ class ChargeConfirmsTests(SalesTestCase):
             reverse("ventas:pedido_detalle", args=[sale.pk]),
             fetch_redirect_response=False,
         )
-        self.assertEqual(messages_of(response), [("success", "Pedido registrado.")])
+        self.assertEqual(messages_of(response), [("success", "Venta cobrada.")])
         self.assertEqual(self.cart(), [])
         self.assert_paid()
 

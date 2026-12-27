@@ -218,32 +218,83 @@ def procesar(request):
         return redirect("ventas:nueva")
 
     form = OrderForm(request.POST)
+    checks = []
     if form.is_valid():
         order = form.order_values()
         try:
-            order_id, _ = services.register_staff_sale(
-                items=checkout_total.lines_in(lines, order["currency"]),
-                staff_ref=request.session.get(PANEL_SESSION_KEY),
-                **order,
-            )
+            order_id, paid, checks = _sell_the_cart(request, lines, order)
         except checkout_total.QuoteRefused as refusal:
             messages.error(request, refusal.message)
         except services.GatewayError as error:
             messages.error(request, domain.message_for(error.code))
         except services.GatewayUnavailable:
             messages.error(request, domain.UNAVAILABLE_MESSAGE)
+        except services.KeyReused:
+            cart.renew_ticket_key(request.session)
+            messages.error(request, KEY_REUSED_PAGE)
         else:
-            cart.clear(request.session)
-            cart.drop_customer(request.session)
-            # The sale is done. The empty cart is saved now and not with the answer: if something
-            # cuts the request short from here on, it does not come back full to be charged again.
-            request.session.save()
-            record_counter_order(cashier=request.user, order_id=order_id)
-            messages.success(request, "Pedido registrado.")
-            return redirect("ventas:pedido_detalle", pk=order_id)
+            if not checks:
+                cart.clear(request.session)
+                cart.drop_customer(request.session)
+                request.session.save()
+                # The sale is done; the empty cart is saved now, so it is not charged again.
+                record_counter_order(cashier=request.user, order_id=order_id)
+                messages.success(request, PAID_MESSAGE if paid else UNPAID_MESSAGE)
+                return redirect("ventas:pedido_detalle", pk=order_id)
 
     currency = currency_of(form.data.get("currency"))
-    return render(request, "ventas/ventas.html", _sale_context(request, currency, form))
+    context = _sale_context(request, currency, form)
+    return render(request, "ventas/ventas.html", {**context, "checks": checks})
+
+
+PAID_MESSAGE = "Venta cobrada."
+UNPAID_MESSAGE = "Pedido guardado. Queda por cobrar."
+# A refused key sells nothing; the plain form renews it, so the next submit is a new ticket.
+KEY_REUSED_PAGE = (
+    "Este ticket ya se registró con otros productos, canal o teléfono. Revisa en Pedidos antes "
+    "de procesar otra vez."
+)
+KEY_REUSED_REGISTER = (
+    "Este ticket ya se registró con otros productos, canal o teléfono. Revisa en Pedidos; para "
+    "otra venta, recarga la página y empieza un ticket nuevo."
+)
+BAD_KEY_MESSAGE = "No se pudo leer la clave de este ticket. Recarga la página y vuelve a armarlo."
+
+
+def _phone_mark(raw):
+    """The phone as it tells two tickets apart: the same number however it was typed."""
+    try:
+        return normalize_phone(raw) or ""
+    except InvalidPhone:
+        return str(raw)
+
+
+def _sell_the_cart(request, lines, order):
+    """Sell the cart of the plain form. Return `(order_id, paid, checks)`.
+
+    With `checks` nothing is sold yet: the ticket waits for the cashier to say it is right.
+    """
+    key = services.ticket_key(cart.ticket_key(request.session))
+    mark = services.ticket_fingerprint(
+        lines, order["channel"], _phone_mark(order["customer_phone"])
+    )
+    sold = services.sold_ticket(key, mark)
+    if sold is not None:
+        return sold.order_id, sold.paid, []
+    items = checkout_total.lines_in(lines, order["currency"])
+    if request.POST.get("reviewed") != "on":
+        checks = _checks(_quote_for(items, order["currency"]))
+        if checks:
+            return None, False, checks
+    order_id, paid, _ = services.register_ticket(
+        key=key,
+        fingerprint=mark,
+        quote=None,
+        items=items,
+        staff_ref=request.session.get(PANEL_SESSION_KEY),
+        **order,
+    )
+    return order_id, paid, []
 
 
 def _lots_by_line(request, order_id):
@@ -333,10 +384,16 @@ def caja_buscar(request):
 
 
 @panel_admin_required
-@require_safe
+@require_POST
 def caja_cliente(request):
-    """Look a customer up by phone among the customers of earlier orders (panel:clientes)."""
-    wanted = re.sub(r"\D", "", request.GET.get("phone", ""))
+    """Look a customer up by phone among the customers of earlier orders (panel:clientes).
+
+    The phone comes in the body, never in the address: addresses end up in logs and histories.
+    """
+    body, refusal = _json_request(request)
+    if refusal:
+        return refusal
+    wanted = re.sub(r"\D", "", str(body.get("phone") or ""))
     if len(wanted) < CUSTOMER_MIN_DIGITS:
         return JsonResponse({"results": []})
     found, seen = [], set()
@@ -513,6 +570,21 @@ def caja_cobrar(request):
     body, refusal = _json_request(request)
     if refusal:
         return refusal
+    try:
+        key = services.ticket_key(body.get("sale_key"))
+    except ValueError:
+        return JsonResponse({"errors": {"lines": BAD_KEY_MESSAGE}}, status=422)
+    mark = services.ticket_fingerprint(
+        body.get("lines"), body.get("channel"), _phone_mark(body.get("customer_phone") or "")
+    )
+    # A ticket already sold is answered before anything else: what has changed in the store since
+    # then must not turn its sale into an error.
+    try:
+        sold = services.sold_ticket(key, mark)
+    except services.KeyReused:
+        return JsonResponse({"errors": {"lines": KEY_REUSED_REGISTER}}, status=409)
+    if sold is not None:
+        return _charged(request, body, sold.order_id, sold.paid, sold.quote, repeated=True)
     lines, fault = _lines_of(body.get("lines"))
     form = CajaOrderForm({k: v for k, v in body.items() if k != "lines"})
     errors = {field: errs[0] for field, errs in form.errors.items()}
@@ -531,18 +603,28 @@ def caja_cobrar(request):
     checks = [] if body.get("reviewed") is True else _checks(quote)
     if checks:
         return JsonResponse({"checks": checks}, status=409)
-    printed = _quote_answer(quote)
-    staff_ref = request.session.get(PANEL_SESSION_KEY)
     try:
-        order_id, paid = services.register_staff_sale(
+        order_id, paid, printed = services.register_ticket(
+            key=key,
+            fingerprint=mark,
+            quote=_quote_answer(quote),
             items=lines,
-            staff_ref=staff_ref,
+            staff_ref=request.session.get(PANEL_SESSION_KEY),
             **form.order_values(),
         )
+    except services.KeyReused:
+        return JsonResponse({"errors": {"lines": KEY_REUSED_REGISTER}}, status=409)
     except services.GatewayError as error:
         return JsonResponse({"errors": {"lines": domain.message_for(error.code)}}, status=422)
     except services.GatewayUnavailable:
         return JsonResponse({"errors": {"lines": domain.UNAVAILABLE_MESSAGE}}, status=503)
+    return _charged(request, body, order_id, paid, printed)
+
+
+def _charged(request, body, order_id, paid, printed, *, repeated=False):
+    """The success of a stored sale, the same for the first answer and for the ones after it."""
+    from ventas.puntos_telefono import recorded_points
+
     # The sale is stored: from here on nothing may turn it into an error (see the service).
     record_counter_order(cashier=request.user, order_id=order_id)
     cart.drop_customer(request.session)
@@ -552,14 +634,23 @@ def caja_cobrar(request):
         "order_url": reverse("ventas:pedido_detalle", args=[order_id]),
         "quote": printed,
     }
-    if form.cleaned_data.get("wants_points") and form.cleaned_data.get("customer_phone"):
-        answer["points"] = _award_points(
-            order_id, form.cleaned_data["customer_phone"], lines, body, staff_ref
+    phone = str(body.get("customer_phone") or "").strip()
+    if body.get("wants_points") and phone:
+        kept = recorded_points(order_id) if repeated else None
+        answer["points"] = (
+            {"outcome": kept.outcome, "points": kept.points}
+            if kept
+            else _award_points(
+                order_id,
+                phone,
+                body,
+                request.session.get(PANEL_SESSION_KEY),
+            )
         )
     return JsonResponse(answer)
 
 
-def _award_points(order_id, phone, lines, body, staff_ref):
+def _award_points(order_id, phone, body, staff_ref):
     """Points of the phone for a counter sale (a staff order never has a web account).
 
     The sale is already stored: whatever fails here is logged, with the phone masked, and
@@ -568,13 +659,11 @@ def _award_points(order_id, phone, lines, body, staff_ref):
     `caja_cuenta`, checked again here); in any other case they wait on the phone ledger.
     """
     try:
+        total = PanelOrder.objects.values_list("total_mxn", flat=True).get(pk=order_id)
         account_id = None
         if body.get("account_confirmed") is True:
             account_id = confirmed_account(body.get("account_token"), phone)
         find_account = (lambda _phone: account_id) if account_id else None
-        total = checkout_total.as_store_quote(
-            _quote_for(lines, currency_of(body.get("currency")))
-        ).total_mxn
         result = award_phone_points(
             order_id, phone, total, staff_ref=staff_ref, find_account=find_account
         )

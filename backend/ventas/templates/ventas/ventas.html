@@ -213,6 +213,12 @@
         </label>
         {% if order_form.notes.errors %}<p class="text-meta text-red-text">{{ order_form.notes.errors.0 }}</p>{% endif %}
         {% if order_form.currency.errors %}<p class="text-meta text-red-text">{{ order_form.currency.errors.0 }}</p>{% endif %}
+        {% if checks %}
+        <div class="flex flex-col gap-2" role="alert">
+          {% for check in checks %}<p class="text-meta text-sand">{{ check }}</p>{% endfor %}
+          <label class="flex min-h-11 items-center gap-3 text-ui text-text"><input class="size-5" type="checkbox" name="reviewed"> Ya revisé el ticket</label>
+        </div>
+        {% endif %}
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
           <span class="text-meta text-text-muted">Se cobra en {{ currency }}</span>
           <button class="caja-accion inline-flex items-center justify-center gap-2 rounded-pill text-ui font-semibold transition-[background-color,scale] duration-160 ease-out-strong active:scale-[0.97] motion-reduce:transition-none shrink-0 min-h-12 px-6 bg-red text-white hover:bg-red-hover" type="submit"{% if blocked %} disabled{% endif %}>Procesar pedido</button>

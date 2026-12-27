@@ -109,6 +109,34 @@ describe('Caja', () => {
     expect(screen.getByTestId('total')).toHaveTextContent('$0.00');
   });
 
+  it('never passes the quote from before a change off as the total of the ticket', async () => {
+    const cotizar = jest.fn<ApiCaja['cotizar']>().mockResolvedValueOnce(cotizacion('190.00')).mockReturnValue(new Promise(() => {}));
+    render(<Caja api={hacerApi({ cotizar })} config={CONFIG} />);
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar producto' }), 'bis');
+    await screen.findByRole('option', { name: /Bistec/ });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.type(screen.getByLabelText('Cantidad'), '1{Enter}');
+    expect(await screen.findByRole('button', { name: 'Cobrar $190.00' })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Cantidad de Bistec'), '0');
+
+    expect(screen.getByTestId('total')).toHaveTextContent('$2,000.00');
+    expect(screen.getByRole('button', { name: 'Cobrar $2,000.00' })).toBeInTheDocument();
+  });
+
+  it('gives no total and takes no charge while a line has no readable amount', async () => {
+    render(<Caja api={hacerApi()} config={CONFIG} />);
+    await userEvent.type(screen.getByRole('combobox', { name: 'Buscar producto' }), 'bis');
+    await screen.findByRole('option', { name: /Bistec/ });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.type(screen.getByLabelText('Cantidad'), '1{Enter}');
+
+    await userEvent.clear(screen.getByLabelText('Cantidad de Bistec'));
+
+    expect(screen.getByTestId('total')).toHaveTextContent('—');
+    expect(screen.getByRole('button', { name: 'Cobrar' })).toBeDisabled();
+  });
+
   it('writes the thousands with a comma, as the ticket does', async () => {
     render(<Caja api={hacerApi()} config={CONFIG} />);
     await userEvent.type(screen.getByRole('combobox', { name: 'Buscar producto' }), 'bis');
@@ -185,6 +213,27 @@ describe('Caja', () => {
     await userEvent.selectOptions(within(forma).getByLabelText('Unidad'), 'g');
     await userEvent.type(within(forma).getByLabelText('Cantidad'), `${cantidad}{Enter}`);
   }
+
+  it('sends the same key on every try of a ticket and a new one for the next sale', async () => {
+    const cobrar = jest
+      .fn<ApiCaja['cobrar']>()
+      .mockResolvedValueOnce({ ok: false, errors: { lines: 'No llegó.' } })
+      .mockResolvedValue({ ok: true, paid: true, order_url: URL_PEDIDO });
+    render(<Caja api={hacerApi({ cobrar })} config={CONFIG} />);
+    await agregarBistec();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Cobrar/ }));
+    await screen.findByText('No llegó.');
+    await userEvent.click(screen.getByRole('button', { name: /^Cobrar/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva venta' }));
+    await agregarBistec();
+    await userEvent.click(screen.getByRole('button', { name: /^Cobrar/ }));
+
+    const claves = cobrar.mock.calls.map(([cuerpo]) => cuerpo.sale_key);
+    expect(claves[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(claves[1]).toBe(claves[0]);
+    expect(claves[2]).not.toBe(claves[0]);
+  });
 
   it('draws the configurator as a glass panel of its own', async () => {
     render(<Caja api={hacerApi()} config={CONFIG} />);
@@ -361,6 +410,18 @@ describe('Caja', () => {
       expect(screen.getByRole('dialog', { name: 'Pedido guardado' })).toBeInTheDocument();
     });
 
+    it('says the points of a WhatsApp order wait for its payment', async () => {
+      const api = hacerApi({
+        cobrar: jest.fn<ApiCaja['cobrar']>().mockResolvedValue({ ok: true, paid: false, order_url: URL_PEDIDO, points: { outcome: 'awarded_to_phone', points: 12 } })
+      });
+      render(<Caja api={api} config={CONFIG} />);
+      await agregarBistec();
+      await elegirWhatsApp();
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+      expect(await screen.findByText('12 puntos se suman cuando se confirme el pago')).toBeInTheDocument();
+    });
+
     it('asks to save, not to charge, a WhatsApp order out of the ordinary', async () => {
       const api = hacerApi({ cotizar: jest.fn<ApiCaja['cotizar']>().mockResolvedValue(cotizacion('199999800.00', { checks: ['Revisa el peso.'] })) });
       render(<Caja api={api} config={CONFIG} />);
@@ -473,6 +534,22 @@ describe('Caja', () => {
       await userEvent.keyboard('{ArrowDown}{Enter}');
       await userEvent.type(screen.getByLabelText('Cantidad'), '1{Enter}');
     }
+
+    it('waits for the dollars of a ticket that has just changed', async () => {
+      const boton = hacerBoton();
+      const cotizar = jest.fn<ApiCaja['cotizar']>(async (lineas, moneda) =>
+        lineas[0].amount === '10' ? new Promise(() => {}) : cotizacion('200.00', { total_usd: moneda === 'USD' ? '11.03' : null })
+      );
+      await conUnBistec(hacerApi({ cotizar }));
+      await userEvent.click(boton);
+      expect(await screen.findByTestId('total-usd')).toHaveTextContent('US$11.03');
+
+      await userEvent.type(screen.getByLabelText('Cantidad de Bistec'), '0');
+
+      expect(screen.getByTestId('total-usd')).toHaveTextContent('…');
+      expect(screen.queryByRole('button', { name: /11\.03/ })).not.toBeInTheDocument();
+      boton.remove();
+    });
 
     it('keeps the ticket, quotes it again and offers the way back', async () => {
       const boton = hacerBoton();
@@ -774,11 +851,20 @@ describe('charging a sale', () => {
     globalThis.fetch = anterior;
   });
 
-  it('asks to look in Pedidos before repeating the sale when the answer never arrived', async () => {
+  it.each([
+    ['mostrador', 'Cobrar'],
+    ['whatsapp', 'Guardar pedido']
+  ])('says to try again, as the sale is not repeated, when the answer never arrived (%s)', async (channel, boton) => {
     globalThis.fetch = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));
-    const respuesta = await crearApi(RUTAS).cobrar({});
+    const respuesta = await crearApi(RUTAS).cobrar({ channel });
 
-    expect(respuesta).toEqual({ ok: false, errors: { lines: expect.stringMatching(/Revisa en Pedidos si la venta quedó, antes de repetirla/) } });
+    expect(respuesta).toEqual({ ok: false, errors: { lines: `No llegó la respuesta de la tienda. Vuelve a tocar «${boton}» en este mismo ticket: la venta no se repite.` } });
+  });
+
+  it.each([500, 502, 503])('says the same when the server answers %i', async (status) => {
+    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue({ ok: false, status, json: async () => ({ errors: { lines: 'x' } }) } as Response);
+
+    expect(await crearApi(RUTAS).cobrar({ channel: 'mostrador' })).toEqual({ ok: false, errors: { lines: expect.stringMatching(/la venta no se repite/) } });
   });
 
   it('takes a page instead of data (a session that ended) as a sale that was not made', async () => {

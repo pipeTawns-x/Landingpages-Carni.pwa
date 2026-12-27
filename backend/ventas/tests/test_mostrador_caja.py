@@ -257,7 +257,7 @@ class ChargeTests(SalesTestCase):
 
 
 class CustomerLookupTests(SalesTestCase):
-    url = "/panel/ventas/caja/cliente/"
+    url_name = "ventas:caja_cliente"
 
     def test_it_finds_a_customer_of_earlier_orders_by_phone(self):
         post_json(
@@ -278,17 +278,26 @@ class CustomerLookupTests(SalesTestCase):
             },
         )
 
-        response = self.client.get(self.url, {"phone": "444 123"})
+        response = post_json(self.client, self.url_name, {"phone": "444 123"})
 
         (hit,) = response.json()["results"]
         self.assertEqual(hit["name"], "María López")
         self.assertEqual(hit["phone"], "444 123 4567")
 
     def test_a_short_phone_returns_nothing(self):
-        self.assertEqual(self.client.get(self.url, {"phone": "44"}).json()["results"], [])
+        response = post_json(self.client, self.url_name, {"phone": "44"})
+
+        self.assertEqual(response.json()["results"], [])
+
+    def test_the_phone_is_never_read_from_the_address(self):
+        response = self.client.get(reverse(self.url_name), {"phone": "444 123"})
+
+        self.assertEqual(response.status_code, 405)
 
     def test_a_visitor_is_refused(self):
-        self.assertEqual(Client().get(self.url, {"phone": "4441234"}).status_code, 302)
+        response = post_json(Client(), self.url_name, {"phone": "4441234"})
+
+        self.assertEqual(response.status_code, 302)
 
 
 class DollarTicketTests(SalesTestCase):
