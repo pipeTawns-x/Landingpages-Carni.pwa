@@ -30,20 +30,25 @@ PANEL_SESSION_KEY = "panel_supabase_user_id"
 # invite, so the session can be tied to the invite for as long as it lasts.
 PANEL_INVITE_SESSION_KEY = "panel_invite_id"
 
-# The doors that move money or points (or change what points are worth). A session opened by a
-# review invite cannot use them, except in the example preview, where nothing is real.
+# The doors that charge, move an order, or move money or points (or change what points are worth).
+# A session opened by a review invite cannot use them, except in the example preview, where
+# nothing is real.
 CLOSED_TO_INVITES = frozenset(
     {
+        "orders:mover",
         "orders:reembolsar",
+        "orders:validar_codigo",
         "panel:lealtad_puntos",
         "panel:lealtad_ajustes",
         "panel:lealtad_nivel",
         "panel:lealtad_nivel_borrar",
+        "ventas:caja_cobrar",
+        "ventas:procesar",
     }
 )
 INVITE_REFUSAL = (
-    "Entraste con un enlace de invitado: puedes ver el panel, pero no reembolsar ni mover puntos "
-    "o cambiar el programa de lealtad."
+    "Entraste con un enlace de invitado: puedes ver el panel, pero no cobrar, mover pedidos, "
+    "reembolsar ni tocar los puntos o el programa de lealtad."
 )
 
 

@@ -105,6 +105,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
   const [puntos, setPuntos] = useState(false);
   // The web account found for the phone (masked), and whether the cashier confirmed it with the customer.
   const [cuentaWeb, setCuentaWeb] = useState<BusquedaCuenta | null>(null);
+  const [busquedaFallida, setBusquedaFallida] = useState(false);
   const [cuentaConfirmada, setCuentaConfirmada] = useState(false);
   const [buscandoCuenta, setBuscandoCuenta] = useState(false);
   const [errores, setErrores] = useState<Record<string, string>>({});
@@ -128,6 +129,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
   const cambiarTelefono = (texto: string) => {
     setTelefono(texto);
     setCuentaWeb(null);
+    setBusquedaFallida(false);
     setCuentaConfirmada(false);
   };
 
@@ -135,7 +137,8 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
     setBuscandoCuenta(true);
     setCuentaConfirmada(false);
     const respuesta = await api.buscarCuenta(telefono).catch(() => null);
-    setCuentaWeb(respuesta ?? { found: false });
+    setCuentaWeb(respuesta);
+    setBusquedaFallida(respuesta === null);
     setBuscandoCuenta(false);
   };
 
@@ -445,6 +448,8 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
                   <p role="status" className="text-meta text-text-muted">Sin cuenta web: los puntos quedan en el teléfono</p>
                   <Registro nombre={nombre} telefono={telefono} privacidad={config.privacy} registrar={api.registrarCliente} onNombre={setNombre} />
                 </>
+              ) : busquedaFallida ? (
+                <p role="alert" className="text-meta text-text-muted">No se pudo buscar la cuenta. Vuelve a intentarlo; mientras, los puntos quedan en el teléfono.</p>
               ) : null}
             </div>
           </div>

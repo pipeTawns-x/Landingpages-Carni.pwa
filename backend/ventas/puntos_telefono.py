@@ -253,8 +253,11 @@ def award_phone_points(
     points = _points_for(total, _spend_before(canonical, account_id), settings)
     if points <= 0:
         return AwardResult("not_eligible")
+    order_status = PanelOrder.objects.filter(pk=order_id).values_list("status", flat=True).first()
+    if order_status == "cancelled":
+        return AwardResult("not_eligible")
     # Not paid yet (a WhatsApp order): the points wait, with the account the cashier confirmed.
-    held = PanelOrder.objects.filter(pk=order_id, status__in=("pending", "cancelled")).exists()
+    held = order_status == "pending"
     try:
         with transaction.atomic():
             entry = PhonePoints.objects.create(
@@ -306,7 +309,10 @@ def recorded_points(order_id) -> AwardResult | None:
 
 
 def _activate(entry, staff_ref, gateway):
-    """The order is paid: its waiting points count, and go to the account confirmed at the sale."""
+    """The order is paid: its waiting points count, and go to the account confirmed at the sale.
+
+    When the account door fails they wait on the phone, the same as in a sale at the counter.
+    """
     account_id = entry.account_id
     PhonePoints.objects.filter(pk=entry.pk).update(
         status=PhonePoints.Status.PENDING, account_id=None

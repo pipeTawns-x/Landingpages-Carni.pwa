@@ -351,6 +351,19 @@ class InvitedSessionTests(RefundSetupMixin, WebhookCase):
             "panel:lealtad_nivel_borrar": {"tier_id": "1", "id": "1"},
         }
 
+    def test_the_guest_cannot_charge_nor_move_an_order(self):
+        before = list(PanelOrder.objects.order_by("pk").values_list("pk", "status"))
+        doors = [reverse(f"ventas:{name}") for name in ("caja_cobrar", "procesar")]
+        doors += [reverse("orders:validar_codigo"), reverse("orders:mover", args=[before[0][0]])]
+
+        for door in doors:
+            with self.subTest(door=door):
+                response = self.guest.post(door, {"status": "preparing"})
+
+                self.assertContains(response, "invitado", status_code=403)
+        after = list(PanelOrder.objects.order_by("pk").values_list("pk", "status"))
+        self.assertEqual(after, before)
+
     def test_the_guest_cannot_refund_a_card(self):
         response = self.refund(client=self.guest)
 

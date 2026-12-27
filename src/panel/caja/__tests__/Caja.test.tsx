@@ -722,6 +722,15 @@ describe('Caja', () => {
       expect(api.cobrar).toHaveBeenCalledWith(expect.not.objectContaining({ account_token: expect.anything() }));
     });
 
+    it('does not say there is no account when the search itself failed', async () => {
+      const api = hacerApi({ buscarCuenta: jest.fn<ApiCaja['buscarCuenta']>().mockResolvedValue(null) });
+      await buscar(api);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo buscar la cuenta');
+      expect(screen.queryByText(/Sin cuenta web/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Registrar cliente' })).not.toBeInTheDocument();
+    });
+
     it('names the masked account on the ticket line when the points were credited to it', async () => {
       const api = hacerApi({
         buscarCuenta: jest.fn<ApiCaja['buscarCuenta']>().mockResolvedValue(CUENTA),

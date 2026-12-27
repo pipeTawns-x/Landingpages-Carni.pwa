@@ -306,6 +306,16 @@ class PointsOnlyWhenPaidTests(CounterCase):
         self.assertEqual(again.json()["points"]["outcome"], "awarded_to_phone")
         self.assertEqual(PhonePoints.objects.get().order_total, Decimal("200.00"))
 
+    def test_a_cancelled_order_gives_no_points_when_its_ticket_comes_again(self):
+        key = str(uuid.uuid4())
+        self.charge("1", "kg", customer_phone=PHONE, sale_key=key)
+        self.move(PanelOrder.objects.get().pk, "cancelled")
+
+        again = self.charge("1", "kg", customer_phone=PHONE, sale_key=key, wants_points=True)
+
+        self.assertEqual(again.json()["points"], {"outcome": "not_eligible", "points": 0})
+        self.assertFalse(PhonePoints.objects.exists())
+
     def test_a_cancelled_sale_keeps_no_points(self):
         for channel in ("whatsapp", "mostrador"):
             with self.subTest(channel):
