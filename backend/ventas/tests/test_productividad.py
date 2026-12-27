@@ -33,7 +33,8 @@ class ProductivityTests(SalesTestCase):
     def test_who_took_more_orders_goes_first_with_their_share(self):
         for staff, name, times in (("a", "Beto", 1), ("b", "Carmen", 3)):
             for _ in range(times):
-                take(staff, name)
+                # Right now: an hour ago is still yesterday when the tests run after midnight.
+                take(staff, name, hours_ago=0, minutes=0)
 
         self.assertEqual(self.lines(self.html()), [("Carmen", "75"), ("Beto", "25")])
 
