@@ -465,7 +465,9 @@ Los usuarios del panel tienen contraseña inutilizable (`backend/panel/access.py
 ---
 
 ### P-48 · La política `profiles_insert_own` no fija el rol del perfil
-**Estado:** abierto (por validar) · **Evidencia:** `supabase/migrations/202604100002_rls_policies.sql:23-26`
+**Estado:** resuelto 2026-12-27 (comprobado: el trigger lo impide) · **Evidencia:** `supabase/migrations/202604100003_functions.sql:53-75`
+
+En una base aislada, una cuenta de clienta con su propio token pidió el rol `admin` y 900 puntos de cuatro maneras: al registrarse, con PATCH, insertando su perfil otra vez y con «upsert». En las cuatro se quedó en `customer` y 0 puntos, por el trigger `protect_profile_system_fields`. Lo que sigue es cómo estaba.
 
 Un usuario autenticado puede insertar su propio perfil sin que la política obligue `role = 'customer'`; hoy lo cubre el alta automática. Falta confirmarlo en la base viva con los advisors de seguridad.
 

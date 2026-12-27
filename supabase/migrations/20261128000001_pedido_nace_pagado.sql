@@ -883,15 +883,21 @@ $$;
 -- 7. The ledger: products.stock = sum(stock_movements.delta) (rule 4) ---------------------------
 -- Stock set without a movement (the seed, and any row older than the ledger) gets one opening
 -- balance, so the invariant holds from here on. Insert only; nothing existing changes.
-LOCK TABLE public.products, public.stock_movements IN SHARE MODE;
-INSERT INTO public.stock_movements (product_id, delta, reason, note, staff_ref)
-SELECT p.id, p.stock - coalesce(m.ledger, 0), 'adjustment',
-       'saldo inicial: stock que existía antes del libro', 'migration 20261128000001'
-FROM public.products p
-LEFT JOIN (SELECT sm.product_id, sum(sm.delta) AS ledger
-             FROM public.stock_movements sm GROUP BY sm.product_id) m ON m.product_id = p.id
-WHERE p.stock <> coalesce(m.ledger, 0)
-ORDER BY p.id;
+-- In one block because the Supabase CLI sends the statements in a pipeline, where Postgres refuses
+-- a LOCK TABLE of its own; the lock still lasts until the whole migration ends.
+DO $ledger$
+BEGIN
+    LOCK TABLE public.products, public.stock_movements IN SHARE MODE;
+    INSERT INTO public.stock_movements (product_id, delta, reason, note, staff_ref)
+    SELECT p.id, p.stock - coalesce(m.ledger, 0), 'adjustment',
+           'saldo inicial: stock que existía antes del libro', 'migration 20261128000001'
+    FROM public.products p
+    LEFT JOIN (SELECT sm.product_id, sum(sm.delta) AS ledger
+                 FROM public.stock_movements sm GROUP BY sm.product_id) m ON m.product_id = p.id
+    WHERE p.stock <> coalesce(m.ledger, 0)
+    ORDER BY p.id;
+END
+$ledger$;
 
 -- Products whose stock does not match their ledger. Empty when everything adds up.
 CREATE VIEW public.panel_stock_ledger_gaps AS

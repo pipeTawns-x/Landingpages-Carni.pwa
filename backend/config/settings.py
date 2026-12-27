@@ -234,9 +234,9 @@ SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip(
 # anything else means not connected.
 REMINDERS_WHATSAPP_WEBHOOK_URL = os.environ.get("REMINDERS_WHATSAPP_WEBHOOK_URL", "").strip()
 
-# How the signature is checked. Production signs with asymmetric keys that the
-# project publishes (JWKS); the local Supabase signs with a shared secret
-# (HS256). Exactly one mode is used: the JWKS URL when it is set, otherwise the
+# How the signature is checked. Supabase signs with asymmetric keys that the
+# project publishes (JWKS), the local one too; an older project signs with a
+# shared secret (HS256). Exactly one mode is used: the JWKS URL when it is set, otherwise the
 # secret. The token never chooses the mode, so a token signed with the other
 # kind of key is refused instead of being checked against the wrong one.
 SUPABASE_JWKS_URL = os.environ.get("SUPABASE_JWKS_URL", "").strip()
