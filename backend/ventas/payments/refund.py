@@ -9,12 +9,16 @@ One domain function the panel's modal calls (`orders:reembolsar`). Three steps, 
 2. Stripe refunds the payment_intent with that key, after step 1 committed. A replay of the same
    key returns the same refund: Stripe never refunds twice.
 3. `record_refund_result` stores what Stripe answered (succeeded or failed; a `pending` refund
-   stays `requested`). When the succeeded refunds of the charge add up to it (one full refund or
-   several partials), the order is cancelled, which returns its stock (`set_order_status`).
+   stays `requested`). Only a definite refusal is failed: a lost answer is asked again once with
+   the same key, and if it is still unknown the refund stays `requested` for the webhook. When the
+   succeeded refunds of the charge add up to it (one full refund or several partials), the order is
+   cancelled, which returns its stock (`set_order_status`).
 """
 
 import logging
 from dataclasses import dataclass
+
+from django.db import transaction
 
 from ventas import services
 from ventas.models import OrderPayment, OrderRefund, PanelOrder
@@ -25,10 +29,12 @@ logger = logging.getLogger("ventas.payments")
 
 
 OPEN_STATUSES = ("confirmed", "preparing", "ready", "out_for_delivery")
+# What Stripe says when a refund is over; any other word means that it is not over yet.
+FINAL = {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}
 
 
 class RefundFailed(Exception):
-    """Stripe refused or could not be reached; the refund is recorded failed."""
+    """Stripe refused the refund; it is recorded failed."""
 
 
 @dataclass(frozen=True)
@@ -51,31 +57,59 @@ def refund_order(order_id, reason: str, staff_ref: str, amount_minor: int | None
     provider = provider_port.get_provider()
     asked = gateway.request_order_refund(order_id, amount, reason, staff_ref)
     try:
-        answer = provider.refund(
-            asked["payment_intent_id"],
-            asked["idempotency_key"],
-            asked["amount_minor"],
-            refund_id=asked["refund_id"],
-        )
+        answer = _ask(provider, asked)
     except (provider_port.PaymentProviderError, config.PaymentsNotConfigured) as error:
         code = getattr(error, "code", None) or "provider_error"
         gateway.record_refund_result(asked["refund_id"], None, "failed", code)
         logger.error("Refund %s of order %s failed at the provider", asked["refund_id"], order_id)
         raise RefundFailed(asked["refund_id"]) from None
     answer = answer if isinstance(answer, dict) else {}
-    status = answer.get("status")
-    if status == "pending":
-        # Stripe has not finished: the refund stays `requested` (it still counts against the
-        # charge) and nothing is cancelled yet. Its final state is recorded when Stripe settles it.
+    status = FINAL.get(answer.get("status"))
+    if status is None:
+        # Stripe has not finished, or its answer says nothing final: the refund stays `requested`
+        # (it still counts against the charge) and nothing is cancelled yet. Its final state is
+        # recorded when Stripe settles it.
         logger.info("Refund %s of order %s is pending at Stripe", asked["refund_id"], order_id)
         return Refunded(asked["refund_id"], asked["amount_minor"], full=False, pending=True)
-    status = "succeeded" if status == "succeeded" else "failed"
     gateway.record_refund_result(asked["refund_id"], answer.get("id"), status, None)
     if status != "succeeded":
         raise RefundFailed(asked["refund_id"])
     full = cancel_if_covered(gateway, order_id, staff_ref)
-    cancelled = PanelOrder.objects.filter(pk=order_id, status="cancelled").exists()
+    cancelled = _is_cancelled(order_id)
     return Refunded(asked["refund_id"], asked["amount_minor"], full, cancelled=cancelled)
+
+
+def _ask(provider, asked):
+    """Stripe's answer. An unknown result (no answer, a 5xx, the key still in use) is asked once
+    more with the SAME idempotency key, so Stripe never refunds twice; if it is still unknown it is
+    `pending` and the webhook settles it. A definite refusal, or a request that never left for lack
+    of connection, is raised."""
+
+    def send():
+        return provider.refund(
+            asked["payment_intent_id"],
+            asked["idempotency_key"],
+            asked["amount_minor"],
+            refund_id=asked["refund_id"],
+        )
+
+    try:
+        return send()
+    except provider_port.PaymentProviderError as error:
+        if error.never_sent or _refused(error):
+            raise
+    try:
+        return send()
+    except provider_port.PaymentProviderError as error:
+        # No connection or "too many requests" on the replay say nothing about the first call.
+        if _refused(error) and error.status != 429:
+            raise
+    return {"status": "pending"}
+
+
+def _refused(error) -> bool:
+    """A 4xx says Stripe did not do it; 409 only says the same key is still being worked on."""
+    return error.status is not None and 400 <= error.status < 500 and error.status != 409
 
 
 def cancel_if_covered(gateway, order_id, actor) -> bool:
@@ -94,5 +128,16 @@ def cancel_if_covered(gateway, order_id, actor) -> bool:
     # An open order is cancelled (its stock comes back). A delivered one cannot be: the money
     # still goes back to the card and the order stays delivered (the meat already left).
     if PanelOrder.objects.filter(pk=order_id, status__in=OPEN_STATUSES).exists():
-        gateway.set_order_status(order_id, "cancelled", actor)
+        try:
+            with transaction.atomic():
+                gateway.set_order_status(order_id, "cancelled", actor)
+        except services.GatewayError:
+            # The panel and the webhook can settle the same refund at once: the second one finds
+            # the order cancelled already, which is what it wanted.
+            if not _is_cancelled(order_id):
+                raise
     return True
+
+
+def _is_cancelled(order_id) -> bool:
+    return PanelOrder.objects.filter(pk=order_id, status="cancelled").exists()

@@ -12,6 +12,8 @@ release because nothing was set aside.
 import logging
 import uuid
 
+from django.db import transaction
+
 from ventas import services
 
 logger = logging.getLogger("ventas.payments")
@@ -19,7 +21,8 @@ logger = logging.getLogger("ventas.payments")
 COMPLETED = "checkout.session.completed"
 EXPIRED = "checkout.session.expired"
 # A refund Stripe answered `pending` reaches its final state here (both names Stripe sends).
-REFUND_UPDATED = ("refund.updated", "charge.refund.updated")
+# Stripe announces a refund with `refund.created`; one that settles at once may send no other.
+REFUND_UPDATED = ("refund.created", "refund.updated", "refund.failed", "charge.refund.updated")
 FINAL_REFUND = {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}
 
 
@@ -103,7 +106,9 @@ def _issue_code(gateway, order_id):
 
 def refund_updated(gateway, event_id: str, event: dict) -> str:
     """Move a `requested` refund to succeeded or failed (`record_refund_result`), once per event,
-    and cancel the order when the succeeded refunds cover its charge. Logs only ids and states."""
+    and cancel the order when the succeeded refunds cover its charge. The event, its result and the
+    cancellation are one transaction: a failure forgets the event, so Stripe's retry applies it.
+    Logs only ids and states."""
     from ventas.models import OrderRefund
     from ventas.payments import refund as refunds
 
@@ -117,11 +122,12 @@ def refund_updated(gateway, event_id: str, event: dict) -> str:
     row = OrderRefund.objects.filter(pk=int(raw_id)).first()
     if row is None:
         return "unknown_refund"
-    if not gateway.record_payment_event(event_id, event.get("type"), row.order_id):
-        return "duplicate_event"
     failure = refund.get("failure_reason") if status == "failed" else None
-    outcome = gateway.record_refund_result(row.id, _text(refund.get("id")), status, failure)
-    if status == "succeeded":
-        refunds.cancel_if_covered(gateway, row.order_id, "stripe")
+    with transaction.atomic():
+        if not gateway.record_payment_event(event_id, event.get("type"), row.order_id):
+            return "duplicate_event"
+        outcome = gateway.record_refund_result(row.id, _text(refund.get("id")), status, failure)
+        if status == "succeeded":
+            refunds.cancel_if_covered(gateway, row.order_id, "stripe")
     logger.info("Refund %s of order %s: %s (%s)", row.id, row.order_id, status, outcome)
     return outcome

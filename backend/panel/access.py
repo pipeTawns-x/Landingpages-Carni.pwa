@@ -11,13 +11,16 @@ its session and is not a panel admin, whatever its other permissions.
 import uuid
 from functools import wraps
 
+from django.conf import settings
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.hashers import make_password
+from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.views.decorators.cache import never_cache
 
 from panel.models import Profile, ReviewInvite
 from panel.supabase_auth import VerifiedToken
+from ventas.payments.preview import PREVIEW_SETTINGS
 
 # Written to the session by the handoff. Its value is the Supabase user id, the
 # same text as the username of the Django user the session belongs to.
@@ -26,6 +29,22 @@ PANEL_SESSION_KEY = "panel_supabase_user_id"
 # Written next to it when a review invite opened the session. Its value is the id of that
 # invite, so the session can be tied to the invite for as long as it lasts.
 PANEL_INVITE_SESSION_KEY = "panel_invite_id"
+
+# The doors that move money or points (or change what points are worth). A session opened by a
+# review invite cannot use them, except in the example preview, where nothing is real.
+CLOSED_TO_INVITES = frozenset(
+    {
+        "orders:reembolsar",
+        "panel:lealtad_puntos",
+        "panel:lealtad_ajustes",
+        "panel:lealtad_nivel",
+        "panel:lealtad_nivel_borrar",
+    }
+)
+INVITE_REFUSAL = (
+    "Entraste con un enlace de invitado: puedes ver el panel, pero no reembolsar ni mover puntos "
+    "o cambiar el programa de lealtad."
+)
 
 
 def get_or_create_panel_user_by_id(supabase_user_id: uuid.UUID, email: str = ""):
@@ -115,6 +134,17 @@ def is_panel_admin(request) -> bool:
     return Profile.is_admin(supabase_user_id)
 
 
+def _closed_to_this_session(request) -> bool:
+    match = request.resolver_match
+    return (
+        request.method == "POST"
+        and PANEL_INVITE_SESSION_KEY in request.session
+        and settings.SETTINGS_MODULE != PREVIEW_SETTINGS
+        and match is not None
+        and match.view_name in CLOSED_TO_INVITES
+    )
+
+
 def panel_admin_required(view):
     """Send everyone but a handed-off admin to the access bridge instead of running `view`.
 
@@ -135,6 +165,8 @@ def panel_admin_required(view):
             if PANEL_SESSION_KEY in request.session:
                 logout(request)
             return redirect("panel:acceso")
+        if _closed_to_this_session(request):
+            return HttpResponseForbidden(INVITE_REFUSAL, content_type="text/plain; charset=utf-8")
         return view(request, *args, **kwargs)
 
     wrapper.panel_admin_required = True

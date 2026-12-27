@@ -53,6 +53,9 @@ _MONEY_TEXT = re.compile(r"[0-9]{1,7}(\.[0-9]{1,2})?")
 # A pieces line of a product priced per kilo, cut to a thickness, keeps it under this key until
 # its weight is estimated (`_estimated_cut`).
 THICKNESS = "thickness_in"
+# The inches accepted on a side where the cut has no limit of its own (the slider of the product
+# page offers the same); inside its own limits the database checks.
+THICKNESS_RANGE = (Decimal("0.50"), Decimal("3.00"))
 
 
 class QuoteRefused(Exception):
@@ -476,6 +479,8 @@ def _estimated_cut(gateway, product, line, index) -> ClosedPrice:
     quantity = line.get("quantity")
     if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
         raise QuoteRefused("invalid_amount", index, "pieces must be a whole number")
+    if line.get(THICKNESS) is not None and _outside_default_range(product, line[THICKNESS]):
+        raise QuoteRefused("invalid_amount", index, "the thickness is outside the range")
     store_line = {
         "product_id": product.id,
         "mode": "pieces",
@@ -499,6 +504,16 @@ def _estimated_cut(gateway, product, line, index) -> ClosedPrice:
         weight_kg=quoted.quantity_kg,
         total=quoted.line_total_mxn,
         warnings=list(quoted.warnings),
+    )
+
+
+def _outside_default_range(product, thickness: str) -> bool:
+    """A thin enough number would lower the estimate to almost nothing."""
+    spec = StoreCutSpec.objects.filter(product_id=product.id).first()
+    inches = Decimal(thickness)
+    low, high = THICKNESS_RANGE
+    return (getattr(spec, "thickness_min_in", None) is None and inches < low) or (
+        getattr(spec, "thickness_max_in", None) is None and inches > high
     )
 
 

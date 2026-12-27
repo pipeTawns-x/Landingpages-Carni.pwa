@@ -376,7 +376,7 @@ def _open_payment(request, lines, form):
     data = form.cleaned_data
     delivery = data["delivery_type"] == "delivery"
     try:
-        config.secret("STRIPE_SECRET_KEY")
+        config.require_card_payment()
         quote = checkout_total.quote_order(
             [checkout_total.from_session_line(line) for line in lines],
             currency=data["currency"],

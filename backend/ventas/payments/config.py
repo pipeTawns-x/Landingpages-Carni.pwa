@@ -16,6 +16,13 @@ class PaymentsNotConfigured(Exception):
     """A secret of the payment is not set."""
 
 
+def require_card_payment() -> None:
+    """Paying by card is on only with both secrets: without the webhook one a customer would pay
+    and no order would ever be born. The preview's simulated provider has both from its settings."""
+    secret("STRIPE_SECRET_KEY")
+    secret("STRIPE_WEBHOOK_SECRET")
+
+
 def secret(name: str) -> str:
     value = (getattr(settings, name, "") or "").strip()
     if not value:

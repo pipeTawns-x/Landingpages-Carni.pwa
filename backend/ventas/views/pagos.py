@@ -74,7 +74,7 @@ def checkout(request):
     if customer is None:
         return JsonResponse({"error": problem, "code": "invalid_customer"}, status=400)
     try:
-        config.secret("STRIPE_SECRET_KEY")
+        config.require_card_payment()
         quote = carrito.quote_request(request, data)
         started = payments.start_checkout(quote, customer)
     except config.PaymentsNotConfigured:

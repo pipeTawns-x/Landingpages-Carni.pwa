@@ -80,13 +80,16 @@ def closed_lines(quote: OrderQuote) -> list[dict[str, object]]:
     lines = []
     for line in quote.lines:
         pieces = line.mode == "pieces"
+        # An estimated cut (pieces priced per kilo) has no price of one piece: it is charged, and
+        # stored, at the price per kilo, as the store quotes it.
+        by_piece = pieces and line.unit_price is not None
         lines.append(
             {
                 "product_id": line.product_id,
                 "sale_mode": line.mode,
                 "quantity_kg": format(line.weight_kg, "f"),
                 "pieces": line.quantity if pieces else None,
-                "unit_price": _money(line.unit_price if pieces else line.price_per_kg),
+                "unit_price": _money(line.unit_price if by_piece else line.price_per_kg),
                 "line_total_mxn": _money(line.total),
                 "discount_mxn": "0.00",
             }

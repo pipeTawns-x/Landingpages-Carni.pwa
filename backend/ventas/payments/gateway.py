@@ -12,6 +12,7 @@ request data); the status code is logged.
 import json
 import logging
 import math
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,12 +32,21 @@ class PaymentProviderError(Exception):
 
     `status` is the HTTP status of a refusal (None when Stripe could not be reached) and `code`
     the Stripe error code of the refusal (`charge_already_refunded`, ...), never the whole body.
+    `never_sent` says there was no connection at all, so Stripe cannot have done anything.
     """
 
-    def __init__(self, reason: str, *, status: int | None = None, code: str | None = None):
+    def __init__(
+        self,
+        reason: str,
+        *,
+        status: int | None = None,
+        code: str | None = None,
+        never_sent: bool = False,
+    ):
         super().__init__(reason)
         self.status = status
         self.code = code
+        self.never_sent = never_sent
 
 
 def _error_code(error: urllib.error.HTTPError) -> str | None:
@@ -107,7 +117,11 @@ class StripeGateway:
             raise PaymentProviderError(f"http {error.code}", status=error.code, code=code) from None
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
             logger.error("Stripe could not be reached for %s: %s", path, type(error).__name__)
-            raise PaymentProviderError("unreachable") from None
+            # Any other failure can happen after Stripe got the request.
+            never_sent = isinstance(
+                getattr(error, "reason", None), socket.gaierror | ConnectionRefusedError
+            )
+            raise PaymentProviderError("unreachable", never_sent=never_sent) from None
 
     def create_checkout(
         self, *, attempt_id, currency, line_items, expires_at, success_url, cancel_url

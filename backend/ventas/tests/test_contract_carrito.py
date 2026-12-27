@@ -487,7 +487,10 @@ class CheckoutPhoneTests(CartContractCase):
 
                 with (
                     mock.patch("ventas.payments.gateway.get_provider", return_value=provider),
-                    override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+                    override_settings(
+                        STRIPE_SECRET_KEY="test-stripe-key-not-real",
+                        STRIPE_WEBHOOK_SECRET="test-webhook-secret-not-real",
+                    ),
                 ):
                     response = self.client.post(
                         reverse("ventas:tienda_pedido"), {**self.ORDER, "customer_phone": phone}

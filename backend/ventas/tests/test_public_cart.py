@@ -55,7 +55,10 @@ class StoreTestCase(TestCase):
         self.provider = FakeProvider()
         for patch in (
             mock.patch("ventas.payments.gateway.get_provider", return_value=self.provider),
-            override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+            override_settings(
+                STRIPE_SECRET_KEY="test-stripe-key-not-real",
+                STRIPE_WEBHOOK_SECRET="test-webhook-secret-not-real",
+            ),
         ):
             patch.enable() if hasattr(patch, "enable") else patch.start()
             self.addCleanup(patch.disable if hasattr(patch, "disable") else patch.stop)
@@ -366,7 +369,10 @@ class CheckoutTests(StoreTestCase):
         provider = FakeProvider()
         with (
             mock.patch("ventas.payments.gateway.get_provider", return_value=provider),
-            override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+            override_settings(
+                STRIPE_SECRET_KEY="test-stripe-key-not-real",
+                STRIPE_WEBHOOK_SECRET="test-webhook-secret-not-real",
+            ),
         ):
             return self.client.post(self.url, data, **extra), provider
 
@@ -444,7 +450,10 @@ class CheckoutTests(StoreTestCase):
         provider.fail = PaymentProviderError("timeout")
         with (
             mock.patch("ventas.payments.gateway.get_provider", return_value=provider),
-            override_settings(STRIPE_SECRET_KEY="test-stripe-key-not-real"),
+            override_settings(
+                STRIPE_SECRET_KEY="test-stripe-key-not-real",
+                STRIPE_WEBHOOK_SECRET="test-webhook-secret-not-real",
+            ),
         ):
             response = self.client.post(self.url, ORDER)
 
