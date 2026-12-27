@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "e85d4fe919c961bdfce8055ee1c14ed9c2c64de5"
+      "revision": "919d7a5118f90d471adee66c4464c5e4ea8086ea"
     }
   },
   "components": [
@@ -521,7 +521,7 @@
       "sources": [
         {
           "path": "backend/ventas/payments/gateway.py",
-          "line": 74,
+          "line": 84,
           "label": "StripeGateway"
         },
         {
@@ -580,7 +580,7 @@
       "sources": [
         {
           "path": "backend/ventas/checkout_total.py",
-          "line": 356,
+          "line": 359,
           "label": "el servidor calcula el total"
         },
         {
@@ -797,8 +797,8 @@
         },
         {
           "path": "backend/panel/access.py",
-          "line": 118,
-          "end_line": 141,
+          "line": 153,
+          "end_line": 178,
           "label": "panel_admin_required"
         },
         {
@@ -992,7 +992,7 @@
       "id": "sqlite",
       "type": "database",
       "label": "SQLite",
-      "sublabel": "pruebas y vista previa",
+      "sublabel": "pruebas y datos de ejemplo",
       "pos": [
         1160,
         690
@@ -1010,8 +1010,39 @@
         },
         {
           "path": "backend/config/settings_preview.py",
-          "line": 112,
+          "line": 134,
           "label": "vista previa en un archivo"
+        }
+      ]
+    },
+    {
+      "id": "docker",
+      "type": "cloud",
+      "label": "Docker Compose",
+      "sublabel": "un comando · versiones fijas",
+      "pos": [
+        40,
+        50
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 2,
+          "label": "docker compose up"
+        },
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 8,
+          "label": "servicio tienda: Django"
+        },
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 41,
+          "label": "servicio app: Node"
         }
       ]
     }
@@ -1178,6 +1209,12 @@
       "from": "apps",
       "to": "djs",
       "label": "tablas propias"
+    },
+    {
+      "id": "docker-tienda",
+      "from": "docker",
+      "to": "tienda",
+      "label": "enciende"
     }
   ],
   "cards": [
@@ -1206,7 +1243,8 @@
       "items": [
         "BuildAds y ProductAds muestran «Página en desarrollo»",
         "El asistente contesta con reglas y datos de la tienda; ningún texto sale del servidor",
-        "La vista previa simula el cobro: no llama a Stripe"
+        "La vista previa simula el cobro: no llama a Stripe",
+        "Comprar con la cuenta abierta todavía no liga el pedido a esa cuenta"
       ]
     },
     {
@@ -1233,7 +1271,8 @@
       "items": [
         "Netlify y GitHub Pages publican desde main una copia estática de la tienda",
         "Django arma cada página; esos dos sitios no corren servidor",
-        "practicas-ebac recoge las entregas y no se mezcla con main"
+        "practicas-ebac recoge las entregas y no se mezcla con main",
+        "docker compose up abre la tienda, el panel y el admin con datos de ejemplo, sin llaves"
       ]
     }
   ]

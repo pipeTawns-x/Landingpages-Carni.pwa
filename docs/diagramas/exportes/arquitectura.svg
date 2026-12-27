@@ -437,8 +437,8 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 204 214 L 320 214" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="cliente" data-edge-to="tienda" data-edge-label="HTTPS" data-edge-key="0" data-edge-id="cliente-tienda" data-composition-points="204,214;320,214" data-composition-crossover="halo" data-composition-independent="true" d="M 204 214 L 320 214" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 204 222.05 L 320 222.05" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="cliente" data-edge-to="tienda" data-edge-label="HTTPS" data-edge-key="0" data-edge-id="cliente-tienda" data-composition-points="204,222.05;320,222.05" data-composition-crossover="halo" data-composition-independent="true" d="M 204 222.05 L 320 222.05" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
           <path data-graph-role="automatic-crossover-underlay" d="M 402 180 L 402 118" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
@@ -511,6 +511,10 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <g data-graph-role="automatic-crossover" style="--step:18">
           <path data-graph-role="automatic-crossover-underlay" d="M 1242 560 L 1242 468" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
           <path data-edge-from="apps" data-edge-to="djs" data-edge-label="tablas propias" data-edge-key="18" data-edge-id="apps-djs" data-composition-points="1242,560;1242,468" data-composition-crossover="halo" data-composition-independent="true" d="M 1242 560 L 1242 468" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:19">
+          <path data-graph-role="automatic-crossover-underlay" d="M 204 84 L 288 84 Q 296 84 296 92 L 296 199 Q 296 207 304 207 L 320 207" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="docker" data-edge-to="tienda" data-edge-label="enciende" data-edge-key="19" data-edge-id="docker-tienda" data-composition-points="204,84;296,84;296,207;320,207" data-composition-crossover="halo" data-composition-independent="true" d="M 204 84 L 288 84 Q 296 84 296 92 L 296 199 Q 296 207 304 207 L 320 207" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
@@ -734,8 +738,8 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <text x="962" y="750" class="t-backend" font-size="7" text-anchor="middle">Template Method</text>
         </g>
 
-        <g id="node-sqlite" data-node-id="sqlite" data-node-label="SQLite" tabindex="0" role="button" aria-label="Enfocar SQLite, pruebas y vista previa, Django · panel" aria-pressed="false" data-node-kind="database" data-node-sublabel="pruebas y vista previa" data-node-context="Django · panel">
-          <title>SQLite · pruebas y vista previa · Django · panel</title>
+        <g id="node-sqlite" data-node-id="sqlite" data-node-label="SQLite" tabindex="0" role="button" aria-label="Enfocar SQLite, pruebas y datos de ejemplo, Django · panel" aria-pressed="false" data-node-kind="database" data-node-sublabel="pruebas y datos de ejemplo" data-node-context="Django · panel">
+          <title>SQLite · pruebas y datos de ejemplo · Django · panel</title>
           <rect x="1160" y="690" width="164" height="68" rx="6" class="c-mask"/>
           <rect x="1160" y="690" width="164" height="68" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1166 696) scale(0.6875)">
@@ -743,13 +747,24 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
           <text data-node-label="" x="1242" y="722" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">SQLite</text>
-        <text x="1242" y="738" class="t-muted" font-size="9" text-anchor="middle">pruebas y vista previa</text>
+        <text x="1242" y="738" class="t-muted" font-size="9" text-anchor="middle">pruebas y datos de ejemplo</text>
+        </g>
+
+        <g id="node-docker" data-node-id="docker" data-node-label="Docker Compose" tabindex="0" role="button" aria-label="Enfocar Docker Compose, un comando · versiones fijas, Componente de arquitectura" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="un comando · versiones fijas" data-node-context="Componente de arquitectura">
+          <title>Docker Compose · un comando · versiones fijas · Componente de arquitectura</title>
+          <rect x="40" y="50" width="164" height="68" rx="6" class="c-mask"/>
+          <rect x="40" y="50" width="164" height="68" rx="6" class="c-cloud" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(46 56) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-node-label="" x="122" y="82" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Docker Compose</text>
+        <text x="122" y="98" class="t-muted" font-size="9" text-anchor="middle">un comando · versiones fijas</text>
         </g>
 
         <!-- Connection labels -->
         <g data-edge-from="cliente" data-edge-to="tienda" data-edge-label="HTTPS" data-edge-key="0" data-edge-id="cliente-tienda">
-          <rect x="245" y="194" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="262" y="204" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS</text>
+          <rect x="245" y="202.05" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="262" y="212.05" class="t-edge-emphasis" font-size="8" text-anchor="middle">HTTPS</text>
         </g>
         <g data-edge-from="tienda" data-edge-to="hosting" data-edge-label="exporta" data-edge-key="1" data-edge-id="tienda-hosting">
           <rect x="352.4" y="142" width="43.6" height="14" rx="3" class="c-mask"/>
@@ -822,6 +837,10 @@ svg[data-preset="editorial"][data-animation="trace"] [data-animate="node"] { ani
         <g data-edge-from="apps" data-edge-to="djs" data-edge-label="tablas propias" data-edge-key="18" data-edge-id="apps-djs">
           <rect x="1203.4" y="540" width="77.2" height="14" rx="3" class="c-mask"/>
           <text x="1242" y="550" class="t-edge-default" font-size="8" text-anchor="middle">tablas propias</text>
+        </g>
+        <g data-edge-from="docker" data-edge-to="tienda" data-edge-label="enciende" data-edge-key="19" data-edge-id="docker-tienda">
+          <rect x="271.8" y="125.5" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="296" y="135.5" class="t-edge-default" font-size="8" text-anchor="middle">enciende</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->

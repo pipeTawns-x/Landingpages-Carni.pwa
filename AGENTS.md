@@ -177,6 +177,8 @@ Esta lista manda sobre cualquier doc anterior. Si algo la contradice, se corrige
 - Fondo: la boutique (`data-boutique`) va detras de todas las webs principales, acceso incluido. Nada de fondos naranja o amarillo.
 - Header: Menu, Buscar, Contacto, cuenta y bolsa llevan el mismo anillo de cobre (`BotonCobre`, referencia liquid-metal-button de 21st.dev). Las entradas del menu usan el text roll (referencia animated-menu de 21st.dev). El efecto del header nunca se quita.
 - Tarjeta de producto: un solo estilo, `ventas/parciales/_tarjeta_producto.html`, en el catalogo y en los similares de la ficha («La card de los productos debe de ser idéntica a la de la web products, así como cuando te la pedí de la lupa»). Las sugerencias que la lupa muestra al teclear son una lista compacta de filas (foto, nombre, precio), no tarjetas; si deben pasar a esta tarjeta esta pendiente de Eduardo.
+- Catalogo (Eduardo, 2026-12-27): scroll infinito con el contador de cuantos productos se ven, nunca numeros de pagina en pantalla. Lo mismo vale para lo que entregue la API.
+- Perfil del cliente (Eduardo, 2026-12-27, por construir): un modal que se abre encima de cualquier pagina, no una vista nueva. Quien trabaja en la tienda tambien es cliente y compra con esa misma cuenta.
 - Ficha (referencia Louis Vuitton):
   - panel de configuracion con superficie beige translucida;
   - columna de fotos sin superficie, para que se vea la boutique;
