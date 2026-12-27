@@ -26,9 +26,9 @@ STATUS_LABELS = {
     "delivered": "Entregado",
     "cancelled": "Cancelado",
 }
-# What a sale is: a web order is born paid ("confirmed") and a counter sale becomes one when its
-# payment is confirmed, so one that is still pending was not charged yet, and a cancelled one is
-# not a sale. The board, the charts and the home count these.
+# What a sale is: a web order is born paid ("confirmed") and so is one charged at the counter. A
+# WhatsApp order becomes one when its payment is confirmed, so one that is still pending was not
+# charged yet, and a cancelled one is not a sale. The board, the charts and the home count these.
 SALE_STATUSES = ("confirmed", "preparing", "ready", "out_for_delivery", "delivered")
 # The ones that have not reached the customer yet.
 OPEN_STATUSES = SALE_STATUSES[:-1]

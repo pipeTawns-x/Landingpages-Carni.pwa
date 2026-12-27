@@ -3,8 +3,8 @@
 The views list the products, add them to a cart and process the order. Those three steps work
 on the real catalogue: every number comes from the Postgres functions of the store
 (`ventas.services`), the cart in the session holds only what the staff asked for, and the store
-creates the order in the database. Once the store accepts it, Django keeps a copy of the sale,
-its ticket and its order, through `order_manager.services.record_counter_order`.
+creates the order, already paid if charged at the counter (`register_staff_sale`). Django keeps
+a copy of the sale, its ticket and its order (`order_manager.services.record_counter_order`).
 
 Every panel route is wrapped in `panel_admin_required` first and then in the check of its HTTP
 method, so a visitor without a panel session is sent to the access bridge whatever the method.
@@ -221,7 +221,7 @@ def procesar(request):
     if form.is_valid():
         order = form.order_values()
         try:
-            order_id = services.get_gateway().create_order_staff(
+            order_id, _ = services.register_staff_sale(
                 items=checkout_total.lines_in(lines, order["currency"]),
                 staff_ref=request.session.get(PANEL_SESSION_KEY),
                 **order,
@@ -504,8 +504,9 @@ def _quote_answer(quote):
 @panel_admin_required
 @require_POST
 def caja_cobrar(request):
-    """Charge the ticket: the same door as `procesar` (`create_order_staff`), answering JSON.
+    """Charge the ticket: the same door as `procesar` (`register_staff_sale`), answering JSON.
 
+    `paid` says whether the sale was left paid (the counter) or is still to be paid (WhatsApp).
     A ticket out of the ordinary (`_checks`) answers 409 with what to look at, until the cashier
     says it is right (`reviewed`).
     """
@@ -533,7 +534,7 @@ def caja_cobrar(request):
     printed = _quote_answer(quote)
     staff_ref = request.session.get(PANEL_SESSION_KEY)
     try:
-        order_id = services.get_gateway().create_order_staff(
+        order_id, paid = services.register_staff_sale(
             items=lines,
             staff_ref=staff_ref,
             **form.order_values(),
@@ -542,11 +543,12 @@ def caja_cobrar(request):
         return JsonResponse({"errors": {"lines": domain.message_for(error.code)}}, status=422)
     except services.GatewayUnavailable:
         return JsonResponse({"errors": {"lines": domain.UNAVAILABLE_MESSAGE}}, status=503)
-    # The sale is done: from here on nothing may turn it into an error (see the service).
+    # The sale is stored: from here on nothing may turn it into an error (see the service).
     record_counter_order(cashier=request.user, order_id=order_id)
     cart.drop_customer(request.session)
     answer = {
         "ok": True,
+        "paid": paid,
         "order_url": reverse("ventas:pedido_detalle", args=[order_id]),
         "quote": printed,
     }
@@ -560,7 +562,7 @@ def caja_cobrar(request):
 def _award_points(order_id, phone, lines, body, staff_ref):
     """Points of the phone for a counter sale (a staff order never has a web account).
 
-    The sale is already born and paid: whatever fails here is logged, with the phone masked, and
+    The sale is already stored: whatever fails here is logged, with the phone masked, and
     the sale still answers success. The points go to a web account only when the cashier confirmed
     it with the customer (`account_confirmed` true plus the signed `account_token` of
     `caja_cuenta`, checked again here); in any other case they wait on the phone ledger.
@@ -576,7 +578,7 @@ def _award_points(order_id, phone, lines, body, staff_ref):
         result = award_phone_points(
             order_id, phone, total, staff_ref=staff_ref, find_account=find_account
         )
-    except Exception:  # noqa: BLE001 - nothing here may undo a paid sale
+    except Exception:  # noqa: BLE001 - nothing here may undo a stored sale
         try:
             shown = mask_phone(normalize_phone(phone) or "")
         except InvalidPhone:

@@ -110,6 +110,8 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
   const productos = useBusqueda(textoProducto, 2, api.buscarProductos);
   const clientes = useBusqueda(telefono, 3, api.buscarClientes);
   const esEnvio = entrega === 'delivery';
+  // Only the counter is paid on the spot: a WhatsApp order is saved and paid later, in Pedidos.
+  const porCobrar = canal !== 'mostrador';
   const hayTelefono = puedePedirPuntos(telefono);
 
   // Editing the phone invalidates what was found for the old one.
@@ -184,7 +186,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
       return;
     }
     const fecha = new Date();
-    const enPapel = (cotizacion: CotizacionServidor | null): VentaImpresa => {
+    const enPapel = (cotizacion: CotizacionServidor | null, sinPagar: boolean): VentaImpresa => {
       const papel = cuentas(lineas, cotizacion);
       return {
         fecha,
@@ -199,11 +201,12 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
         }),
         descuento: papel.rebaja,
         total: papel.total,
-        dolares: (moneda === 'USD' && cotizacion?.total_usd) || null
+        dolares: (moneda === 'USD' && cotizacion?.total_usd) || null,
+        porCobrar: sinPagar
       };
     };
     // While the store answers: for these very lines, a quote one step behind does not count.
-    setVenta(enPapel(alDia ? servidor : null));
+    setVenta(enPapel(alDia ? servidor : null, porCobrar));
     const resultado = await api.cobrar({
       lines: lineasParaServidor(lineas),
       customer_name: nombre,
@@ -224,8 +227,8 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
       if (resultado.checks) setRevisar(resultado.checks);
       return;
     }
-    // The paper comes out with what was charged, never with the estimate of the screen.
-    if (resultado.quote) setVenta(enPapel(resultado.quote));
+    // The paper comes out with what the server answered: its numbers, and whether it is paid.
+    setVenta(enPapel(resultado.quote ?? (alDia ? servidor : null), resultado.paid === false));
     if (resultado.points) setAviso(mensajeDePuntos(resultado.points, telefono, cuentaWeb?.found && cuentaConfirmada ? cuentaWeb.masked_name : null));
     setPedido({ url: resultado.order_url, folio: folioDe(resultado.order_url) });
   };
@@ -362,7 +365,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
             </div>
           ) : null}
         </dl>
-        {cotizada && respuesta === null ? <p className="-mt-3 text-meta text-text-muted">Total estimado; el servidor lo confirma al cobrar.</p> : null}
+        {cotizada && respuesta === null ? <p className="-mt-3 text-meta text-text-muted">Total estimado; el servidor lo confirma al {porCobrar ? 'guardar' : 'cobrar'}.</p> : null}
 
         <fieldset className="caja-grupo">
           <legend className="caja-grupo__titulo">Cliente · con el teléfono basta</legend>
@@ -476,7 +479,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
         </label>
       </section>
 
-      {revisar ? <Revision avisos={revisar} importe={aCobrar} onCorregir={() => setRevisar(null)} onCobrar={() => cobrar(true)} /> : null}
+      {revisar ? <Revision avisos={revisar} importe={aCobrar} porCobrar={porCobrar} onCorregir={() => setRevisar(null)} onCobrar={() => cobrar(true)} /> : null}
 
       {venta ? <Impresora venta={venta} tienda={config.store} pedido={pedido} aviso={aviso} onVerPedido={alCobrar} onTerminar={onTerminar} /> : null}
 
@@ -485,7 +488,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
           {cuenta} {cuenta === 1 ? 'producto' : 'productos'}
         </p>
         <button type="button" className="boton-vidrio boton-vidrio--primario caja-cobrar" disabled={cuenta === 0 || venta !== null || rechazo !== ''} onClick={() => cobrar()}>
-          {venta ? 'Cobrando…' : rechazo ? 'Cobrar' : `Cobrar ${aCobrar}`}
+          {venta ? (porCobrar ? 'Guardando…' : 'Cobrando…') : porCobrar ? 'Guardar pedido' : rechazo ? 'Cobrar' : `Cobrar ${aCobrar}`}
         </button>
       </div>
     </div>

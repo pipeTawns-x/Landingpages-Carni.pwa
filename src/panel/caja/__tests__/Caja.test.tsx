@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import '@testing-library/jest-dom/jest-globals';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { crearApi, lineasParaServidor } from '../api';
 import { Caja } from '../Caja';
@@ -323,6 +323,56 @@ describe('Caja', () => {
     expect(await screen.findByText('No hay stock.')).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Ticket' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Cobrar/ })).toBeEnabled();
+  });
+
+  describe('the channel of the sale', () => {
+    const elegirWhatsApp = () => userEvent.selectOptions(screen.getByLabelText('Canal'), 'whatsapp');
+
+    it('charges at the counter and thanks on the paper once the server says it is paid', async () => {
+      const api = hacerApi({ cobrar: jest.fn<ApiCaja['cobrar']>().mockResolvedValue({ ok: true, paid: true, order_url: URL_PEDIDO }) });
+      render(<Caja api={api} config={CONFIG} />);
+      await agregarBistec();
+      await userEvent.click(screen.getByRole('button', { name: 'Cobrar $100.00' }));
+
+      const ticket = await screen.findByRole('article', { name: 'Ticket' });
+      expect(within(ticket).getByText('Gracias por tu compra')).toBeInTheDocument();
+      expect(within(ticket).queryByText('Por cobrar')).not.toBeInTheDocument();
+    });
+
+    it('saves a WhatsApp order instead of charging it, and the paper says it is still to be paid', async () => {
+      let contestar: (r: Awaited<ReturnType<ApiCaja['cobrar']>>) => void = () => undefined;
+      const api = hacerApi({ cobrar: jest.fn<ApiCaja['cobrar']>(() => new Promise((r) => (contestar = r))) });
+      render(<Caja api={api} config={CONFIG} />);
+      await agregarBistec();
+      expect(await screen.findByText('Total estimado; el servidor lo confirma al cobrar.')).toBeInTheDocument();
+      await elegirWhatsApp();
+      expect(screen.getByText('Total estimado; el servidor lo confirma al guardar.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Cobrar/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+      expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
+      const impresora = screen.getByRole('dialog', { name: 'Guardando el pedido' });
+      expect(within(impresora).getByRole('status')).toHaveTextContent('Guardando');
+
+      await act(async () => contestar({ ok: true, paid: false, order_url: URL_PEDIDO }));
+      const ticket = screen.getByRole('article', { name: 'Ticket' });
+      expect(within(ticket).getByText('Por cobrar')).toBeInTheDocument();
+      expect(within(ticket).queryByText('Gracias por tu compra')).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Pedido guardado' })).toBeInTheDocument();
+    });
+
+    it('asks to save, not to charge, a WhatsApp order out of the ordinary', async () => {
+      const api = hacerApi({ cotizar: jest.fn<ApiCaja['cotizar']>().mockResolvedValue(cotizacion('199999800.00', { checks: ['Revisa el peso.'] })) });
+      render(<Caja api={api} config={CONFIG} />);
+      await agregarBistec('999999');
+      await screen.findByText('Revisa el peso.');
+      await elegirWhatsApp();
+      await userEvent.click(screen.getByRole('button', { name: 'Guardar pedido' }));
+
+      const pregunta = await screen.findByRole('dialog', { name: 'Revisa el ticket' });
+      await userEvent.click(within(pregunta).getByRole('button', { name: 'Está bien, guardar pedido' }));
+      expect(api.cobrar).toHaveBeenCalledWith(expect.objectContaining({ channel: 'whatsapp', reviewed: true }));
+    });
   });
 
   it('does not send the loyalty request when the phone is erased afterwards', async () => {
@@ -724,11 +774,11 @@ describe('charging a sale', () => {
     globalThis.fetch = anterior;
   });
 
-  it('asks to look in Pedidos before charging again when the answer never arrived', async () => {
+  it('asks to look in Pedidos before repeating the sale when the answer never arrived', async () => {
     globalThis.fetch = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'));
     const respuesta = await crearApi(RUTAS).cobrar({});
 
-    expect(respuesta).toEqual({ ok: false, errors: { lines: expect.stringMatching(/Revisa en Pedidos/) } });
+    expect(respuesta).toEqual({ ok: false, errors: { lines: expect.stringMatching(/Revisa en Pedidos si la venta quedó, antes de repetirla/) } });
   });
 
   it('takes a page instead of data (a session that ended) as a sale that was not made', async () => {
@@ -736,11 +786,11 @@ describe('charging a sale', () => {
     globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue(pagina);
     const respuesta = await crearApi(RUTAS).cobrar({});
 
-    expect(respuesta).toEqual({ ok: false, errors: { lines: expect.stringMatching(/Entra otra vez/) } });
+    expect(respuesta).toEqual({ ok: false, errors: { lines: expect.stringMatching(/Entra otra vez y repítela/) } });
   });
 
   it('brings the order and the numbers the store charged', async () => {
-    const datos = { ok: true, order_url: URL_PEDIDO, quote: cotizacion('95.00') };
+    const datos = { ok: true, paid: false, order_url: URL_PEDIDO, quote: cotizacion('95.00') };
     globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValue({ ok: true, status: 200, json: async () => datos } as Response);
 
     expect(await crearApi(RUTAS).cobrar({})).toEqual(datos);

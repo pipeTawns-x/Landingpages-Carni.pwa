@@ -18,6 +18,8 @@ export interface VentaImpresa {
   total: string;
   /** What was charged in dollars, when the ticket was in dollars. */
   dolares?: string | null;
+  /** The order is saved and not paid yet (WhatsApp): the paper does not thank for a purchase. */
+  porCobrar?: boolean;
 }
 
 interface Props {
@@ -84,7 +86,10 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
   // A long ticket goes past the window: there the finger scrolls it, so it cannot be pulled.
   const [cabe, setCabe] = useState(true);
   const renglones = venta.lineas.length + (venta.dolares ? 10 : 9);
-  const pagada = pedido !== null;
+  const registrada = pedido !== null;
+  const titulo = venta.porCobrar
+    ? registrada ? 'Pedido guardado' : 'Guardando el pedido'
+    : registrada ? 'Venta registrada' : 'Cobrando la venta';
 
   useEffect(() => {
     const ventana = dialogo.current;
@@ -93,7 +98,7 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
   }, []);
 
   useEffect(() => {
-    if (!pagada) return undefined;
+    if (!registrada) return undefined;
     const ventana = dialogo.current;
     if (ventana) setCabe(ventana.scrollHeight <= ventana.clientHeight);
     siguiente.current?.focus({ preventScroll: true });
@@ -104,7 +109,7 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
     setFase('imprimiendo');
     const fin = setTimeout(() => setFase((actual) => (actual === 'imprimiendo' ? 'lista' : actual)), ENTRADA_MS + renglones * PASO_MS);
     return () => clearTimeout(fin);
-  }, [pagada, quieto, renglones]);
+  }, [registrada, quieto, renglones]);
 
   const impresion = avanceDelPapel(renglones);
   const papel = {
@@ -122,10 +127,10 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
     <dialog
       ref={dialogo}
       className="impresora"
-      aria-label={pagada ? 'Venta registrada' : 'Cobrando la venta'}
+      aria-label={titulo}
       onCancel={(evento) => {
         evento.preventDefault();
-        if (pagada) onTerminar();
+        if (registrada) onTerminar();
       }}
     >
       <div className="impresora__cuerpo">
@@ -135,18 +140,18 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
             <strong className="tabular-nums">{venta.dolares ? formatearDolares(venta.dolares) : PESOS.format(Number(venta.total))}</strong>
           </p>
           <p role="status" className="impresora__estado" data-fase={fase}>
-            {fase === 'lista' && !cabe ? 'Listo' : ESTADO[fase]}
+            {fase === 'lista' && !cabe ? 'Listo' : fase === 'cobrando' && venta.porCobrar ? 'Guardando' : ESTADO[fase]}
           </p>
         </div>
-        <button ref={siguiente} type="button" className="impresora__siguiente" disabled={!pagada} onClick={onTerminar}>
+        <button ref={siguiente} type="button" className="impresora__siguiente" disabled={!registrada} onClick={onTerminar}>
           Nueva venta
         </button>
         <div className="impresora__botones">
-          <button type="button" disabled={!pagada} onClick={() => window.print()}>
+          <button type="button" disabled={!registrada} onClick={() => window.print()}>
             <Printer aria-hidden="true" size={18} />
             Imprimir
           </button>
-          <button type="button" disabled={!pagada} onClick={() => pedido && onVerPedido(pedido.url)}>
+          <button type="button" disabled={!registrada} onClick={() => pedido && onVerPedido(pedido.url)}>
             Ver pedido
             <ArrowRight aria-hidden="true" size={18} />
           </button>
@@ -226,7 +231,7 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
           </p>
           {aviso ? <p className="papel__aviso">{aviso}</p> : null}
           {pedido ? <Barras folio={pedido.folio} /> : null}
-          <p>Gracias por tu compra</p>
+          <p>{venta.porCobrar ? 'Por cobrar' : 'Gracias por tu compra'}</p>
         </motion.article>
       </div>
     </dialog>

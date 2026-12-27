@@ -14,7 +14,6 @@ from html import unescape
 from urllib.parse import unquote
 
 from django.contrib.auth import get_user_model
-from django.db import models
 from django.test import Client
 from django.urls import reverse
 
@@ -114,11 +113,8 @@ class HalfAKiloForAnaTests(SalesTestCase):
                 self.assertNotContains(response, WHATSAPP)
 
         # The chart counts the half kilo, and does not know whose it is.
-        # A sale at the counter starts to count when its payment is confirmed.
-        self.assertEqual(self.sales_of_the_week().json()["cortes"], [])
-        sale.status = "confirmed"
-        # The mirror is read-only for Django: write it the way the database would.
-        models.Model.save(sale, update_fields=["status"])
+        # A sale charged at the counter is born paid, so it counts right away.
+        self.assertEqual(sale.status, "confirmed")
         chart = self.sales_of_the_week()
         [cut] = chart.json()["cortes"]
         self.assertEqual(

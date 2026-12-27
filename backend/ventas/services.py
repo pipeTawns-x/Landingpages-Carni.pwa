@@ -22,7 +22,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.db import Error as DatabaseError
-from django.db import connection
+from django.db import connection, transaction
 
 logger = logging.getLogger("ventas.services")
 
@@ -618,3 +618,26 @@ def get_gateway():
     if _gateway is None:
         _gateway = PostgresGateway()
     return _gateway
+
+
+def register_staff_sale(*, channel, items, staff_ref, **order):
+    """Store a sale of the staff, for both doors of the counter. Return `(order_id, paid)`.
+
+    At the counter (`mostrador`) the money is already in hand, so the order is created and
+    confirmed in one transaction: if the store refuses the confirmation (no stock left since the
+    quote, say) or cannot answer, nothing is stored. A WhatsApp order is not paid yet: it stays
+    pending until somebody confirms its payment in Pedidos.
+    """
+    gateway = get_gateway()
+    paid = channel == "mostrador"
+    try:
+        with transaction.atomic():
+            order_id = gateway.create_order_staff(
+                channel=channel, items=items, staff_ref=staff_ref, **order
+            )
+            if paid:
+                gateway.set_order_status(order_id, "confirmed", staff_ref)
+    except DatabaseError as exc:
+        # Opening or committing the transaction failed: outside any call of the gateway.
+        raise _error_from(exc) from None
+    return order_id, paid

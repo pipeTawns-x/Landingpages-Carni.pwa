@@ -12,9 +12,9 @@ interface Rutas {
 }
 
 // The answer was lost on the way: the sale may be in the store already.
-const SIN_RESPUESTA = 'No llegó la respuesta de la tienda. Revisa en Pedidos si la venta quedó, antes de cobrar otra vez.';
+const SIN_RESPUESTA = 'No llegó la respuesta de la tienda. Revisa en Pedidos si la venta quedó, antes de repetirla.';
 // A page instead of data: the session ended, so the sale was never asked for.
-const SIN_SESION = 'Tu acceso al panel terminó y la venta no se registró. Entra otra vez y cóbrala.';
+const SIN_SESION = 'Tu acceso al panel terminó y la venta no se registró. Entra otra vez y repítela.';
 
 /** The lines as the server reads them: no price, no total, only what was asked for. */
 export function lineasParaServidor(lineas: LineaTicket[]) {
@@ -60,7 +60,7 @@ export function crearApi(rutas: Rutas): ApiCaja {
       const r = await pedir(rutas.cobrar, cuerpo).catch(() => null);
       if (!r) return { ok: false, errors: { lines: SIN_RESPUESTA } };
       const datos = await r.json().catch(() => ({}));
-      if (r.ok && datos.order_url) return { ok: true, order_url: datos.order_url, points: datos.points, quote: datos.quote };
+      if (r.ok && datos.order_url) return { ok: true, paid: datos.paid, order_url: datos.order_url, points: datos.points, quote: datos.quote };
       if (r.ok) return { ok: false, errors: { lines: SIN_SESION } };
       if (r.status === 409 && datos.checks) return { ok: false, errors: {}, checks: datos.checks };
       return { ok: false, errors: datos.errors ?? { lines: 'No se pudo registrar la venta.' } };

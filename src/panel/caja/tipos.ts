@@ -84,6 +84,8 @@ export type ResultadoCobro =
   | {
       ok: true;
       order_url: string;
+      /** false when the order is saved but still to be paid (WhatsApp); the counter is paid on the spot. */
+      paid?: boolean;
       points?: ResultadoPuntos;
       /** What the store charged, line by line: the ticket prints these numbers. */
       quote?: CotizacionServidor;

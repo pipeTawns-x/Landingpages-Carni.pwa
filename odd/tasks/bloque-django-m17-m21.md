@@ -293,3 +293,9 @@ Una prueba recorre los seis pasos en orden: `ventas/tests/test_recorrido.py`.
   - Sin comprobar: el contenido del adjunto ya subido, porque el LMS niega su lectura directa (401). En la computadora de Eduardo solo hay una versión de cada documento.
   - Corrección a L45: la M21 sí le llegó al tutor, aunque su enunciado dice que no se envía. El quiz del módulo (21.8) ya aparece completo.
   - Sigue la calificación. En el curso, el siguiente módulo es el 22, Introducción a REST.
+- **L50** (2026-12-26 y 27) Eduardo, sobre la falla de L49: «cobras y aún sigue, no se actualiza el estado. Ok. No, arréglalo de una, arregla eso» y «Déjalo refinado». Cobrar en el mostrador ya deja la venta pagada y baja la existencia al momento.
+  - `services.register_staff_sale` crea y confirma en una sola transacción; la usan la caja y el formulario. Si la tienda no puede confirmar (se acabó la existencia, la base no responde), no se guarda nada y no sale ticket.
+  - Un pedido de WhatsApp sigue «Por cobrar» hasta «Confirmar pago»: su botón dice «Guardar pedido», el papel dice «Por cobrar» y los avisos sirven para los dos canales.
+  - Pruebas: primero en rojo (`'pending' != 'confirmed'`), luego Django 2,947 OK (1,376 de `ventas` y 1,571 de las demás), Jest 69 de la caja. En una copia de ejemplo se vendió una vez por cada canal: «Pagado» y «Por cobrar».
+  - De paso: `test_productividad` fallaba al correr después de medianoche, porque su venta de hace una hora ya era de ayer. Ahora usa la hora del momento.
+  - Las etiquetas de entrega no se mueven: el arreglo queda solo en la rama.

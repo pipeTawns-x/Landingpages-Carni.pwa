@@ -698,7 +698,7 @@ class OrderDetailTests(SaleTestCase):
         for text in (
             "María López",
             "444 123 4567",
-            domain.STATUS_LABELS["pending"],
+            domain.STATUS_LABELS["confirmed"],
             domain.CHANNEL_LABELS["mostrador"],
             domain.PAYMENT_LABELS["efectivo"],
             "Calle 1 #2",

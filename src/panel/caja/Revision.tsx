@@ -4,12 +4,14 @@ interface Props {
   avisos: string[];
   /** What is charged, already written in its currency. */
   importe: string;
+  /** The order is only saved, to be paid later (WhatsApp). */
+  porCobrar?: boolean;
   onCorregir: () => void;
   onCobrar: () => void;
 }
 
 /** One question before charging a ticket out of the ordinary. «Corregir» has the focus. */
-export function Revision({ avisos, importe, onCorregir, onCobrar }: Props): JSX.Element {
+export function Revision({ avisos, importe, porCobrar, onCorregir, onCobrar }: Props): JSX.Element {
   const id = useId();
   const dialogo = useRef<HTMLDialogElement>(null);
 
@@ -42,7 +44,7 @@ export function Revision({ avisos, importe, onCorregir, onCobrar }: Props): JSX.
           Corregir
         </button>
         <button type="button" className="caja-boton-tinta" onClick={onCobrar}>
-          Está bien, cobrar {importe}
+          {porCobrar ? 'Está bien, guardar pedido' : `Está bien, cobrar ${importe}`}
         </button>
       </div>
     </dialog>
