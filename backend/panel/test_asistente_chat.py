@@ -174,7 +174,8 @@ class StoreQuestionTests(ChatTestCase):
         self.assertEqual({row.name for row in answer.rows}, {"Molida", "Camiseta"})
 
     def test_it_tells_how_the_orders_go(self):
-        old = timezone.now() - datetime.timedelta(days=1)
+        # Late counts open hours only: an order of yesterday is still on time on a Sunday.
+        old = timezone.now() - datetime.timedelta(days=7)
         self.sale(self.bistec, "400.00", name="Atrasada", created_at=old)
         self.sale(self.bistec, "400.00", status="ready", name="Lista")
         self.sale(self.bistec, "400.00", status="delivered", name="Entregada")
