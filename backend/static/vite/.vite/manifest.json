@@ -1,4 +1,20 @@
 {
+  "_5-768-DYgh-uHL.js": {
+    "file": "assets/5-768-DYgh-uHL.js",
+    "name": "5-768",
+    "assets": [
+      "assets/1-1440-DdMGUmB_.webp",
+      "assets/1-768-BJi4HmzK.webp",
+      "assets/2-1440-Do6tGglA.webp",
+      "assets/2-768-BqnPjT_Z.webp",
+      "assets/3-1440-BHmsg9H5.webp",
+      "assets/3-768-S6pCbWsO.webp",
+      "assets/4-1440-BtPCToHf.webp",
+      "assets/4-768-C6a6iwgX.webp",
+      "assets/5-1440-DN2jY_P1.webp",
+      "assets/5-768-D9EU9hr_.webp"
+    ]
+  },
   "_Lupa-CDvsd_m_.js": {
     "file": "assets/Lupa-CDvsd_m_.js",
     "name": "Lupa",
@@ -270,6 +286,15 @@
     "file": "assets/5-768-D9EU9hr_.webp",
     "src": "src/boutique/5-768.webp"
   },
+  "src/boutique/scene.js": {
+    "file": "assets/scene-B08KqPIT.js",
+    "name": "scene",
+    "src": "src/boutique/scene.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_5-768-DYgh-uHL.js"
+    ]
+  },
   "src/components/Lupa/montar-tienda.tsx": {
     "file": "assets/montar-tienda-Bi4rIm32.js",
     "name": "montar-tienda",
@@ -425,16 +450,23 @@
     ]
   },
   "src/entry/shell.ts": {
-    "file": "assets/shell-Cm49W_Uz.js",
+    "file": "assets/shell-BhBqOyGH.js",
     "name": "shell",
     "src": "src/entry/shell.ts",
     "isEntry": true,
     "imports": [
-      "_site-shell-DjzRYqbc.js",
-      "_search-discovery-DOAhzg2m.js"
+      "_search-discovery-DOAhzg2m.js",
+      "_site-shell-DjzRYqbc.js"
+    ],
+    "dynamicImports": [
+      "src/boutique/scene.js"
     ],
     "css": [
-      "assets/shell-CACigXcD.css"
+      "assets/shell-DSQAy5gZ.css"
+    ],
+    "assets": [
+      "assets/1-1440-DdMGUmB_.webp",
+      "assets/1-768-BJi4HmzK.webp"
     ]
   },
   "src/landing/landing-motion.ts": {

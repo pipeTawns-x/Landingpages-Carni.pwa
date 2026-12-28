@@ -248,6 +248,8 @@ class StoreNowTests(SalesTestCase):
         super().setUp()
         self.product = Product.objects.filter(price_unit="kg").first()
         self.now = timezone.now()
+        # Late counts open hours only: an order of yesterday is still on time on a Sunday.
+        self.a_week_ago = self.now - datetime.timedelta(days=7)
 
     def home(self):
         response = self.client.get(reverse("panel:inicio"))
@@ -257,7 +259,7 @@ class StoreNowTests(SalesTestCase):
     def test_the_open_orders_are_counted_by_stage_and_the_late_ones_apart(self):
         for status in ("confirmed", "confirmed", "ready", "out_for_delivery"):
             sale(self.product, self.now, status=status)
-        sale(self.product, self.now - datetime.timedelta(days=1), status="preparing")
+        sale(self.product, self.a_week_ago, status="preparing")
         sale(self.product, self.now, status="delivered")
         sale(self.product, self.now, status="pending")
 
@@ -271,7 +273,7 @@ class StoreNowTests(SalesTestCase):
         self.assertEqual([stage["step"] for stage in ahora["stages"]], [10, 5, 5, 5])
 
     def test_what_needs_a_person_today_is_said_with_words_and_a_way_to_solve_it(self):
-        sale(self.product, self.now - datetime.timedelta(days=1), status="preparing")
+        sale(self.product, self.a_week_ago, status="preparing")
         owed = sale(
             self.product,
             self.now,

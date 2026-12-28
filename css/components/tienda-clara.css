@@ -1,0 +1,19 @@
+/* Cart, purchase summary, paid order and privacy notice: the store scene under the same beige
+   light as the product page (`django-store` on <body> also brings its soft patch over the wall
+   sign). The tokens turn to ink on cream only inside the page's content; the header and the
+   footer keep the ones they share with the rest of the store. */
+body.tienda-clara[data-boutique] .boutique-scene::after { background: rgb(255 238 213 / .73); }
+
+.tienda-clara :is(#contenido, .mensajes) {
+  --color-bg: #fff4e4;
+  --color-surface-1: #fffaf2;
+  --color-surface-2: #f7ead8;
+  --color-border: rgb(84 52 30 / .3);
+  --color-border-control: #7d6450;
+  --color-text: #231911;
+  --color-text-muted: #4f3c2f;
+  --color-sand: #6f2a0c;
+  --color-red-text: #840f0f;
+  color: var(--color-text);
+  color-scheme: light;
+}

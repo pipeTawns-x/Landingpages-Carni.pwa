@@ -13,6 +13,7 @@ from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
 
 from panel.test_stylesheet import classes_missing_from
+from ventas.templatetags.vite import vite_styles
 
 TEMPLATES = Path(settings.BASE_DIR) / "ventas" / "templates" / "ventas"
 PANEL_CSS = "panel/panel.css"
@@ -170,6 +171,16 @@ PAGE_CSS = {
 }
 
 
+def page_sheets(name):
+    """The sheets a store page draws with, besides the store stylesheet.
+
+    base.html also takes the store's scene and its light from the Vite shell, whose file names
+    change with each build, so they are read from the manifest.
+    """
+    shell = str(vite_styles("src/entry/shell.ts")) if name == "base.html" else ""
+    return [*PAGE_CSS.get(name, ()), *re.findall(r'href="/static/([^"]+)"', shell)]
+
+
 class StoreStylesTests(SimpleTestCase):
     """The store pages compile their own stylesheet: a class it does not define draws nothing."""
 
@@ -179,9 +190,7 @@ class StoreStylesTests(SimpleTestCase):
 
         for template in STORE_TEMPLATES:
             with self.subTest(template=template.name):
-                css = "\n".join(
-                    [store_css, *(read_static(sheet) for sheet in PAGE_CSS.get(template.name, ()))]
-                )
+                css = "\n".join([store_css, *map(read_static, page_sheets(template.name))])
                 missing = classes_missing_from(css, template.read_text(encoding="utf-8"))
                 # `bento-{{ tile.slot }}` leaves `bento-` once the template tag is dropped.
                 self.assertEqual([name for name in missing if not name.endswith("-")], [])

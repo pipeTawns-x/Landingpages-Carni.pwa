@@ -241,4 +241,6 @@ class HeaderScriptTests(HeaderTestCase):
                 shell = r'<script type="module" src="/static/vite/assets/shell-[\w-]+\.js"'
                 self.assertRegex(html, shell)
                 self.assertNotIn("/static/tienda/tienda.js", html)
-                self.assertRegex(html, r"<body [^>]*data-embers")
+                self.assertRegex(html, r"<body [^>]*data-boutique")
+                self.assertIn('<div class="boutique-scene" aria-hidden="true">', html)
+                self.assertNotIn("data-embers", html)
