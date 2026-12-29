@@ -10,8 +10,9 @@ import logging
 
 from django.db import DatabaseError, connection, transaction
 
+from cuentas.nivel import mostrador_en_la_semana
 from ventas import services
-from ventas.models import LoyaltyCustomer, LoyaltyMovement
+from ventas.models import LoyaltyCustomer, LoyaltyMovement, OrderAccount, PanelOrder
 
 logger = logging.getLogger("ventas.loyalty")
 
@@ -19,10 +20,20 @@ logger = logging.getLogger("ventas.loyalty")
 TAKE_BACK = "Devolución del pedido {}"
 
 
+def _counter_week(order_id):
+    """What the account of this order bought at the counter in the week of the order."""
+    accounts = OrderAccount.objects.filter(order_id=order_id)
+    account = accounts.values_list("account_id", flat=True).first()
+    order = PanelOrder.objects.filter(pk=order_id)
+    created_at = order.values_list("created_at", flat=True).first()
+    return mostrador_en_la_semana(account, at=created_at)
+
+
 def award(order_id, staff_ref, gateway=None):
     gateway = gateway or services.get_gateway()
     try:
-        result = gateway.award_order_points(order_id, staff_ref or "panel")
+        counter = _counter_week(order_id)
+        result = gateway.award_order_points(order_id, staff_ref or "panel", counter)
     except (services.GatewayError, services.GatewayUnavailable):
         logger.exception("Points of order %s were not awarded; try again later", order_id)
         return None

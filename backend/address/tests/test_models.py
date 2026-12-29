@@ -21,7 +21,8 @@ class AddressTests(SimpleTestCase):
     def test_it_has_the_five_address_fields_and_nothing_else(self):
         names = [field.name for field in Address._meta.concrete_fields if not field.primary_key]
 
-        self.assertEqual(names, list(FIELD_LENGTHS))
+        # Plus whose it is, which is empty on what staff write.
+        self.assertEqual(names, ["account_id", *FIELD_LENGTHS])
 
     def test_each_field_takes_exactly_its_length(self):
         for name, length in FIELD_LENGTHS.items():

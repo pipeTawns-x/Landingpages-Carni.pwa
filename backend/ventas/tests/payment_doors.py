@@ -482,7 +482,7 @@ class PaymentDoors:
     def awarded(self):
         return self.__dict__.setdefault("_awarded", [])
 
-    def award_order_points(self, order_id, staff_ref):
+    def award_order_points(self, order_id, staff_ref, counter_week=0):
         """20261128000010 for a guest order: no account, so no points (and safe twice)."""
         self.awarded.append(order_id)
         return {"outcome": "no_account", "points": 0, "tier": None}

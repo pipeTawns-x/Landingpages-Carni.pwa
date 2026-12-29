@@ -19,13 +19,12 @@ from decimal import ROUND_FLOOR, Decimal
 
 from django.core import signing
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Sum
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
+from cuentas.nivel import gastado_en_la_semana
 from ventas import domain, services
 from ventas.models import (
-    LoyaltyCustomer,
     LoyaltyMovement,
     LoyaltySettings,
     LoyaltyTier,
@@ -178,17 +177,8 @@ def _money(value):
 
 
 def _spend_before(phone, account_id):
-    """What the customer already spent: the account's delivered orders plus the phone's own."""
-    counted = PhonePoints.objects.filter(phone=phone).exclude(
-        status__in=(PhonePoints.Status.WAITING, PhonePoints.Status.VOID)
-    )
-    spend = counted.aggregate(t=Sum("order_total"))["t"]
-    spend = spend or Decimal("0")
-    if account_id is not None:
-        customer = LoyaltyCustomer.objects.filter(pk=account_id).first()
-        if customer is not None:
-            spend += customer.lifetime_spend_mxn
-    return spend
+    """What the customer bought this week before this sale: it decides the level it earns at."""
+    return gastado_en_la_semana(account_id, phone=phone)
 
 
 def _points_for(total, spend, settings):

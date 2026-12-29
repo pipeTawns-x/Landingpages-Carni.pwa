@@ -39,7 +39,7 @@
     <header class="vidrio franja">
       <div>
         <h2 id="niveles-titulo" class="font-display text-titulo">Niveles</h2>
-        <p class="text-meta text-text-muted">Entre más compra un cliente, más le regresas en puntos.</p>
+        <p class="text-meta text-text-muted">Entre más compra un cliente en la semana, más le regresas en puntos. La semana va de lunes a domingo.</p>
       </div>
     </header>
     <ul role="list" class="plan__niveles">
@@ -54,7 +54,7 @@
           {% csrf_token %}
           <input type="hidden" name="id" value="{{ one.tier.id|unlocalize }}" />
           <div class="campo forma__ancho"><label for="nivel-{{ one.tier.id|unlocalize }}-nombre">Nombre</label><input id="nivel-{{ one.tier.id|unlocalize }}-nombre" name="name" type="text" maxlength="40" required value="{{ one.tier.name }}" class="vidrio-campo" /></div>
-          <div class="campo"><label for="nivel-{{ one.tier.id|unlocalize }}-desde">Desde (MXN)</label><input id="nivel-{{ one.tier.id|unlocalize }}-desde" name="min_spend_mxn" type="text" inputmode="decimal" required value="{{ one.tier.min_spend_mxn|unlocalize }}" class="vidrio-campo" /></div>
+          <div class="campo"><label for="nivel-{{ one.tier.id|unlocalize }}-desde">Desde (MXN en la semana)</label><input id="nivel-{{ one.tier.id|unlocalize }}-desde" name="min_spend_mxn" type="text" inputmode="decimal" required value="{{ one.tier.min_spend_mxn|unlocalize }}" class="vidrio-campo" /></div>
           <div class="campo"><label for="nivel-{{ one.tier.id|unlocalize }}-pct">% en puntos</label><input id="nivel-{{ one.tier.id|unlocalize }}-pct" name="earn_pct" type="text" inputmode="decimal" required value="{{ one.tier.earn_pct|unlocalize }}" class="vidrio-campo" /></div>
           <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-chico">Guardar<span class="sr-only"> el nivel {{ one.tier.name }}</span></button></p>
         </form>
@@ -70,7 +70,7 @@
           {% csrf_token %}
           <input type="hidden" name="id" value="" />
           <div class="campo forma__ancho"><label for="nivel-nombre">Nombre</label><input id="nivel-nombre" name="name" type="text" maxlength="40" required class="vidrio-campo" /></div>
-          <div class="campo"><label for="nivel-desde">Desde (MXN)</label><input id="nivel-desde" name="min_spend_mxn" type="text" inputmode="decimal" required class="vidrio-campo" /></div>
+          <div class="campo"><label for="nivel-desde">Desde (MXN en la semana)</label><input id="nivel-desde" name="min_spend_mxn" type="text" inputmode="decimal" required class="vidrio-campo" /></div>
           <div class="campo"><label for="nivel-pct">% en puntos</label><input id="nivel-pct" name="earn_pct" type="text" inputmode="decimal" required class="vidrio-campo" /></div>
           <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Agregar nivel</button></p>
         </form>

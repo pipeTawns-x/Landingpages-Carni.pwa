@@ -110,7 +110,7 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - Excepción documentada: `DELETE /api/v1/cuenta/sesion/` no pide cuenta, porque solo cierra la sesión de quien lo pide; lleva CSRF. El `POST` de esa ruta sí exige la llave de Supabase verificada en el servidor.
 - Excepción documentada: `cuentas.ejemplo.entrar` (los botones de las cuentas de ejemplo en `/acceso/`) abre una sesión sin contraseña, y solo en la tienda de ejemplo; lo compensan que la ruta vive en `config/urls_preview.py` y no en la de producción, que responde 404 sin `CARNI_PREVIEW`, que `LoopbackOnlyMiddleware` rechaza lo que no viene de esta computadora, el CSRF y que solo abre cuentas inventadas.
 - Django nunca guarda contrasenas de clientes: los usuarios viven en Supabase Auth.
-- Dependencias con `uv` (`backend/pyproject.toml` y `uv.lock`); `ruff check` y `ruff format --check` deben pasar.
+- Dependencias con `uv` (`backend/pyproject.toml` y `uv.lock`); `ruff check` y `ruff format --check` deben pasar, con líneas de hasta 100 caracteres (`line-length` en `backend/pyproject.toml`).
 - Las migraciones autogeneradas de Django no pasan por la revision de GGA.
 
 ## Servidor de desarrollo

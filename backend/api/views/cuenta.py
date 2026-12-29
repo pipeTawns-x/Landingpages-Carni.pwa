@@ -18,9 +18,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.autenticacion import LlaveSupabase
+from api.renglones import renglones
 from cuentas.compras import compras_de
 from cuentas.identidad import cuenta_de
 from cuentas.models import Trabajador
+from cuentas.nivel import gastado_en_la_semana, nivel_de, niveles
 from cuentas.sesion import abrir_sesion, cerrar_las_demas
 from panel.models import Profile
 from ventas.domain import status_label
@@ -56,13 +58,14 @@ class CuentaView(VistaDeLaCuenta):
             Trabajador.objects.filter(account_id=account, is_active=True).exists()
             or Profile.objects.filter(pk=account, role=Profile.ADMIN).exists()
         )
+        level, _ = nivel_de(gastado_en_la_semana(account), niveles())
         return Response(
             {
                 "nombre": (customer and customer.full_name) or "",
                 "correo": request.user.email,
                 "telefono": phone.first(),
                 "puntos": customer.points if customer else 0,
-                "nivel": customer.tier_name if customer else None,
+                "nivel": level.name if level else None,
                 "trabaja_en_la_tienda": works,
             }
         )
@@ -115,8 +118,7 @@ class ComprasView(VistaDeLaCuenta):
 class CompraView(VistaDeLaCuenta):
     def get(self, request, pk):
         order = get_object_or_404(compras_de(cuenta_de(request)), pk=pk)
-        lines = [items_summary([line]) for line in order.lines or []]
-        return Response(_purchase(order) | {"lineas": lines})
+        return Response(_purchase(order) | {"renglones": renglones(order)})
 
 
 @method_decorator(csrf_protect, name="dispatch")

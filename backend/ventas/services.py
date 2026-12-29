@@ -368,10 +368,11 @@ class PostgresGateway:
             )
         )
 
-    def award_order_points(self, order_id, staff_ref):
+    def award_order_points(self, order_id, staff_ref, counter_week=0):
         """Points of a delivered order (20261128000010): `{outcome, points, tier}`; safe twice."""
         result = self._call(
-            "SELECT public.award_order_points(%s::uuid, %s)", [str(order_id), staff_ref]
+            "SELECT public.award_order_points(%s::uuid, %s, %s)",
+            [str(order_id), staff_ref, counter_week],
         )
         return json.loads(result) if isinstance(result, str | bytes) else result
 

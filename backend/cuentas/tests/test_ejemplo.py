@@ -2,16 +2,21 @@
 
 import copy
 import re
+import uuid
+from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
 from django.conf import settings
 from django.core.management import CommandError, call_command
+from django.db import models
 from django.test import TestCase, override_settings
 from django.urls import Resolver404, resolve
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from cuentas.ejemplo import sembrar_cuentas
+from ventas.models import PanelOrder
 
 
 def line(name, kilos):
@@ -42,6 +47,27 @@ class SampleAccountTests(TestCase):
             seen[name] = (account["trabaja_en_la_tienda"], purchases["total"])
 
         self.assertEqual(seen, {"ana": (False, 1), "carla": (False, 1), "beto": (True, 1)})
+
+    @override_settings(CARNI_PREVIEW=True)
+    def test_the_one_who_works_there_has_an_order_to_prepare(self):
+        paid = PanelOrder(
+            order_id=uuid.uuid4(),
+            channel="online",
+            status="confirmed",
+            delivery_type="pickup",
+            customer_name="Rosa Leija",
+            lines=[line("New York Strip", "0.500")],
+            total_mxn=Decimal("150.00"),
+            created_at=timezone.now(),
+        )
+        models.Model.save(paid, force_insert=True)
+        sembrar_cuentas(line)
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {printed_key('beto')}")
+        orders = client.get("/api/v1/trabajo/pedidos/").json()["pedidos"]
+
+        self.assertEqual([order["id"] for order in orders], [str(paid.pk)])
 
     def test_outside_the_example_store_no_key_is_made(self):
         with self.assertRaisesMessage(CommandError, "tienda de ejemplo"):

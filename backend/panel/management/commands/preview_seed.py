@@ -549,8 +549,8 @@ OPENING_STAFF = "seed"
 SAMPLE_LOTS, SAMPLE_LOT = 12, Decimal("10.000")
 
 
-# The affiliate plan of the preview: off, with the three levels Eduardo named by their spend. The
-# points of each one are an example until the owner answers the form.
+# The affiliate plan of the preview: off, with the three levels Eduardo named by a week of spend.
+# The points of each one are an example until the owner answers the form.
 SAMPLE_LEVELS = (("Nivel 1", "0", "1"), ("Nivel 2", "5000", "2"), ("Nivel 3", "10000", "3"))
 SAMPLE_ACCOUNTS = (("Lucía Herrera", 1240), ("Mateo Rangel", 85), ("Rosa Elena Cruz", 0))
 

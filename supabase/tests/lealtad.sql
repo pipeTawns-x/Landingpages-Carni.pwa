@@ -64,7 +64,7 @@ SELECT is((SELECT count(*) FROM unnest(ARRAY[
               'set_loyalty_settings(numeric, numeric, boolean, text)',
               'save_loyalty_tier(integer, text, numeric, numeric, text)',
               'delete_loyalty_tier(integer, text)',
-              'award_order_points(uuid, text)',
+              'award_order_points(uuid, text, numeric)',
               'adjust_loyalty_points(uuid, integer, text, text)']) s
             WHERE t.can_exec('django', s) AND NOT t.can_exec('anon', s) AND NOT t.can_exec('authenticated', s)),
           5::bigint, 'django, and only django, executes the five loyalty doors');

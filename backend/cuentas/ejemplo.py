@@ -14,6 +14,7 @@ from django.shortcuts import redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from cuentas import equipo
 from cuentas.models import Trabajador
 from cuentas.sesion import abrir_sesion
 from panel.access import get_or_create_panel_user_by_id
@@ -60,7 +61,7 @@ def _save(row):
 
 
 def sembrar_cuentas(line):
-    """Write the sample accounts and one purchase of each, once.
+    """Write the sample accounts and one purchase of each, once. Who works there gets an order.
 
     `line(name, kilos)` makes the line of a product of the catalogue at its real price.
     """
@@ -97,7 +98,12 @@ def sembrar_cuentas(line):
         )
         _save(OrderAccount(order_id=order_id, account_id=cuenta.account_id))
         if cuenta.works:
-            Trabajador.objects.create(account_id=cuenta.account_id, name=cuenta.name.split()[0])
+            worker = Trabajador.objects.create(
+                account_id=cuenta.account_id, name=cuenta.name.split()[0]
+            )
+            paid = PanelOrder.objects.filter(status="confirmed").order_by("created_at").first()
+            if paid is not None:
+                equipo.asignar(paid, worker)
 
 
 def cuentas_de_ejemplo(request):

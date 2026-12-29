@@ -13,7 +13,8 @@
     { "key": "categoria_id", "value": "" },
     { "key": "producto_id", "value": "" },
     { "key": "llave", "value": "" },
-    { "key": "compra_id", "value": "" }
+    { "key": "compra_id", "value": "" },
+    {"key": "direccion_id", "value": ""}
   ],
   "item": [
     {
@@ -387,6 +388,14 @@
             }
           }
         },
+        {"name": "5. Mi semana, mis favoritos y mis meses", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"]}}], "request": {"method": "GET", "url": "{{base_url}}/api/v1/cuenta/resumen/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}}},
+        {"name": "6. Mis direcciones", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"]}}], "request": {"method": "GET", "url": "{{base_url}}/api/v1/cuenta/direcciones/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}}},
+        {"name": "7. Guardar una dirección", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('direccion_id', pm.response.json().id);"]}}], "request": {"method": "POST", "url": "{{base_url}}/api/v1/cuenta/direcciones/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"calle\": \"Damián Carmona 100\", \"ciudad\": \"San Luis Potosí\", \"estado\": \"SLP\", \"codigo_postal\": \"78000\"}"}}},
+        {"name": "8. Cambiar un dato de la dirección", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"]}}], "request": {"method": "PATCH", "url": "{{base_url}}/api/v1/cuenta/direcciones/{{direccion_id}}/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"calle\": \"Universidad 5\"}"}}},
+        {"name": "9. Usarla en mis facturas", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('200', () => pm.response.to.have.status(200));"]}}], "request": {"method": "PUT", "url": "{{base_url}}/api/v1/cuenta/facturacion/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}, "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"direccion\": {{direccion_id}}}"}}},
+        {"name": "10. La de mis facturas no se borra: 409", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('409', () => pm.response.to.have.status(409));"]}}], "request": {"method": "DELETE", "url": "{{base_url}}/api/v1/cuenta/direcciones/{{direccion_id}}/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}}},
+        {"name": "11. Quitarla de mis facturas", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('204', () => pm.response.to.have.status(204));"]}}], "request": {"method": "DELETE", "url": "{{base_url}}/api/v1/cuenta/facturacion/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}}},
+        {"name": "12. Borrar la dirección", "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('204', () => pm.response.to.have.status(204));"]}}], "request": {"method": "DELETE", "url": "{{base_url}}/api/v1/cuenta/direcciones/{{direccion_id}}/", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{llave}}", "type": "string"}]}}},
         {
           "name": "Sin llave: 401",
           "protocolProfileBehavior": { "disableCookies": true },

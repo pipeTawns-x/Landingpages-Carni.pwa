@@ -1,7 +1,8 @@
 """BillingProfile: a user and the Address that user invoices to.
 
-It holds just those two fields and waits, like `address`, for the decision on the
-CFDI. Both ends live in Django's own schema, so both keep their database foreign key.
+It holds just those two fields, one profile for each user: the address its
+invoices would carry (the CFDI itself is still to be decided). Both ends live
+in Django's own schema, so both keep their database foreign key.
 """
 
 from django.conf import settings
@@ -21,6 +22,9 @@ class BillingProfile(models.Model):
     class Meta:
         verbose_name = "perfil de facturación"
         verbose_name_plural = "perfiles de facturación"
+        constraints = [
+            models.UniqueConstraint(fields=["user"], name="billing_one_per_user"),
+        ]
 
     def __str__(self) -> str:
         return f"perfil de facturación {self.pk}"

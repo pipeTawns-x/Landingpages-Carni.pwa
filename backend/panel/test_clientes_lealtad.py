@@ -87,6 +87,17 @@ class SettingsTests(TestCase):
         gateway.set_loyalty_settings.assert_not_called()
 
 
+class WeeklyLevelTextTests(TestCase):
+    def test_clientes_says_the_level_is_by_the_week(self):
+        sign_in_as_panel_admin(self.client)
+        seed_program()
+
+        response = self.client.get(reverse("panel:clientes"))
+
+        self.assertContains(response, "La semana va de lunes a domingo")
+        self.assertContains(response, "Desde (MXN en la semana)")
+
+
 class ImpossibleValuesTests(TestCase):
     """A level from $-5 with 500 % was saved without a word: each number says its own limits."""
 
