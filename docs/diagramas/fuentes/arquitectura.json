@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "919d7a5118f90d471adee66c4464c5e4ea8086ea"
+      "revision": "0e2a79a3027389aebccb97793d193c9dde70c7e6"
     }
   },
   "components": [
@@ -585,12 +585,12 @@
         },
         {
           "path": "backend/ventas/views/pagos.py",
-          "line": 66,
+          "line": 67,
           "label": "abre el cobro"
         },
         {
           "path": "backend/ventas/views/pagos.py",
-          "line": 107,
+          "line": 108,
           "label": "Stripe confirma el pago"
         }
       ]
@@ -611,13 +611,13 @@
       "sources": [
         {
           "path": "backend/ventas/services.py",
-          "line": 191,
+          "line": 194,
           "label": "PostgresGateway"
         },
         {
           "path": "backend/ventas/services.py",
-          "line": 615,
-          "end_line": 620,
+          "line": 620,
+          "end_line": 625,
           "label": "una sola instancia por proceso"
         }
       ],
@@ -629,7 +629,7 @@
       "label": "Supabase Auth",
       "sublabel": "JWT firmado · llaves JWKS",
       "pos": [
-        600,
+        40,
         355
       ],
       "size": [
@@ -639,8 +639,8 @@
       "sources": [
         {
           "path": "backend/static/tienda/acceso.js",
-          "line": 166,
-          "label": "la página de acceso inicia sesión"
+          "line": 199,
+          "label": "el navegador inicia sesión"
         },
         {
           "path": "backend/panel/supabase_auth.py",
@@ -747,8 +747,8 @@
         },
         {
           "path": "backend/config/settings.py",
-          "line": 138,
-          "end_line": 148,
+          "line": 156,
+          "end_line": 166,
           "label": "search_path=django,public"
         }
       ]
@@ -769,8 +769,8 @@
       "sources": [
         {
           "path": "backend/panel/views.py",
-          "line": 243,
-          "end_line": 252,
+          "line": 247,
+          "end_line": 256,
           "label": "sin sesión va al acceso de la tienda"
         }
       ]
@@ -791,21 +791,21 @@
       "sources": [
         {
           "path": "backend/panel/views.py",
-          "line": 61,
-          "end_line": 90,
-          "label": "vista /panel/sesion/"
+          "line": 62,
+          "label": "vista /panel/sesion/",
+          "end_line": 94
         },
         {
           "path": "backend/panel/access.py",
-          "line": 153,
-          "end_line": 178,
+          "line": 148,
+          "end_line": 173,
           "label": "panel_admin_required"
         },
         {
           "path": "backend/panel/supabase_auth.py",
-          "line": 99,
-          "end_line": 152,
-          "label": "verify_access_token"
+          "line": 165,
+          "label": "solo un token recién emitido",
+          "end_line": 174
         }
       ],
       "tag": "Proxy · Decorator"
@@ -832,8 +832,8 @@
         },
         {
           "path": "backend/panel/urls.py",
-          "line": 26,
-          "end_line": 60,
+          "line": 27,
+          "end_line": 61,
           "label": "rutas del panel"
         }
       ]
@@ -854,12 +854,12 @@
       "sources": [
         {
           "path": "backend/inventory/services.py",
-          "line": 119,
+          "line": 121,
           "label": "borrar o desactivar"
         },
         {
           "path": "backend/inventory/services.py",
-          "line": 157,
+          "line": 159,
           "label": "guardar producto y especificación"
         }
       ],
@@ -918,7 +918,7 @@
         },
         {
           "path": "backend/panel/asistente.py",
-          "line": 589,
+          "line": 611,
           "label": "una sola puerta"
         },
         {
@@ -982,7 +982,7 @@
         },
         {
           "path": "backend/config/urls.py",
-          "line": 22,
+          "line": 26,
           "label": "ruta /admin/"
         }
       ],
@@ -1004,13 +1004,13 @@
       "sources": [
         {
           "path": "backend/config/settings_test.py",
-          "line": 53,
-          "end_line": 54,
+          "line": 55,
+          "end_line": 56,
           "label": "pruebas en memoria"
         },
         {
           "path": "backend/config/settings_preview.py",
-          "line": 134,
+          "line": 143,
           "label": "vista previa en un archivo"
         }
       ]
@@ -1036,13 +1036,71 @@
         },
         {
           "path": ".devcontainer/docker-compose.yml",
-          "line": 8,
+          "line": 9,
           "label": "servicio tienda: Django"
         },
         {
           "path": ".devcontainer/docker-compose.yml",
-          "line": 41,
+          "line": 61,
           "label": "servicio app: Node"
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API",
+      "sublabel": "catálogo · cuenta · chat",
+      "pos": [
+        320,
+        355
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "tag": "Template Method",
+      "sources": [
+        {
+          "path": "backend/config/urls.py",
+          "line": 42,
+          "label": "empieza en /api/v1/"
+        },
+        {
+          "path": "backend/api/urls.py",
+          "line": 15,
+          "label": "sus rutas"
+        },
+        {
+          "path": "backend/api/autenticacion.py",
+          "line": 19,
+          "label": "revisa la llave de cada quien"
+        }
+      ]
+    },
+    {
+      "id": "modelo",
+      "type": "external",
+      "label": "Modelo local",
+      "sublabel": "solo redacta en el chat",
+      "pos": [
+        600,
+        440
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": "backend/asistente/modelo.py",
+          "line": 89,
+          "label": "le pide la redacción"
+        },
+        {
+          "path": ".devcontainer/modelo.sh",
+          "line": 15,
+          "label": "solo le contesta a esta computadora"
         }
       ]
     }
@@ -1059,9 +1117,8 @@
     },
     {
       "kind": "region",
-      "label": "Supabase",
+      "label": "Supabase · Postgres",
       "wraps": [
-        "auth",
         "role",
         "pub",
         "djs"
@@ -1136,22 +1193,6 @@
       "label": "esquema propio"
     },
     {
-      "id": "tienda-auth",
-      "from": "tienda",
-      "to": "auth",
-      "label": "inicio de sesión",
-      "variant": "security",
-      "fromSide": "bottom",
-      "toSide": "left"
-    },
-    {
-      "id": "tienda-acceso",
-      "from": "tienda",
-      "to": "acceso",
-      "label": "traspaso",
-      "variant": "security"
-    },
-    {
       "id": "admin-acceso",
       "from": "admin",
       "to": "acceso",
@@ -1163,9 +1204,7 @@
       "from": "acceso",
       "to": "auth",
       "label": "JWKS",
-      "variant": "security",
-      "fromSide": "top",
-      "toSide": "bottom"
+      "variant": "security"
     },
     {
       "id": "acceso-vistas",
@@ -1215,6 +1254,40 @@
       "from": "docker",
       "to": "tienda",
       "label": "enciende"
+    },
+    {
+      "id": "cliente-auth",
+      "from": "cliente",
+      "to": "auth",
+      "label": "inicia sesión",
+      "variant": "security"
+    },
+    {
+      "id": "tienda-api",
+      "from": "tienda",
+      "to": "api",
+      "label": "Axios · JSON",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-auth",
+      "from": "api",
+      "to": "auth",
+      "label": "JWKS",
+      "variant": "security"
+    },
+    {
+      "id": "api-role",
+      "from": "api",
+      "to": "role",
+      "label": "SQL (ORM)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-modelo",
+      "from": "api",
+      "to": "modelo",
+      "label": "pregunta"
     }
   ],
   "cards": [
@@ -1232,7 +1305,7 @@
       "dot": "violet",
       "title": "Patrones que da el framework",
       "items": [
-        "Template Method: bloques de base.html, BaseCommand y los hooks de ModelAdmin",
+        "Template Method: bloques de base.html, BaseCommand, los hooks de ModelAdmin, y LlaveSupabase y Charolas en la API",
         "Cadena de responsabilidad: la lista MIDDLEWARE de Django",
         "Decorator: cuatro decoradores sobre la vista /panel/sesion/"
       ]
@@ -1242,9 +1315,9 @@
       "title": "Límites de hoy",
       "items": [
         "BuildAds y ProductAds muestran «Página en desarrollo»",
-        "El asistente contesta con reglas y datos de la tienda; ningún texto sale del servidor",
-        "La vista previa simula el cobro: no llama a Stripe",
-        "Comprar con la cuenta abierta todavía no liga el pedido a esa cuenta"
+        "El asistente del panel contesta con reglas y datos de la tienda, sin modelo de IA",
+        "El modelo del chat corre en esta computadora; falta decidir dónde corre con la tienda publicada",
+        "La vista previa simula el cobro: no llama a Stripe"
       ]
     },
     {
@@ -1261,6 +1334,7 @@
       "title": "Islas de React",
       "items": [
         "Vite compila cada isla y vite_asset la pone en su plantilla",
+        "En la tienda: «Mi cuenta» y el chat le piden todo a la API; una compra con la cuenta abierta queda ligada a ella",
         "En el panel: tablero de pedidos, caja, gráfica, armador de paquetes y fondo",
         "Lo demás son plantillas de Django con Tailwind v4"
       ]

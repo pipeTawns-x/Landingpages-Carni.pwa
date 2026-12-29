@@ -1,0 +1,41 @@
+Hola, profesor. Le comparto el proyecto 5, E-commerce completo. En Carni-mvp uní el frontend y el backend en «Mi cuenta», una ventana de React que se abre encima de cualquier página de la tienda.
+
+Durante el desarrollo realicé lo siguiente:
+
+- React le pide todo a la API de Django con Axios: un solo cliente, con el token CSRF en lo que escribe, y un hook propio por recurso con useEffect.
+- Listas con key en las compras, los productos favoritos, los meses y las direcciones.
+- El registro de usuarios está en /acceso/: crea la cuenta y la API abre la sesión en la tienda.
+- El backend tiene sus vistas y rutas para cuentas, direcciones, analítica, facturación y pagos, pedidos y productos.
+- Una relación en uso: la compra de mostrador se arma con su orden, su ticket y sus renglones en pocas consultas, y una prueba las cuenta.
+- El nivel del cliente es por semana y suma lo comprado en línea y en mostrador; una compra devuelta o cancelada no cuenta.
+- Quien trabaja en la tienda compra con esa misma cuenta y ve además los pedidos que le toca preparar, sin precios.
+- Sumé 143 pruebas de Django y 25 de React en estas piezas. La etiqueta completa tiene 3,286 pruebas de Django en verde.
+
+Quedan como funciones futuras la factura electrónica y cambiar el nombre o el teléfono desde la ventana. El número corto de cada compra y una revisión de seguridad los agregué después de esta versión; están en la rama practicas-ebac.
+
+Versión de esta entrega (etiqueta ebac-m27):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27
+
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/README.md#m27
+
+La ventana y sus hooks:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27/src/cuenta
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/hooks.ts
+
+El cliente de Axios:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/lib/api.ts
+
+Las rutas y las vistas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/api/urls.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27/backend/api/views
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27/backend/api/tests
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27/src/cuenta/__tests__
+
+En el PDF adjunto van el código y las capturas en computadora y celular, en la copia de prueba de mi computadora.
+
+Quedo atento a su retroalimentación.
+
+Salu2

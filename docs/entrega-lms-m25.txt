@@ -1,0 +1,41 @@
+Hola, profesor. Le comparto la práctica M25, Autenticación en Django Rest Framework. En Carni-mvp cada quien entra con su cuenta y la API le contesta solo lo suyo.
+
+Durante el desarrollo realicé lo siguiente:
+
+- Autenticación por JWT con Simple JWT: LlaveSupabase hereda de JWTAuthentication y revisa la firma, el emisor y la vigencia en cada petición.
+- La llave la firma Supabase, que es donde la tienda guarda los correos y las contraseñas. TokenObtainPairView es lo indicado cuando Django guarda las contraseñas; aquí no guarda ninguna.
+- Cada quien ve solo su perfil y sus compras. Lo probé con tres cuentas, sin llave y con una llave alterada; la compra de otra persona contesta 404.
+- Permisos por tipo de cuenta: los pedidos por preparar solo los ve quien trabaja en la tienda, sin precios y con el teléfono tapado.
+- Recuperación de la contraseña por correo. Al guardar la nueva se cierran las sesiones de los otros aparatos.
+- Sumé 102 pruebas automatizadas satisfactorias de la API y las cuentas.
+
+Falta configurar los correos en español y la dirección de regreso en el proyecto de Supabase en la nube; en el local ya funcionan.
+
+Versión de esta entrega (etiqueta ebac-m25):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m25
+
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/README.md#m25
+
+La autenticación:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/autenticacion.py
+
+Quién pregunta:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/cuentas/identidad.py
+
+Vistas de la cuenta y del trabajo:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/views/cuenta.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/views/trabajo.py
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/tests/test_cuenta.py
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/tests/test_trabajo.py
+
+Colección de Postman:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/docs/postman/carni-tienda.postman_collection.json
+
+En el Word adjunto van el código, las capturas y lo que contestó la API a cada cuenta, en la copia de prueba de mi computadora.
+
+Quedo atento a su retroalimentación.
+
+Salu2

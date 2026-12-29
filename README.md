@@ -56,6 +56,8 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
 
+El mapa de estas entregas está en [la API de la tienda: quién pregunta y quién contesta](docs/diagramas/exportes/api-tienda.png), y el de todo el proyecto, en [la arquitectura de hoy](docs/diagramas/exportes/arquitectura.png). Los interactivos y sus fuentes viven en [`docs/diagramas/`](docs/diagramas/README.md).
+
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 
 El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar productos, agregar al carrito y procesar el pedido, con una plantilla `ventas/ventas.html` que use el lenguaje de plantillas de Django, URLs con nombre, y probar todo con datos dinámicos. En la carnicería, esa app es la venta de mostrador del panel de administración: la persona empleada busca un corte, lo agrega al carrito y registra el pedido del cliente.
@@ -940,13 +942,13 @@ Para ver los modelos en la pantalla azul de Django, crea tu superusuario con `do
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| React pide los datos con Axios | Un solo cliente, [`lib/api.ts:14`](src/lib/api.ts#L14), con el token CSRF en lo que escribe. |
-| Hook propio | [`cuenta/hooks.ts:23`](src/cuenta/hooks.ts#L23), y uno por recurso: cuenta, resumen, compra, direcciones, facturación y trabajo. |
-| `useEffect` | [`cuenta/hooks.ts:27`](src/cuenta/hooks.ts#L27): pide al abrir la sección y corta la petición al cerrarla. |
-| Listas con `key` | Compras ([`Compras.tsx:57`](src/cuenta/secciones/Compras.tsx#L57)), favoritos y meses ([`Puntos.tsx:47`](src/cuenta/secciones/Puntos.tsx#L47)), direcciones ([`Datos.tsx:92`](src/cuenta/secciones/Datos.tsx#L92)). |
-| Registro de usuarios | En `/acceso/`: [`acceso.js:225`](backend/static/tienda/acceso.js#L225) crea la cuenta en Supabase Auth y la API abre la sesión en la tienda. |
+| React pide los datos con Axios | Un solo cliente, [`lib/api.ts:14`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/lib/api.ts#L14), con el token CSRF en lo que escribe. |
+| Hook propio | [`cuenta/hooks.ts:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/hooks.ts#L23), y uno por recurso: cuenta, resumen, compra, direcciones, facturación y trabajo. |
+| `useEffect` | [`cuenta/hooks.ts:27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/hooks.ts#L27): pide al abrir la sección y corta la petición al cerrarla. |
+| Listas con `key` | Compras ([`Compras.tsx:57`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/secciones/Compras.tsx#L57)), favoritos y meses ([`Puntos.tsx:47`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/secciones/Puntos.tsx#L47)), direcciones ([`Datos.tsx:92`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/secciones/Datos.tsx#L92)). |
+| Registro de usuarios | En `/acceso/`: [`acceso.js:225`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/static/tienda/acceso.js#L225) crea la cuenta en Supabase Auth y la API abre la sesión en la tienda. |
 | Backend, piezas y rutas | La tabla de abajo. |
-| Probado | [`test_direcciones.py:37`](backend/api/tests/test_direcciones.py#L37), [`test_resumen.py:82`](backend/api/tests/test_resumen.py#L82), [`test_compra_renglones.py:27`](backend/api/tests/test_compra_renglones.py#L27) y [`src/cuenta/__tests__`](src/cuenta/__tests__). |
+| Probado | [`test_direcciones.py:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/api/tests/test_direcciones.py#L37), [`test_resumen.py:82`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/api/tests/test_resumen.py#L82), [`test_compra_renglones.py:27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/api/tests/test_compra_renglones.py#L27) y [`src/cuenta/__tests__`](src/cuenta/__tests__). |
 
 ### Las seis piezas del backend
 
@@ -955,7 +957,7 @@ Para ver los modelos en la pantalla azul de Django, crea tu superusuario con `do
 | Cuentas | `cuentas` | `cuenta/`, `cuenta/sesion/`, `trabajo/pedidos/` |
 | Direcciones | `address` | `cuenta/direcciones/`, `cuenta/direcciones/<id>/` |
 | Analítica | `cuentas/nivel.py`, `api/views/resumen.py` | `cuenta/resumen/`: lo gastado en la semana, el nivel, los favoritos y los últimos seis meses. Las ventas de la tienda se ven en Inicio y Productividad del panel. |
-| Facturación y pagos | `billing_profile`, `ventas/payments` | `cuenta/facturacion/`: qué dirección va en las facturas. El cobro con tarjeta es de Stripe: [`pagos.py:67`](backend/ventas/views/pagos.py#L67) y su aviso en [`:108`](backend/ventas/views/pagos.py#L108). |
+| Facturación y pagos | `billing_profile`, `ventas/payments` | `cuenta/facturacion/`: qué dirección va en las facturas. El cobro con tarjeta es de Stripe: [`pagos.py:67`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/ventas/views/pagos.py#L67) y su aviso en [`:108`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/ventas/views/pagos.py#L108). |
 | Pedidos | `order_manager`, `cart` | `cuenta/compras/`, `cuenta/compras/<id>/` |
 | Productos | `inventory`, `product` | `productos/`, `productos/<id>/` |
 
@@ -976,16 +978,16 @@ flowchart LR
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Un hook por recurso | [`cuenta/hooks.ts:23`](src/cuenta/hooks.ts#L23) | Cargando, listo o falló se resuelve una vez; cada sección solo pinta. |
-| Carga diferida | [`site-shell.ts:179`](src/ui/site-shell.ts#L179) | La ventana se descarga con el primer clic; las páginas no pesan más. |
-| Una sola regla del nivel | [`cuentas/nivel.py:60`](backend/cuentas/nivel.py#L60) | La ventana, la caja y los puntos dicen el mismo nivel. |
-| Una relación en uso | [`api/renglones.py:68`](backend/api/renglones.py#L68) | La compra de mostrador sale de su orden, su ticket y sus renglones en pocas consultas, y una prueba las cuenta. |
+| Un hook por recurso | [`cuenta/hooks.ts:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/cuenta/hooks.ts#L23) | Cargando, listo o falló se resuelve una vez; cada sección solo pinta. |
+| Carga diferida | [`site-shell.ts:179`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/src/ui/site-shell.ts#L179) | La ventana se descarga con el primer clic; las páginas no pesan más. |
+| Una sola regla del nivel | [`cuentas/nivel.py:60`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/cuentas/nivel.py#L60) | La ventana, la caja y los puntos dicen el mismo nivel. |
+| Una relación en uso | [`api/renglones.py:68`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/api/renglones.py#L68) | La compra de mostrador sale de su orden, su ticket y sus renglones en pocas consultas, y una prueba las cuenta. |
 
 ### Más allá del mínimo
 
 - La ventana es un `<dialog>` nativo: Escape la cierra, el teclado no se sale de ella y el foco regresa a donde estaba.
 - El nivel es por semana, de lunes a domingo, y suma lo comprado en línea y en mostrador; una compra devuelta o cancelada no cuenta.
-- Hasta cinco direcciones por cuenta. La que está en las facturas no se borra hasta elegir otra ([`billing_profile/models.py:19`](backend/billing_profile/models.py#L19)).
+- Hasta cinco direcciones por cuenta. La que está en las facturas no se borra hasta elegir otra ([`billing_profile/models.py:19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/billing_profile/models.py#L19)).
 - El asistente de la tienda contesta dentro de la ventana, con las mismas reglas de seguridad de la M26.
 - Quien trabaja en la tienda compra con esa misma cuenta y ve además la sección «Trabajo», con sus pedidos y sin dinero.
 - Las compras llegan en charolas de diez con cursor, como el catálogo.

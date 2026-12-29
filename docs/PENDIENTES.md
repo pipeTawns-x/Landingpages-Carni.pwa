@@ -463,7 +463,9 @@ La entrada del admin de Django es la única con contraseña propia: la del desar
 ---
 
 ### P-48 · La política `profiles_insert_own` no fija el rol del perfil
-**Estado:** resuelto 2026-12-27 (comprobado: el trigger lo impide) · **Evidencia:** `supabase/migrations/202604100003_functions.sql:53-75`
+**Estado:** cerrado (2026-12-29) · **Evidencia:** `supabase/migrations/20261229000005_perfil_propio_sin_puesto.sql`, `supabase/tests/perfil_propio_sin_puesto.sql`
+
+La política ya pide `role = 'customer'` y cero puntos a quien inserta su propio perfil. Quedaba un camino que el trigger no cubría: una cuenta sin su fila de perfil. La migración se aplica con las demás antes de publicar.
 
 En una base aislada, una cuenta de clienta con su propio token pidió el rol `admin` y 900 puntos de cuatro maneras: al registrarse, con PATCH, insertando su perfil otra vez y con «upsert». En las cuatro se quedó en `customer` y 0 puntos, por el trigger `protect_profile_system_fields`. Lo que sigue es cómo estaba.
 

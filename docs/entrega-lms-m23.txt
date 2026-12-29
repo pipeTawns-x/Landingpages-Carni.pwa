@@ -1,0 +1,36 @@
+Hola, profesor. Le comparto la práctica M23, Django REST Framework. En Carni-mvp cambié la vista de la M22 por un ViewSet, y ahora la administradora puede cambiar solo el precio de un corte.
+
+Durante el desarrollo realicé lo siguiente:
+
+- ProductoViewSet con sus seis métodos: list, retrieve, create, update, partial_update y destroy.
+- Un DefaultRouter arma las direcciones, que siguen siendo las mismas de la M22.
+- PATCH cambia un solo dato y deja lo demás como estaba, sin mover la existencia ni el historial.
+- La administradora también ve en la lista los productos retirados de la tienda; una visita no.
+- Un precio que no cabe en la base se rechaza con un mensaje claro, en la API y en el panel.
+- Sumé 44 pruebas automatizadas satisfactorias de la API, con las de la M22 incluidas.
+
+Entregar la lista por partes ya está hecho en la M24, y entrar con una llave, en la M25.
+
+Versión de esta entrega (etiqueta ebac-m23):
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m23
+
+README, dónde se cumple cada punto:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/README.md#pr%C3%A1ctica-m23--django-rest-framework--d%C3%B3nde-se-cumple-cada-punto
+
+El ViewSet:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py
+
+Rutas con el router:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/urls.py
+
+Pruebas:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/tests/test_productos.py
+
+Colección de Postman:
+https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/docs/postman/carni-tienda.postman_collection.json
+
+En el Word adjunto van el código, la captura del panel y lo que contestó cada petición, en la copia de prueba de mi computadora.
+
+Quedo atento a su retroalimentación.
+
+Salu2

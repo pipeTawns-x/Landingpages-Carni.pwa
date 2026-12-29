@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "919d7a5118f90d471adee66c4464c5e4ea8086ea"
+      "revision": "0e2a79a3027389aebccb97793d193c9dde70c7e6"
     },
     "column_fit": "spread",
     "legend": {
@@ -478,13 +478,13 @@
       "sources": [
         {
           "path": "backend/static/tienda/acceso.js",
-          "line": 181,
+          "line": 214,
           "label": "con la sesión abierta entra a /panel/"
         },
         {
           "path": "backend/panel/views.py",
-          "line": 243,
-          "end_line": 252,
+          "line": 247,
+          "end_line": 256,
           "label": "sin sesión, Django lo manda a la tienda"
         }
       ]
@@ -497,20 +497,20 @@
       "sources": [
         {
           "path": "backend/static/tienda/acceso.js",
-          "line": 166,
+          "line": 199,
           "label": "signInWithPassword"
         },
         {
           "path": "backend/static/tienda/acceso.js",
-          "line": 127,
-          "end_line": 128,
-          "label": "esAdmin lee profiles.role"
+          "line": 145,
+          "label": "esAdmin lee profiles.role",
+          "end_line": 147
         },
         {
           "path": "backend/static/tienda/acceso.js",
-          "line": 134,
-          "end_line": 147,
-          "label": "entregarAlPanel manda el token"
+          "line": 152,
+          "label": "entregarAlPanel manda el token",
+          "end_line": 165
         }
       ]
     },
@@ -522,8 +522,8 @@
       "sources": [
         {
           "path": "backend/panel/supabase_auth.py",
-          "line": 83,
-          "end_line": 96,
+          "line": 86,
+          "end_line": 99,
           "label": "Django pide las llaves del JWKS"
         },
         {
@@ -542,20 +542,20 @@
       "sources": [
         {
           "path": "backend/panel/views.py",
-          "line": 61,
-          "end_line": 90,
-          "label": "vista /panel/sesion/"
+          "line": 62,
+          "label": "vista /panel/sesion/",
+          "end_line": 94
         },
         {
           "path": "backend/panel/supabase_auth.py",
-          "line": 99,
-          "end_line": 152,
-          "label": "verify_access_token"
+          "line": 165,
+          "label": "verify_access_token",
+          "end_line": 174
         },
         {
           "path": "backend/panel/access.py",
-          "line": 153,
-          "end_line": 178,
+          "line": 148,
+          "end_line": 173,
           "label": "panel_admin_required"
         }
       ]
@@ -772,6 +772,7 @@
       "title": "Cómo entra",
       "items": [
         "La página /acceso/ inicia sesión con Supabase y lee profiles.role",
+        "Un cliente no pasa al panel: su llave abre la sesión de la tienda en /api/v1/cuenta/sesion/",
         "refreshSession() da un token recién emitido, porque Django rechaza uno viejo",
         "La sesión dura 8 horas y el rol se relee en cada petición"
       ]
@@ -781,7 +782,7 @@
       "title": "Salida e invitados",
       "items": [
         "Salir cierra la sesión de Django; la tienda cierra después la de Supabase",
-        "El enlace de invitado abre la misma sesión: caduca, se revoca y da 404 si está apagado"
+        "El enlace de invitado abre la misma sesión, pero solo mira: caduca, se revoca y da 404 si está apagado"
       ]
     },
     {
@@ -789,7 +790,7 @@
       "title": "Qué rechaza Django",
       "items": [
         "Un Origin que no esté en PANEL_ALLOWED_ORIGINS, o un token en la URL",
-        "Firma, vigencia, audiencia o emisor inválidos, o un token más viejo que PANEL_TOKEN_MAX_AGE_SECONDS",
+        "Firma, vigencia, audiencia o emisor inválidos, un token más viejo que PANEL_TOKEN_MAX_AGE_SECONDS o uno dado antes de cerrar las demás sesiones",
         "Un usuario que no sea admin en profiles, o que esté desactivado en Django",
         "Todo se responde con el mismo 403; el motivo queda en el log"
       ]

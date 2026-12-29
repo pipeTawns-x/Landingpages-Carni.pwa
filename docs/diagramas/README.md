@@ -2,7 +2,7 @@
 
 Diagramas interactivos generados con [Archify](https://github.com/tt-a1i/archify) 3.0.1 (licencia MIT), instalado como skill del proyecto en [`.claude/skills/archify/`](../../.claude/skills/archify/). Cada archivo `.html` es autónomo: se abre con doble clic en cualquier navegador, sin instalar nada, y permite acercar, trazar rutas, cambiar a tema oscuro y exportar desde el botón **Exportar**.
 
-**Estado verificado (2026-12-27).** `arquitectura`, `secuencia-acceso-panel`, `build-vite-django` y `seccion-0-busqueda-y-resenas` se rehicieron con el código de `919d7a51`, la revisión fijada en `meta.repository` de su fuente. `ciclo-m14` es histórico: describe la práctica de la M14 en `f040dbe5`, y la app `backend/ecommerce` que dibuja se retiró en `f4141530`. Cada nodo lleva referencias `archivo:línea` (la insignia **SRC** del visor) que Archify comprobó contra los bytes confirmados de esa revisión con `--repo-root`.
+**Estado verificado (2026-12-29).** `api-tienda`, `arquitectura`, `secuencia-acceso-panel` y `seccion-0-busqueda-y-resenas` corresponden al código de `0e2a79a3`, y `build-vite-django`, al de `919d7a51`, que en lo que cita no ha cambiado. La revisión de cada uno está en `meta.repository` de su fuente. `ciclo-m14` es histórico: describe la práctica de la M14 en `f040dbe5`, y la app `backend/ecommerce` que dibuja se retiró en `f4141530`. Cada nodo lleva referencias `archivo:línea` (la insignia **SRC** del visor) que Archify comprobó contra los bytes confirmados de esa revisión con `--repo-root`.
 
 ## Diagramas
 
@@ -10,9 +10,10 @@ Diagramas interactivos generados con [Archify](https://github.com/tt-a1i/archify
 
 | Diagrama | Qué muestra | Tipo | Creado | Último cambio | Fuente |
 |---|---|---|---|---|---|
-| [`arquitectura.html`](arquitectura.html) | La tienda y el panel en Django, Supabase, Stripe, Docker Compose y la copia estática, tal como existen hoy, con los patrones de diseño verificados en cada pieza | Arquitectura (`architecture`) | 2026-10-08 | 2026-12-27 | [`fuentes/arquitectura.json`](fuentes/arquitectura.json) |
+| [`api-tienda.html`](api-tienda.html) | La API de la tienda: quién pregunta (Mi cuenta, Postman, el catálogo y el chat), quién contesta, qué regla lo decide y dónde se guarda. Imagen: [`exportes/api-tienda.png`](exportes/api-tienda.png) | Arquitectura (`architecture`) | 2026-12-29 | 2026-12-29 | [`fuentes/api-tienda.json`](fuentes/api-tienda.json) |
+| [`arquitectura.html`](arquitectura.html) | La tienda, la API y el panel en Django, Supabase, Stripe, el modelo del chat, Docker Compose y la copia estática, tal como existen hoy, con los patrones de diseño verificados en cada pieza | Arquitectura (`architecture`) | 2026-10-08 | 2026-12-29 | [`fuentes/arquitectura.json`](fuentes/arquitectura.json) |
 | [`ciclo-m14.html`](ciclo-m14.html) | Histórico. Práctica M14 del curso: `create_test_products`, `bulk_create`, 500 filas, `dumpdata`, fixture, `all().delete()`, 0 filas, `loaddata` y la lista del admin, con las cifras reales de la terminal | Flujo (`workflow`); práctica del curso | 2026-10-08 | 2026-10-08 | [`fuentes/ciclo-m14.json`](fuentes/ciclo-m14.json) |
-| [`secuencia-acceso-panel.html`](secuencia-acceso-panel.html) | Del inicio de sesión en `/acceso/` a la sesión de Django: el traspaso del token, su verificación con JWKS y el rol que se relee en cada petición | Secuencia (`sequence`) | 2026-10-08 | 2026-12-27 | [`fuentes/secuencia-acceso-panel.json`](fuentes/secuencia-acceso-panel.json) |
+| [`secuencia-acceso-panel.html`](secuencia-acceso-panel.html) | Del inicio de sesión en `/acceso/` a la sesión de Django: el traspaso del token, su verificación con JWKS y el rol que se relee en cada petición | Secuencia (`sequence`) | 2026-10-08 | 2026-12-29 | [`fuentes/secuencia-acceso-panel.json`](fuentes/secuencia-acceso-panel.json) |
 | [`build-vite-django.html`](build-vite-django.html) | Cómo el build de Vite pasa por el manifest y llega a las plantillas de Django | Flujo (`flow`) | 2026-11-22 | 2026-12-27 | [`build-vite-django.candidate.json`](build-vite-django.candidate.json) |
 | [`t5-acceso.html`](t5-acceso.html) | T5: la página `/acceso/` en Django, solo lo visual; qué vive en la vista, la plantilla, el CSS y el `acceso.js` que no cambia | Arquitectura (componentes) | 2026-11-24 | 2026-11-24 | Sin fuente en la carpeta |
 | [`t7a-precios-er.html`](t7a-precios-er.html) | T7a, precios estándar: de los ajustes del dueño al precio cerrado | ER (según el nombre del archivo) | 2026-11-24 | 2026-11-24 | Sin fuente en la carpeta |
@@ -21,11 +22,11 @@ Diagramas interactivos generados con [Archify](https://github.com/tt-a1i/archify
 | [`t7d-panel-inicio.html`](t7d-panel-inicio.html) | T7d, rebanada 1: flujo de una petición a `/panel/` hasta la vista Inicio, solo lectura | Flujo (SVG escrito a mano; no lleva marcas de Archify) | 2026-11-27 | 2026-11-27 | Sin fuente en la carpeta |
 | [`team-graph.html`](team-graph.html) | Equipo de agentes: Claudia y los cinco líderes de capa, la junta de revisión y el verificador | Grafo de equipo (LangGraph solo como método de dibujo) | 2026-11-30 | 2026-11-30 | [`team-graph.candidate.json`](team-graph.candidate.json) |
 | [`team-graph-subagentes.html`](team-graph-subagentes.html) | Equipo de agentes: cada líder de capa con sus subagentes por tecnología y las skills que cargan | Grafo de equipo | 2026-11-30 | 2026-11-30 | [`team-graph-subagentes.candidate.json`](team-graph-subagentes.candidate.json) |
-| [`seccion-0-busqueda-y-resenas.html`](seccion-0-busqueda-y-resenas.html) | Sección 0 del rediseño: la búsqueda de la tienda (popover sin JavaScript, carga diferida, `useBusqueda` y `ventas:buscar`) y las dos filas de reseñas con su pausa, con cada paso en `archivo:línea` | Flujo (`workflow`) | 2026-12-01 | 2026-12-27 | [`seccion-0-busqueda-y-resenas.candidate.json`](seccion-0-busqueda-y-resenas.candidate.json) |
+| [`seccion-0-busqueda-y-resenas.html`](seccion-0-busqueda-y-resenas.html) | Sección 0 del rediseño: la búsqueda de la tienda (popover sin JavaScript, carga diferida, `useBusqueda` y `ventas:buscar`) y las dos filas de reseñas con su pausa, con cada paso en `archivo:línea` | Flujo (`workflow`) | 2026-12-01 | 2026-12-29 | [`seccion-0-busqueda-y-resenas.candidate.json`](seccion-0-busqueda-y-resenas.candidate.json) |
 
 Los diagramas de la tabla con «Sin fuente en la carpeta» no tienen su JSON dentro de `docs/diagramas/`, así que no se regeneran desde aquí. La explicación del equipo de agentes está en [`team-graph.md`](team-graph.md).
 
-Los cuatro que se rehicieron el 2026-12-27 pasaron las cuatro compuertas de `archify finalize` en modo `showcase`: validación del esquema, entrega, revisión estricta del HTML y revisión en un navegador real. Los PNG y los SVG salen del menú **Exportar** del propio visor (PNG sin pérdida y SVG claro), en tema claro.
+Los que se rehicieron el 2026-12-27 y el 2026-12-29 pasaron las cuatro compuertas de `archify finalize` en modo `showcase`: validación del esquema, entrega, revisión estricta del HTML y revisión en un navegador real. Los PNG y los SVG salen del menú **Exportar** del propio visor (PNG sin pérdida y SVG claro), en tema claro.
 
 ## Cómo leerlos
 
@@ -100,6 +101,7 @@ Las fuentes son JSON (en [`fuentes/`](fuentes/)), cada uno un candidato de Archi
 
 ```bash
 export ARCHIFY_CHROME="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"   # o el Chrome o Chromium que se use
+node .claude/skills/archify/bin/archify.mjs finalize architecture docs/diagramas/fuentes/api-tienda.json docs/diagramas/api-tienda.html --quality showcase --repo-root . --out-dir "$TMPDIR/archify-api-tienda" --json
 node .claude/skills/archify/bin/archify.mjs finalize architecture docs/diagramas/fuentes/arquitectura.json docs/diagramas/arquitectura.html --quality showcase --repo-root . --out-dir "$TMPDIR/archify-arquitectura" --json
 node .claude/skills/archify/bin/archify.mjs finalize workflow docs/diagramas/fuentes/ciclo-m14.json docs/diagramas/ciclo-m14.html --quality showcase --repo-root . --out-dir "$TMPDIR/archify-ciclo-m14" --json
 node .claude/skills/archify/bin/archify.mjs finalize sequence docs/diagramas/fuentes/secuencia-acceso-panel.json docs/diagramas/secuencia-acceso-panel.html --quality showcase --repo-root . --out-dir "$TMPDIR/archify-secuencia" --json
