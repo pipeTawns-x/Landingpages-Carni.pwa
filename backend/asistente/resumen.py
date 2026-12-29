@@ -105,7 +105,10 @@ def _room(people):
 
 
 def _row(person, latest, names):
-    """What one row says: who, how many times and the last piece of each kind."""
+    """What one row says: who, how many times and the last piece of each kind.
+
+    An alert that expired and was deleted after it was counted is not in `latest`: it is left out.
+    """
     return {
         "id": person["newest"],
         "quien": _who(person["cuenta"], person["huella"], names),
@@ -118,6 +121,7 @@ def _row(person, latest, names):
                 "creada": latest[kind["newest"]].creada,
             }
             for kind in person["kinds"]
+            if kind["newest"] in latest
         ],
     }
 
@@ -147,7 +151,9 @@ def avisos():
                 "titulo": title,
                 "nota": note,
                 "mas": total - len(people),
-                "avisos": [_row(person, latest, names) for person in people],
+                "avisos": [
+                    row for person in people if (row := _row(person, latest, names))["cosas"]
+                ],
             }
             for title, note, people, total in found
         ],
