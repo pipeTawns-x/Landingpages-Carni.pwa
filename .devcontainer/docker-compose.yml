@@ -14,16 +14,21 @@ services:
       DJANGO_SETTINGS_MODULE: config.settings_preview
       CARNI_PREVIEW_DB: /datos/tienda.sqlite3
       CARNI_PREVIEW_PORT: "${CARNI_PUERTO:-8000}"
+      # El modelo del asistente corre en esta computadora (.devcontainer/modelo.sh). Sin él, el
+      # asistente contesta con reglas.
+      CARNI_PREVIEW_MODEL_PORT: "${CARNI_MODELO_PUERTO:-11436}"
+      ASSISTANT_MODEL_NAME: "${CARNI_MODELO:-qwen3.5:4b}"
     ports:
       # Solo esta computadora la puede abrir: al panel de ejemplo se entra con un enlace.
-      - "127.0.0.1:${CARNI_PUERTO:-8000}:8000"
+      # Adentro y afuera es el mismo puerto: el asistente lee la tienda por su propia dirección.
+      - "127.0.0.1:${CARNI_PUERTO:-8000}:${CARNI_PUERTO:-8000}"
     volumes:
       - datos:/datos
     init: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as web; web.urlopen('http://127.0.0.1:8000/', timeout=8)"]
+      test: ["CMD", "python", "-c", "import os, urllib.request as web; web.urlopen('http://127.0.0.1:' + os.environ['CARNI_PREVIEW_PORT'], timeout=8)"]
       interval: 15s
       timeout: 10s
       retries: 4

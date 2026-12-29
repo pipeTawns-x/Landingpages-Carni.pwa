@@ -53,9 +53,9 @@ Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practica
 
 ## Tareas
 
-- [ ] T1 Base: librerías, apps `api`, `cuentas` y `asistente`, servicio `pruebas`. Orquestador.
-- [ ] T2 M22. Agente API.
-- [ ] T3 M23. Agente API.
+- [x] T1 Base: librerías, apps `api`, `cuentas` y `asistente`, servicio `pruebas`. Orquestador. Commit a78c4398; 36 pruebas de la base y 3 de `src/lib/api.ts`.
+- [x] T2 M22. Agente API. Commit 65d910d7, etiqueta `ebac-m22`.
+- [x] T3 M23. Agente API. Commit 39b72b3f, etiqueta `ebac-m23`.
 - [ ] T4 M24. Agente API.
 - [ ] T5 M25. Agente API.
 - [ ] T6 M26. Agente asistente, en paralelo desde T1.
@@ -70,3 +70,12 @@ Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practica
 - L1, 2026-12-29 02:44, Eduardo: «Arranca el bloque». Incluye bajar Django REST Framework y Simple JWT dentro de Docker e instalar Postman en la Mac.
 - L2, 2026-12-29: la Mac se reinició: Docker apagado (ya prendido) y la USB `ialabs` sin conectar. El asistente se construye con un modelo falso en las pruebas; para la demostración sirve `qwen3:4b`, que está en el disco interno.
 - L3, 2026-12-29: `ventas/models.py:627` `OrderAssignment` ya guarda qué colaborador lleva cada pedido (`staff_ref` = id de Supabase). «Mi trabajo» lo lee; no se crea otra asignación.
+- L4, 2026-12-29: con `rest_framework` instalado, cinco textos de Django cambiaban en toda la web («Este campo es obligatorio.» pasaba a «requerido»). Lo vio la suite completa (3,006 pruebas, 85 s en Docker). Arreglo: `LOCALE_PATHS` apunta a los textos de Django; comparados los catálogos, no cambia ninguno.
+- L5, 2026-12-29: agentes en marcha en esta misma carpeta: «API y cuentas» (T2 a T5, un turno por práctica) y «Lector y asistente» (T6, dos turnos). Sonnet 5.6 en esfuerzo alto. Solo el orquestador hace commit.
+- L6, 2026-12-29 03:15, Eduardo: «ready ya esta la usb». Modelo del asistente: `qwen3.5:4b` de la USB por `.devcontainer/modelo.sh` (puerto 11436, solo esta Mac). Medido: 15.5 s en frío y 2 a 4.5 s después; copia bien los precios.
+- L7, 2026-12-29: M22 revisada por el orquestador (código leído completo, 114 pruebas de `api`, `asistente`, `cuentas` y `config.tests` en verde). Un precio gigante daba error 500 en la API y también en el formulario del panel: el arreglo va en `inventory/forms.py`, un solo lugar, dentro de M23.
+- L8, 2026-12-29: turno 1 de M26 aprobado con tres ajustes: la alerta dice quién (cuenta o huella diaria de la visita, nunca la IP), tiempos y temperaturas solo los de Django (63 °C y reposo de 3 minutos en corte entero, 71 °C molida, 74 °C pollo) y «el romero no lo vendemos» lo decide Django.
+- L9, 2026-12-29: no editar archivos citados por un diagrama (`docs/diagramas/fuentes/*.json`: compose, `settings.py`, `panel/access.py`, `panel/views.py`, `auth.js`) mientras corre el candado de commit: el guardián de diagramas interrumpe al revisor y el commit falla sin motivo real.
+- Falta del orquestador: guardar compose, `tienda.sh`, `modelo.sh`, `settings*.py` junto con M26; conectar `asistente/compras.py` al terminar M25; actualizar `arquitectura.json` y un diagrama del bloque; sección del Proyecto 4 en el README.
+- L10, 2026-12-29: el asistente visto en Brave headless con el modelo real (`qwen3.5:4b`), en computadora y celular, y corregido: el mensaje con tarjeta o contraseña se tapa también en pantalla; «no vendemos X» solo lo dice Django; receta solo si la piden, con el método y la temperatura de la tienda; «¿qué tienen de cerdo?» lo contesta Django sin modelo y dice cuántos faltan; hígado, tripa y chistorra a 71 °C. Suite completa: 3,132 pruebas en verde.
+- L11, 2026-12-29: el asistente se guarda en su commit antes de M24 para que cada etiqueta traiga sus propios paquetes de Vite. `ebac-m26` se pone cuando `compras.ultima_compra` quede conectada con M25.

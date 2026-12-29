@@ -254,7 +254,7 @@ class PreviewSettingsTests(SimpleTestCase):
 
         self.assertEqual(code, 0, output)
         loaded = json.loads(output)
-        self.assertEqual(loaded["stripe_secret_key"], "preview-provider-no-network")
+        self.assertRegex(loaded["stripe_secret_key"], r"^preview-[0-9a-f]{16}$")
         self.assertEqual(loaded["provider"], "PreviewProvider")
         self.assertEqual(loaded["webhook_secret_mode"], "0o600")
         self.assertTrue(loaded["webhook_secret_matches_file"])

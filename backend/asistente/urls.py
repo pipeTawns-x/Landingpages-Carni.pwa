@@ -1,5 +1,12 @@
-"""The routes of the store assistant, under `/api/v1/asistente/`. None yet."""
+"""The routes of the store assistant, under `/api/v1/asistente/`."""
+
+from django.urls import path
+
+from asistente import views
 
 app_name = "asistente"
 
-urlpatterns = []
+urlpatterns = [
+    path("mensajes/", views.mensajes, name="mensajes"),
+    path("alertas/<int:pk>/revisada/", views.revisar_alerta, name="alerta_revisada"),
+]

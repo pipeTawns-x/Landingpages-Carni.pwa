@@ -291,7 +291,7 @@ PANEL_TOKEN_MAX_AGE_SECONDS = parse_positive_int(
 ASSISTANT_MODEL_URL = parse_own_machine_url(
     os.environ.get("ASSISTANT_MODEL_URL"), "ASSISTANT_MODEL_URL"
 )
-ASSISTANT_MODEL_NAME = os.environ.get("ASSISTANT_MODEL_NAME", "").strip() or "qwen3:4b"
+ASSISTANT_MODEL_NAME = os.environ.get("ASSISTANT_MODEL_NAME", "").strip() or "qwen3.5:4b"
 
 # Review invite links: a reviewer opens the panel from a link instead of signing in at the
 # store (see "Enlaces de invitado para revisión" in backend/README.md). A link is a way into

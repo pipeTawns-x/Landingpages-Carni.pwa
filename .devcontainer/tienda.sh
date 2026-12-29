@@ -30,4 +30,11 @@ echo "Panel:          con el enlace de invitado que sigue; dura un día."
 python manage.py issue_review_invite --supabase-user 00000000-0000-4000-8000-0000000000ad \
   --label "Docker" --days 1 --base-url "$url"
 
-exec python manage.py runserver 0.0.0.0:8000
+# Cuando la tienda ya contesta, el asistente la lee: de ahí sabe qué se vende.
+(
+  until python -c 'import sys, urllib.request as web; web.urlopen(sys.argv[1], timeout=8)' "$url/" \
+    2>/dev/null; do sleep 2; done
+  python manage.py leer_tienda || true
+) &
+
+exec python manage.py runserver "0.0.0.0:$CARNI_PREVIEW_PORT"

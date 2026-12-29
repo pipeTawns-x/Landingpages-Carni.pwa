@@ -68,8 +68,9 @@ os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 # The secret is random on every start and never comes from the shell, so a reload of runserver
 # ends the sessions it signed: open the invite link again.
 os.environ["DJANGO_SECRET_KEY"] = secrets.token_urlsafe(48)
-for name in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_HOST"):
+for name in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_HOST"):
     os.environ[name] = "preview-unused"
+os.environ["POSTGRES_PASSWORD"] = secrets.token_urlsafe(16)
 os.environ["POSTGRES_PORT"] = "5432"
 os.environ["DJANGO_DEBUG"] = "True"
 os.environ["DJANGO_ALLOWED_HOSTS"] = ""
@@ -122,7 +123,11 @@ def docker_gateway(raw: str) -> str:
 PREVIEW_GATEWAY = docker_gateway(os.environ.get("CARNI_PREVIEW_GATEWAY", ""))
 STORE_ORIGIN = f"http://127.0.0.1:{_preview_port}"
 # The local model of this computer, if Ollama is open; the container sees it by another name.
-ASSISTANT_MODEL_URL = f"http://{'host.docker.internal' if PREVIEW_GATEWAY else '127.0.0.1'}:11434"
+_model_port = os.environ.get("CARNI_PREVIEW_MODEL_PORT", "11434")
+if not _model_port.isdigit():
+    raise ImproperlyConfigured("CARNI_PREVIEW_MODEL_PORT must be a port number.")
+_model_host = "host.docker.internal" if PREVIEW_GATEWAY else "127.0.0.1"
+ASSISTANT_MODEL_URL = f"http://{_model_host}:{_model_port}"
 PANEL_ALLOWED_ORIGINS = [STORE_ORIGIN, f"http://localhost:{_preview_port}"]
 
 # The preview is opened with a review invite (scripts/preview.sh prints it).
@@ -146,5 +151,5 @@ LOGGING = base.LOGGING
 # the e2e reads that file to sign checkout.session.completed.
 from ventas.payments.preview_secret import preview_webhook_secret  # noqa: E402
 
-STRIPE_SECRET_KEY = "preview-provider-no-network"
+STRIPE_SECRET_KEY = f"preview-{secrets.token_hex(8)}"
 STRIPE_WEBHOOK_SECRET = preview_webhook_secret(PREVIEW_DB.parent / "webhook-secret")
