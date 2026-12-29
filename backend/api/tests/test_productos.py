@@ -82,7 +82,9 @@ class ReadTests(ApiTestCase):
         response = self.client.get(LIST_URL)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([one["nombre"] for one in response.json()], ["Bistec", "Camiseta"])
+        self.assertEqual(
+            [one["nombre"] for one in response.json()["productos"]], ["Bistec", "Camiseta"]
+        )
 
     def test_a_product_says_what_the_store_says_and_no_more(self):
         bistec = self.store["bistec"]

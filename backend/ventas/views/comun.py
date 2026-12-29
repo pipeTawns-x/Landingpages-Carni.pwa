@@ -52,17 +52,19 @@ def page_of(request, products, per_page):
     return Paginator(products, per_page).get_page(request.GET.get("page"))
 
 
-def listing(request, per_page):
-    query = catalog.clean_query(request.GET.get("q", "")).strip()[: catalog.SEARCH_MAX_LENGTH]
-    products, category_id = catalog.filtered(
-        catalog.active_products(), query, request.GET.get("category", "").strip()
-    )
-    return {
-        "page_obj": page_of(request, products, per_page),
+def searched(request):
+    """The store's products as the address narrows them, and what the catalogue shows with them."""
+    products, query, category_id = catalog.from_address(catalog.active_products(), request.GET)
+    return products, {
         "categories": Category.objects.filter(is_active=True).order_by("order", "name"),
         "query": query,
         "selected_category": category_id,
     }
+
+
+def listing(request, per_page):
+    products, context = searched(request)
+    return {"page_obj": page_of(request, products, per_page), **context}
 
 
 def moved_to(name):

@@ -48,6 +48,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
 | M22 · API REST | [`ebac-m22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m22) | El catálogo se lee y se cambia por una API. |
 | M23 · Django REST Framework | [`ebac-m23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m23) | La API pasa a un ViewSet y cambia un solo campo. |
+| M24 · Paginación | [`ebac-m24`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m24) | El catálogo llega en charolas de 12 con cursor, sin números de página. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
@@ -557,16 +558,18 @@ El enunciado pide los métodos de un `ViewSet` sobre un modelo guardado del come
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| `ViewSet` | `ProductoViewSet(viewsets.ViewSet)`, [`productos.py:42`](backend/api/views/productos.py#L42). |
-| `create` | [`productos.py:63`](backend/api/views/productos.py#L63) |
-| `list` | [`productos.py:54`](backend/api/views/productos.py#L54) |
-| `retrieve` | [`productos.py:58`](backend/api/views/productos.py#L58) |
-| `update` | [`productos.py:68`](backend/api/views/productos.py#L68) |
-| `partial_update` | [`productos.py:72`](backend/api/views/productos.py#L72): cambia solo lo que se manda. |
-| `destroy` | [`productos.py:76`](backend/api/views/productos.py#L76) |
-| Rutas por `DefaultRouter` | [`urls.py:10`](backend/api/urls.py#L10) |
+| `ViewSet` | `ProductoViewSet(viewsets.ViewSet)`, [`productos.py:42`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L42). |
+| `create` | [`productos.py:63`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L63) |
+| `list` | [`productos.py:54`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L54) |
+| `retrieve` | [`productos.py:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L58) |
+| `update` | [`productos.py:68`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L68) |
+| `partial_update` | [`productos.py:72`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L72): cambia solo lo que se manda. |
+| `destroy` | [`productos.py:76`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/views/productos.py#L76) |
+| Rutas por `DefaultRouter` | [`urls.py:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/urls.py#L10) |
 | Modelo guardado | `inventory.Product`. |
-| Probado | [`test_productos_viewset.py`](backend/api/tests/test_productos_viewset.py), [`test_productos.py`](backend/api/tests/test_productos.py) y la [colección de Postman](docs/postman/carni-tienda.postman_collection.json). |
+| Probado | [`test_productos_viewset.py`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/tests/test_productos_viewset.py), [`test_productos.py`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/tests/test_productos.py) y la [colección de Postman](docs/postman/carni-tienda.postman_collection.json). |
+
+Los enlaces al código apuntan a la etiqueta `ebac-m23`; en la rama, la lista ya llega en charolas (M24).
 
 ### Cómo se reparte
 
@@ -581,14 +584,14 @@ flowchart LR
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Enrutador por convención | [`urls.py:10`](backend/api/urls.py#L10) | Cada método HTTP llega a su método de la clase sin escribir rutas una por una. |
-| Capa de servicio | [`services.py`](backend/inventory/services.py) | El panel y la API guardan por el mismo camino. |
+| Enrutador por convención | [`urls.py:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/api/urls.py#L10) | Cada método HTTP llega a su método de la clase sin escribir rutas una por una. |
+| Capa de servicio | [`services.py`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/inventory/services.py) | El panel y la API guardan por el mismo camino. |
 
 ### Más allá del mínimo
 
 - `PATCH` de un campo deja todo lo demás como estaba, sin mover existencia ni historial.
 - La administradora también ve en la lista los productos retirados; la visita no.
-- Un precio que no cabe en la base responde con palabras, en la API y en el panel ([`forms.py:56`](backend/inventory/forms.py#L56)); antes era un error del servidor.
+- Un precio que no cabe en la base responde con palabras, en la API y en el panel ([`forms.py:56`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m23/backend/inventory/forms.py#L56)); antes era un error del servidor.
 
 ### Cómo comprobarlo
 
@@ -601,6 +604,64 @@ En Postman, la [colección](docs/postman/carni-tienda.postman_collection.json) t
 ### Funciones futuras
 
 La lista todavía llega completa, sin partirse, y para escribir hay que entrar al panel.
+
+## Práctica M24 · Paginación — dónde se cumple cada punto
+
+El catálogo llega en charolas de 12: se baja y aparecen más, con un contador «48 de 93 productos» y sin números de página.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Clase de paginación propia | `Charolas(CursorPagination)`, [`paginacion.py:40`](backend/api/paginacion.py#L40). |
+| Tamaño por omisión y máximo | [`paginacion.py:43`](backend/api/paginacion.py#L43) y [`:45`](backend/api/paginacion.py#L45): 12, hasta 48 con `cuantos`. |
+| Parámetro renombrado | [`paginacion.py:46`](backend/api/paginacion.py#L46): `despues`. |
+| Respuesta propia | [`paginacion.py:118`](backend/api/paginacion.py#L118): `total`, `siguiente`, `anterior`, `productos`. |
+| Aplicada a la lista de productos | [`productos.py:73`](backend/api/views/productos.py#L73). |
+| Probado | [`test_paginacion.py`](backend/api/tests/test_paginacion.py) y [`ver-mas.test.tsx`](src/products/__tests__/ver-mas.test.tsx). |
+
+### Cómo se reparte
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant T as Tienda /productos/
+    participant A as API /api/v1/productos/
+    N->>T: abre el catálogo
+    T-->>N: 12 tarjetas, contador y enlace «Ver más»
+    N->>A: Accept text/html, despues=…
+    A-->>N: las 12 tarjetas siguientes y el enlace que sigue
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Cursor por llave completa | [`paginacion.py:89`](backend/api/paginacion.py#L89) | La siguiente charola es lo que viene después del último producto visto: si el catálogo cambia a media bajada no se repite ni se salta ninguno, aun con nombres iguales. |
+| Estrategia de formato | [`tarjetas.py:10`](backend/api/tarjetas.py#L10) | La misma dirección contesta JSON o las tarjetas ya pintadas, según `Accept`. |
+| Mejora progresiva | [`ver-mas.ts`](src/products/ver-mas.ts) | Sin JavaScript queda el enlace a la siguiente charola. |
+
+### Más allá del mínimo
+
+- La tarjeta es una sola para la tienda y la API: `ventas/parciales/_tarjeta_producto.html`.
+- Volver de una ficha deja la lista como estaba, en el mismo lugar.
+- Si falla la red aparece «Intentar otra vez»; la animación respeta `prefers-reduced-motion`.
+- La lectura pública tiene tope de 120 por minuto y responde 429 con un mensaje claro ([`limite.py:13`](backend/api/limite.py#L13)).
+- Las direcciones viejas `?page=2` siguen abriendo.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test api ventas --parallel 1
+```
+
+```bash
+docker exec -w /workspace carni-panel npm test -- src/products
+```
+
+En Postman, la [colección](docs/postman/carni-tienda.postman_collection.json) trae la lista por charolas.
+
+### Funciones futuras
+
+- El tope de lecturas cuenta por proceso; con más de un servidor hará falta una caché compartida.
+
+<a id="paquetes"></a>
 
 ## Función nueva, fuera de las entregas · Paquetes desde el administrador
 

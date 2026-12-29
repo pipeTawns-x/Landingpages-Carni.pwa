@@ -27,8 +27,8 @@ from inventory.models import Product
 from ventas import cart, catalog, domain
 from ventas.negocio import NEGOCIO
 from ventas.tests.test_landing import COST, HIDDEN_NAME, make_catalogue, make_product
-from ventas.views.comun import listing, modes_of
-from ventas.views.productos import MODE_ORDER, _thickness
+from ventas.views.comun import modes_of
+from ventas.views.productos import MODE_ORDER, _thickness, catalogue_context
 
 TEMPLATE = "ventas/productos.html"
 BUILT = Path(settings.BASE_DIR) / "static" / "vite"
@@ -73,7 +73,7 @@ class ProductsPageCase(TestCase):
 
     def catalogue_page(self, path="/productos/", messages=()):
         request = self.request(path, messages)
-        return squeeze(render_to_string(TEMPLATE, listing(request, 24), request=request))
+        return squeeze(render_to_string(TEMPLATE, catalogue_context(request), request=request))
 
     def sheet_page(self, product, messages=()):
         request = self.request(f"/productos/{product.pk}/", messages)
@@ -279,9 +279,11 @@ class FiltersTests(ProductsPageCase):
             make_product(red, f"Corte {number:02d}", "100.00")
         html = self.catalogue_page(f"/productos/?category={red.pk}&q=Corte")
 
-        self.assertIn("Página 1 de 2", html)
-        self.assertIn(f"?page=2&amp;q=Corte&amp;category={red.pk}", html)
-        self.assertEqual(html.count("producto-card__title"), 24)
+        self.assertIn("12 de 30 productos.", html)
+        self.assertNotIn("Página", html)
+        following = rf'href="/productos/\?category={red.pk}&amp;despues=[^"&]+&amp;q=Corte"'
+        self.assertRegex(html, following)
+        self.assertEqual(html.count("producto-card__title"), 12)
 
 
 class HeaderAndMenuTests(ProductsPageCase):

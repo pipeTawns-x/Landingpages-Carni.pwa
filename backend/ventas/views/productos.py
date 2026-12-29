@@ -9,24 +9,30 @@ the cart and the charge) for the number; the browser never computes a price.
 """
 
 from decimal import Decimal
+from math import ceil
+from types import SimpleNamespace
 
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_safe
+from rest_framework.exceptions import NotFound
+from rest_framework.request import Request
+from rest_framework.utils.urls import remove_query_param
 
+from api.paginacion import Charolas, same_address
 from inventory import packages
 from inventory.models import store_image_url
 from ventas import catalog, checkout_total, domain, services, throttle
 from ventas.forms import CartLineForm
 from ventas.views.carrito import line_data
-from ventas.views.comun import chosen_currency, currency_of, listing, modes_of, moved_to
+from ventas.views.comun import chosen_currency, currency_of, modes_of, moved_to, searched
 
 # One template with two modes: the catalogue when the context has no `product`, the page of a
 # product when it has one.
 PRODUCTS_TEMPLATE = "ventas/productos.html"
-CATALOG_PER_PAGE = 24
+CATALOG_PER_PAGE = 12
 SEARCH_RESULTS = 8
 SEARCH_MIN_LENGTH = 2
 # The order the configuration lists the ways of selling, the one of the CodePen.
@@ -42,10 +48,52 @@ SEARCHES_PER_MINUTE = 120
 products_html = moved_to("ventas:catalogo")
 
 
+class Charola(list):
+    """The products of one tray of the catalogue, with what the page says around them."""
+
+    def __init__(self, products, charolas, size, inicio):
+        super().__init__(products)
+        total = charolas.total
+        self.paginator = SimpleNamespace(count=total, num_pages=max(1, ceil(total / size)))
+        self.vistos = charolas.seen()
+        self.inicio = inicio
+        self.anterior = charolas.get_previous_link()
+        self.siguiente = charolas.get_next_link()
+        self.mas_desde = same_address("api:producto-list", self.siguiente)
+
+
+def _start_of(number, size, total):
+    """Where an address of the old numbered pages (`?page=2`) begins, never past the end."""
+    last = max(0, total - 1) // size * size
+    if number and number.isdecimal():
+        # Longer than the last start is past the end, however long it is.
+        return last if len(number) > 9 else min(max(0, int(number) - 1) * size, last)
+    return 0
+
+
+def catalogue_context(request):
+    """What the catalogue page shows for this address; NotFound for a cursor that is broken."""
+    products, context = searched(request)
+    size = CATALOG_PER_PAGE
+    charolas = Charolas()
+    start = _start_of(request.GET.get("page"), size, products.count())
+    tray = charolas.paginate_queryset(
+        products, Request(request), size=size, address=request.get_full_path(), start=start
+    )
+    inicio = remove_query_param(remove_query_param(request.get_full_path(), "despues"), "page")
+    return {"page_obj": Charola(tray, charolas, size, inicio), **context}
+
+
 @require_safe
 def catalogo(request):
     """The public catalogue: each card opens the configuration of its product. Reads only."""
-    context = listing(request, CATALOG_PER_PAGE)
+    try:
+        context = catalogue_context(request)
+    except NotFound:
+        context = None
+    # A broken cursor, or one that stands past the last product: back to the start of the search.
+    if context is None or (not context["page_obj"] and context["page_obj"].paginator.count):
+        return redirect(remove_query_param(request.get_full_path(), "despues"))
     return render(request, PRODUCTS_TEMPLATE, context)
 
 

@@ -1,8 +1,9 @@
 {% comment %}
   The catalogue half of products.html: the category rail and the grid of cards, as the React
   island drew them (CarrilCategorias + ProductList), painted by Django from the real catalogue.
-  The chips are links, so the filter works without script and the address says what is shown;
-  the search and the page keep each other. The arrows of the rail are the one thing only the
+  The chips are links, so the filter works without script and the address says what is shown.
+  The cards come a tray at a time, with no page numbers: "Ver más" is a plain link to the next
+  tray, and the script turns it into scrolling that reads the same cards from the API. The arrows of the rail are the one thing only the
   script can drive, so they stay hidden until it shows them.
 {% endcomment %}<h1 class="visually-hidden">Productos - {{ negocio.nombre }}</h1>
 <div class="container-fluid px-3 px-lg-5 mb-4 products-top-zone">
@@ -30,17 +31,15 @@
     </div>
 
     {% if page_obj %}
-    <ul class="product-list" role="list" aria-label="Productos" id="catalogo-lista" data-product-grid data-total="{{ page_obj.paginator.count }}">
+    <ul class="product-list" role="list" aria-label="Productos" id="catalogo-lista" data-product-grid data-total="{{ page_obj.paginator.count }}" data-seen="{{ page_obj.vistos }}">
       {% for producto in page_obj %}{% include "ventas/parciales/_tarjeta_producto.html" with destacada=forloop.first %}{% endfor %}
     </ul>
 
-    <p class="text-center" role="status" data-product-status>{% if page_obj.paginator.num_pages > 1 %}Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}{% endif %}</p>
-    {% if page_obj.paginator.num_pages > 1 %}
-    <nav class="productos-paginas" aria-label="Páginas del catálogo">
-      {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&amp;q={{ query|urlencode }}&amp;category={{ selected_category }}" rel="prev">Anterior</a>{% else %}<span></span>{% endif %}
-      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&amp;q={{ query|urlencode }}&amp;category={{ selected_category }}" rel="next" aria-controls="catalogo-lista" data-more-products>Ver más</a>{% endif %}
+    <p class="productos-contador" role="status" aria-live="polite" data-product-status>{{ page_obj.vistos }} de {{ page_obj.paginator.count }} producto{{ page_obj.paginator.count|pluralize }}.</p>
+    <nav class="productos-paginas" aria-label="Más productos">
+      {% if page_obj.anterior %}<a href="{{ page_obj.inicio }}">Ver desde el principio</a>{% endif %}
+      {% if page_obj.siguiente %}<a href="{{ page_obj.siguiente }}" rel="next" aria-controls="catalogo-lista" data-more-products data-more-from="{{ page_obj.mas_desde }}">Ver más</a>{% endif %}
     </nav>
-    {% endif %}
     {% else %}
     <div class="tw-empty-state">
       <p>{% if query %}No encontramos cortes con «{{ query }}». Prueba con otra palabra o quita el filtro.{% else %}Por ahora no tenemos cortes publicados en esta categoría. Prueba con otra selección.{% endif %}</p>

@@ -183,7 +183,7 @@ class PublicCatalogTests(TestCase):
                 price_per_kg=Decimal("10.00"),
             )
 
-        self.assertContains(self.client.get(self.url), "Página")
+        self.assertContains(self.client.get(self.url), "data-more-products")
         self.assertEqual(self.client.get(self.url, {"page": "abc"}).status_code, 200)
         self.assertEqual(self.client.get(self.url, {"page": "999"}).status_code, 200)
 

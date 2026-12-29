@@ -1,6 +1,7 @@
 """`/api/v1/productos/`: the window of the catalogue.
 
-Anyone reads it; only the administrator writes it (`api.permisos`), with the rules of the panel
+Anyone reads it, a tray at a time (`api.paginacion`, JSON or painted cards) and not faster than
+`api.limite` allows; only the administrator writes it (`api.permisos`), with the rules of the panel
 form (`api.escritura`). The routes come from the router in `api.urls`.
 """
 
@@ -9,10 +10,15 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import status, viewsets
+from rest_framework.exceptions import Throttled
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
 from api import escritura, representacion
+from api.limite import TOO_MANY, LecturaPublica
+from api.paginacion import Charolas
 from api.permisos import SoloLaAdministradoraEscribe
+from api.tarjetas import Tarjetas
 from inventory.models import Product, Promotion
 from panel.access import is_panel_admin
 from ventas import catalog
@@ -43,7 +49,20 @@ class ProductoViewSet(viewsets.ViewSet):
     """The six methods of a product."""
 
     permission_classes = [SoloLaAdministradoraEscribe]
+    throttle_classes = [LecturaPublica]
+    # Two formats declared, so an answer says `Vary: Accept`; only the list comes painted.
+    renderer_classes = [JSONRenderer, Tarjetas]
     lookup_value_regex = "[0-9]+"
+
+    def get_renderers(self):
+        painted = getattr(self, "action", None) == "list"
+        return [JSONRenderer(), Tarjetas()] if painted else [JSONRenderer()]
+
+    def throttled(self, request, wait):
+        # Without `wait` the message stays in one language; the header is set apart.
+        refusal = Throttled(detail=TOO_MANY)
+        refusal.wait = 60
+        raise refusal
 
     def _visible(self, request):
         """What this person may read: the store window, or everything for the administrator."""
@@ -53,7 +72,12 @@ class ProductoViewSet(viewsets.ViewSet):
 
     def list(self, request):
         products, admin = self._visible(request)
-        return Response([representacion.producto(one, admin=admin) for one in products])
+        products, _, _ = catalog.from_address(products, request.query_params)
+        charolas = Charolas()
+        tray = charolas.paginate_queryset(products, request, view=self)
+        if request.accepted_renderer.format != "html":
+            tray = [representacion.producto(one, admin=admin) for one in tray]
+        return charolas.get_paginated_response(tray)
 
     def retrieve(self, request, pk=None):
         products, admin = self._visible(request)

@@ -1,0 +1,8 @@
+{% comment %}
+  A tray of the catalogue for whoever asked /api/v1/productos/ with `Accept: text/html`: the cards
+  of the store page and the way to the next tray. The link is the store's own page, which works
+  without script; `data-more-from` is this window, which the script reads.
+{% endcomment %}<ul data-product-grid data-total="{{ total }}">
+{% for producto in productos %}{% include "ventas/parciales/_tarjeta_producto.html" with destacada=False %}{% endfor %}
+</ul>
+{% if siguiente %}<a href="{{ pagina }}" rel="next" data-more-products data-more-from="{{ siguiente }}">Ver más</a>{% endif %}

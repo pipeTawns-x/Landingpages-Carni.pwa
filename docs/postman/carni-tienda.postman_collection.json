@@ -39,6 +39,46 @@
           }
         },
         {
+          "name": "1b. Charolas de dos, con cursor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('dos como máximo y con total', () => { pm.expect(data.productos.length).to.be.at.most(2); pm.expect(data.total).to.be.a('number'); });",
+                  "pm.collectionVariables.set('siguiente', data.siguiente);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/productos/?cuantos=2"
+          }
+        },
+        {
+          "name": "1c. La siguiente charola",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('trae cómo regresar', () => pm.expect(pm.response.json().anterior).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{siguiente}}"
+          }
+        },
+        {
           "name": "2. Crear un producto",
           "event": [
             {

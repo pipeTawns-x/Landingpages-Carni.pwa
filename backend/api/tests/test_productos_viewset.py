@@ -118,9 +118,11 @@ class ListTests(ApiTestCase):
     def test_she_also_lists_the_retired_products_and_a_visitor_does_not(self):
         Product.objects.filter(pk=self.store["molida"].pk).update(is_active=False)
 
-        visitor = [one["nombre"] for one in self.client.get(LIST_URL).json()]
+        visitor = [one["nombre"] for one in self.client.get(LIST_URL).json()["productos"]]
         sign_in_as_panel_admin(self.client)
-        hers = {one["nombre"]: one["activo"] for one in self.client.get(LIST_URL).json()}
+        hers = {
+            one["nombre"]: one["activo"] for one in self.client.get(LIST_URL).json()["productos"]
+        }
 
         self.assertEqual(visitor, ["Bistec", "Camiseta"])
         self.assertEqual(hers, {"Bistec": True, "Camiseta": True, "Molida": False})

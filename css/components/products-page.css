@@ -89,6 +89,37 @@ ul.product-list {
   color: #e4d1b0;
 }
 
+/* The counter, the retry and the soft arrival of a new tray (src/products/ver-mas.ts). */
+.productos-contador { margin: 2rem 0 0; text-align: center; color: rgb(255 255 255 / 0.78); }
+.productos-reintentar {
+  display: block;
+  margin: 0.75rem auto 0;
+  min-height: 44px;
+  padding-inline: 1.25rem;
+  border: 1px solid #e4d1b0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e4d1b0;
+}
+.productos-paginas:not(:has(a)) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .producto-card--llega { animation: producto-llega 0.36s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .productos-contador[data-loading]::after {
+    content: "";
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    margin-left: 0.5em;
+    vertical-align: -0.1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: producto-cargando 0.7s linear infinite;
+  }
+}
+@keyframes producto-llega { from { opacity: 0; translate: 0 0.75rem; } }
+@keyframes producto-cargando { to { rotate: 1turn; } }
+
 /* ── The sheet ────────────────────────────────────────────────────────────── */
 .ficha__formulario { margin: 0; }
 /* The row of the quantity: the number takes what is left and the unit chips wrap under it on a
@@ -435,6 +466,8 @@ ul.product-list {
   border: 1px solid rgba(228, 209, 176, 0.5);
   box-shadow: none;
   color: var(--carni-sand, #e4d1b0);
+  /* The line of a link under the sign made it read as a plus-minus. */
+  text-decoration: none;
 }
 .django-store .tw-card-shell__enlace:hover { background: rgba(228, 209, 176, 0.12); border-color: var(--carni-sand, #e4d1b0); }
 

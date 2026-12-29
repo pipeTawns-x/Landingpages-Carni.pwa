@@ -64,6 +64,13 @@ def clean_query(text):
     return text.replace("\x00", "")
 
 
+def from_address(products, params):
+    """Narrow `products` by the `q` and `category` of an address: (products, query, category id)."""
+    query = clean_query(params.get("q", "")).strip()[:SEARCH_MAX_LENGTH]
+    products, category_id = filtered(products, query, params.get("category", "").strip())
+    return products, query, category_id
+
+
 def filtered(products, query, category_id):
     """Narrow `products` by free text (name or description) and by category.
 
@@ -74,8 +81,12 @@ def filtered(products, query, category_id):
     """
     if query:
         in_name = Q(name__icontains=query)
-        products = products.filter(in_name | Q(description__icontains=query)).order_by(
-            Case(When(in_name, then=Value(0)), default=Value(1)), "name", "pk"
+        # Named so that a cursor can stand on it (api.paginacion).
+        rank = Case(When(in_name, then=Value(0)), default=Value(1))
+        products = (
+            products.filter(in_name | Q(description__icontains=query))
+            .annotate(name_rank=rank)
+            .order_by("name_rank", "name", "pk")
         )
     if category_id.isdecimal() and len(category_id) <= CATEGORY_ID_MAX_DIGITS:
         category = int(category_id)
