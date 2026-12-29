@@ -1,0 +1,141 @@
+"""`/api/v1/cuenta/`: the account of whoever asks, and only that one.
+
+Every view takes the account from `cuentas.identidad.cuenta_de(request)`, never from the address
+or the body, so what belongs to another person answers 404 as if it did not exist.
+"""
+
+from django.contrib.auth import logout
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.exceptions import NotAuthenticated
+from rest_framework.pagination import CursorPagination
+from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api.autenticacion import LlaveSupabase
+from cuentas.compras import compras_de
+from cuentas.identidad import cuenta_de
+from cuentas.models import Trabajador
+from cuentas.sesion import abrir_sesion
+from panel.models import Profile
+from ventas.domain import status_label
+from ventas.models import AccountPhone, LoyaltyCustomer
+from ventas.views.comun import items_summary
+
+
+class ConCuenta(BasePermission):
+    message = "Entra a tu cuenta para ver esto."
+
+    def has_permission(self, request, view):
+        return cuenta_de(request) is not None
+
+
+class VistaDeLaCuenta(APIView):
+    """A view of one's own things: a key or the session of the browser, and nothing is cached."""
+
+    authentication_classes = [LlaveSupabase, SessionAuthentication]
+    permission_classes = [ConCuenta]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+
+class CuentaView(VistaDeLaCuenta):
+    def get(self, request):
+        account = cuenta_de(request)
+        customer = LoyaltyCustomer.objects.filter(pk=account).first()
+        phone = AccountPhone.objects.filter(pk=account).values_list("phone_masked", flat=True)
+        works = (
+            Trabajador.objects.filter(account_id=account, is_active=True).exists()
+            or Profile.objects.filter(pk=account, role=Profile.ADMIN).exists()
+        )
+        return Response(
+            {
+                "nombre": (customer and customer.full_name) or "",
+                "correo": request.user.email,
+                "telefono": phone.first(),
+                "puntos": customer.points if customer else 0,
+                "nivel": customer.tier_name if customer else None,
+                "trabaja_en_la_tienda": works,
+            }
+        )
+
+
+def _purchase(order):
+    return {
+        "id": str(order.order_id),
+        "folio": str(order.order_id)[:8],
+        "fecha": timezone.localtime(order.created_at).isoformat(),
+        "canal": "mostrador" if order.channel == "mostrador" else "en línea",
+        "estado": status_label(order.status, order.delivery_type),
+        "articulos": items_summary(order.lines),
+        "total": f"{order.total_mxn:.2f}",
+    }
+
+
+class Compras(CursorPagination):
+    """Ten purchases to a tray, `cuantos` for another size, `despues` for where to go on."""
+
+    page_size = 10
+    page_size_query_param = "cuantos"
+    max_page_size = 48
+    cursor_query_param = "despues"
+    ordering = ("-created_at", "-order_id")
+    invalid_cursor_message = "Ese punto de tus compras ya no sirve. Vuelve a abrirlas."
+
+    def paginate_queryset(self, queryset, request, view=None):
+        self.total = queryset.count()
+        return super().paginate_queryset(queryset, request, view)
+
+    def get_paginated_response(self, data):
+        return Response(
+            {
+                "total": self.total,
+                "siguiente": self.get_next_link(),
+                "anterior": self.get_previous_link(),
+                "compras": data,
+            }
+        )
+
+
+class ComprasView(VistaDeLaCuenta):
+    def get(self, request):
+        pages = Compras()
+        page = pages.paginate_queryset(compras_de(cuenta_de(request)), request, view=self)
+        return pages.get_paginated_response([_purchase(order) for order in page])
+
+
+class CompraView(VistaDeLaCuenta):
+    def get(self, request, pk):
+        order = get_object_or_404(compras_de(cuenta_de(request)), pk=pk)
+        lines = [items_summary([line]) for line in order.lines or []]
+        return Response(_purchase(order) | {"lineas": lines})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class SesionView(APIView):
+    """The browser trades its key for the Django session (POST) and closes it (DELETE).
+
+    It is not the handoff to the panel: the session opened here carries no panel mark, and one
+    that already has it for the same account keeps it.
+    """
+
+    authentication_classes = [LlaveSupabase]
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if request.auth is None:
+            raise NotAuthenticated()
+        abrir_sesion(request._request, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self, request):
+        logout(request._request)
+        return Response(status=status.HTTP_204_NO_CONTENT)

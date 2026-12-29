@@ -180,6 +180,8 @@ class AccessPageTests(TestCase):
         self.assertEqual(config["data-supabase-url"], "http://supabase.test")
         self.assertEqual(config["data-supabase-key"], "sb_publishable_only_for_tests")
         self.assertEqual(config["data-sesion-url"], reverse("panel:sesion"))
+        self.assertEqual(config["data-cuenta-url"], reverse("api:sesion"))
+        self.assertIn('name="csrfmiddlewaretoken"', html[html.index('id="acceso"') :])
         self.assertEqual(config["data-panel-url"], reverse("panel:inicio"))
         self.assertEqual(config["data-tienda-url"], reverse("ventas:catalogo"))
         self.assertTrue(config["data-supabase-js"].startswith("/static/tienda/vendor/supabase-js"))
@@ -281,6 +283,7 @@ class AccessAssetsTests(SimpleTestCase):
             "supabaseUrl",
             "supabaseKey",
             "sesionUrl",
+            "cuentaUrl",
             "panelUrl",
             "tiendaUrl",
             "supabaseJs",

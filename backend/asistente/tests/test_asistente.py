@@ -365,7 +365,9 @@ class PurchaseTests(AssistantTestCase):
     def test_no_purchases_and_not_connected_are_said_as_they_are(self):
         with mock.patch.object(compras, "ultima_compra", return_value=None):
             self.assertIn("No encuentro compras", self.said(self.QUESTION, self.ana)["respuesta"])
-        answer = self.said(self.QUESTION, self.ana)["respuesta"]
+        unreadable = compras.ComprasNoDisponibles
+        with mock.patch.object(compras, "ultima_compra", side_effect=unreadable):
+            answer = self.said(self.QUESTION, self.ana)["respuesta"]
         self.assertIn("Todavía no puedo ver tus compras", answer)
 
 

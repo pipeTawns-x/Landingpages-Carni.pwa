@@ -21,6 +21,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from uuid import UUID
 
 from django.conf import settings
 from django.utils import timezone
@@ -125,8 +126,12 @@ def session_deadline(checkout_minutes: int, now: datetime | None = None) -> date
     return min(deadline, (now + MAX_SESSION).replace(microsecond=0))
 
 
-def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web"):
+def start_checkout(
+    quote: OrderQuote, customer: Customer, *, channel: str = "web", account: UUID | None = None
+):
     """Store the attempt, then ask for a session. No order exists until the webhook.
+
+    `account` is the Supabase id of who pays, from `cuentas.identidad.cuenta_de`; None for a guest.
 
     Raises `QuoteRefused` (not payable, or the database refused it: minimum, limits, phone),
     `PaymentsNotConfigured` (no secret key: checked before anything is written) and
@@ -144,7 +149,7 @@ def start_checkout(quote: OrderQuote, customer: Customer, *, channel: str = "web
             fx_rate=quote.house_rate,
             customer_name=customer.name,
             customer_phone=customer.phone,
-            user_id=None,
+            user_id=account,
             delivery_type=quote.delivery_type,
             delivery_address={"text": customer.address} if customer.address else {},
             notes=customer.notes,

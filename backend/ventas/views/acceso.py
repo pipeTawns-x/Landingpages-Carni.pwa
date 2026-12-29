@@ -63,6 +63,7 @@ def acceso(request):
         "supabase_key": key,
         "supabase_js": static("tienda/vendor/supabase-js.mjs"),
         "sesion_url": reverse("panel:sesion"),
+        "cuenta_url": reverse("api:sesion"),
         "panel_url": reverse("panel:inicio"),
         "tienda_url": reverse("ventas:catalogo"),
         "salir": request.GET.get("salir") == "1",

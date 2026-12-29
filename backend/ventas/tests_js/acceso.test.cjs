@@ -25,20 +25,22 @@ function form(registration = false) {
     submit() { return this.handler({ preventDefault() {} }); }, registration };
 }
 async function setup({ search = '?salir=1&admin=false', signOut, storageFails = false, removalFails = false, admin = false,
-  storageKey = 'auth-key', loginError = null, signupError = null, signupSession = false, handoff = true } = {}) {
+  storageKey = 'auth-key', loginError = null, signupError = null, signupSession = false, handoff = true, account = true } = {}) {
   const login = form();
   const register = form(true);
   const notice = { textContent: '', removeAttribute() {} };
-  const root = { hidden: true, dataset: { modo: 'ingresar', tiendaUrl: '/productos/', panelUrl: '/panel/', sesionUrl: '/panel/sesion/' },
+  const root = { hidden: true, dataset: { modo: 'ingresar', tiendaUrl: '/productos/', panelUrl: '/panel/', sesionUrl: '/panel/sesion/', cuentaUrl: '/api/v1/cuenta/sesion/' },
+    querySelector(selector) { return selector === '[name="csrfmiddlewaretoken"]' ? { value: 'csrf-of-the-page' } : null; },
     querySelectorAll(selector) { return selector === '[data-error]' ? [login.error, register.error] : []; } };
   const calls = [];
+  const store = []; // what the session of the store was asked: method, key and CSRF token
   const replacements = [];
   const history = [];
   const storage = new Map([['auth-key', 'old-session']]);
   const client = { auth: { storageKey,
     async signOut() { calls.push('logout'); if (signOut) return signOut(); storage.delete('auth-key'); return { error: null }; },
-    async signInWithPassword() { calls.push('login'); return { data: { user: { id: 'customer' } }, error: loginError }; },
-    async signUp() { calls.push('signup'); return { data: { user: { identities: [{}] }, session: signupSession ? {} : null }, error: signupError }; },
+    async signInWithPassword() { calls.push('login'); return { data: { user: { id: 'customer' }, session: { access_token: 'key-of-ana' } }, error: loginError }; },
+    async signUp() { calls.push('signup'); return { data: { user: { identities: [{}] }, session: signupSession ? { access_token: 'key-of-new' } : null }, error: signupError }; },
     async refreshSession() { calls.push('refresh'); return { data: { session: { access_token: 'test-only' } }, error: null }; } },
     from() { return { select() { return this; }, eq() { return this; }, async single() { return { data: { role: admin ? 'admin' : 'customer' }, error: null }; } }; } };
   vm.runInNewContext(source, { vendor: { createClient: () => client }, URLSearchParams,
@@ -48,10 +50,14 @@ async function setup({ search = '?salir=1&admin=false', signOut, storageFails = 
         removeItem(key) { if (storageFails) throw Error('denied'); if (!removalFails) storage.delete(key); },
         getItem(key) { if (storageFails) throw Error('denied'); return storage.get(key) ?? null; } } },
     setTimeout(callback) { callback(); }, FormData: class { set() {} },
-    fetch: async () => { calls.push('handoff'); return { ok: handoff }; },
+    fetch: async (url, options) => {
+      if (url === '/panel/sesion/') { calls.push('handoff'); return { ok: handoff }; }
+      store.push([options.method, options.headers.Authorization, options.headers['X-CSRFToken']]);
+      return { ok: account };
+    },
   });
   await tick();
-  return { login, register, notice, root, calls, replacements, history, storage };
+  return { login, register, notice, root, calls, store, replacements, history, storage };
 }
 for (const action of ['login', 'register']) {
   test(`${action} waits for delayed logout without timeout and keeps retry signal`, async () => {
@@ -160,4 +166,38 @@ test('failed panel handoff does not navigate', async () => {
   assert.deepEqual(app.calls, ['login', 'refresh', 'handoff']);
   assert.deepEqual(app.replacements, []);
   assert.match(app.login.error.textContent, /abrir el panel/);
+});
+test('a customer opens the account of the store before going to the products', async () => {
+  const entered = await setup({ search: '' });
+  await entered.login.submit();
+  assert.deepEqual(entered.store, [['POST', 'Bearer key-of-ana', 'csrf-of-the-page']]);
+  assert.deepEqual(entered.replacements, ['/productos/']);
+  const created = await setup({ search: '', signupSession: true });
+  await created.register.submit();
+  assert.deepEqual(created.store, [['POST', 'Bearer key-of-new', 'csrf-of-the-page']]);
+});
+test('when the store cannot open the account the person stays and reads why', async () => {
+  const app = await setup({ search: '', signupSession: true, account: false });
+  await app.login.submit();
+  assert.match(app.login.error.textContent, /no pudo abrir tu cuenta/);
+  await app.register.submit();
+  assert.match(app.register.error.textContent, /no pudo abrir tu cuenta/);
+  assert.deepEqual(app.replacements, []);
+});
+test('leaving closes the session of the store too, and a failure is not called done', async () => {
+  const app = await setup();
+  await app.login.submit();
+  assert.deepEqual(app.store[0], ['DELETE', undefined, 'csrf-of-the-page']);
+  assert.deepEqual(app.replacements, ['/productos/']);
+  const failed = await setup({ account: false });
+  await failed.login.submit();
+  assert.deepEqual(failed.calls, ['logout']);
+  assert.deepEqual(failed.history, []);
+  assert.match(failed.login.error.textContent, /cerrar.*sesión/);
+});
+test('the administrator goes through the handoff of the panel, which opens the account too', async () => {
+  const app = await setup({ search: '', admin: true });
+  await app.login.submit();
+  assert.deepEqual(app.store, []);
+  assert.deepEqual(app.replacements, ['/panel/']);
 });

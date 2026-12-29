@@ -102,6 +102,30 @@ ROUNDING_STEP_LABELS = {
 }
 
 
+class OrderAccount(ReadOnlyModel):
+    """Which account an order belongs to (`panel_order_accounts`, a view for django only). Orders
+    without an account, a guest or a counter sale, are not in it."""
+
+    order_id = models.UUIDField(primary_key=True)
+    account_id = models.UUIDField()
+
+    class Meta:
+        managed = False
+        db_table = "panel_order_accounts"
+
+
+class AccountPhone(ReadOnlyModel):
+    """The phone of an account with all but its last two digits hidden (`panel_account_phones`, a
+    view for django only). The database does the hiding, so the number never reaches Django."""
+
+    account_id = models.UUIDField(primary_key=True)
+    phone_masked = models.TextField(null=True, blank=True)  # noqa: DJ001
+
+    class Meta:
+        managed = False
+        db_table = "panel_account_phones"
+
+
 class ProductSize(models.Model):
     """A standard weight a product is sold in: "340 g costs $265" (Eduardo, 2026-11-23).
 

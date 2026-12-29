@@ -96,11 +96,13 @@ def _verification_key(token: str) -> tuple[object, list[str]]:
     return signing_key, JWKS_ALGORITHMS
 
 
-def verify_access_token(token: str) -> VerifiedToken:
-    """Check a Supabase access token and return who it belongs to.
+def verify_signed_token(token: str) -> tuple[VerifiedToken, float]:
+    """Check that Supabase signed `token` for a person and that it has not expired.
 
-    Raises `TokenRejected` when the signature, the expiry, the audience, the
-    issuer or the age is wrong, or when a required claim is missing.
+    Returns who it belongs to and when it was issued. It is the one verification of the project:
+    the handoff to the panel and the `Bearer` key of the API both go through it. Raises
+    `TokenRejected` when the signature, the expiry, the audience or the issuer is wrong, when a
+    required claim is missing or when the session is anonymous.
     """
     if not token or len(token) > MAX_TOKEN_LENGTH:
         raise TokenRejected("malformed")
@@ -140,11 +142,9 @@ def verify_access_token(token: str) -> VerifiedToken:
     except jwt.PyJWTError:
         raise TokenRejected("invalid") from None
 
-    # `exp` alone would let a token that was stolen long ago keep working until
-    # it expires; the handoff happens right after the sign-in, so an old one is
-    # not a handoff.
-    if time.time() - claims["iat"] > settings.PANEL_TOKEN_MAX_AGE_SECONDS:
-        raise TokenRejected("too_old")
+    # An anonymous sign-in carries a user id too, and the key of the project is not a person.
+    if claims.get("is_anonymous") or claims.get("role") == "anon":
+        raise TokenRejected("anonymous")
 
     try:
         user_id = uuid.UUID(claims["sub"])
@@ -152,4 +152,17 @@ def verify_access_token(token: str) -> VerifiedToken:
         raise TokenRejected("subject") from None
 
     email = claims.get("email")
-    return VerifiedToken(user_id=user_id, email=email if isinstance(email, str) else "")
+    verified = VerifiedToken(user_id=user_id, email=email if isinstance(email, str) else "")
+    return verified, claims["iat"]
+
+
+def verify_access_token(token: str) -> VerifiedToken:
+    """The token of the handoff to the panel: a signed one (above) that was issued just now.
+
+    `exp` alone would let a token that was stolen long ago keep working until it expires; the
+    handoff happens right after the sign-in, so an old one is not a handoff.
+    """
+    verified, issued_at = verify_signed_token(token)
+    if time.time() - issued_at > settings.PANEL_TOKEN_MAX_AGE_SECONDS:
+        raise TokenRejected("too_old")
+    return verified

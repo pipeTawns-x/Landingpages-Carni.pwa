@@ -21,6 +21,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from cuentas.identidad import cuenta_de
 from ventas import checkout_total, domain, services
 from ventas.forms import store_phone_validator
 from ventas.payments import checkout as payments
@@ -76,7 +77,7 @@ def checkout(request):
     try:
         config.require_card_payment()
         quote = carrito.quote_request(request, data)
-        started = payments.start_checkout(quote, customer)
+        started = payments.start_checkout(quote, customer, account=cuenta_de(request))
     except config.PaymentsNotConfigured:
         return JsonResponse({"error": NOT_CONFIGURED}, status=503)
     except checkout_total.QuoteRefused as refusal:

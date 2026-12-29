@@ -28,6 +28,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST, require_safe
 
+from cuentas.identidad import cuenta_de
 from ventas import cart, catalog, checkout_total, delivery, domain, services, shipping, throttle
 from ventas.context_processors import bag_payload
 from ventas.forms import CartLineForm, store_phone_validator
@@ -389,7 +390,9 @@ def _open_payment(request, lines, form):
             address=data["delivery_address"] if delivery else "",
             notes=f"{STORE_NOTE} {data['notes']}".strip(),
         )
-        started = payments.start_checkout(quote, customer, channel=STORE_CHANNEL)
+        started = payments.start_checkout(
+            quote, customer, channel=STORE_CHANNEL, account=cuenta_de(request)
+        )
     except checkout_total.QuoteRefused as refusal:
         messages.error(request, STORE_MESSAGES.get(refusal.code) or refusal.message)
     except config.PaymentsNotConfigured:

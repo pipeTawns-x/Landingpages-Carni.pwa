@@ -35,6 +35,7 @@ from ventas.models import (
     ShopSettings,
     StockMovement,
 )
+from ventas.payments import checkout as payments_checkout
 from ventas.payments import gateway as stripe_gateway
 from ventas.payments import signature
 from ventas.payments.gateway import CheckoutSession, PaymentProviderError
@@ -151,6 +152,16 @@ class CheckoutTests(PaymentCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"url": "https://checkout.stripe.com/c/pay/cs_test_1"})
+
+    def test_the_attempt_carries_the_account_of_who_pays(self):
+        real = payments_checkout.start_checkout
+        with mock.patch.object(payments_checkout, "start_checkout", wraps=real) as spy:
+            self.checkout()
+        account = uuid.uuid4()
+
+        real(*spy.call_args.args, account=account)
+
+        self.assertEqual(self.gateway.opened[-1]["user_id"], account)
 
     def test_no_order_exists_before_the_webhook(self):
         # Rule 1: before the payment only the attempt exists; no order, no payment row, no stock.

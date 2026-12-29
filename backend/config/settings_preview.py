@@ -153,3 +153,10 @@ from ventas.payments.preview_secret import preview_webhook_secret  # noqa: E402
 
 STRIPE_SECRET_KEY = f"preview-{secrets.token_hex(8)}"
 STRIPE_WEBHOOK_SECRET = preview_webhook_secret(PREVIEW_DB.parent / "webhook-secret")
+
+# The sample accounts sign their own keys (`manage.py llave_de_ejemplo`). The secret is kept next
+# to the sample database, so the server and the command agree.
+SUPABASE_JWKS_URL = ""
+SUPABASE_JWT_SECRET = preview_webhook_secret(PREVIEW_DB.parent / "key-secret")
+# `/acceso/` offers those accounts here and in no other place.
+base.TEMPLATES[0]["OPTIONS"]["context_processors"].append("cuentas.ejemplo.cuentas_de_ejemplo")

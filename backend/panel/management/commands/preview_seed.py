@@ -38,6 +38,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, models, transaction
 from django.utils import timezone
 
+from cuentas.ejemplo import sembrar_cuentas
 from inventory import packages
 from inventory.models import Category, Product
 from panel.ajustes import DEFAULT_MAX_KILOS, DEFAULT_MAX_ORDER
@@ -749,6 +750,7 @@ class Command(BaseCommand):
             seed_shop_rules()
             seed_affiliate_plan()
             seed_admin()
+            sembrar_cuentas(lambda name, kilos: _line(products[name], kilos))
         if options["verbosity"]:
             self.stdout.write(
                 f"Preview data ready: {Product.objects.count()} products from supabase/seed.sql, "

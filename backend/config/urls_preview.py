@@ -16,9 +16,11 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models, transaction
 from django.http import Http404
+from django.urls import path
 from django.utils import timezone
 
 from config.urls import urlpatterns as real_urlpatterns
+from cuentas.ejemplo import entrar
 from inventory.models import Product, StoreCutSpec
 from ventas import domain, services
 from ventas.models import (
@@ -245,4 +247,8 @@ def install_preview_gateway():
 
 install_preview_gateway()
 
-urlpatterns = [*real_urlpatterns]
+# There is no Supabase here: the sample accounts (cuentas/ejemplo.py) enter with one click.
+urlpatterns = [
+    path("acceso/ejemplo/", entrar, name="acceso_de_ejemplo"),
+    *real_urlpatterns,
+]

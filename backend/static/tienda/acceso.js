@@ -6,9 +6,10 @@
 // build is the one in static/tienda/vendor/, loaded on demand.
 //
 // After signing in: an admin is handed to the panel (POST of the access token to the sesion
-// address, same origin, then the panel); anyone else goes to the products. With ?salir=1 (where
-// the panel sends people after closing its session) the Supabase session of this browser is
-// closed before the forms are usable.
+// address, same origin, then the panel); anyone else opens their account in the store (POST to the
+// cuenta address) and goes to the products. With ?salir=1 (where the panel sends people after
+// closing its session) the Supabase session of this browser and the one of the store are closed
+// before the forms are usable.
 
 const raiz = document.getElementById("acceso");
 const aviso = document.getElementById("acceso-aviso");
@@ -16,6 +17,7 @@ const formIngresar = document.getElementById("form-ingresar");
 const formRegistro = document.getElementById("form-registro");
 
 const ERROR_SALIDA = "No se pudo cerrar tu sesión en este navegador. Borra los datos del sitio y recarga la página antes de entrar o registrarte.";
+const ERROR_CUENTA = "Tus datos están bien, pero la tienda no pudo abrir tu cuenta. Inicia sesión otra vez.";
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TELEFONO = /^\d{10}$/;
 
@@ -150,6 +152,19 @@ async function entregarAlPanel(supabase) {
   }
 }
 
+// The session of the store, which says whose purchase it is: opened (POST) with the key Supabase
+// has just given, closed (DELETE) without one. The key travels only in the header.
+async function cuentaEnLaTienda(metodo, llave) {
+  const headers = { "X-CSRFToken": raiz.querySelector('[name="csrfmiddlewaretoken"]').value };
+  if (llave) headers.Authorization = `Bearer ${llave}`;
+  try {
+    const respuesta = await fetch(raiz.dataset.cuentaUrl, { method: metodo, headers, credentials: "same-origin" });
+    return respuesta.ok;
+  } catch {
+    return false;
+  }
+}
+
 function iniciarIngreso(supabase, esperarSalida) {
   const soloAdmin = new URLSearchParams(window.location.search).get("admin") === "true";
 
@@ -180,6 +195,9 @@ function iniciarIngreso(supabase, esperarSalida) {
         }
         window.location.replace(raiz.dataset.panelUrl);
         return;
+      }
+      if (!(await cuentaEnLaTienda("POST", data.session.access_token))) {
+        return mostrarError(formIngresar, ERROR_CUENTA);
       }
       window.location.replace(raiz.dataset.tiendaUrl);
     });
@@ -229,6 +247,9 @@ function iniciarRegistro(supabase, esperarSalida) {
       campos.password.value = "";
       campos.password_confirm.value = "";
       if (data.session) {
+        if (!(await cuentaEnLaTienda("POST", data.session.access_token))) {
+          return mostrarError(formRegistro, ERROR_CUENTA);
+        }
         window.location.replace(raiz.dataset.tiendaUrl);
         return;
       }
@@ -254,8 +275,8 @@ async function iniciar() {
   // One completion barrier for both forms. Never time out: a late sign-out could erase
   // a newly created session. Keep the URL signal until cleanup actually succeeds.
   const salida = parametros.get("salir") === "1"
-    ? cerrarSesion(supabase).then((cerrada) => {
-      if (!cerrada) {
+    ? Promise.all([cerrarSesion(supabase), cuentaEnLaTienda("DELETE")]).then((cerradas) => {
+      if (cerradas.includes(false)) {
         mostrarAviso(ERROR_SALIDA);
         return false;
       }

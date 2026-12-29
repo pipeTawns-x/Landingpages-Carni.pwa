@@ -3,6 +3,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from api.views.cuenta import ComprasView, CompraView, CuentaView, SesionView
 from api.views.productos import ProductoViewSet
 
 app_name = "api"
@@ -12,5 +13,9 @@ router.register("productos", ProductoViewSet, basename="producto")
 
 urlpatterns = [
     path("asistente/", include("asistente.urls")),
+    path("cuenta/", CuentaView.as_view(), name="cuenta"),
+    path("cuenta/sesion/", SesionView.as_view(), name="sesion"),
+    path("cuenta/compras/", ComprasView.as_view(), name="compras"),
+    path("cuenta/compras/<uuid:pk>/", CompraView.as_view(), name="compra"),
     *router.urls,
 ]

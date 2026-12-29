@@ -65,8 +65,11 @@
              data-supabase-key="{{ supabase_key }}"
              data-supabase-js="{{ supabase_js }}"
              data-sesion-url="{{ sesion_url }}"
+             data-cuenta-url="{{ cuenta_url }}"
              data-panel-url="{{ panel_url }}"
              data-tienda-url="{{ tienda_url }}">
+          {# For the script: it opens and closes the session of the store. The forms never post. #}
+          {% csrf_token %}
 
           {# The fluid switch: the pill under the two words slides to the mode #acceso is in. #}
           <div class="acceso__switch" role="group" aria-label="Elige si entras o creas tu cuenta">
@@ -139,6 +142,13 @@
         </div>
       </div>
     </div>
+    {% endif %}
+    {% if cuentas_de_ejemplo %}
+    <form class="acceso-guest acceso__cambio" method="post" action="{% url 'acceso_de_ejemplo' %}">
+      {% csrf_token %}
+      <p>Tienda de ejemplo. Entra sin contraseña como:</p>
+      {% for clave, cuenta in cuentas_de_ejemplo.items %}<button name="cuenta" value="{{ clave }}">{{ cuenta.name }}{% if cuenta.works %} (también trabaja aquí){% endif %}</button> {% endfor %}
+    </form>
     {% endif %}
     <nav aria-label="Compra sin registro" class="acceso-guest"><a href="{% url 'ventas:catalogo' %}">Continuar sin cuenta · Ver productos</a></nav>
   </main>

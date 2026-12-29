@@ -165,7 +165,7 @@ class AccesoPageTests(TestCase):
         labels = set(re.findall(r'<label[^>]*\bfor="([^"]+)"', html))
         by_name = {}
         for attrs in tags.named("input"):
-            if attrs.get("type") in {"checkbox"}:
+            if attrs.get("type") in {"checkbox", "hidden"}:
                 continue
             self.assertIn(attrs.get("id"), labels, f"no label for {attrs.get('name')}")
             by_name.setdefault(attrs["name"], []).append(attrs)

@@ -1,14 +1,19 @@
 """The one door to the purchases of an account.
 
-The accounts app exposes what a customer bought. Until it is connected here, `ultima_compra`
-raises `ComprasNoDisponibles` and the chat says so. The account it receives comes only from
-`cuentas.identidad.cuenta_de(request)`; it must return purchases of that account and no other.
+The account it receives comes only from `cuentas.identidad.cuenta_de(request)`; it returns
+purchases of that account and no other (`cuentas.compras.compras_de`).
 """
 
 import datetime
 import uuid
 from decimal import Decimal
 from typing import NamedTuple
+
+from django.db import DatabaseError
+from django.utils import timezone
+
+from cuentas.compras import compras_de
+from ventas.views.comun import items_summary
 
 
 class Compra(NamedTuple):
@@ -22,5 +27,11 @@ class ComprasNoDisponibles(Exception):
 
 
 def ultima_compra(cuenta: uuid.UUID) -> Compra | None:
-    """The newest purchase of `cuenta`, or None when it has none."""
-    raise ComprasNoDisponibles
+    """The newest purchase of `cuenta`, or None when it has none. A cancelled order is not one."""
+    try:
+        order = compras_de(cuenta).exclude(status="cancelled").first()
+    except DatabaseError:
+        raise ComprasNoDisponibles from None
+    if order is None:
+        return None
+    return Compra(timezone.localtime(order.created_at), items_summary(order.lines), order.total_mxn)
