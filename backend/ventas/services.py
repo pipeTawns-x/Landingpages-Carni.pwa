@@ -338,7 +338,8 @@ class PostgresGateway:
         return json.loads(result) if isinstance(result, str | bytes) else result
 
     def record_refund_result(self, refund_id, provider_refund_id, status, failure_code):
-        """What Stripe answered: recorded, already_recorded or unknown_refund."""
+        """What Stripe answered: recorded, reversed (it had succeeded and the bank sent the money
+        back), already_recorded or unknown_refund."""
         return self._call(
             "SELECT public.record_refund_result(%s, %s, %s, %s)",
             [refund_id, provider_refund_id, status, failure_code],

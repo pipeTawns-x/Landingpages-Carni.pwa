@@ -9,6 +9,7 @@ it does not write products (those views only listen to the session of the panel)
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken
 
+from cuentas.sesion import llave_cerrada
 from panel.access import get_or_create_panel_user_by_id
 from panel.supabase_auth import TokenRejected, VerifiedToken, verify_signed_token
 
@@ -20,13 +21,12 @@ class LlaveSupabase(JWTAuthentication):
 
     def get_validated_token(self, raw_token: bytes) -> VerifiedToken:
         try:
-            verified, _issued_at = verify_signed_token(raw_token.decode("latin-1"))
+            return verify_signed_token(raw_token.decode("latin-1"))
         except TokenRejected:
             raise InvalidToken(REFUSED) from None
-        return verified
 
     def get_user(self, validated_token: VerifiedToken):
         user = get_or_create_panel_user_by_id(validated_token.user_id, validated_token.email)
-        if not user.is_active:
+        if not user.is_active or llave_cerrada(validated_token):
             raise AuthenticationFailed(REFUSED)
         return user

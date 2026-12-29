@@ -38,7 +38,7 @@ function fakeSupabase() {
       verifyOtp: answers({ data: { session: { access_token: 'llave' } }, error: null }),
       updateUser: answers(ok),
       signOut: answers({ error: null }),
-      getSession: answers({ data: { session: { access_token: 'llave' } }, error: null })
+      refreshSession: answers({ data: { session: { access_token: 'llave nueva' } }, error: null })
     }
   };
 }
@@ -150,7 +150,7 @@ describe('coming back with the link', () => {
     expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: 'others' });
     expect(globalThis.fetch).toHaveBeenCalledWith(
       '/api/v1/cuenta/sesion/',
-      expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer llave' }), body: '{"cerrar_las_demas":true}' })
+      expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer llave nueva' }), body: '{"cerrar_las_demas":true}' })
     );
     expect(window.location.hash).toBe('#tienda');
   });

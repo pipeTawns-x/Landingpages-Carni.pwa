@@ -15,6 +15,7 @@ from ventas import services
 from ventas.models import LoyaltyMovement, LoyaltySettings, LoyaltyTier, PhonePoints
 from ventas.puntos_telefono import (
     InvalidPhone,
+    _credit,
     award_phone_points,
     claim_phone_points,
     mask_phone,
@@ -279,6 +280,30 @@ class ClaimTests(TestCase):
         self.assertEqual(PhonePoints.objects.get().status, PhonePoints.Status.PENDING)
         ok = claim_phone_points(PHONE, ACCOUNT, staff_ref="s", gateway=FakeGateway())
         self.assertEqual((ok.claimed, ok.points), (1, 5))
+
+    def test_two_requests_that_read_the_same_row_credit_it_once(self):
+        seed_program()
+        award_phone_points(uuid.uuid4(), PHONE, Decimal("100.00"), staff_ref="s")
+        first, second = PhonePoints.objects.get(), PhonePoints.objects.get()
+        gateway = FakeGateway()
+
+        self.assertTrue(_credit(first, ACCOUNT, "s", gateway))
+        self.assertTrue(_credit(second, ACCOUNT, "s", gateway))
+
+        self.assertEqual(len(gateway.calls), 1)
+        self.assertEqual(second.status, PhonePoints.Status.CREDITED)
+
+    def test_points_that_were_taken_back_are_never_credited(self):
+        seed_program()
+        award_phone_points(uuid.uuid4(), PHONE, Decimal("100.00"), staff_ref="s")
+        read_before = PhonePoints.objects.get()
+        row = PhonePoints.objects.get()
+        row.status = PhonePoints.Status.VOID
+        row.save()
+        gateway = FakeGateway()
+
+        self.assertFalse(_credit(read_before, ACCOUNT, "s", gateway))
+        self.assertEqual(gateway.calls, [])
 
     def test_a_retry_does_not_credit_twice_when_the_ledger_already_has_the_entry(self):
         seed_program()

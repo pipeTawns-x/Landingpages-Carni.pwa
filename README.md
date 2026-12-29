@@ -54,7 +54,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | Proyecto 4 · Usuarios y productos | [`ebac-proyecto-4`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-proyecto-4) | Los modelos de las personas y de lo que se vende, con sus migraciones. |
 | Proyecto 5 · E-commerce completo (M27) | [`ebac-m27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27) | «Mi cuenta» en React: compras, puntos, asistente, datos y direcciones en una ventana sobre cualquier página. |
 
-Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
+Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
 
 ## Práctica M16 · Vistas del e-commerce — dónde se cumple cada punto
 

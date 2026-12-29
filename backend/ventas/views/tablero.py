@@ -202,9 +202,7 @@ def _attention(late, unconfirmed, owed, shelves, payment_alerts):
         text = _count(len(late), "pedido atrasado", "pedidos atrasados")
         add("late", text, "Ya pasó su hora de entrega", _order_link(late), urgent=True)
     refunds = {"failed": [], "requested": []}
-    for status, order_id in OrderRefund.objects.filter(status__in=refunds).values_list(
-        "status", "order_id"
-    ):
+    for status, order_id in OrderRefund.unsettled().values_list("status", "order_id"):
         refunds[status].append(order_id)
     if failed := refunds["failed"]:
         text = _count(len(failed), "reembolso no salió", "reembolsos no salieron")
@@ -364,7 +362,7 @@ KPI_COPY = {
     "abiertos": (
         "Abiertos",
         "Pagados y sin entregar",
-        "Cada barra cuenta los pedidos pagados creados ese día que siguen sin entregar.",
+        "Cada barra cuenta los pedidos pagados creados ese día que siguen abiertos (sin entregar).",
     ),
     "atrasados": (
         "Atrasados",

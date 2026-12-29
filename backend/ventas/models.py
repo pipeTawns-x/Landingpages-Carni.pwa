@@ -447,6 +447,20 @@ class OrderRefund(ReadOnlyModel):
     def __str__(self) -> str:
         return f"refund {self.id} of {self.order_id} ({self.status})"
 
+    @classmethod
+    def unsettled(cls):
+        """The refunds whose money is not with the customer: still under way, or failed and not
+        asked again for the same amount or more."""
+        asked_again = cls.objects.filter(
+            payment_id=models.OuterRef("payment_id"),
+            id__gt=models.OuterRef("id"),
+            amount_minor__gte=models.OuterRef("amount_minor"),
+            status__in=("requested", "succeeded"),
+        )
+        return cls.objects.filter(status__in=("requested", "failed")).exclude(
+            models.Exists(asked_again), status="failed"
+        )
+
 
 class LoyaltySettings(ReadOnlyModel):
     """The loyalty program (`loyalty_settings`, one row, 20261128000010). Written only through

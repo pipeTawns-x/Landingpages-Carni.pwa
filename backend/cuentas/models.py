@@ -18,3 +18,17 @@ class Trabajador(models.Model):
 
     def __str__(self) -> str:
         return str(self.account_id)[:8]
+
+
+class LlavesCerradas(models.Model):
+    """Since when the Supabase keys of an account count: it closed its other sessions then."""
+
+    account_id = models.UUIDField(primary_key=True, verbose_name="cuenta (id de Supabase)")
+    valid_from = models.DateTimeField(verbose_name="llaves desde")
+
+    class Meta:
+        verbose_name = "cierre de las demás sesiones"
+        verbose_name_plural = "cierres de las demás sesiones"
+
+    def __str__(self) -> str:
+        return str(self.account_id)[:8]

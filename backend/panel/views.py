@@ -16,6 +16,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from cuentas.sesion import llave_cerrada
 from panel import lealtad as loyalty_data
 from panel import supabase_auth, views_inventario
 from panel.access import (
@@ -76,6 +77,9 @@ def sesion(request):
         verified = supabase_auth.verify_access_token(request.POST.get(TOKEN_FIELD, ""))
     except supabase_auth.TokenRejected as rejection:
         return _refuse(rejection.reason)
+
+    if llave_cerrada(verified):
+        return _refuse("closed")
 
     if not Profile.is_admin(verified.user_id):
         return _refuse("not_admin")

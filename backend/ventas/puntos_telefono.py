@@ -194,7 +194,18 @@ def _points_for(total, spend, settings):
 
 
 def _credit(entry, account_id, staff_ref, gateway):
-    """Move one row to the account. True when it is credited (now, or before a lost answer)."""
+    """Move one row to the account. True when it is credited (now, or before a lost answer).
+
+    The row is locked first: of two requests at once, the second finds it already credited.
+    """
+    with transaction.atomic():
+        entry.refresh_from_db(from_queryset=PhonePoints.objects.select_for_update())
+        if entry.status != PhonePoints.Status.PENDING:
+            return entry.status == PhonePoints.Status.CREDITED
+        return _move_to_account(entry, account_id, staff_ref, gateway)
+
+
+def _move_to_account(entry, account_id, staff_ref, gateway):
     note = f"{NOTE_PREFIX}{entry.pk}"
     try:
         already = LoyaltyMovement.objects.filter(user_id=account_id, note=note).exists()

@@ -5,13 +5,14 @@ or the body, so what belongs to another person answers 404 as if it did not exis
 """
 
 from django.contrib.auth import logout
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.exceptions import NotAuthenticated
+from rest_framework.exceptions import NotAuthenticated, NotFound
 from rest_framework.pagination import CursorPagination
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
@@ -95,7 +96,11 @@ class Compras(CursorPagination):
 
     def paginate_queryset(self, queryset, request, view=None):
         self.total = queryset.count()
-        return super().paginate_queryset(queryset, request, view)
+        try:
+            return super().paginate_queryset(queryset, request, view)
+        except (ValidationError, OverflowError):
+            # The place it points to is not a moment: nobody got that address from here.
+            raise NotFound(self.invalid_cursor_message) from None
 
     def get_paginated_response(self, data):
         return Response(
@@ -127,7 +132,8 @@ class SesionView(APIView):
 
     It is not the handoff to the panel: the session opened here carries no panel mark, and one
     that already has it for the same account keeps it. After a new password the page also asks to
-    close the sessions of the other devices (`cerrar_las_demas`).
+    close the sessions of the other devices, and the keys given before this one stop working too
+    (`cerrar_las_demas`).
     """
 
     authentication_classes = [LlaveSupabase]
@@ -138,7 +144,7 @@ class SesionView(APIView):
             raise NotAuthenticated()
         asked = request.data if request.content_type == "application/json" else None
         if isinstance(asked, dict) and asked.get("cerrar_las_demas") is True:
-            cerrar_las_demas(request._request, request.user)
+            cerrar_las_demas(request._request, request.user, request.auth)
         abrir_sesion(request._request, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

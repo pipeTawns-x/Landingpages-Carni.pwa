@@ -687,6 +687,7 @@ def _award_points(order_id, phone, body, staff_ref):
             shown = mask_phone(normalize_phone(phone) or "")
         except InvalidPhone:
             shown = "(invalid)"
+        # Without the traceback: what it quotes may carry the whole phone.
         logger.warning(
             "Points of the phone %s were not awarded (order %s)", shown, order_id, exc_info=False
         )

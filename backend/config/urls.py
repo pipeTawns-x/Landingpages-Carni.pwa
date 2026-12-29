@@ -18,7 +18,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from config.admin_sign_in import sign_in
+
 urlpatterns = [
+    # Before the admin, whose own address of the sign-in has no limit of attempts.
+    path("admin/login/", sign_in),
     path("admin/", admin.site.urls),
     # The products are a section of the panel, not a panel of their own. They are
     # mounted here and not from panel/urls.py on purpose: an include inside the

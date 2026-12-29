@@ -272,6 +272,16 @@ class StoreNowTests(SalesTestCase):
         self.assertEqual((ahora["open"], ahora["late"]), (5, 1))
         self.assertEqual([stage["step"] for stage in ahora["stages"]], [10, 5, 5, 5])
 
+    def test_a_failed_refund_stops_calling_once_its_amount_was_asked_again(self):
+        order = sale(self.product, self.now, status="cancelled")
+        refund(order, 1000, status="failed")
+        refund(order, 999)
+        self.assertContains(self.home(), "1 reembolso no salió")
+
+        refund(order, 1000)
+
+        self.assertNotContains(self.home(), "reembolso no salió")
+
     def test_what_needs_a_person_today_is_said_with_words_and_a_way_to_solve_it(self):
         sale(self.product, self.a_week_ago, status="preparing")
         owed = sale(

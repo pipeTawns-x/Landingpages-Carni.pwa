@@ -1129,6 +1129,19 @@ class RefundUpdatedWebhookTests(WebhookCase):
         self.assertEqual(OrderRefund.objects.get().status, "failed")
         self.assertEqual(PanelOrder.objects.get().status, "confirmed")
 
+    def test_a_refund_that_fails_days_later_is_recorded_and_the_order_stays_cancelled(self):
+        from ventas.models import OrderRefund
+
+        self.deliver(self.refund_event("succeeded"))
+        returned = {"kind": "refund.failed", "failure_reason": "expired_or_canceled_card"}
+        with self.assertLogs("ventas.payments", "ERROR"):
+            self.deliver(self.refund_event("failed", "evt_refund_2", **returned))
+
+        row = OrderRefund.objects.get()
+        self.assertEqual((row.status, row.failure_code), ("failed", "expired_or_canceled_card"))
+        self.assertEqual(OrderPayment.objects.get().status, "paid")
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")
+
     def test_a_still_pending_refund_changes_nothing(self):
         from ventas.models import OrderRefund
 

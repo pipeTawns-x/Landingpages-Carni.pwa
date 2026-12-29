@@ -44,6 +44,7 @@ from inventory.models import Category, Product
 from panel.ajustes import DEFAULT_MAX_KILOS, DEFAULT_MAX_ORDER
 from panel.models import Profile
 from panel.preview_catalog import load_catalog
+from ventas.forms_mostrador import ANONYMOUS_NAME
 from ventas.models import (
     DeliveryZone,
     LoyaltyCustomer,
@@ -118,6 +119,16 @@ SALES_WAYS = {"delivery": 3, "pickup": 2}
 SALES_COMES_BACK_DAYS = 45
 SALES_WITHOUT_PHONE = 0.6
 SALES_REFUNDED = 0.05
+# Whoever leaves a phone has a name, never «cliente de ejemplo» (Eduardo, 2026-12-10).
+FIRST_NAMES = (
+    "Alma", "Arturo", "Berenice", "César", "Daniel", "Elena", "Ernesto", "Fernanda", "Gerardo",
+    "Irma", "Javier", "Karla", "Leticia", "Manuel", "Norma", "Óscar", "Ramiro", "Silvia", "Teresa",
+)  # fmt: skip
+SURNAMES = (
+    "Aguirre", "Bautista", "Cárdenas", "Delgado", "Espinoza", "Fuentes", "Galván", "Ibarra",
+    "Juárez", "Lara", "Medina", "Navarro", "Ochoa", "Palacios", "Rangel", "Saucedo", "Tovar",
+    "Urbina", "Vázquez", "Zapata", "Zúñiga",
+)  # fmt: skip
 # The older sales of `--history`, for the boards by the month, the half and the year: five calendar
 # years up to this one. A shop that grows (how much of this year each past one sold, the last one
 # first) and sells more in some months: the carne asada of September, the posadas of December.
@@ -377,6 +388,14 @@ def _save_refund(order_id, created, line):
     models.Model.save(refund, force_insert=True)
 
 
+def _name_of(phone):
+    """The invented customer of a phone, always the same one: the phone is who they are."""
+    if phone is None:
+        return ANONYMOUS_NAME
+    surname, first = divmod(int(phone[-4:]), len(FIRST_NAMES))
+    return f"{FIRST_NAMES[first]} {SURNAMES[surname % len(SURNAMES)]}"
+
+
 def _sales_of_history(day, today):
     """How many sales an old day had: fewer the older it is, and more in the strong months."""
     growth = HISTORY_GROWTH[today.year - day.year] * HISTORY_MONTHS.get(day.month, 1)
@@ -401,15 +420,16 @@ def seed_sales(products, now, history=False):
             sale, is_refunded = _draw_sale(draw, day, products, names)
             if order_id in known or sale["created"] > now:
                 continue
-            _save_order(
-                order_id=order_id, status="delivered", customer_name="Venta de ejemplo", **sale
-            )
+            name = _name_of(sale["customer_phone"])
+            _save_order(order_id=order_id, status="delivered", customer_name=name, **sale)
             if is_refunded:
                 _save_refund(order_id, sale["created"], sale["lines"][0])
 
 
 # What older seeds wrote and the preview database may still hold (it lives on between runs).
+LEGACY_SALE = "Venta de ejemplo"
 LEGACY_CUSTOMERS = {
+    "Ejemplo · Paquete": "Rocío Salazar",
     "Lucía Ramírez Test": "Lucía Ramírez",
     "Mateo Ortega Test": "Chuy Villanueva",
     "Sofía Torres Test": "Doña Carmen Ortiz",
@@ -442,6 +462,12 @@ def retire_legacy_names():
             "DELETE FROM panel_orders WHERE order_id = %s",
             [uuid.uuid5(ORDER_NAMESPACE, LEGACY_EXAMPLE_KEY).hex],
         )
+        cursor.execute(
+            "SELECT order_id, customer_phone FROM panel_orders WHERE customer_name = %s",
+            [LEGACY_SALE],
+        )
+        named = [(_name_of(phone), order_id) for order_id, phone in cursor.fetchall()]
+        cursor.executemany("UPDATE panel_orders SET customer_name = %s WHERE order_id = %s", named)
     for old, new in LEGACY_COLLABORATORS.items():
         OrderAssignment.objects.filter(staff_name=old).update(staff_name=new)
 
@@ -643,11 +669,11 @@ def seed_package_order(now):
         order_id=order_id,
         status="confirmed",
         channel="web",
-        customer_name="Ejemplo · Paquete",
+        customer_name=LEGACY_CUSTOMERS["Ejemplo · Paquete"],
         customer_phone="+52 444 000 0198",
         delivery_type="pickup",
         delivery_address={},
-        notes="Pedido de ejemplo: la comanda dice qué cortar para los dos paquetes.",
+        notes="Cada paquete en su bolsa, por favor.",
         payment_method="tarjeta",
         currency="MXN",
         total_mxn=subtotal,

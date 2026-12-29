@@ -321,7 +321,8 @@ function iniciarClaveNueva(supabase) {
       }
       const cierre = await supabase.auth.signOut({ scope: "others" });
       if (cierre.error) return mostrarError(formNueva, SIN_CIERRE);
-      const { data } = await supabase.auth.getSession();
+      // A new key: the store takes this one and refuses the ones given before it.
+      const { data } = await supabase.auth.refreshSession();
       if (!data.session || !(await cuentaEnLaTienda("POST", data.session.access_token, { cerrar_las_demas: true }))) {
         cambiarModo("ingresar");
         return mostrarAviso("Tu contraseña quedó guardada. Inicia sesión con ella.");

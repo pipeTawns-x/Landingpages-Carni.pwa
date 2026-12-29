@@ -442,13 +442,11 @@ class PaymentDoors:
         row = OrderRefund.objects.filter(pk=refund_id).first()
         if row is None:
             return "unknown_refund"
-        if row.status != "requested":
+        if row.status in ("failed", status):
             return "already_recorded"
-        row.status, row.provider_refund_id, row.failure_code = (
-            status,
-            provider_refund_id,
-            failure_code,
-        )
+        went_through = row.status == "succeeded"
+        row.status, row.failure_code = status, failure_code
+        row.provider_refund_id = provider_refund_id or row.provider_refund_id
         models.Model.save(row, update_fields=["status", "provider_refund_id", "failure_code"])
         payment = OrderPayment.objects.get(pk=row.payment_id)
         done = sum(
@@ -458,8 +456,10 @@ class PaymentDoors:
         )
         if done >= payment.amount_minor:
             payment.status = "refunded"
-            models.Model.save(payment, update_fields=["status"])
-        return "recorded"
+        elif went_through and payment.status == "refunded":
+            payment.status = "paid"
+        models.Model.save(payment, update_fields=["status"])
+        return "reversed" if went_through else "recorded"
 
     # The loyalty doors of 20261128000010: the double records what the panel asked.
     def set_loyalty_settings(self, point_value_mxn, min_order_mxn, is_active, staff_ref):

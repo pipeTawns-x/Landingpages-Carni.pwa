@@ -6,18 +6,23 @@ A person is known by the Django session of the browser or by the Supabase access
 
 import time
 import uuid
+from base64 import b64encode
 from datetime import timedelta
 from decimal import Decimal
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.db import models
 from django.test import Client, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from cuentas.models import Trabajador
+from cuentas.models import LlavesCerradas, Trabajador
 from panel.access import PANEL_INVITE_SESSION_KEY
 from panel.test_invites import csrf_token_of, invite_url, issue
 from panel.tests import OTHER_SECRET, insert_profile, make_token, sign_in_as_panel_admin
+from panel.views import TOKEN_FIELD
 from ventas.models import AccountPhone, LoyaltyCustomer, OrderAccount, PanelOrder, PhonePoints
 from ventas.tests.support import make_store
 
@@ -228,6 +233,40 @@ class SessionTests(TestCase):
         self.assertEqual(elsewhere.get(ACCOUNT_URL).status_code, 401)
         self.assertEqual(other_person.get(ACCOUNT_URL).status_code, 200)
 
+    def test_a_new_password_refuses_the_keys_given_before_it(self):
+        now = int(time.time())
+        stolen, here = with_key(ANA, iat=now - 60), browser()
+        of_carla = with_key(CARLA, iat=now - 60)
+        make_account(CARLA, "Carla Díaz")
+        self.assertEqual(stolen.get(ACCOUNT_URL).status_code, 200)
+
+        here.post(
+            SESSION_URL,
+            {"cerrar_las_demas": True},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {key(ANA, iat=now)}",
+            HTTP_X_CSRFTOKEN=here.cookies["csrftoken"].value,
+        )
+
+        self.assertEqual(stolen.get(ACCOUNT_URL).status_code, 401)
+        self.assertEqual(open_session(browser(), ANA, iat=now - 60).status_code, 401)
+        self.assertEqual(with_key(ANA, iat=now).get(ACCOUNT_URL).status_code, 200)
+        self.assertEqual(of_carla.get(ACCOUNT_URL).status_code, 200)
+
+    def test_a_key_given_before_the_new_password_does_not_open_the_panel_either(self):
+        admin, now = uuid.uuid4(), int(time.time())
+        insert_profile(admin, "admin")
+        LlavesCerradas.objects.create(account_id=admin, valid_from=timezone.now())
+
+        def hand_off(issued):
+            origin = settings.PANEL_ALLOWED_ORIGINS[0]
+            token = key(admin, iat=issued)
+            address = reverse("panel:sesion")
+            return Client().post(address, {TOKEN_FIELD: token}, headers={"Origin": origin})
+
+        self.assertEqual(hand_off(now - 60).status_code, 403)
+        self.assertEqual(hand_off(now + 1).status_code, 302)
+
     def test_a_new_password_keeps_what_this_browser_had_in_the_bag(self):
         here = browser()
         open_session(here, ANA)
@@ -328,7 +367,7 @@ class PurchaseTests(TestCase):
         self.assertEqual(first["estado"], "Entregado")
         self.assertIn("fecha", first)
 
-    def test_a_counter_sale_counts_once_its_points_reached_the_account(self):
+    def test_a_counter_sale_counts_when_it_is_paid_and_stays_after_a_return(self):
         client = browser()
         open_session(client, CARLA)
         before = client.get(PURCHASES_URL).json()["total"]
@@ -354,6 +393,16 @@ class PurchaseTests(TestCase):
         self.assertEqual([row["id"] for row in first["compras"]], [str(self.counter)])
         self.assertEqual([row["id"] for row in second["compras"]], [str(self.online)])
         self.assertIsNone(second["siguiente"])
+
+    def test_a_place_in_the_list_that_is_not_one_says_so_instead_of_failing(self):
+        places = ("no-es-una-fecha", "", "2026-13-45", "0001-01-01T00:00:00+14:00", "\x00")
+        for place in places:
+            cursor = b64encode(urlencode({"p": place}).encode()).decode()
+            with self.subTest(place=place):
+                answer = with_key(ANA).get(PURCHASES_URL, {"despues": cursor})
+
+                self.assertEqual(answer.status_code, 404)
+                self.assertIn("ya no sirve", answer.json()["detail"])
 
     def test_what_is_not_yours_answers_404_like_what_does_not_exist(self):
         client = with_key(ANA)

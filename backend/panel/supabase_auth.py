@@ -15,7 +15,7 @@ public key and an HMAC secret), and `alg: none` is never accepted.
 
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import jwt
@@ -61,6 +61,9 @@ class VerifiedToken:
     user_id: uuid.UUID
     # Informational only (it is shown, never used to decide anything).
     email: str
+    # When Supabase gave it. The panel takes only a recent one, and an account that closed its
+    # other sessions refuses the ones given before (`cuentas.sesion`).
+    issued_at: float = field(default=0.0, compare=False)
 
 
 def expected_issuer() -> str:
@@ -96,7 +99,7 @@ def _verification_key(token: str) -> tuple[object, list[str]]:
     return signing_key, JWKS_ALGORITHMS
 
 
-def verify_signed_token(token: str) -> tuple[VerifiedToken, float]:
+def verify_signed_token(token: str) -> VerifiedToken:
     """Check that Supabase signed `token` for a person and that it has not expired.
 
     Returns who it belongs to and when it was issued. It is the one verification of the project:
@@ -152,8 +155,11 @@ def verify_signed_token(token: str) -> tuple[VerifiedToken, float]:
         raise TokenRejected("subject") from None
 
     email = claims.get("email")
-    verified = VerifiedToken(user_id=user_id, email=email if isinstance(email, str) else "")
-    return verified, claims["iat"]
+    return VerifiedToken(
+        user_id=user_id,
+        email=email if isinstance(email, str) else "",
+        issued_at=float(claims["iat"]),
+    )
 
 
 def verify_access_token(token: str) -> VerifiedToken:
@@ -162,7 +168,7 @@ def verify_access_token(token: str) -> VerifiedToken:
     `exp` alone would let a token that was stolen long ago keep working until it expires; the
     handoff happens right after the sign-in, so an old one is not a handoff.
     """
-    verified, issued_at = verify_signed_token(token)
-    if time.time() - issued_at > settings.PANEL_TOKEN_MAX_AGE_SECONDS:
+    verified = verify_signed_token(token)
+    if time.time() - verified.issued_at > settings.PANEL_TOKEN_MAX_AGE_SECONDS:
         raise TokenRejected("too_old")
     return verified

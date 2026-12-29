@@ -34,6 +34,7 @@ from panel.management.commands.preview_seed import (
 )
 from panel.models import Profile
 from ventas import services, temporalidades
+from ventas.forms_mostrador import ANONYMOUS_NAME
 from ventas.models import DeliveryZone, LoyaltyCustomer, PanelOrder, ProductSize, ShopSettings
 from ventas.views.grafica import sales_by_cut, sales_in
 
@@ -347,16 +348,21 @@ class PreviewSeedDataTests(TestCase):
 class PreviewSalesTests(TestCase):
     """The invented sales of the boards: only for the local preview, never for the exported site."""
 
+    def sales_of(self, runs=1):
+        """What `--sales` adds to the orders the command always writes."""
+        call_command("preview_seed", verbosity=0)
+        board = list(PanelOrder.objects.values_list("pk", flat=True))
+        for _ in range(runs):
+            call_command("preview_seed", "--sales", verbosity=0)
+        return PanelOrder.objects.exclude(pk__in=board)
+
     def test_the_command_writes_no_sale_unless_asked(self):
         call_command("preview_seed", verbosity=0)
 
-        self.assertFalse(PanelOrder.objects.filter(customer_name="Venta de ejemplo").exists())
+        self.assertFalse(PanelOrder.objects.filter(channel="mostrador").exists())
 
     def test_there_are_sales_every_past_day_and_a_second_run_repeats_none(self):
-        for _ in range(2):
-            call_command("preview_seed", "--sales", verbosity=0)
-
-        sales = PanelOrder.objects.filter(customer_name="Venta de ejemplo")
+        sales = self.sales_of(runs=2)
         days = {
             timezone.localdate(created) for created in sales.values_list("created_at", flat=True)
         }
@@ -372,14 +378,33 @@ class PreviewSalesTests(TestCase):
         )
 
     def test_they_come_from_the_three_channels_and_their_phones_are_synthetic(self):
-        call_command("preview_seed", "--sales", verbosity=0)
-
-        sales = PanelOrder.objects.filter(customer_name="Venta de ejemplo")
+        sales = self.sales_of()
         self.assertEqual(
             set(sales.values_list("channel", flat=True)), {"mostrador", "web", "whatsapp"}
         )
         for phone in set(sales.values_list("customer_phone", flat=True)) - {None}:
             self.assertTrue(phone.startswith("+52 444 000"), phone)
+
+    def test_a_phone_is_one_customer_with_a_name_and_the_counter_may_not_know_it(self):
+        names = {}
+        for phone, name in self.sales_of().values_list("customer_phone", "customer_name"):
+            names.setdefault(phone, set()).add(name)
+
+        self.assertEqual(names.pop(None), {ANONYMOUS_NAME})
+        for phone, given in names.items():
+            self.assertEqual(len(given), 1, phone)
+            self.assertNotRegex(given.pop(), r"(?i)ejemplo|test|prueba")
+
+    def test_an_older_example_gets_the_names_too(self):
+        sales = self.sales_of()
+        expected = dict(sales.values_list("pk", "customer_name"))
+        for order in sales:
+            order.customer_name = "Venta de ejemplo"
+            models.Model.save(order, update_fields=["customer_name"])
+
+        call_command("preview_seed", verbosity=0)
+
+        self.assertEqual(dict(sales.values_list("pk", "customer_name")), expected)
 
     def test_every_chart_of_the_home_has_something_to_draw(self):
         call_command("preview_seed", "--sales", verbosity=0)
@@ -471,7 +496,7 @@ class PreviewPackagesTests(TestCase):
             call_command("preview_seed", "--packages", verbosity=0)
 
         self.assertEqual(PanelOrder.objects.count(), before + 1)
-        [line] = PanelOrder.objects.get(customer_name="Ejemplo · Paquete").lines
+        [line] = PanelOrder.objects.get(customer_name="Rocío Salazar").lines
         self.assertEqual((line["pieces"], line["subtotal"]), (2, "2450.00"))
         self.assertEqual(len(line["components"]), 8)
         self.assertEqual(line["components"][0]["amount"], "1.000")

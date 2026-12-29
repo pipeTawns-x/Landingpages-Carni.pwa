@@ -447,11 +447,9 @@ La política `chat_messages_insert_anon` es `WITH CHECK (true)` y `session_id`, 
 ---
 
 ### P-46 · `/admin/login/` es público y no limita intentos
-**Estado:** abierto (por validar) · **Evidencia:** `backend/config/urls.py:22`
+**Estado:** cerrado (2026-12-29) · **Evidencia:** `backend/config/admin_sign_in.py`, `backend/config/test_admin_sign_in.py`
 
-Los usuarios del panel tienen contraseña inutilizable (`backend/panel/access.py:51`), así que solo importa si existe un superusuario con contraseña. No se ha comprobado.
-
-**Arreglo:** confirmar con Eduardo si existe; si existe, límite de intentos o cerrar la ruta.
+La entrada del admin de Django es la única con contraseña propia: la del desarrollador, que se crea con `createsuperuser`. Acepta cinco intentos por dirección cada quince minutos; después contesta 429, también con la contraseña correcta. Las cuentas del panel siguen con contraseña inutilizable (`backend/panel/access.py`).
 
 ---
 
