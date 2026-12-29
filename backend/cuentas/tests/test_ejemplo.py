@@ -1,7 +1,9 @@
 """The sample accounts of the example store and the key Postman uses with them."""
 
 import copy
+import re
 from io import StringIO
+from pathlib import Path
 
 from django.conf import settings
 from django.core.management import CommandError, call_command
@@ -75,6 +77,18 @@ class SampleEntryTests(TestCase):
 
         for account in ("ana", "carla", "beto"):
             self.assertContains(page, f'name="cuenta" value="{account}"', count=1)
+
+    def test_the_buttons_sit_on_a_light_surface_at_every_width(self):
+        with override_settings(TEMPLATES=templates_of_the_example_store()):
+            html = self.client.get("/acceso/").content.decode()
+        css = (Path(settings.BASE_DIR).parent / "css" / "pages" / "acceso-page.css").read_text()
+
+        block = re.search(r'<form class="([^"]*)"[^>]*action="/acceso/ejemplo/"', html)
+        # `.acceso__cambio` is hidden on wide screens: the block has its own class.
+        self.assertEqual(block.group(1).split(), ["acceso-ejemplo"])
+        rule = re.search(r"\n\.acceso-ejemplo \{([^}]*)\}", css).group(1)
+        self.assertIn("background: #fff;", rule)
+        self.assertIn("color: #21130b;", rule)
 
     def test_nobody_enters_with_another_name_nor_outside_the_example_store(self):
         self.assertEqual(self.client.post(self.ENTRY, {"cuenta": "otra"}).status_code, 404)

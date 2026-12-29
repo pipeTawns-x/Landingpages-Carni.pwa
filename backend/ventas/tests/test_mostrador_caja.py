@@ -5,11 +5,14 @@ store's quote, which the double of the Postgres functions applies; the client ne
 """
 
 import json
+import uuid
 from decimal import Decimal
 from unittest import mock
 
+from django.db import models
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from inventory.models import Product
 from order_manager.models import Order
@@ -283,6 +286,24 @@ class CustomerLookupTests(SalesTestCase):
         (hit,) = response.json()["results"]
         self.assertEqual(hit["name"], "María López")
         self.assertEqual(hit["phone"], "444 123 4567")
+
+    def test_an_earlier_order_without_a_name_does_not_break_the_search(self):
+        order = PanelOrder(
+            order_id=uuid.uuid4(),
+            channel="online",
+            status="delivered",
+            delivery_type="pickup",
+            customer_name=None,
+            customer_phone="4441234567",
+            lines=[],
+            total_mxn=Decimal("0"),
+            created_at=timezone.now(),
+        )
+        models.Model.save(order, force_insert=True)
+
+        response = post_json(self.client, self.url_name, {"phone": "444 123"})
+
+        self.assertEqual(response.json()["results"], [{"name": "", "phone": "4441234567"}])
 
     def test_a_short_phone_returns_nothing(self):
         response = post_json(self.client, self.url_name, {"phone": "44"})

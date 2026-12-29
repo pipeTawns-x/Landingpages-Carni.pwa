@@ -12,7 +12,8 @@ One domain function the panel's modal calls (`orders:reembolsar`). Three steps, 
    stays `requested`). Only a definite refusal is failed: a lost answer is asked again once with
    the same key, and if it is still unknown the refund stays `requested` for the webhook. When the
    succeeded refunds of the charge add up to it (one full refund or several partials), the order is
-   cancelled, which returns its stock (`set_order_status`).
+   cancelled, which returns its stock (`set_order_status`), and the points it earned leave the
+   account (`loyalty.take_back`). Only whoever records the result takes them.
 """
 
 import logging
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from ventas import services
+from ventas import domain, loyalty, services
 from ventas.models import OrderPayment, OrderRefund, PanelOrder
 from ventas.payments import config
 from ventas.payments import gateway as provider_port
@@ -28,7 +29,6 @@ from ventas.payments import gateway as provider_port
 logger = logging.getLogger("ventas.payments")
 
 
-OPEN_STATUSES = ("confirmed", "preparing", "ready", "out_for_delivery")
 # What Stripe says when a refund is over; any other word means that it is not over yet.
 FINAL = {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}
 
@@ -44,6 +44,7 @@ class Refunded:
     full: bool
     pending: bool = False
     cancelled: bool = False
+    points_spent: int | None = 0
 
 
 def refund_order(order_id, reason: str, staff_ref: str, amount_minor: int | None = None):
@@ -71,12 +72,18 @@ def refund_order(order_id, reason: str, staff_ref: str, amount_minor: int | None
         # recorded when Stripe settles it.
         logger.info("Refund %s of order %s is pending at Stripe", asked["refund_id"], order_id)
         return Refunded(asked["refund_id"], asked["amount_minor"], full=False, pending=True)
-    gateway.record_refund_result(asked["refund_id"], answer.get("id"), status, None)
+    recorded = gateway.record_refund_result(asked["refund_id"], answer.get("id"), status, None)
     if status != "succeeded":
         raise RefundFailed(asked["refund_id"])
     full = cancel_if_covered(gateway, order_id, staff_ref)
+    # The webhook may have recorded it first: then the points are already its business.
+    spent = 0
+    if full and recorded == "recorded":
+        spent = loyalty.take_back(order_id, staff_ref, gateway)
     cancelled = _is_cancelled(order_id)
-    return Refunded(asked["refund_id"], asked["amount_minor"], full, cancelled=cancelled)
+    return Refunded(
+        asked["refund_id"], asked["amount_minor"], full, cancelled=cancelled, points_spent=spent
+    )
 
 
 def _ask(provider, asked):
@@ -127,7 +134,7 @@ def cancel_if_covered(gateway, order_id, actor) -> bool:
         return False
     # An open order is cancelled (its stock comes back). A delivered one cannot be: the money
     # still goes back to the card and the order stays delivered (the meat already left).
-    if PanelOrder.objects.filter(pk=order_id, status__in=OPEN_STATUSES).exists():
+    if PanelOrder.objects.filter(pk=order_id, status__in=domain.OPEN_STATUSES).exists():
         try:
             with transaction.atomic():
                 gateway.set_order_status(order_id, "cancelled", actor)

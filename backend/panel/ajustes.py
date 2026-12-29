@@ -1,4 +1,4 @@
-"""What Ajustes (/panel/ajustes/) can change: six sections, and a form for each one that saves.
+"""What Ajustes (/panel/ajustes/) can change: its sections, and a form for each one that saves.
 
 Every form opens with what is in force (`current`) and writes it (`save`) through the door the
 database gives the panel: `StoreProfile` is Django's own, the minimums go through
@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from asistente import resumen
+from cuentas import equipo
 from ventas import negocio, services
 from ventas.models import DeliveryZone, ShopSettings, StoreProfile, StoreSettings
 from ventas.numeros import AmountField
@@ -437,7 +438,7 @@ class ManualRateForm(forms.Form):
         return "Tipo de cambio actualizado."
 
 
-# ---------- The six sections ----------
+# ---------- The sections ----------
 
 
 @dataclass(frozen=True)
@@ -491,6 +492,7 @@ SECTIONS = {
         Section(
             "apariencia", "Apariencia", "Cómo se ve este panel en tu pantalla.", "gota", "morado"
         ),
+        Section("equipo", "Equipo", "Quién prepara los pedidos.", "persona", "cobre"),
         Section("cuenta", "Cuenta", "Quién está usando el panel.", "persona", "tinta"),
         Section("seguridad", "Seguridad", "Lo que vio el chat de la tienda.", "escudo", "rojo"),
     )
@@ -502,6 +504,13 @@ def _alerts_said():
     if not count:
         return "Sin avisos"
     return f"{count} aviso{'s' if count != 1 else ''} esta semana"
+
+
+def _team_said():
+    count = equipo.activos().count()
+    if not count:
+        return "Nadie todavía"
+    return f"{count} persona{'s' if count != 1 else ''}"
 
 
 def values(user, look, fx):
@@ -521,6 +530,7 @@ def values(user, look, fx):
         "envio": reach or "Sin envío a domicilio",
         "dolares": f"${rate:.2f}" if rate else "Sin tipo de cambio",
         "apariencia": "Sólido" if look == "solido" else "Vidrio",
+        "equipo": _team_said(),
         "cuenta": user.email or "Administrador",
         "seguridad": _alerts_said(),
     }

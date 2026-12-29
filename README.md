@@ -49,6 +49,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M22 · API REST | [`ebac-m22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m22) | El catálogo se lee y se cambia por una API. |
 | M23 · Django REST Framework | [`ebac-m23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m23) | La API pasa a un ViewSet y cambia un solo campo. |
 | M24 · Paginación | [`ebac-m24`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m24) | El catálogo llega en charolas de 12 con cursor, sin números de página. |
+| M25 · Autenticación | [`ebac-m25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m25) | Cada quien entra con su cuenta y ve solo lo suyo; quien trabaja en la tienda ve los pedidos que le tocan, sin dinero. |
 | M26 · Web scraping | [`ebac-m26`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m26) | Un lector recorre las páginas públicas de nuestra tienda y de ahí contesta el asistente, con las reglas de Django antes del modelo. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
@@ -662,8 +663,78 @@ En Postman, la [colección](docs/postman/carni-tienda.postman_collection.json) t
 
 - El tope de lecturas cuenta por proceso; con más de un servidor hará falta una caché compartida.
 
-<a id="paquetes"></a>
+<a id="m25"></a>
+## Práctica M25 · Autenticación — dónde se cumple cada punto
 
+Cada quien entra con su cuenta y la API le contesta solo lo suyo: sus datos, sus compras y, si trabaja en la tienda, los pedidos que le tocan preparar.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Autenticación por JWT en Django REST Framework | `LlaveSupabase(JWTAuthentication)`, [`autenticacion.py:18`](backend/api/autenticacion.py#L18), sobre Simple JWT. |
+| La llave se verifica | [`autenticacion.py:21`](backend/api/autenticacion.py#L21): firma, emisor y vigencia, con la misma puerta que usa el panel. |
+| Iniciar y cerrar sesión | `/acceso/` ([`acceso.js`](backend/static/tienda/acceso.js)) y `POST`/`DELETE /api/v1/cuenta/sesion/`, [`cuenta.py:123`](backend/api/views/cuenta.py#L123). |
+| Rutas protegidas | [`cuenta.py:38`](backend/api/views/cuenta.py#L38): sin cuenta no hay respuesta y nada se guarda en caché. |
+| Cada quien ve solo lo suyo | [`identidad.py:8`](backend/cuentas/identidad.py#L8) dice quién pregunta y [`compras.py:10`](backend/cuentas/compras.py#L10) cuáles son sus compras; lo ajeno contesta 404. |
+| Permisos según quién es | [`trabajo.py:22`](backend/api/views/trabajo.py#L22): los pedidos por preparar solo los ve quien está en el equipo; a los demás, 403. |
+| Recuperar la contraseña | [`acceso.js:284`](backend/static/tienda/acceso.js#L284) pide el correo y [`:302`](backend/static/tienda/acceso.js#L302) guarda la nueva; el correo está en [`recovery.html`](supabase/templates/recovery.html). |
+| Probado | [`test_cuenta.py`](backend/api/tests/test_cuenta.py), [`test_trabajo.py`](backend/api/tests/test_trabajo.py), [`test_recuperar_clave.py`](backend/ventas/tests/test_recuperar_clave.py) y [`recuperar-clave.test.tsx`](src/acceso/__tests__/recuperar-clave.test.tsx). |
+
+### Por qué la llave la firma Supabase
+
+En clase, Django entrega el par de tokens con `TokenObtainPairView`, que es lo indicado cuando Django guarda las contraseñas. En esta tienda las guarda Supabase Auth: el usuario de Django se llama como el id de la cuenta y no tiene contraseña. Así que Supabase firma la llave al iniciar sesión y `JWTAuthentication` la lee y la revisa en cada petición. Hay un solo lugar con contraseñas y un solo «olvidé la mía».
+
+```mermaid
+sequenceDiagram
+    participant P as Persona
+    participant T as /acceso/
+    participant S as Supabase Auth
+    participant A as API /api/v1/
+    P->>T: correo y contraseña
+    T->>S: inicia sesión
+    S-->>T: llave firmada (JWT)
+    T->>A: Authorization Bearer
+    A->>A: revisa firma, emisor y vigencia
+    A-->>P: solo lo de su cuenta
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Un solo lugar que dice quién pregunta | [`identidad.py:8`](backend/cuentas/identidad.py#L8) | Ninguna vista toma la cuenta de la dirección o del cuerpo. |
+| Adaptador | [`autenticacion.py:18`](backend/api/autenticacion.py#L18) | Simple JWT lee la cabecera y la tienda revisa la llave a su manera. |
+| Plantilla de vista | [`cuenta.py:38`](backend/api/views/cuenta.py#L38) | Autenticación, permiso y caché se escriben una vez para todas las rutas de la cuenta. |
+
+### Más allá del mínimo
+
+- «¿Olvidaste tu contraseña?» contesta lo mismo exista o no la cuenta; al guardar la nueva se cierran las sesiones de los otros aparatos, en Supabase y en la tienda ([`sesion.py:18`](backend/cuentas/sesion.py#L18)). Los correos van en español.
+- La compra en línea queda ligada a la cuenta que pagó; la de mostrador, cuando la caja abona sus puntos.
+- El administrador da de alta al equipo por teléfono en Ajustes → Equipo y elige quién prepara cada pedido desde su ticket.
+- Los pedidos del equipo llegan sin dinero y con el teléfono tapado.
+- Un enlace de invitado solo mira: ni el panel ni la API le aceptan un cambio ([`access.py:131`](backend/panel/access.py#L131)). Una prueba recorre todas las rutas del panel.
+- Devolver todo el dinero de un pedido entregado quita los puntos que dio, una sola vez y sin dejar saldo negativo ([`loyalty.py:32`](backend/ventas/loyalty.py#L32)).
+- Una prueba falla si alguien prende códigos de acceso fijos en `supabase/config.toml`.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test api cuentas ventas panel --parallel 1
+```
+
+```bash
+docker exec -w /workspace carni-panel npm test -- src/acceso
+```
+
+El camino del correo se recorrió completo en un Supabase local desechable, con su buzón de prueba: registro, sesión abierta en dos aparatos, correo, contraseña nueva, el otro aparato fuera (401) y el mismo enlace rechazado la segunda vez.
+
+En la copia de prueba (`127.0.0.1`), `/acceso/` trae botones para entrar como las cuentas de ejemplo. En Postman, la carpeta «Mi cuenta y mi trabajo» de la [colección](docs/postman/carni-tienda.postman_collection.json) usa la variable `llave`, que se pega a mano.
+
+### Funciones futuras
+
+- En un proyecto de Supabase en la nube, los correos, la dirección de regreso y el mínimo de 8 caracteres se configuran en su panel.
+- Si la cuenta ya había gastado todos los puntos de un pedido devuelto, queda el aviso al administrador y en el registro del servidor, no en su historial de puntos.
+- Una compra devuelta todavía cuenta para el nivel.
+
+
+<a id="m26"></a>
 ## Práctica M26 · Web scraping y asistente — dónde se cumple cada punto
 
 El sitio elegido es **nuestra propia tienda**. Un lector recorre sus páginas públicas, guarda lo que hoy se vende y de ahí contesta el chat. La dirección está fija en los ajustes: no lee ningún otro sitio.
@@ -725,6 +796,7 @@ Luego, en la tienda, abrir el chat y pedir «quiero un ribeye con romero».
 
 Programar la lectura cada noche: hoy se lanza a mano y al preparar la tienda de ejemplo.
 
+<a id="paquetes"></a>
 ## Función nueva, fuera de las entregas · Paquetes desde el administrador
 
 La carnicería ya vende paquetes para asar, con carteles. Ahora la administradora los arma en el panel: busca los productos, pone cantidades, precio y para cuántas personas es, y el paquete aparece en la tienda. Ahí mismo decide qué productos salen en la portada: en el carrusel, en «Lo nuevo» y en «Lo que se lleva la gente». Todo sin tocar código.

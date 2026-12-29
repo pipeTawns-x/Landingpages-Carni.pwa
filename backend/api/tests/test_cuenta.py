@@ -51,6 +51,7 @@ def make_order(
     total="250.00",
     product="Arrachera",
     kilos="1.5",
+    phone="",
 ):
     order_id = uuid.uuid4()
     created = timezone.now() - timedelta(days=days_ago)
@@ -59,6 +60,7 @@ def make_order(
             order_id=order_id,
             status=status,
             channel=channel,
+            customer_phone=phone,
             delivery_type="pickup",
             currency="MXN",
             total_mxn=Decimal(total),
@@ -206,6 +208,51 @@ def invite_session(client, test):
 class SessionTests(TestCase):
     def setUp(self):
         make_account(ANA, "Ana Ruiz")
+
+    def test_a_new_password_closes_the_sessions_open_elsewhere(self):
+        elsewhere, other_person, here = browser(), browser(), browser()
+        make_account(CARLA, "Carla Díaz")
+        open_session(elsewhere, ANA)
+        open_session(other_person, CARLA)
+
+        answer = here.post(
+            SESSION_URL,
+            {"cerrar_las_demas": True},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {key(ANA)}",
+            HTTP_X_CSRFTOKEN=here.cookies["csrftoken"].value,
+        )
+
+        self.assertEqual(answer.status_code, 204)
+        self.assertEqual(here.get(ACCOUNT_URL).status_code, 200)
+        self.assertEqual(elsewhere.get(ACCOUNT_URL).status_code, 401)
+        self.assertEqual(other_person.get(ACCOUNT_URL).status_code, 200)
+
+    def test_a_new_password_keeps_what_this_browser_had_in_the_bag(self):
+        here = browser()
+        open_session(here, ANA)
+        session = here.session
+        session["bolsa"] = "lo que ya había elegido"
+        session.save()
+
+        here.post(
+            SESSION_URL,
+            {"cerrar_las_demas": True},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {key(ANA)}",
+            HTTP_X_CSRFTOKEN=here.cookies["csrftoken"].value,
+        )
+
+        self.assertEqual(here.session.get("bolsa"), "lo que ya había elegido")
+        self.assertEqual(here.get(ACCOUNT_URL).status_code, 200)
+
+    def test_opening_the_store_somewhere_else_leaves_the_other_sessions_open(self):
+        phone, computer = browser(), browser()
+
+        open_session(phone, ANA)
+        open_session(computer, ANA)
+
+        self.assertEqual(phone.get(ACCOUNT_URL).status_code, 200)
 
     def test_the_key_opens_the_session_of_the_browser_and_delete_closes_it(self):
         client = browser()

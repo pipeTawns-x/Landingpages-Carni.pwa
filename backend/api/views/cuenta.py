@@ -21,7 +21,7 @@ from api.autenticacion import LlaveSupabase
 from cuentas.compras import compras_de
 from cuentas.identidad import cuenta_de
 from cuentas.models import Trabajador
-from cuentas.sesion import abrir_sesion
+from cuentas.sesion import abrir_sesion, cerrar_las_demas
 from panel.models import Profile
 from ventas.domain import status_label
 from ventas.models import AccountPhone, LoyaltyCustomer
@@ -124,7 +124,8 @@ class SesionView(APIView):
     """The browser trades its key for the Django session (POST) and closes it (DELETE).
 
     It is not the handoff to the panel: the session opened here carries no panel mark, and one
-    that already has it for the same account keeps it.
+    that already has it for the same account keeps it. After a new password the page also asks to
+    close the sessions of the other devices (`cerrar_las_demas`).
     """
 
     authentication_classes = [LlaveSupabase]
@@ -133,6 +134,9 @@ class SesionView(APIView):
     def post(self, request):
         if request.auth is None:
             raise NotAuthenticated()
+        asked = request.data if request.content_type == "application/json" else None
+        if isinstance(asked, dict) and asked.get("cerrar_las_demas") is True:
+            cerrar_las_demas(request._request, request.user)
         abrir_sesion(request._request, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

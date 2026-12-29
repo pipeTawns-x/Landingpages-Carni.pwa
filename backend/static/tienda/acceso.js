@@ -10,14 +10,25 @@
 // cuenta address) and goes to the products. With ?salir=1 (where the panel sends people after
 // closing its session) the Supabase session of this browser and the one of the store are closed
 // before the forms are usable.
+//
+// A forgotten password: the mail Supabase sends links back here with a one-use key in the fragment
+// (#type=recovery&token_hash=…, supabase/templates/recovery.html); the page trades it for a session,
+// asks for the new password twice, closes the other sessions and opens the store.
 
 const raiz = document.getElementById("acceso");
 const aviso = document.getElementById("acceso-aviso");
 const formIngresar = document.getElementById("form-ingresar");
 const formRegistro = document.getElementById("form-registro");
+const formRecuperar = document.getElementById("form-recuperar");
+const formNueva = document.getElementById("form-nueva");
+const FORMULARIOS = [formIngresar, formRegistro, formRecuperar, formNueva];
 
 const ERROR_SALIDA = "No se pudo cerrar tu sesión en este navegador. Borra los datos del sitio y recarga la página antes de entrar o registrarte.";
 const ERROR_CUENTA = "Tus datos están bien, pero la tienda no pudo abrir tu cuenta. Inicia sesión otra vez.";
+const AVISO_ENLACE = "Si ese correo tiene una cuenta, te llega un mensaje con el enlace. Revisa también el correo no deseado.";
+const ENLACE_VENCIDO = "Ese enlace ya venció o ya se usó. Pide uno nuevo.";
+const SIN_CONEXION = "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.";
+const SIN_CIERRE = "Tu contraseña quedó guardada, pero no pudimos cerrar tus otras sesiones. Guárdala otra vez.";
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TELEFONO = /^\d{10}$/;
 
@@ -30,14 +41,18 @@ const MENSAJES = {
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
   over_email_send_rate_limit: "Demasiados correos enviados. Espera unos minutos e inténtalo de nuevo.",
   signup_disabled: "El registro de cuentas está desactivado por ahora.",
+  same_password: "Usa una contraseña distinta a la que tenías.",
+  session_not_found: ENLACE_VENCIDO,
 };
+
+function sinConexion(error) {
+  return /failed to fetch|networkerror|load failed/i.test(error.message || "");
+}
 
 function mensajeDe(error, porDefecto) {
   if (error && MENSAJES[error.code]) return MENSAJES[error.code];
   if (error && error.message === "Invalid login credentials") return MENSAJES.invalid_credentials;
-  if (error && /failed to fetch|networkerror|load failed/i.test(error.message || "")) {
-    return "No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.";
-  }
+  if (error && sinConexion(error)) return SIN_CONEXION;
   return porDefecto;
 }
 
@@ -54,20 +69,21 @@ function limpiarErrores() {
   for (const lugar of raiz.querySelectorAll("[data-error]")) lugar.textContent = "";
 }
 
-// --- The switch between the two forms ----------------------------------------------------------
+// --- The switch between the forms ----------------------------------------------------------------
 
 function cambiarModo(modo) {
   if (raiz.dataset.modo === modo) return;
+  // What was said about the password does not follow the person to the other forms.
+  if (["recuperar", "nueva"].includes(raiz.dataset.modo)) mostrarAviso("");
   raiz.dataset.modo = modo;
   limpiarErrores();
-  const formulario = modo === "registro" ? formRegistro : formIngresar;
-  // The inactive form is invisible, not removed: the focus moves to the one that is showing.
-  formulario.querySelector("input").focus({ preventScroll: true });
+  // The other forms are invisible, not removed: the focus moves to the one that is showing.
+  raiz.querySelector(`#form-${modo} input`).focus({ preventScroll: true });
 }
 
 for (const boton of raiz.querySelectorAll("[data-accion]")) {
   boton.addEventListener("click", () => {
-    cambiarModo(boton.dataset.accion === "ver-registro" ? "registro" : "ingresar");
+    cambiarModo(boton.dataset.accion.slice("ver-".length));
   });
 }
 
@@ -76,12 +92,12 @@ for (const boton of raiz.querySelectorAll("[data-accion]")) {
 let autenticando = false;
 
 async function ocupado(formulario, texto, tarea) {
-  // Both forms create sessions: serialize them together, including programmatic submits.
+  // The forms change the session: serialize them together, including programmatic submits.
   if (autenticando) return;
   autenticando = true;
   const boton = formulario.querySelector('button[type="submit"]');
   const original = boton.textContent;
-  for (const form of [formIngresar, formRegistro]) {
+  for (const form of FORMULARIOS) {
     form.querySelector('button[type="submit"]').disabled = true;
   }
   boton.textContent = texto;
@@ -91,7 +107,7 @@ async function ocupado(formulario, texto, tarea) {
     mostrarError(formulario, "No se pudo completar el acceso. Inténtalo de nuevo.");
   } finally {
     autenticando = false;
-    for (const form of [formIngresar, formRegistro]) {
+    for (const form of FORMULARIOS) {
       form.querySelector('button[type="submit"]').disabled = false;
     }
     boton.textContent = original;
@@ -154,11 +170,13 @@ async function entregarAlPanel(supabase) {
 
 // The session of the store, which says whose purchase it is: opened (POST) with the key Supabase
 // has just given, closed (DELETE) without one. The key travels only in the header.
-async function cuentaEnLaTienda(metodo, llave) {
+async function cuentaEnLaTienda(metodo, llave, datos) {
   const headers = { "X-CSRFToken": raiz.querySelector('[name="csrfmiddlewaretoken"]').value };
   if (llave) headers.Authorization = `Bearer ${llave}`;
+  if (datos) headers["Content-Type"] = "application/json";
+  const body = datos && JSON.stringify(datos);
   try {
-    const respuesta = await fetch(raiz.dataset.cuentaUrl, { method: metodo, headers, credentials: "same-origin" });
+    const respuesta = await fetch(raiz.dataset.cuentaUrl, { method: metodo, headers, body, credentials: "same-origin" });
     return respuesta.ok;
   } catch {
     return false;
@@ -259,6 +277,76 @@ function iniciarRegistro(supabase, esperarSalida) {
   });
 }
 
+// --- A forgotten password ----------------------------------------------------------------------
+
+// The answer is the same whether the address has an account or not: only a lost connection reads
+// differently.
+function iniciarRecuperacion(supabase) {
+  formRecuperar.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    limpiarErrores();
+    mostrarAviso("");
+    const correo = formRecuperar.elements.email.value.trim();
+    if (!CORREO.test(correo)) return mostrarError(formRecuperar, "Escribe un correo válido.");
+
+    await ocupado(formRecuperar, "Enviando…", async () => {
+      const { error } = await supabase.auth.resetPasswordForEmail(correo, {
+        redirectTo: `${window.location.origin}${window.location.pathname}`,
+      });
+      if (error && sinConexion(error)) return mostrarError(formRecuperar, SIN_CONEXION);
+      mostrarAviso(AVISO_ENLACE);
+    });
+  });
+}
+
+function iniciarClaveNueva(supabase) {
+  // Saved once: a retry only closes what is still open, it does not save the password again.
+  let guardada = false;
+  formNueva.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    limpiarErrores();
+    const clave = formNueva.elements.password.value;
+    if (clave.length < 8) return mostrarError(formNueva, "La contraseña debe tener al menos 8 caracteres.");
+    if (clave !== formNueva.elements.password_confirm.value) {
+      return mostrarError(formNueva, "Las contraseñas no coinciden.");
+    }
+
+    await ocupado(formNueva, "Guardando…", async () => {
+      if (!guardada) {
+        const { error } = await supabase.auth.updateUser({ password: clave });
+        if (error) {
+          return mostrarError(formNueva, mensajeDe(error, "No se pudo guardar tu contraseña. Inténtalo de nuevo."));
+        }
+        guardada = true;
+      }
+      const cierre = await supabase.auth.signOut({ scope: "others" });
+      if (cierre.error) return mostrarError(formNueva, SIN_CIERRE);
+      const { data } = await supabase.auth.getSession();
+      if (!data.session || !(await cuentaEnLaTienda("POST", data.session.access_token, { cerrar_las_demas: true }))) {
+        cambiarModo("ingresar");
+        return mostrarAviso("Tu contraseña quedó guardada. Inicia sesión con ella.");
+      }
+      window.location.replace(raiz.dataset.tiendaUrl);
+    });
+  });
+}
+
+// The link of the mail. Its key travels in the fragment, which no server receives, and it leaves
+// the address once it has been used.
+async function abrirEnlace(supabase) {
+  const fragmento = new URLSearchParams(window.location.hash.slice(1));
+  if (fragmento.get("type") !== "recovery") return;
+  const { error } = await supabase.auth.verifyOtp({
+    token_hash: fragmento.get("token_hash") || "",
+    type: "recovery",
+  });
+  // With no connection the link stays in the address, so reloading tries it again.
+  if (error && sinConexion(error)) return mostrarAviso(`${SIN_CONEXION} Después recarga la página.`);
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  raiz.dataset.modo = error ? "recuperar" : "nueva";
+  if (error) mostrarAviso(ENLACE_VENCIDO);
+}
+
 async function iniciar() {
   const parametros = new URLSearchParams(window.location.search);
 
@@ -272,7 +360,7 @@ async function iniciar() {
     return;
   }
 
-  // One completion barrier for both forms. Never time out: a late sign-out could erase
+  // One completion barrier for sign-in and sign-up. Never time out: a late sign-out could erase
   // a newly created session. Keep the URL signal until cleanup actually succeeds.
   const salida = parametros.get("salir") === "1"
     ? Promise.all([cerrarSesion(supabase), cuentaEnLaTienda("DELETE")]).then((cerradas) => {
@@ -290,6 +378,9 @@ async function iniciar() {
 
   iniciarIngreso(supabase, esperarSalida);
   iniciarRegistro(supabase, esperarSalida);
+  iniciarRecuperacion(supabase);
+  iniciarClaveNueva(supabase);
+  await abrirEnlace(supabase);
   // The forms show only once they have their handlers: a submit before that would post a password.
   raiz.hidden = false;
 }

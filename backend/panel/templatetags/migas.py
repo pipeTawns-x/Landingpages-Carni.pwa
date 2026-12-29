@@ -7,8 +7,8 @@ inventory and of the sale at the counter, and a test fails when a route is added
 A page that has none still shows «Panel» as the current page. On the pages of one product the
 «Producto» crumb says its name.
 
-There is no list of sales in the panel: the «Ventas» crumb takes Eduardo back to the orders board
-(Pedidos), which is where a sale ends up.
+There is no list of sales in the panel: the pages of a sale go back to «Pedidos», the orders board,
+which is where a sale ends up.
 """
 
 from django import template
@@ -51,6 +51,8 @@ MIGAS = {
     "panel:compras": [PANEL, here("Inventario")],
     "panel:descuentos": [PANEL, here("Inventario")],
     "panel:ajustes": [PANEL, here("Ajustes")],
+    "panel:equipo": [PANEL, here("Ajustes")],
+    "panel:asignar": [PANEL, PEDIDOS, here("Quién prepara")],
     "panel:lealtad": [PANEL, here("Clientes")],
     "panel:lealtad_ajustes": [PANEL, CLIENTES, here("Ajustes")],
     "panel:lealtad_nivel": [PANEL, CLIENTES, here("Nivel")],

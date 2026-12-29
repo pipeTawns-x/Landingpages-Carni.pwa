@@ -25,6 +25,7 @@
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Registrado</dt><dd class="min-w-0 break-words text-ui text-text">{{ order.created_at|date:"d/m/Y H:i" }}</dd></div>
     </dl>
     <div class="no-imprimir flex flex-wrap gap-2"><button type="button" data-print-ticket class="ticket-boton ticket-boton--primario">Imprimir ticket</button></div>
+    {% include "panel/parciales/quien_prepara.html" with volver=request.path %}
     {% if order.moves %}
     <div class="no-imprimir flex flex-wrap gap-2">
       {% for to, label in order.moves %}

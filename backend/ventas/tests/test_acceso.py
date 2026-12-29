@@ -104,14 +104,14 @@ class AccessPageTests(TestCase):
         ):
             self.assertIn(f'for="{field}"', html)
 
-    def test_the_two_forms_never_send_a_password_anywhere_by_themselves(self):
+    def test_no_form_sends_a_password_anywhere_by_itself(self):
         # The browser talks to Supabase from the script. Without it a submit must not put a
-        # password in an address: both forms post, and Django refuses the post (405 below).
+        # password in an address: every form posts, and Django refuses the post (405 below).
         tags = parse(self.get().content.decode())
         # The search of the header is the one GET form of every page, and it has no password.
         forms = [attrs for attrs in tags.named("form") if attrs.get("role") != "search"]
 
-        self.assertEqual(len(forms), 2)
+        self.assertEqual(len(forms), 4)
         for attrs in forms:
             self.assertEqual(attrs["method"], "post")
         self.assertEqual(

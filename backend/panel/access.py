@@ -30,26 +30,15 @@ PANEL_SESSION_KEY = "panel_supabase_user_id"
 # invite, so the session can be tied to the invite for as long as it lasts.
 PANEL_INVITE_SESSION_KEY = "panel_invite_id"
 
-# The doors that charge, move an order, or move money or points (or change what points are worth).
-# A session opened by a review invite cannot use them, except in the example preview, where
-# nothing is real.
-CLOSED_TO_INVITES = frozenset(
-    {
-        "orders:mover",
-        "orders:reembolsar",
-        "orders:validar_codigo",
-        "panel:lealtad_puntos",
-        "panel:lealtad_ajustes",
-        "panel:lealtad_nivel",
-        "panel:lealtad_nivel_borrar",
-        "ventas:caja_cobrar",
-        "ventas:procesar",
-    }
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+
+# A session opened by a review invite only looks: whatever changes something is refused, a new door
+# included, except in the example preview, where nothing is real. These doors take a POST and
+# change nothing in the store: the look of the panel in that browser, and two questions.
+OPEN_TO_INVITES = frozenset(
+    {"panel:asistente_mensaje", "panel:superficie", "ventas:caja_cotizar"},
 )
-INVITE_REFUSAL = (
-    "Entraste con un enlace de invitado: puedes ver el panel, pero no cobrar, mover pedidos, "
-    "reembolsar ni tocar los puntos o el programa de lealtad."
-)
+INVITE_REFUSAL = "Entraste con un enlace de invitado: puedes ver el panel, pero no cambiar nada."
 
 
 def get_or_create_panel_user_by_id(supabase_user_id: uuid.UUID, email: str = ""):
@@ -139,15 +128,21 @@ def is_panel_admin(request) -> bool:
     return Profile.is_admin(supabase_user_id)
 
 
-def _closed_to_this_session(request) -> bool:
-    match = request.resolver_match
+def only_looks(request) -> bool:
+    """Whether a review invite opened this session: it looks at the store and changes nothing.
+
+    The example preview is the exception, because nothing in it is real.
+    """
     return (
-        request.method == "POST"
-        and PANEL_INVITE_SESSION_KEY in request.session
-        and settings.SETTINGS_MODULE != PREVIEW_SETTINGS
-        and match is not None
-        and match.view_name in CLOSED_TO_INVITES
+        PANEL_INVITE_SESSION_KEY in request.session and settings.SETTINGS_MODULE != PREVIEW_SETTINGS
     )
+
+
+def _closed_to_this_session(request) -> bool:
+    if request.method in SAFE_METHODS or not only_looks(request):
+        return False
+    match = request.resolver_match
+    return match is None or match.view_name not in OPEN_TO_INVITES
 
 
 def panel_admin_required(view):

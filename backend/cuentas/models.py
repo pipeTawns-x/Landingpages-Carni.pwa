@@ -8,6 +8,7 @@ class Trabajador(models.Model):
     """An account that also works in the store. The same person buys with it as anyone else."""
 
     account_id = models.UUIDField(unique=True, verbose_name="cuenta (id de Supabase)")
+    name = models.CharField(max_length=60, blank=True, verbose_name="nombre en la tienda")
     is_active = models.BooleanField(default=True, verbose_name="activo")
     added_at = models.DateTimeField(default=timezone.now, verbose_name="agregado el")
 

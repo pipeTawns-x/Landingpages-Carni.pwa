@@ -82,6 +82,8 @@ base = importlib.import_module("config.settings")
 
 CARNI_PREVIEW = True
 DEBUG = True
+# Where Ajustes, Equipo finds an account by its phone here (cuentas/equipo.py).
+ACCOUNT_BY_PHONE = "cuentas.ejemplo.por_telefono"
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 ROOT_URLCONF = "config.urls_preview"
 # The barrier is runserver bound to 127.0.0.1 plus this middleware, which answers 404 to any

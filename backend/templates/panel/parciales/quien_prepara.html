@@ -1,0 +1,24 @@
+{% comment %}
+  Who prepares this order. Context: order (with its `assignee`), equipo (the active team) and,
+  from the page of the order, volver (where to come back). The choice is kept in OrderAssignment.
+{% endcomment %}
+{% if order.status == "confirmed" or order.status == "preparing" %}
+<form method="post" action="{% url 'panel:asignar' order.pk %}" class="no-imprimir flex flex-col gap-2">
+  {% csrf_token %}
+  {% if volver %}<input type="hidden" name="next" value="{{ volver }}">{% endif %}
+  <label class="font-semibold" for="prepara-{{ order.pk }}">Quién prepara</label>
+  {% if equipo %}
+  <div class="flex gap-2">
+    <select id="prepara-{{ order.pk }}" name="trabajador" required class="min-h-11 min-w-0 flex-1 rounded-control border border-border-control bg-surface-2 px-3 text-ui text-text">
+      <option value="">Elige…</option>
+      {% for persona in equipo %}<option value="{{ persona.pk }}"{% if order.assignee.staff_ref == persona.account_id|stringformat:"s" %} selected{% endif %}>{{ persona.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="ticket-boton shrink-0">Guardar</button>
+  </div>
+  {% else %}
+  <p class="text-meta text-text-muted">Todavía no hay nadie en el equipo. Agrégalo en Ajustes, sección Equipo.</p>
+  {% endif %}
+</form>
+{% elif order.assignee %}
+<p class="text-meta text-text-muted">Preparó: {{ order.assignee.staff_name|default:"alguien sin nombre registrado" }}</p>
+{% endif %}

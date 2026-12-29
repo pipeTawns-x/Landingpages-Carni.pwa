@@ -163,9 +163,36 @@
   padding: 1.5rem 1.25rem 1.25rem;
 }
 
-#acceso[data-modo="registro"] > #form-ingresar,
-#acceso:not([data-modo="registro"]) > #form-registro {
+/* One form per mode; the others stay out of the card. */
+#acceso > .acceso__forma {
   display: none;
+}
+
+#acceso[data-modo="ingresar"] > #form-ingresar,
+#acceso[data-modo="registro"] > #form-registro,
+#acceso[data-modo="recuperar"] > #form-recuperar,
+#acceso[data-modo="nueva"] > #form-nueva {
+  display: grid;
+}
+
+/* «¿Olvidaste tu contraseña?» and the way back. Unlike .acceso__cambio it shows on every width. */
+.acceso__olvido {
+  margin: 0;
+  text-align: center;
+}
+
+.acceso__olvido button {
+  min-block-size: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--acceso-rojo-oscuro);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 .acceso__titulo {
@@ -334,6 +361,7 @@
 /* Keyboard focus: a ring on every control the field box does not already ring. */
 .acceso__enviar:focus-visible,
 .acceso__cambio button:focus-visible,
+.acceso__olvido button:focus-visible,
 .acceso-campo__ojo:focus-visible,
 .acceso__marca input:focus-visible {
   outline: 3px solid var(--acceso-rojo);
@@ -357,6 +385,7 @@
   }
 
   .acceso-campo__ojo:hover,
+  .acceso__olvido button:hover,
   .acceso__cambio button:hover {
     color: var(--acceso-rojo);
   }
@@ -446,7 +475,9 @@
     padding: 2rem 3.5rem;
   }
 
-  #form-ingresar {
+  #form-ingresar,
+  #form-recuperar,
+  #form-nueva {
     grid-column: 1;
   }
 
@@ -819,6 +850,49 @@ body.acceso-page[data-boutique] .acceso-guest a { color: #21130b; }
   block-size: 1.25rem;
   flex: none;
   color: var(--acceso-tinta-suave);
+}
+
+/* The sample accounts of the example store: a card of their own, so they read over the floor. */
+.acceso-ejemplo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-inline-size: 36rem;
+  margin: 0 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: #21130b;
+  text-align: center;
+}
+
+.acceso-ejemplo p {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 700;
+}
+
+.acceso-ejemplo button {
+  min-block-size: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid #7a1a12;
+  border-radius: 999px;
+  background: #fff;
+  color: #21130b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.acceso-ejemplo button:focus-visible {
+  outline: 3px solid #7a1a12;
+  outline-offset: 2px;
+}
+
+@media (min-width: 40rem) {
+  .acceso-ejemplo {
+    margin-inline: auto;
+  }
 }
 
 .acceso-guest { text-align: center; padding: 1rem; overflow-wrap: anywhere; background: transparent; }

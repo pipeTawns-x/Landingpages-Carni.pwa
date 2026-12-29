@@ -11,7 +11,9 @@
     { "key": "sessionid", "value": "" },
     { "key": "csrftoken", "value": "" },
     { "key": "categoria_id", "value": "" },
-    { "key": "producto_id", "value": "" }
+    { "key": "producto_id", "value": "" },
+    { "key": "llave", "value": "" },
+    { "key": "compra_id", "value": "" }
   ],
   "item": [
     {
@@ -274,6 +276,161 @@
           "request": {
             "method": "GET",
             "url": "{{base_url}}/api/v1/productos/999999/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mi cuenta y mi trabajo",
+      "description": "Se entra con la llave que Supabase entrega al iniciar sesión en /acceso/. Cópiala en la variable `llave`: en Brave, Inspeccionar, Aplicación, Local Storage, el registro `sb-…-auth-token`, campo `access_token`. Dura una hora. No la guardes en el archivo: déjala solo en tu Postman.",
+      "item": [
+        {
+          "name": "1. Mi cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('no se guarda en caché', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                  "pm.test('trae los puntos', () => pm.expect(pm.response.json()).to.have.property('puntos'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cuenta/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{llave}}", "type": "string" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Mis compras",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test('viene en charolas', () => pm.expect(data).to.have.property('compras'));",
+                  "if (data.compras.length) { pm.collectionVariables.set('compra_id', data.compras[0].id); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cuenta/compras/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{llave}}", "type": "string" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Una compra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('el total viene como texto', () => pm.expect(pm.response.json().total).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cuenta/compras/{{compra_id}}/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{llave}}", "type": "string" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4. Los pedidos que me tocan preparar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('sin dinero', () => pm.expect(pm.response.text()).to.not.include('total'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/trabajo/pedidos/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{llave}}", "type": "string" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Sin llave: 401",
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cuenta/",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Una compra que no es mía: 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/cuenta/compras/00000000-0000-4000-8000-000000000000/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                { "key": "token", "value": "{{llave}}", "type": "string" }
+              ]
+            }
           }
         }
       ]

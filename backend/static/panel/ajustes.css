@@ -182,10 +182,14 @@
   @media (min-width: 80rem) {
     .aj-doble {grid-template-columns: minmax(0, 1fr) 16.5rem; gap: 1.5rem}
     .aj-doble--dibujo {align-items: center}
-    .aj-doble .aj-fila:not(.aj-fila--corta) {grid-template-columns: minmax(0, 1fr) minmax(0, 20rem)}
+    /* Beside the preview there is no room for two columns: the label goes above its field. */
+    .aj-doble .aj-fila:not(.aj-fila--corta) {grid-template-columns: minmax(0, 1fr)}
     .aj-entrada {font-size: .9375rem}
     .aj-anillos {order: 0}
     .aj-anillos svg {max-width: 16.5rem}
+  }
+  @media (min-width: 100rem) {
+    .aj-doble .aj-fila:not(.aj-fila--corta) {grid-template-columns: minmax(9rem, 1fr) minmax(0, 20rem)}
   }
 }
 

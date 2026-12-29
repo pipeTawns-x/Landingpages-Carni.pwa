@@ -19,6 +19,7 @@ from cuentas.sesion import abrir_sesion
 from panel.access import get_or_create_panel_user_by_id
 from panel.models import Profile
 from ventas.models import AccountPhone, LoyaltyCustomer, OrderAccount, PanelOrder
+from ventas.puntos_telefono import AccountMatch
 
 
 class Cuenta(NamedTuple):
@@ -42,6 +43,15 @@ CUENTAS = {
     "carla": _cuenta(2, "Carla Villar", "********02", "Rib Eye", "1.000"),
     "beto": _cuenta(3, "Beto Salas", "********03", "New York Strip", "0.500", works=True),
 }
+
+
+def por_telefono(phone) -> AccountMatch | None:
+    """The sample account with this invented phone, as `find_account_by_phone` answers it."""
+    for number, cuenta in enumerate(CUENTAS.values(), start=1):
+        if phone == f"44400000{number:02d}":
+            masked = " ".join(f"{word[0]}***" for word in cuenta.name.split())
+            return AccountMatch(cuenta.account_id, masked)
+    return None
 
 
 def _save(row):
@@ -87,7 +97,7 @@ def sembrar_cuentas(line):
         )
         _save(OrderAccount(order_id=order_id, account_id=cuenta.account_id))
         if cuenta.works:
-            Trabajador.objects.create(account_id=cuenta.account_id)
+            Trabajador.objects.create(account_id=cuenta.account_id, name=cuenta.name.split()[0])
 
 
 def cuentas_de_ejemplo(request):

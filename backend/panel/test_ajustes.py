@@ -1,4 +1,4 @@
-"""Tests of Ajustes (/panel/ajustes/): one page with seven sections; each saves its own part.
+"""Tests of Ajustes (/panel/ajustes/): one page with its sections; each saves its own part.
 
 «que no sea tal como la estás haciendo» (Eduardo, 2026-12-22): every control here changes something
 the store already obeys. The exchange rate keeps its own tests in `panel.test_secciones`.
@@ -62,7 +62,7 @@ class AjustesTestCase(TestCase):
 
 
 class SectionsTests(AjustesTestCase):
-    KEYS = ["tienda", "pedidos", "envio", "dolares", "apariencia", "cuenta", "seguridad"]
+    KEYS = ["tienda", "pedidos", "envio", "dolares", "apariencia", "equipo", "cuenta", "seguridad"]
 
     def test_the_index_links_every_section_with_what_each_one_has_now(self):
         html = self.client.get(self.url).content.decode()
@@ -90,6 +90,7 @@ class SectionsTests(AjustesTestCase):
                 "envio": "Envío",
                 "dolares": "Dólares",
                 "apariencia": "Apariencia",
+                "equipo": "Equipo",
                 "cuenta": "Cuenta",
                 "seguridad": "Seguridad",
             },

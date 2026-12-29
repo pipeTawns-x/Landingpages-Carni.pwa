@@ -27,7 +27,7 @@ Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practica
 
 ## Contrato de «Mi cuenta» (M27)
 
-Todo cuelga de `/api/v1/cuenta/`, contesta JSON con `Cache-Control: private, no-store`, solo lo de la cuenta que entró; lo ajeno es 404 y sin cuenta es 403. El dinero viaja como texto con dos decimales.
+Todo cuelga de `/api/v1/cuenta/`, contesta JSON con `Cache-Control: private, no-store`, solo lo de la cuenta que entró; lo ajeno es 404 y sin cuenta (o con la sesión cerrada desde otro aparato) es 401. El dinero viaja como texto con dos decimales.
 
 | App | Ruta | Qué contesta |
 |---|---|---|
@@ -76,7 +76,7 @@ Los errores llegan como `{detail}` o como `{campo: [texto]}` cuando el dato est�
 - [x] T3 M23. Agente API. Commit 39b72b3f, etiqueta `ebac-m23`.
 - [x] T4 M24. Agente API. Commit 7e110bec, etiqueta `ebac-m24`.
 - [ ] T5 M25. Agente API. Parte 1: commit 016a35a3; parte 2 en curso.
-- [ ] T6 M26. Agente asistente, en paralelo desde T1.
+- [x] T6 M26. Agente asistente. Commits 6b3721e8 (servidor), a808e49f (pantallas) y 7ac27dcc (README), etiqueta `ebac-m26`.
 - [ ] T7 Proyecto 4. Orquestador.
 - [ ] T8 M27 y proyecto 5. Dos piezas con el contrato de arriba: las rutas (agente API, después de T5) y la ventana de React (agente asistente, en paralelo desde el 2026-12-29 07:50, `src/cuenta/`).
 - [ ] T9 Ciberseguridad sobre lo terminado: tres especialistas y uno general solo; se comparan fallas reales, falsas alarmas y gasto.
@@ -113,3 +113,5 @@ Los errores llegan como `{detail}` o como `{campo: [texto]}` cuando el dato est�
 - L19, 2026-12-29 04:55, Eduardo: «con lo que queda haz un video en notebocklm modo de resumen o actualizacion de como vamos en el proyecto». Catorce láminas con capturas reales de la copia de prueba, subidas a su cuaderno; video en generación. De paso, la M25 parte 1 quedó probada en un navegador de verdad: Ana y Carla entran con un clic, el chat le dice a cada una solo su última compra y `/api/v1/cuenta/compras/<compra de Ana>/` le contesta 404 a Carla.
 - Por corregir en la M25 parte 2: en `/acceso/`, el texto y los botones de las cuentas de ejemplo quedan sobre el piso de madera y casi no se leen; van sobre una superficie clara.
 - L20, 2026-12-29 07:45: límite de 5 horas reiniciado (4 %). Salen a la vez la M25 parte 2 (agente API) y la ventana «Mi cuenta» de React (agente asistente) contra el contrato; no comparten archivos. Las direcciones son una libreta de la cuenta (`address.Address` gana dueño) y `billing_profile` dice cuál va en las facturas; borrar esa dirección choca con `PROTECT` y contesta 409.
+- L21, 2026-12-29 07:49: M26 cerrada en `7ac27dcc`, etiqueta `ebac-m26`. Suite completa sobre la copia congelada: 836 + 1,432 + 913 = 3,181 pruebas en verde. El lector corrido de verdad en la copia de prueba: «Leí 93 productos en 101 páginas.»
+- L22 (2026-12-29) Revisión de la M25, segunda parte. Correo de recuperación probado de punta a punta en un Supabase desechable (`carni-correo`, puertos 553xx) con su buzón: el enlace sirve una vez, la contraseña vieja deja de entrar y el otro aparato queda fuera. Cambios míos: la contraseña nueva cierra también las sesiones de la tienda en otros aparatos y conserva la bolsa; Supabase exige 8 caracteres como la página; un invitado solo mira (con su sesión, la API dejaba editar y borrar productos); la caja ya no falla si un pedido viejo no tiene nombre; las etiquetas de Ajustes → Tienda dejaron de encimarse. GGA rechazó dos veces y las dos observaciones se corrigieron.

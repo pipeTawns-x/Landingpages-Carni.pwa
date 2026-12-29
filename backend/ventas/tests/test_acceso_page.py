@@ -26,7 +26,7 @@ ROOT = Path(settings.BASE_DIR).parent
 BUILT = Path(settings.BASE_DIR) / "static" / "vite"
 STYLES = ROOT / "css" / "pages" / "acceso-page.css"
 TEMPLATE = "ventas/acceso.html"
-FORMS = {"form-ingresar", "form-registro"}
+FORMS = {"form-ingresar", "form-registro", "form-recuperar", "form-nueva"}
 
 
 class Tags(HTMLParser):
@@ -95,12 +95,13 @@ class AccesoPageTests(TestCase):
         ids = {a.get("id") for _, a in tags.tags if a.get("id")}
         self.assertTrue({"acceso-aviso", "form-ingresar", "form-registro"} <= ids)
 
-        # The three ways of switching (the switch on top, the link under each form and the
-        # sliding panel) live INSIDE #acceso: the script only looks for them there.
+        # The ways of switching (the switch on top, the link under each form, the sliding panel
+        # and the way back from recovering a password) live INSIDE #acceso: the script only looks
+        # for them there.
         inside = html[html.index('id="acceso"') :]
         self.assertEqual(len(re.findall(r'data-accion="ver-registro"', inside)), 3)
-        self.assertEqual(len(re.findall(r'data-accion="ver-ingresar"', inside)), 3)
-        self.assertEqual(len(re.findall(r"data-error", inside)), 2)
+        self.assertEqual(len(re.findall(r'data-accion="ver-ingresar"', inside)), 4)
+        self.assertEqual(len(re.findall(r"data-error", inside)), 4)
 
         fields = {
             "form-ingresar": {"email", "password"},
@@ -124,7 +125,7 @@ class AccesoPageTests(TestCase):
     def test_the_forms_never_send_a_password_by_themselves(self):
         # The search dialog of the shared header has its own form (a GET): not these two.
         forms = [f for f in parse(self.html()).named("form") if f.get("id") in FORMS]
-        self.assertEqual(len(forms), 2)
+        self.assertEqual(len(forms), 4)
         for form in forms:
             self.assertEqual(form.get("method"), "post")
             self.assertIn("novalidate", form)
@@ -174,7 +175,8 @@ class AccesoPageTests(TestCase):
             self.assertEqual(attrs.get("autocomplete"), "username")
             self.assertEqual(attrs.get("type"), "email")
             self.assertEqual(attrs.get("spellcheck"), "false")
-        sign_in_password, sign_up_password = by_name["password"]
+        sign_in_password, sign_up_password, new_password = by_name["password"]
+        self.assertEqual(new_password.get("autocomplete"), "new-password")
         self.assertEqual(sign_in_password.get("autocomplete"), "current-password")
         self.assertEqual(sign_up_password.get("autocomplete"), "new-password")
         self.assertEqual(by_name["password_confirm"][0].get("autocomplete"), "new-password")
@@ -187,7 +189,7 @@ class AccesoPageTests(TestCase):
         html = self.html()
         buttons = [a for a in parse(html).named("button") if "data-ver-clave" in a]
 
-        self.assertEqual(len(buttons), 3)
+        self.assertEqual(len(buttons), 5)
         for button in buttons:
             self.assertEqual(button.get("type"), "button")
             self.assertTrue(button.get("aria-label"))
@@ -282,7 +284,7 @@ class AccesoPageTests(TestCase):
             if a.get("name") in {"password", "password_confirm"}
         ]
 
-        self.assertEqual(len(fields), 3)
+        self.assertEqual(len(fields), 5)
         for attrs in fields:
             self.assertEqual(attrs.get("spellcheck"), "false", attrs["id"])
             self.assertEqual(attrs.get("autocapitalize"), "none", attrs["id"])

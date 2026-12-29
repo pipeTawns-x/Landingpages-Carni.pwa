@@ -78,6 +78,8 @@
       </dl>
     </section>
 
+    {% include "panel/parciales/quien_prepara.html" %}
+
     {% url 'orders:validar_codigo' as code_url %}
     {% if order.status == "ready" and not order.is_delivery or order.status == "out_for_delivery" and order.is_delivery %}
     <form data-code-form method="post" action="{{ code_url }}" class="no-imprimir flex flex-col gap-2">

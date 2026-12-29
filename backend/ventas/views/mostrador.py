@@ -21,12 +21,13 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST, require_safe
 
 from clientes.models import Cliente
+from cuentas import equipo
 from order_manager.services import record_counter_order
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import cart, catalog, checkout_total, domain, historial, negocio, services
 from ventas.forms import CartLineForm, OrderForm
 from ventas.forms_mostrador import CajaOrderForm
-from ventas.models import PanelOrder, ShopSettings
+from ventas.models import PanelOrder, ShopSettings, assignees_for
 from ventas.puntos_telefono import (
     InvalidPhone,
     award_phone_points,
@@ -321,9 +322,11 @@ def pedido_detalle(request, pk):
     for number, line in enumerate(order.lines, start=1):
         line["lots"] = lots.get(number, [])
     order.amounts = historial.amounts(order)
+    order.assignee = assignees_for([order.pk]).get(order.pk)
     window = DeliveryWindow.current()
     context = {
         "order": order,
+        "equipo": list(equipo.activos()),
         # Only what is still to be delivered was promised for an hour.
         "promised_at": window.promised_at(order.created_at)
         if order.status in domain.OPEN_STATUSES
@@ -404,7 +407,7 @@ def caja_cliente(request):
         .values_list("customer_name", "customer_phone")[:CUSTOMER_SCAN]
     )
     for name, phone in rows:
-        key = (name.strip(), phone.strip())
+        key = ((name or "").strip(), phone.strip())
         if key in seen or wanted not in re.sub(r"\D", "", phone):
             continue
         seen.add(key)

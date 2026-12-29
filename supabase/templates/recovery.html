@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Cambia tu contraseña</title>
+</head>
+<body style="margin:0;padding:24px;background:#f4ede4;color:#21130b;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;">
+  <div style="max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border-radius:16px;">
+    <p style="margin:0 0 8px;font-weight:bold;color:#7a1a12;">Carnicería El Señor de La Misericordia</p>
+    <h1 style="margin:0 0 16px;font-size:22px;">Cambia tu contraseña</h1>
+    <p>Alguien pidió cambiar la contraseña de la cuenta de este correo.</p>
+    <p style="margin:24px 0;">
+      <a href="{{ .RedirectTo }}#type=recovery&token_hash={{ .TokenHash }}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#7a1a12;color:#ffffff;font-weight:bold;text-decoration:none;">Poner una contraseña nueva</a>
+    </p>
+    <p style="margin:0;color:#5b4636;font-size:14px;">El enlace sirve una sola vez y vence pronto. Si no lo pediste, ignora este mensaje: tu contraseña no cambia.</p>
+  </div>
+</body>
+</html>

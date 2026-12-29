@@ -109,6 +109,7 @@ def refund_updated(gateway, event_id: str, event: dict) -> str:
     and cancel the order when the succeeded refunds cover its charge. The event, its result and the
     cancellation are one transaction: a failure forgets the event, so Stripe's retry applies it.
     Logs only ids and states."""
+    from ventas import loyalty
     from ventas.models import OrderRefund
     from ventas.payments import refund as refunds
 
@@ -127,7 +128,10 @@ def refund_updated(gateway, event_id: str, event: dict) -> str:
         if not gateway.record_payment_event(event_id, event.get("type"), row.order_id):
             return "duplicate_event"
         outcome = gateway.record_refund_result(row.id, _text(refund.get("id")), status, failure)
-        if status == "succeeded":
-            refunds.cancel_if_covered(gateway, row.order_id, "stripe")
+        covered = status == "succeeded" and refunds.cancel_if_covered(
+            gateway, row.order_id, "stripe"
+        )
+        if covered and outcome == "recorded":
+            loyalty.take_back(row.order_id, "stripe", gateway)
     logger.info("Refund %s of order %s: %s (%s)", row.id, row.order_id, status, outcome)
     return outcome

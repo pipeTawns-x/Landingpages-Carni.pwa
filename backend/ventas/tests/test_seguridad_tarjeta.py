@@ -5,6 +5,7 @@ Same doubles as `test_payments`: no network, and the database functions are `Pay
 """
 
 import json
+import re
 import socket
 import urllib.error
 import uuid
@@ -14,11 +15,12 @@ from unittest import mock
 from django.core.cache import cache
 from django.db import models
 from django.test import Client, override_settings
-from django.urls import reverse
+from django.urls import get_resolver, resolve, reverse
 
-from inventory.models import StoreCutSpec
+from inventory.models import Product, StoreCutSpec
+from panel.access import OPEN_TO_INVITES
 from panel.models import ReviewInvite
-from panel.tests import insert_profile
+from panel.tests import insert_profile, routes
 from ventas.models import OrderPayment, OrderRefund, PanelOrder, PaymentEvent
 from ventas.payments.gateway import PaymentProviderError, StripeGateway
 from ventas.services import GatewayError, GatewayUnavailable
@@ -323,7 +325,7 @@ class PiecesWithoutASizeTests(CardStoreCase):
 
 @override_settings(REVIEW_INVITES_ENABLED=True)
 class InvitedSessionTests(RefundSetupMixin, WebhookCase):
-    """F3: a review invite looks at the panel; it moves neither money nor points."""
+    """F3: a review invite looks at the panel; it changes nothing in the store."""
 
     def setUp(self):
         super().setUp()
@@ -379,6 +381,46 @@ class InvitedSessionTests(RefundSetupMixin, WebhookCase):
 
                 self.assertContains(response, "invitado", status_code=403)
         self.assertEqual(self.moved, [])
+
+    def test_every_door_of_the_panel_that_changes_something_is_closed_to_the_guest(self):
+        sample = {"int": "1", "uuid": str(uuid.uuid4()), "str": "x", "slug": "x"}
+        closed = 0
+        for path, callback in routes(get_resolver().url_patterns):
+            if not getattr(callback, "panel_admin_required", False):
+                continue
+            url = "/" + re.sub(r"<(\w+):\w+>", lambda found: sample[found.group(1)], path)
+            if resolve(url).view_name in OPEN_TO_INVITES:
+                continue
+            with self.subTest(route=path):
+                self.assertContains(self.guest.post(url), "invitado", status_code=403)
+            closed += 1
+        # A walk that found almost nothing would pass for the wrong reason.
+        self.assertGreater(closed, 40)
+
+    def test_what_only_asks_stays_open_to_the_guest(self):
+        for name in sorted(OPEN_TO_INVITES):
+            with self.subTest(door=name):
+                self.assertNotEqual(self.guest.post(reverse(name)).status_code, 403)
+
+    def test_the_guest_cannot_change_the_catalogue_through_the_api(self):
+        product = Product.objects.filter(is_active=True).first()
+        one = f"/api/v1/productos/{product.pk}/"
+        before = Product.objects.count()
+
+        for method, url in (
+            ("post", "/api/v1/productos/"),
+            ("put", one),
+            ("patch", one),
+            ("delete", one),
+        ):
+            with self.subTest(method=method):
+                answer = getattr(self.guest, method)(
+                    url, '{"precio_lista": "1.00"}', content_type="application/json"
+                )
+                self.assertEqual(answer.status_code, 403)
+        self.assertEqual(Product.objects.count(), before)
+        product.refresh_from_db()
+        self.assertTrue(product.is_active)
 
     def test_the_guest_still_looks_at_the_panel(self):
         self.assertEqual(self.guest.get(reverse("panel:clientes")).status_code, 200)

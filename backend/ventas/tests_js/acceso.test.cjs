@@ -28,10 +28,15 @@ async function setup({ search = '?salir=1&admin=false', signOut, storageFails = 
   storageKey = 'auth-key', loginError = null, signupError = null, signupSession = false, handoff = true, account = true } = {}) {
   const login = form();
   const register = form(true);
+  const recover = form();
+  const renew = form();
   const notice = { textContent: '', removeAttribute() {} };
   const root = { hidden: true, dataset: { modo: 'ingresar', tiendaUrl: '/productos/', panelUrl: '/panel/', sesionUrl: '/panel/sesion/', cuentaUrl: '/api/v1/cuenta/sesion/' },
-    querySelector(selector) { return selector === '[name="csrfmiddlewaretoken"]' ? { value: 'csrf-of-the-page' } : null; },
-    querySelectorAll(selector) { return selector === '[data-error]' ? [login.error, register.error] : []; } };
+    querySelector(selector) {
+      if (selector === '[name="csrfmiddlewaretoken"]') return { value: 'csrf-of-the-page' };
+      return selector.endsWith(' input') ? { focus() {} } : null;
+    },
+    querySelectorAll(selector) { return selector === '[data-error]' ? [login, register, recover, renew].map(({ error }) => error) : []; } };
   const calls = [];
   const store = []; // what the session of the store was asked: method, key and CSRF token
   const replacements = [];
@@ -44,7 +49,8 @@ async function setup({ search = '?salir=1&admin=false', signOut, storageFails = 
     async refreshSession() { calls.push('refresh'); return { data: { session: { access_token: 'test-only' } }, error: null }; } },
     from() { return { select() { return this; }, eq() { return this; }, async single() { return { data: { role: admin ? 'admin' : 'customer' }, error: null }; } }; } };
   vm.runInNewContext(source, { vendor: { createClient: () => client }, URLSearchParams,
-    document: { getElementById: id => ({ acceso: root, 'acceso-aviso': notice, 'form-ingresar': login, 'form-registro': register })[id] },
+    document: { getElementById: id => ({ acceso: root, 'acceso-aviso': notice, 'form-ingresar': login, 'form-registro': register,
+      'form-recuperar': recover, 'form-nueva': renew })[id] },
     window: { location: { search, pathname: '/acceso/', hash: '', replace: url => replacements.push(url) },
       history: { replaceState: (...args) => history.push(args[2]) }, localStorage: {
         removeItem(key) { if (storageFails) throw Error('denied'); if (!removalFails) storage.delete(key); },

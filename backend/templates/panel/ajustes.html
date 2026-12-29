@@ -1,7 +1,7 @@
 {% extends "panel/base.html" %}
 {% load static %}
 {% comment %}
-  Ajustes (/panel/ajustes/, panel:ajustes): an index and six sections, `?seccion=` says which one is
+  Ajustes (/panel/ajustes/, panel:ajustes): an index and its sections, `?seccion=` says which one is
   open. On a phone the index is the page and a section takes its place; from 1024 px they stand side
   by side, with the first section open when the address names none. static/panel/ajustes.js changes section without a request; without it each link does.
   Context (panel.views_ajustes): open, sections (about, value, form), base_url and what each partial

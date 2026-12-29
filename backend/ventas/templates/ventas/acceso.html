@@ -89,6 +89,7 @@
               <label class="acceso-campo__etiqueta" for="ingresar-clave">Contraseña</label>
               <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-lock"></use></svg><input placeholder=" " id="ingresar-clave" aria-describedby="ingresar-error ingresar-clave-ayuda" name="password" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="go" required><button type="button" class="acceso-campo__ojo" data-ver-clave aria-controls="ingresar-clave" aria-label="Mostrar contraseña"><svg class="site-icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><span class="acceso-campo__ayuda" id="ingresar-clave-ayuda" data-ayuda aria-live="polite"></span>
             </div>
+            <p class="acceso__olvido"><button type="button" data-accion="ver-recuperar">¿Olvidaste tu contraseña?</button></p>
             <p class="acceso__error" id="ingresar-error" data-error role="alert"></p>
             <button type="submit" class="acceso__enviar">Entrar a la carnicería</button>
             <p class="acceso__cambio">¿No tienes cuenta? <button type="button" data-accion="ver-registro">Regístrate aquí</button></p>
@@ -127,6 +128,34 @@
             <p class="acceso__cambio">¿Ya tienes cuenta? <button type="button" data-accion="ver-ingresar">Inicia sesión</button></p>
           </form>
 
+          <form id="form-recuperar" class="acceso__forma" method="post" action="{% url 'ventas:acceso' %}" novalidate aria-labelledby="titulo-recuperar">
+            <h2 id="titulo-recuperar" class="acceso__titulo">Recupera tu cuenta</h2>
+            <p class="acceso__sub">Escribe tu correo y te mandamos un enlace para poner una contraseña nueva.</p>
+            <div class="acceso-campo">
+              <label class="acceso-campo__etiqueta" for="recuperar-correo">Correo electrónico</label>
+              <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg><input placeholder=" " id="recuperar-correo" aria-describedby="recuperar-error recuperar-correo-ayuda" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="send" required></span><span class="acceso-campo__ayuda" id="recuperar-correo-ayuda" data-ayuda aria-live="polite"></span>
+            </div>
+            <p class="acceso__error" id="recuperar-error" data-error role="alert"></p>
+            <button type="submit" class="acceso__enviar">Enviar enlace</button>
+            <p class="acceso__olvido"><button type="button" data-accion="ver-ingresar">Volver a iniciar sesión</button></p>
+          </form>
+
+          <form id="form-nueva" class="acceso__forma" method="post" action="{% url 'ventas:acceso' %}" novalidate aria-labelledby="titulo-nueva">
+            <h2 id="titulo-nueva" class="acceso__titulo">Contraseña nueva</h2>
+            <p class="acceso__sub">Al guardarla se cierran tus sesiones en otros equipos.</p>
+            <div class="acceso-campo">
+              <label class="acceso-campo__etiqueta" for="nueva-clave">Contraseña (mínimo 8)</label>
+              <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-lock"></use></svg><input placeholder=" " id="nueva-clave" minlength="8" aria-describedby="nueva-error nueva-clave-ayuda" name="password" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="next" required><button type="button" class="acceso-campo__ojo" data-ver-clave aria-controls="nueva-clave" aria-label="Mostrar contraseña"><svg class="site-icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><span class="acceso-campo__ayuda" id="nueva-clave-ayuda" data-ayuda aria-live="polite"></span>
+              <div class="acceso-medidor" data-medidor="nueva-clave" data-nivel="0"><span class="acceso-medidor__barras" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="acceso-medidor__texto" data-medidor-texto aria-live="polite"></span></div>
+            </div>
+            <div class="acceso-campo">
+              <label class="acceso-campo__etiqueta" for="nueva-clave2">Confirmar contraseña</label>
+              <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-shield"></use></svg><input placeholder=" " id="nueva-clave2" minlength="8" aria-describedby="nueva-error nueva-clave2-ayuda" name="password_confirm" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="done" required><button type="button" class="acceso-campo__ojo" data-ver-clave aria-controls="nueva-clave2" aria-label="Mostrar contraseña"><svg class="site-icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><span class="acceso-campo__ayuda" id="nueva-clave2-ayuda" data-ayuda aria-live="polite"></span>
+            </div>
+            <p class="acceso__error" id="nueva-error" data-error role="alert"></p>
+            <button type="submit" class="acceso__enviar">Guardar contraseña</button>
+          </form>
+
           <div class="acceso__panel">
             <div data-panel="ingresar">
               <h2>¿Primera vez por aquí?</h2>
@@ -144,7 +173,7 @@
     </div>
     {% endif %}
     {% if cuentas_de_ejemplo %}
-    <form class="acceso-guest acceso__cambio" method="post" action="{% url 'acceso_de_ejemplo' %}">
+    <form class="acceso-ejemplo" method="post" action="{% url 'acceso_de_ejemplo' %}">
       {% csrf_token %}
       <p>Tienda de ejemplo. Entra sin contraseña como:</p>
       {% for clave, cuenta in cuentas_de_ejemplo.items %}<button name="cuenta" value="{{ clave }}">{{ cuenta.name }}{% if cuenta.works %} (también trabaja aquí){% endif %}</button> {% endfor %}

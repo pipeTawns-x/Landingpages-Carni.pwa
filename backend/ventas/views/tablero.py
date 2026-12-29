@@ -31,6 +31,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timesince import timesince
 from django.views.decorators.http import require_POST, require_safe
 
+from cuentas import equipo
 from panel import metrics as panel_metrics
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import (
@@ -42,6 +43,7 @@ from ventas import (
     temporalidades,
 )
 from ventas.models import (
+    OrderAssignment,
     OrderPayment,
     OrderRefund,
     PanelOrder,
@@ -607,6 +609,7 @@ def _render_board(request, status_code=200):
         "kpis": kpis,
         "board": _board_data(request, columns),
         "second_lot": lot.waiting,
+        "equipo": list(equipo.activos()),
     }
     return render(request, "ventas/tablero.html", context, status=status_code)
 
@@ -718,6 +721,11 @@ def _track_dispatch(request, pk, status, order):
                     claim_order(
                         pk, staff, staff_name=name, lines_count=len(order.lines), kilos=kilos
                     )
+                    # Chosen beforehand from the ticket: the dispatch counts from this move.
+                    if order.status == "confirmed":
+                        OrderAssignment.objects.filter(
+                            order_id=pk, finished_at__isnull=True
+                        ).update(started_at=timezone.now())
             elif status in ("ready", "delivered"):
                 finish_order(pk)
             elif status in ("cancelled", "pending", "confirmed"):
@@ -731,6 +739,8 @@ CARD_ORDER_CANCEL = (
 )
 REFUND_REFUSED = "No se pudo reembolsar: Stripe no aceptó la devolución. No se canceló el pedido."
 REFUND_NEEDS_REASON = "Escribe el motivo del reembolso."
+POINTS_SPENT = "La cuenta ya había gastado {} de esos puntos: se quitó lo que quedaba."
+POINTS_KEPT = "No se pudieron quitar los puntos de ese pedido. Quítalos a mano en Clientes."
 
 
 @panel_admin_required
@@ -767,6 +777,10 @@ def reembolsar(request):
             else:
                 what = "completo" if done.full else "parcial"
             messages.success(request, f"Reembolso {what}. Va a la misma tarjeta.")
+            if done.points_spent is None:
+                messages.warning(request, POINTS_KEPT)
+            elif done.points_spent:
+                messages.warning(request, POINTS_SPENT.format(done.points_spent))
     return redirect("orders:board")
 
 

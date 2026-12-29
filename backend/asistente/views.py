@@ -5,9 +5,8 @@ conversation. A visitor may ask; nothing of theirs is kept. These are plain Djan
 CSRF check covers visitors too.
 """
 
-from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -18,7 +17,7 @@ from asistente import cerebro
 from asistente.models import Alerta, Mensaje
 from asistente.visita import huella
 from cuentas.identidad import cuenta_de
-from panel.access import PANEL_INVITE_SESSION_KEY, PREVIEW_SETTINGS, panel_admin_required
+from panel.access import panel_admin_required
 from ventas import catalog, throttle
 from ventas.views.comun import BodyRefused, json_body
 
@@ -96,16 +95,7 @@ def mensajes(request):
 @panel_admin_required
 @require_POST
 def revisar_alerta(request, pk):
-    """Mark an alert as seen, from Ajustes → Seguridad.
-
-    A guest of an invite link looks at the panel but does not put away what was seen.
-    """
-    invited = PANEL_INVITE_SESSION_KEY in request.session
-    if invited and settings.SETTINGS_MODULE != PREVIEW_SETTINGS:
-        return HttpResponseForbidden(
-            "Con un enlace de invitado puedes ver los avisos, pero no marcarlos.",
-            content_type="text/plain; charset=utf-8",
-        )
+    """Mark an alert as seen, from Ajustes → Seguridad."""
     Alerta.objects.filter(pk=pk, revisada__isnull=True).update(
         revisada=timezone.now(), revisada_por=request.user.get_username()[:100]
     )

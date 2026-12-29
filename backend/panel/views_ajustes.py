@@ -1,4 +1,4 @@
-"""Ajustes (/panel/ajustes/): six sections on one page; `?seccion=` says which one is open."""
+"""Ajustes (/panel/ajustes/): its sections on one page; `?seccion=` says which one is open."""
 
 from django.contrib import messages
 from django.http import HttpResponseNotAllowed
@@ -6,9 +6,11 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from cuentas import equipo
 from panel import ajustes as data
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from panel.templatetags.superficie import superficie
+from panel.views_equipo import CANDIDATE_KEY
 from ventas import domain, negocio, services
 
 # Whether something calls `ventas.fx_refresh.refresh_automatic_rate`. Nothing does yet: the public
@@ -41,7 +43,7 @@ def _saved(request, form):
 @panel_admin_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def ajustes(request):
-    """Draw the six sections with one open, or save the open one (POST/redirect/GET)."""
+    """Draw the sections with one open, or save the open one (POST/redirect/GET)."""
     section = data.SECTIONS.get(request.GET.get("seccion", ""))
     sent = None
     if request.method == "POST":
@@ -70,6 +72,8 @@ def ajustes(request):
         "look": look,
         "look_url": data.SECTIONS["apariencia"].url,
         "fx": fx,
+        "equipo": equipo.activos(),
+        "candidato": request.session.get(CANDIDATE_KEY),
         "fx_automatic_connected": AUTOMATIC_FX_CONNECTED,
     }
     return render(request, "panel/ajustes.html", context)
