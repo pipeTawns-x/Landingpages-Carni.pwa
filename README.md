@@ -46,6 +46,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, por hora, día, semana, mes, seis meses o año: tarjetas, barras, media luna y mosaico, con React y Motion. |
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
+| M22 · API REST | [`ebac-m22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m22) | El catálogo se lee y se cambia por una API. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
@@ -491,6 +492,61 @@ uv run python manage.py test ventas.tests.test_comanda ventas.tests.test_recorri
 ### Funciones futuras
 
 Quedan fuera de esta entrega imprimir desde el tablero al empezar a preparar un pedido y una versión para impresora de tickets.
+
+## Práctica M22 · API REST — dónde se cumple cada punto
+
+El enunciado pide una API donde cada método HTTP haga un cambio real sobre un modelo guardado. En la carnicería es el catálogo: los mismos productos que enseña la tienda, ahora legibles por un programa y editables por la administradora en `/api/v1/productos/`.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| `APIView` | `ProductoAPIView`, [`productos.py:38`](backend/api/views/productos.py#L38), en `productos/` y `productos/<id>/` ([`urls.py:10`](backend/api/urls.py#L10)). |
+| `POST` crea | [`productos.py:52`](backend/api/views/productos.py#L52): responde 201 con la dirección del producto nuevo. |
+| `GET` lista y lee | [`productos.py:43`](backend/api/views/productos.py#L43). |
+| `PUT` actualiza | [`productos.py:59`](backend/api/views/productos.py#L59): se manda el producto completo. |
+| `DELETE` borra | [`productos.py:66`](backend/api/views/productos.py#L66): dice si lo borró o solo lo retiró de la tienda. |
+| Cambios reales en un modelo guardado | `inventory.Product`, el mismo que venden la tienda y el mostrador. |
+| Cada método probado | [`test_productos.py`](backend/api/tests/test_productos.py) y la [colección de Postman](docs/postman/carni-tienda.postman_collection.json). |
+
+### Cómo viaja una petición
+
+```mermaid
+flowchart LR
+    cliente["Postman o la tienda"] --> vista["ProductoAPIView"]
+    vista -- "¿puede escribir?" --> permiso["SoloLaAdministradoraEscribe"]
+    vista -- "leer" --> foto["representacion.producto<br/>lo que enseña la tienda"]
+    vista -- "escribir" --> puente["escritura: JSON a formulario"]
+    puente --> forma["ProductForm del panel"]
+    forma --> servicio["save_product"]
+    servicio --> base[("Producto e historial de inventario")]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Permiso como política | [`permisos.py:8`](backend/api/permisos.py#L8) | Quién escribe se decide en un solo lugar, con la misma regla que abre el panel. |
+| Adaptador | [`escritura.py:101`](backend/api/escritura.py#L101) | El JSON se convierte en los datos del formulario del panel: la regla de precio e inventario no se escribe dos veces. |
+| Vista de datos | [`representacion.py:43`](backend/api/representacion.py#L43) | Un solo lugar decide qué sale de un producto y para quién. |
+
+### Más allá del mínimo
+
+- Sin cuenta solo se ve lo que ya enseña la tienda: la disponibilidad es una palabra, nunca cuánto queda, ni costo, ni proveedor.
+- Escribir pide la sesión del panel y su token CSRF, y el permiso se pierde en cuanto se le quita el rol.
+- Las reglas son las de Inventario: precio mayor que cero, historial de precio por un disparador de la base ([migración](supabase/migrations/20261113000001_comercio_v1_esquema.sql#L289)) y cada cambio de existencia anotado.
+- Un producto con pedidos o con historial de inventario no se borra: se retira de la tienda y lo dice.
+- Con `existencia_vista` (lo que se leyó antes de escribir), una venta hecha mientras tanto no se pisa.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test api --parallel 1
+```
+
+A mano: `docker compose up`, entra al panel con el enlace de invitado, importa la [colección](docs/postman/carni-tienda.postman_collection.json) en Postman, copia las dos cookies a sus variables y córrela en orden. La descripción de la colección dice de dónde salen.
+
+Los campos que se escriben: `nombre`, `categoria`, `precio_lista`, `unidad` (`kg`, `pieza` o `paquete`), `cantidad_minima`, `existencia`, `activo`, `descripcion`, `imagen` y `existencia_vista`.
+
+### Funciones futuras
+
+La ventanilla todavía no cambia un solo campo sin mandar todo (`PATCH`), no entrega el catálogo por partes y no acepta una llave: para escribir hay que entrar al panel.
 
 <a id="paquetes"></a>
 

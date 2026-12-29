@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "Carnicería · API de la tienda",
+    "description": "Las ventanillas de /api/v1/. Se corre en orden, de arriba abajo.\n\nAntes de empezar: prende la tienda (docker compose up), abre el enlace de invitado que escribe la terminal, aprieta el botón y copia a las variables de la colección el valor de las dos cookies (en Brave: Inspeccionar, Aplicación, Cookies): carni_preview_sessionid en sessionid y carni_preview_csrftoken en csrftoken. La colección no trae llaves ni contraseñas.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "cookie_sesion", "value": "carni_preview_sessionid" },
+    { "key": "cookie_csrf", "value": "carni_preview_csrftoken" },
+    { "key": "sessionid", "value": "" },
+    { "key": "csrftoken", "value": "" },
+    { "key": "categoria_id", "value": "" },
+    { "key": "producto_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Productos",
+      "item": [
+        {
+          "name": "1. Listar lo que se vende (sin cuenta)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "const first = (data.productos || data)[0];",
+                  "pm.collectionVariables.set('categoria_id', first.categoria.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/productos/"
+          }
+        },
+        {
+          "name": "2. Crear un producto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('producto_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Cookie", "value": "{{cookie_sesion}}={{sessionid}}; {{cookie_csrf}}={{csrftoken}}" },
+              { "key": "X-CSRFToken", "value": "{{csrftoken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Arrachera de prueba\",\n  \"categoria\": {{categoria_id}},\n  \"descripcion\": \"Creada desde Postman.\",\n  \"precio_lista\": \"189.50\",\n  \"unidad\": \"kg\",\n  \"cantidad_minima\": \"0.5\",\n  \"existencia\": \"5\",\n  \"activo\": true\n}"
+            },
+            "url": "{{base_url}}/api/v1/productos/"
+          }
+        },
+        {
+          "name": "3. Leer ese producto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('es el que se creó', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('producto_id'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Cookie", "value": "{{cookie_sesion}}={{sessionid}}; {{cookie_csrf}}={{csrftoken}}" }
+            ],
+            "url": "{{base_url}}/api/v1/productos/{{producto_id}}/"
+          }
+        },
+        {
+          "name": "4. Actualizarlo completo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('cambió el precio', () => pm.expect(pm.response.json().precio_lista).to.eql('199.00'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Cookie", "value": "{{cookie_sesion}}={{sessionid}}; {{cookie_csrf}}={{csrftoken}}" },
+              { "key": "X-CSRFToken", "value": "{{csrftoken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Arrachera de prueba\",\n  \"categoria\": {{categoria_id}},\n  \"descripcion\": \"Actualizada desde Postman.\",\n  \"precio_lista\": \"199.00\",\n  \"unidad\": \"kg\",\n  \"cantidad_minima\": \"0.5\",\n  \"existencia\": \"5\",\n  \"activo\": true\n}"
+            },
+            "url": "{{base_url}}/api/v1/productos/{{producto_id}}/"
+          }
+        },
+        {
+          "name": "5. Borrarlo o retirarlo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('dice qué pasó', () => pm.expect(pm.response.json().resultado).to.be.oneOf(['borrado', 'retirado']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Cookie", "value": "{{cookie_sesion}}={{sessionid}}; {{cookie_csrf}}={{csrftoken}}" },
+              { "key": "X-CSRFToken", "value": "{{csrftoken}}" }
+            ],
+            "url": "{{base_url}}/api/v1/productos/{{producto_id}}/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lo que tiene que fallar",
+      "item": [
+        {
+          "name": "Precio negativo: 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));",
+                  "pm.test('explica el precio', () => pm.expect(pm.response.json()).to.have.property('precio_lista'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Cookie", "value": "{{cookie_sesion}}={{sessionid}}; {{cookie_csrf}}={{csrftoken}}" },
+              { "key": "X-CSRFToken", "value": "{{csrftoken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"No debe existir\",\n  \"categoria\": {{categoria_id}},\n  \"precio_lista\": \"-5\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/productos/"
+          }
+        },
+        {
+          "name": "Crear sin cuenta: 403",
+          "protocolProfileBehavior": { "disableCookies": true },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('403', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"No debe existir\",\n  \"categoria\": {{categoria_id}},\n  \"precio_lista\": \"10\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/productos/"
+          }
+        },
+        {
+          "name": "Un producto que no existe: 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('404', () => pm.response.to.have.status(404));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/productos/999999/"
+          }
+        }
+      ]
+    }
+  ]
+}
