@@ -42,7 +42,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 |---|---|---|
 | M16 · Vistas | [`ebac-m16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m16) | La venta de mostrador: buscar, agregar al carrito y cobrar. |
 | M17 · Modelos | [`ebac-m17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m17) | Cada venta cobrada deja su ticket y su orden. |
-| M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | La administradora revisa órdenes y tickets, sin poder alterarlos. |
+| M18 · Admin | [`ebac-m18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m18) | Quien desarrolla revisa órdenes y tickets en `/admin/`, sin poder alterarlos. |
 | M19 · Gráfica | [`ebac-m19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m19) | Qué cortes se venden más, por hora, día, semana, mes, seis meses o año: tarjetas, barras, media luna y mosaico, con React y Motion. |
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
@@ -51,6 +51,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M24 · Paginación | [`ebac-m24`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m24) | El catálogo llega en charolas de 12 con cursor, sin números de página. |
 | M25 · Autenticación | [`ebac-m25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m25) | Cada quien entra con su cuenta y ve solo lo suyo; quien trabaja en la tienda ve los pedidos que le tocan, sin dinero. |
 | M26 · Web scraping | [`ebac-m26`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m26) | Un lector recorre las páginas públicas de nuestra tienda y de ahí contesta el asistente, con las reglas de Django antes del modelo. |
+| Proyecto 4 · Usuarios y productos | [`ebac-proyecto-4`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-proyecto-4) | Los modelos de las personas y de lo que se vende, con sus migraciones. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
@@ -87,7 +88,7 @@ cd backend
 uv run python manage.py test ventas.tests.test_sale
 ```
 
-Las pruebas corren sobre SQLite en memoria, con llaves de relleno, sin tocar una base real. El CI de GitHub corre la suite completa en cada push.
+Las pruebas corren sobre SQLite en memoria, con llaves de relleno, sin tocar una base real. El CI de GitHub corre la suite completa en `main`, `frontend`, `backend`, `pruebas` y en cada pull request; en esta rama se corre en local.
 
 <a id="m17"></a>
 
@@ -98,7 +99,7 @@ El enunciado pide cinco aplicaciones, `order_manager`, `address`, `billing_profi
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | Crear las cinco aplicaciones | [`order_manager`](backend/order_manager/), [`address`](backend/address/), [`billing_profile`](backend/billing_profile/), [`cart`](backend/cart/) y [`product`](backend/product/), registradas en `INSTALLED_APPS` ([`settings.py:79`](backend/config/settings.py#L79)). |
-| `Order`: uno a uno con `Cart`, en cascada | `cart`, [`order_manager/models.py:17`](backend/order_manager/models.py#L17). |
+| `Order`: uno a uno con `Cart` | `cart`, [`order_manager/models.py:17`](backend/order_manager/models.py#L17). En la etiqueta `ebac-m17` iba en cascada; hoy un ticket cobrado no se puede borrar (`PROTECT`), porque se llevaría la venta. |
 | `Order`: `total` decimal (10, 2) y `created_at` automático | [`order_manager/models.py:19`](backend/order_manager/models.py#L19) y [`:25`](backend/order_manager/models.py#L25). |
 | `Cart`: un usuario y varios productos | `user` ([`cart/models.py:38`](backend/cart/models.py#L38)) y `products`, muchos a muchos ([`:41`](backend/cart/models.py#L41)). |
 | `Product`: `name`, `description` y `price` | [`product/models.py:12`](backend/product/models.py#L12); `price` está en [`:31`](backend/product/models.py#L31). |
@@ -795,6 +796,139 @@ Luego, en la tienda, abrir el chat y pedir «quiero un ribeye con romero».
 ### Funciones futuras
 
 Programar la lectura cada noche: hoy se lanza a mano y al preparar la tienda de ejemplo.
+
+<a id="proyecto-4"></a>
+## Proyecto 4 · Usuarios y productos — dónde se cumple cada punto
+
+El proyecto pide los modelos básicos del e-commerce, usuarios y productos, con sus migraciones y sus primeros registros. Son los mismos que usa la tienda: con ellos se arma el catálogo, entra cada cliente y se sabe quién prepara cada pedido.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Instalar Django y crear el proyecto | Django está fijado en [`pyproject.toml`](backend/pyproject.toml) y [`uv.lock`](backend/uv.lock); el proyecto es [`config/`](backend/config/). |
+| Crear la aplicación | Una por tema: [`inventory`](backend/inventory/) para lo que se vende; [`cuentas`](backend/cuentas/) y [`clientes`](backend/clientes/) para las personas. Registradas en [`settings.py:67`](backend/config/settings.py#L67). |
+| Modelo de usuarios | El usuario de Django, uno por cuenta ([`access.py:44`](backend/panel/access.py#L44)), más `Trabajador` ([`cuentas/models.py:7`](backend/cuentas/models.py#L7)) y `Cliente` ([`clientes/models.py:17`](backend/clientes/models.py#L17)). |
+| Modelo de productos | `Category` ([`inventory/models.py:121`](backend/inventory/models.py#L121)), `Product` ([`:144`](backend/inventory/models.py#L144)) y `CutSpec`, el corte de cada pieza ([`:390`](backend/inventory/models.py#L390)). |
+| Realizar migraciones | [`inventory`](backend/inventory/migrations/0001_initial.py), [`cuentas`](backend/cuentas/migrations/0001_initial.py) y [`clientes`](backend/clientes/migrations/0001_initial.py). [`test_schema.py:41`](backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
+| Crear usuarios y productos por shell | [Más abajo](#registros-por-shell), con la salida real. |
+| Interfaz de administración (opcional) | [`inventory/admin.py:24`](backend/inventory/admin.py#L24), [`:108`](backend/inventory/admin.py#L108) y [`clientes/admin.py:14`](backend/clientes/admin.py#L14). La usa quien desarrolla, con un superusuario; la tienda se administra desde su panel. |
+
+### Cómo se guarda cada cuenta
+
+El correo y la contraseña los guarda Supabase Auth. Django guarda un usuario por cuenta, sin contraseña, y lo liga a lo que la tienda sabe de esa persona.
+
+| Cuenta | Qué la distingue |
+|---|---|
+| Superusuario | Usuario de Django con contraseña propia, creado con `createsuperuser`. Solo entra a `/admin/`. |
+| Administrador | Rol `admin` en Supabase; Django solo lo lee ([`panel/models.py:22`](backend/panel/models.py#L22)). |
+| Cliente | Su usuario de Django nace la primera vez que entra a la tienda. |
+| Trabajador | La misma cuenta de un cliente, con una fila en `Trabajador`. |
+
+```mermaid
+erDiagram
+    USER |o--o| TRABAJADOR : "misma cuenta"
+    USER ||--o{ CLIENTE : "registra en la caja"
+    CATEGORY ||--o{ PRODUCT : "agrupa"
+    PRODUCT ||--o| CUT_SPEC : "se corta así"
+    PRODUCT |o--o{ PRODUCT : "sale de"
+    USER {
+        string username UK "id de la cuenta en Supabase"
+        string email
+        string password "inutilizable"
+    }
+    TRABAJADOR {
+        uuid account_id UK
+        string name
+        bool is_active
+    }
+    CLIENTE {
+        string nombre
+        string whatsapp UK "10 dígitos"
+        datetime aviso_aceptado_el
+        int registrado_por_id FK
+    }
+    CATEGORY {
+        string name
+        string slug
+        bool is_active
+    }
+    PRODUCT {
+        int category_id FK
+        string name
+        decimal price_per_kg "10,2"
+        decimal stock "10,3"
+        string price_unit "kilo, pieza o paquete"
+    }
+    CUT_SPEC {
+        bigint product_id FK "uno a uno"
+        decimal avg_piece_weight_kg
+        decimal thickness_default_in
+    }
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Modelo de solo lectura | [`inventory/models.py:325`](backend/inventory/models.py#L325) | El rol de una cuenta se lee de Supabase; Django no puede cambiarlo ni por error. |
+| Modelo proxy | [`product/models.py:12`](backend/product/models.py#L12) | El ticket de la caja ve el mismo producto que la web, con un solo precio. |
+| Reglas en la base | [`clientes/models.py:41`](backend/clientes/models.py#L41) | Un teléfono que no tenga 10 dígitos no se guarda, venga de donde venga. |
+
+<a id="registros-por-shell"></a>
+### Crear registros por shell
+
+Con `python manage.py shell`, en una copia de prueba de la tienda:
+
+```python
+from decimal import Decimal
+from uuid import uuid4
+
+from django.utils import timezone
+
+from clientes.models import Cliente
+from cuentas import equipo
+from inventory.models import Category, CutSpec, Product
+from panel.access import get_or_create_panel_user_by_id
+
+cortes = Category.objects.create(name="Cortes de prueba", slug="cortes-de-prueba")
+picana = Product.objects.create(category=cortes, name="Picaña", price_per_kg=Decimal("329.00"), stock=Decimal("12.500"))
+CutSpec.objects.create(product=picana, avg_piece_weight_kg=Decimal("1.200"))
+
+cuenta = uuid4()
+caja = get_or_create_panel_user_by_id(cuenta, "caja@ejemplo.test")
+equipo.agregar(cuenta, "Lupita")
+Cliente.objects.create(nombre="Ana Ruiz", whatsapp="4440000009", aviso_aceptado_el=timezone.now(), registrado_por=caja)
+
+print(picana.category.name, "|", picana.name, "|", picana.price_per_kg, "|", picana.stock, picana.stock_unit)
+print(caja.email, "| ¿tiene contraseña en Django?", caja.has_usable_password())
+print("en el equipo:", [persona.name for persona in equipo.activos()])
+print(Cliente.objects.get(whatsapp="4440000009"))
+```
+
+Lo que contestó:
+
+```text
+Cortes de prueba | Picaña | 329.00 | 12.500 kg
+caja@ejemplo.test | ¿tiene contraseña en Django? False
+en el equipo: ['Beto', 'Lupita']
+Cliente #1
+```
+
+### Más allá del mínimo
+
+- El teléfono identifica al cliente: es único y el nombre no se usa para buscar a nadie.
+- Una categoría con productos no se puede borrar, y tampoco a quien registró clientes en la caja (`PROTECT`).
+- Precios y kilos van en `Decimal`, nunca en `float`.
+- La copia de ejemplo arranca con 93 productos en 9 categorías y tres cuentas inventadas.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test inventory product cuentas clientes order_manager --parallel 1
+```
+
+Para ver los modelos en la pantalla azul de Django, crea tu superusuario con `docker compose exec tienda python manage.py createsuperuser` y entra a `/admin/`.
+
+### Funciones futuras
+
+- `Cliente` (la libreta de la caja) y la cuenta web de la misma persona se ligan por teléfono solo para los puntos; falta juntarlas en una sola ficha.
 
 <a id="paquetes"></a>
 ## Función nueva, fuera de las entregas · Paquetes desde el administrador

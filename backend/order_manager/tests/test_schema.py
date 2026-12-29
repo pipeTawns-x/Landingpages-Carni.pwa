@@ -1,4 +1,4 @@
-"""The schema contract of the five ticket apps: their tables and migrations."""
+"""The schema contract: the foreign keys of the five ticket apps and the migrations of every app."""
 
 import io
 
@@ -38,11 +38,11 @@ class ForeignKeyConstraintTests(SimpleTestCase):
 
 
 class MigrationsTests(TestCase):
-    def test_the_models_of_the_five_apps_match_their_migrations(self):
+    def test_every_model_matches_its_migrations(self):
         out = io.StringIO()
 
         try:
-            call_command("makemigrations", *APPS, check=True, dry_run=True, stdout=out)
+            call_command("makemigrations", check=True, dry_run=True, stdout=out)
         except SystemExit:
             self.fail(f"The models differ from their migrations:\n{out.getvalue()}")
 
