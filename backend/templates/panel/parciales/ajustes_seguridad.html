@@ -15,8 +15,10 @@
   <li class="aj-fila aj-fila--corta">
     <span class="aj-fila__texto break-words">
       <strong>{{ aviso.quien }} · {{ aviso.veces }} aviso{{ aviso.veces|pluralize }}</strong>
-      <span>{{ aviso.que }}</span>
-      <small>«{{ aviso.fragmento }}» · <time class="aj-fecha">{{ aviso.creada|date:"d/m H:i" }}</time></small>
+      {% for cosa in aviso.cosas %}
+      <span>{{ cosa.que }}</span>
+      <small>«{{ cosa.fragmento }}» · <time class="aj-fecha">{{ cosa.creada|date:"d/m H:i" }}</time></small>
+      {% endfor %}
     </span>
     {% if aviso.revisada %}
     <small>Revisada</small>
@@ -26,7 +28,7 @@
   </li>
   {% endfor %}
 </ul>
-{% if grupo.mas %}<p class="nota">Y {{ grupo.mas }} más antiguos.</p>{% endif %}
+{% if grupo.mas %}<p class="nota">Y {{ grupo.mas }} más que no caben en la lista.</p>{% endif %}
 {% else %}
 <p>No hay avisos.</p>
 {% endif %}

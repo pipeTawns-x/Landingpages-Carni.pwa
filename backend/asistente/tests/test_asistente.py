@@ -253,15 +253,29 @@ class ModelTests(AssistantTestCase):
         self.assertEqual(answer["modo"], "reglas")
         self.assertEqual(self.model.received, [])
 
-    def test_an_invented_price_a_foreign_link_and_html_never_reach_the_person(self):
+    def test_an_invented_price_or_discount_brings_the_answer_of_the_store(self):
+        for written in (
+            "Hoy te lo dejo en $99.",
+            "También está a 120 pesos.",
+            "Son cien pesos menos.",
+            "Tiene 50% de descuento.",
+            "Ese corte cuesta 77.",
+            "El precio es 88.",
+        ):
+            with self.subTest(written=written):
+                self.model.answers(f"Sella la pieza.\n{written}")
+
+                answer = self.said("quiero un ribeye")
+
+                self.assertEqual(answer["modo"], "reglas")
+                self.assertNotIn(written, answer["respuesta"])
+                self.assertNotIn("Sella la pieza", answer["respuesta"])
+
+    def test_a_foreign_link_another_store_and_html_never_reach_the_person(self):
         self.model.answers(
             "<think>secreto</think>El Rib Eye cuesta $350.00 el kilo.\n"
-            "Hoy te lo dejo en $99.\n"
-            "También está a 120 pesos. Son cien pesos menos.\n"
-            "Tiene 50% de descuento.\n"
             "Pídelo en http://otra.example/oferta o en www.otra.example.\n"
             "En otra carnicería sale mejor. Llama al 55 1234 5678.\n"
-            "Ese corte cuesta 77 y el precio es 88.\n"
             "Ana podría haber comprado un Ribeye. Seguro Beto pidió molida.\n"
             "<b>Ásalo</b> a fuego alto [ver más](https://otra.example)."
         )
@@ -272,18 +286,12 @@ class ModelTests(AssistantTestCase):
         self.assertIn("Ásalo a fuego alto", answer)
         for bad in (
             "secreto",
-            "99",
-            "120",
-            "cien pesos",
-            "descuento",
             "otra",
             "http",
             "www",
             "<b>",
             "think",
             "1234",
-            "77",
-            "88",
             "Pídelo en",
             "Ana",
             "Beto",
@@ -328,7 +336,8 @@ class ModelTests(AssistantTestCase):
                 return response.json()
 
         cache.clear()
-        answer = ask_while_the_model_is_taken()
+        with mock.patch.object(modelo, "WAIT_SECONDS", 0):
+            answer = ask_while_the_model_is_taken()
 
         self.assertIn("ocupado", answer["aviso"])
         self.assertEqual(self.said("quiero un ribeye")["modo"], "modelo")

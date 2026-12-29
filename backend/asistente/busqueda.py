@@ -12,7 +12,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import strip_tags
 
-from asistente import cocina
+from asistente import cocina, comida
 from asistente.texto import plain, words
 from ventas import catalog
 
@@ -281,6 +281,7 @@ class Found(NamedTuple):
     stock: str
     cooking: tuple | None  # (degrees, words) of `cocina.temperature`
     method: str  # `cocina.method`
+    delicate: bool  # ground meat, chicken or pork: never raw nor pink
 
 
 def _on_sale(ids):
@@ -295,6 +296,7 @@ def _found(product):
         _stock(product),
         cocina.temperature(product),
         cocina.method(product),
+        comida.delicate([product.name, product.category.name]),
     )
 
 

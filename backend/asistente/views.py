@@ -1,8 +1,8 @@
 """`/api/v1/asistente/mensajes/`: the chat of the store.
 
 GET gives the conversation of who signed in, POST sends a message and DELETE erases the
-conversation. A visitor may ask; nothing of theirs is kept. These are plain Django views, so the
-CSRF check covers visitors too.
+conversation. A visitor may ask; of theirs only a masked alert is kept, when a rule stops the
+message. These are plain Django views, so the CSRF check covers visitors too.
 """
 
 from django.contrib import messages
@@ -95,9 +95,19 @@ def mensajes(request):
 @panel_admin_required
 @require_POST
 def revisar_alerta(request, pk):
-    """Mark an alert as seen, from Ajustes → Seguridad."""
-    Alerta.objects.filter(pk=pk, revisada__isnull=True).update(
-        revisada=timezone.now(), revisada_por=request.user.get_username()[:100]
-    )
-    messages.success(request, "Aviso marcado como revisado.")
+    """Mark a row of Ajustes → Seguridad as seen: that alert and the older ones of its person.
+
+    `pk` is the newest one the row showed, so what came in after is still waiting.
+    """
+    alert = Alerta.objects.filter(pk=pk).first()
+    if alert is not None:
+        same = Alerta.objects.filter(
+            pk__lte=alert.pk, revisada__isnull=True, cuenta=alert.cuenta, huella=alert.huella
+        )
+        if alert.es_descuido:
+            same = same.filter(tipo__in=Alerta.DESCUIDOS)
+        else:
+            same = same.exclude(tipo__in=Alerta.DESCUIDOS)
+        same.update(revisada=timezone.now(), revisada_por=request.user.get_username()[:100])
+    messages.success(request, "Marcado como revisado.")
     return redirect(f"{reverse('panel:ajustes')}?seccion=seguridad")

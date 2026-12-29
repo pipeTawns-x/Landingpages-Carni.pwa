@@ -1,28 +1,40 @@
 """The assistant: Django decides what is said and the model only writes it.
 
 In order: the rules of risk, the purchases of the account that asks, the products of the last
-reading (confirmed with the catalogue at that moment), the questions about the store and, when
-there is a product to talk about, the words of the model, checked before they are shown.
+reading (confirmed with the catalogue at that moment), raw or pink meat (`asistente.comida`), the
+questions about the store and, when there is a product to talk about, the words of the model,
+checked before they are shown.
 
 The model is given its rules, the products found, the last messages of that account and the text
 of the person marked as data. Nothing else.
 """
 
 import re
+from datetime import timedelta
 from typing import NamedTuple
 
+from django.db import transaction
 from django.utils import timezone
 
-from asistente import busqueda, cocina, compras, modelo, preguntas, reglas, revision
+from asistente import busqueda, cocina, comida, compras, modelo, preguntas, reglas, revision
 from asistente.models import Alerta, Lectura, Mensaje
 from asistente.texto import joined, plain
-from ventas import catalog
+from ventas import catalog, throttle
 
 HISTORY_SENT = 6
 HISTORY_KEPT = 100
+# Two messages this close are one thing said in two parts.
+SPLIT_WITHIN = timedelta(minutes=10)
+# Answers written by the model in a minute: one model for everybody, and fewer for a visitor.
+MODEL_PER_MINUTE_ACCOUNT = 8
+MODEL_PER_MINUTE_VISITOR = 3
 
 NO_MODEL = "El asistente con IA no está disponible ahora; te contesté con los datos de la tienda."
 BUSY = "El asistente está ocupado; te contesté con los datos de la tienda."
+PACED = (
+    "Ya te contesté varias veces con la IA en este minuto; esta respuesta es con los datos de la "
+    "tienda."
+)
 FLAGGED = "Este mensaje quedó marcado para revisión."
 
 NOT_SOLD = (
@@ -116,10 +128,16 @@ def _fact(found, cooking):
 
 
 def _safety(found, written):
-    """The safe temperatures that `written` does not say, or ""."""
+    """The safe temperatures that `written` does not say, or "".
+
+    A recipe of ground meat, chicken or pork ends with its temperature: for those, saying it
+    somewhere in the middle is not enough.
+    """
     missing = {}
+    ending = re.split(r"(?<=[.!?])\s+|\n", written.strip())[-1]
     for f in found:
-        if f.cooking and not re.search(rf"\b{f.cooking[0]}\s*(?:°|grados)", written):
+        said = ending if f.delicate else written
+        if f.cooking and not re.search(rf"\b{f.cooking[0]}\s*(?:°|grados)", said):
             missing.setdefault(f.cooking[1], []).append(f.card["nombre"])
     if not missing:
         return ""
@@ -138,7 +156,18 @@ def _rules(cooking):
     return _WHO_THE_MODEL_IS + manner + _LIMITS_OF_THE_MODEL
 
 
-def _with_products(text, found, cuenta, cooking):
+def _model_is_free_for(cuenta, visita):
+    who = f"cuenta:{cuenta}" if cuenta else f"visita:{visita}"
+    limit = MODEL_PER_MINUTE_ACCOUNT if cuenta else MODEL_PER_MINUTE_VISITOR
+    return throttle.count(f"asistente-modelo:{who}", 60) <= limit
+
+
+def _raw_meat(found):
+    """Django's own words on raw or pink meat, with the products talked about."""
+    return Respuesta(comida.ANSWER, [f.card for f in found], "", "reglas")
+
+
+def _with_products(text, found, cuenta, visita, cooking):
     """The answer about `found`: written by the model when it can, by the server when not."""
     not_sold = _not_sold(text)
     # The store says it itself, so the model only cooks.
@@ -149,15 +178,23 @@ def _with_products(text, found, cuenta, cooking):
         *_history(cuenta),
         {"role": "user", "content": _as_data(text)},
     ]
-    notice = ""
-    try:
-        written = revision.revisada(
-            modelo.pedir(messages),
-            {f.price for f in found},
-            {f.cooking[0] for f in found if f.cooking},
-        )
-    except modelo.SinModelo as trouble:
-        written, notice = "", BUSY if trouble.ocupado else NO_MODEL
+    notice, written = "", ""
+    if _model_is_free_for(cuenta, visita):
+        try:
+            written = modelo.pedir(messages)
+        except modelo.SinModelo as trouble:
+            notice = BUSY if trouble.ocupado else NO_MODEL
+    else:
+        notice = PACED
+    if written and any(f.delicate for f in found) and comida.suggests_raw(written):
+        return _raw_meat(found)
+    written = revision.revisada(
+        written,
+        {f.price for f in found},
+        {f.cooking[0] for f in found if f.cooking},
+        {figure for f in found for figure in revision.numbers_in(f.stock)},
+        revision.numbers_in(text),
+    )
     # A price needs no temperature; a question about cooking or a recipe does.
     recipe = cooking or re.search(r"(?m)^\d\. ", written)
     safety = _safety(found, written) if recipe else ""
@@ -184,9 +221,30 @@ def _purchases(cuenta):
     return Respuesta(said, [], "", "reglas", al_modelo=False)
 
 
+def _written_before(cuenta):
+    """The last message of the account, when it was just now."""
+    if cuenta is None:
+        return None
+    since = timezone.now() - SPLIT_WITHIN
+    mine = Mensaje.objects.filter(cuenta=cuenta, rol=Mensaje.Rol.PERSONA, creado__gte=since)
+    return mine.order_by("-pk").first()
+
+
+def _cover(before):
+    """Cover the first half of a secret, and keep that exchange away from the model."""
+    before.texto = reglas.NOT_KEPT
+    before.al_modelo = False
+    before.save(update_fields=["texto", "al_modelo"])
+    answered = Mensaje.objects.filter(cuenta=before.cuenta, pk__gt=before.pk)
+    answered.update(al_modelo=False)
+
+
 def _answer(text, cuenta, visita):
-    risk = reglas.revisar(text)
+    before = _written_before(cuenta)
+    risk = reglas.revisar(text, before.texto if before else "")
     if risk is not None:
+        if risk.partido:
+            _cover(before)
         Alerta.anotar(risk.tipo, risk.fragmento, cuenta, visita)
         return Respuesta(
             risk.respuesta, [], FLAGGED, "reglas", al_modelo=False, guardar=risk.guardar
@@ -201,13 +259,18 @@ def _answer(text, cuenta, visita):
     cooking = goes_on or cocina.names_an_ingredient(text)
     if not found and not search.gone and not about_the_store and goes_on:
         found = _last_talked_about(cuenta)
+    if comida.asks_about_raw(text, any(f.delicate for f in found)):
+        answer = _raw_meat(found)
+        if about_the_store:
+            answer = answer._replace(respuesta=f"{answer.respuesta}\n\n{about_the_store}")
+        return answer
     if found:
         if search.kind and not cooking:
             # The counter of a kind of meat is a list: there is nothing to write about.
             cards = [f.card for f in found]
             answer = Respuesta(_listed(found, search.more), cards, "", "reglas")
         else:
-            answer = _with_products(text, found, cuenta, cooking)
+            answer = _with_products(text, found, cuenta, visita, cooking)
         if about_the_store:
             answer = answer._replace(respuesta=f"{answer.respuesta}\n\n{about_the_store}")
         return answer
@@ -229,17 +292,23 @@ def contestar(text, cuenta, visita=""):
     """
     answer = _answer(text, cuenta, visita)
     if cuenta is not None:
-        kept = text if answer.guardar is None else answer.guardar
-        Mensaje.objects.create(
-            cuenta=cuenta, rol=Mensaje.Rol.PERSONA, texto=kept, al_modelo=answer.al_modelo
-        )
-        Mensaje.objects.create(
-            cuenta=cuenta,
-            rol=Mensaje.Rol.ASISTENTE,
-            texto=answer.respuesta,
-            productos=answer.productos,
-            al_modelo=answer.al_modelo,
-        )
-        old = Mensaje.objects.filter(cuenta=cuenta).order_by("-pk")[HISTORY_KEPT:]
-        Mensaje.objects.filter(pk__in=list(old.values_list("pk", flat=True))).delete()
+        _keep(text, answer, cuenta)
     return answer
+
+
+@transaction.atomic
+def _keep(text, answer, cuenta):
+    """Both halves of the exchange or none; only the last ones stay."""
+    kept = text if answer.guardar is None else answer.guardar
+    Mensaje.objects.create(
+        cuenta=cuenta, rol=Mensaje.Rol.PERSONA, texto=kept, al_modelo=answer.al_modelo
+    )
+    Mensaje.objects.create(
+        cuenta=cuenta,
+        rol=Mensaje.Rol.ASISTENTE,
+        texto=answer.respuesta,
+        productos=answer.productos,
+        al_modelo=answer.al_modelo,
+    )
+    old = Mensaje.objects.filter(cuenta=cuenta).order_by("-pk")[HISTORY_KEPT:]
+    Mensaje.objects.filter(pk__in=list(old.values_list("pk", flat=True))).delete()

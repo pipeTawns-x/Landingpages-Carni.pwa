@@ -1,6 +1,7 @@
 /** What the server says when a request fails: `{detail}`, or `{field: [text]}`. */
 
 const SIN_CONEXION = 'No pudimos conectar. Revisa tu internet e intenta otra vez.';
+const SIN_RESPUESTA = 'La tienda no pudo contestar. Intenta otra vez en un momento.';
 
 export interface Falla {
   mensaje: string;
@@ -18,8 +19,9 @@ export function fallaDe(error: unknown): Falla {
   }
   const general = Array.isArray(datos.non_field_errors) ? datos.non_field_errors.join(' ') : undefined;
   const detalle = typeof datos.detail === 'string' ? datos.detail : general;
+  const sinDetalle = response ? SIN_RESPUESTA : SIN_CONEXION;
   return {
-    mensaje: detalle ?? (Object.keys(campos).length ? 'Revisa los datos marcados.' : SIN_CONEXION),
+    mensaje: detalle ?? (Object.keys(campos).length ? 'Revisa los datos marcados.' : sinDetalle),
     sinCuenta: response?.status === 401,
     campos
   };

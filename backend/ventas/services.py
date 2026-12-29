@@ -171,16 +171,19 @@ def _error_from(exc):
     cause = exc.__cause__
     # Only a `RAISE EXCEPTION` of the store (SQLSTATE P0001) is a rule; any other failure that
     # happens to mention a code word (a column name, say) stays an unavailable database.
-    if getattr(cause, "sqlstate", None) == RULE_SQLSTATE:
+    sqlstate = getattr(cause, "sqlstate", None)
+    if sqlstate == RULE_SQLSTATE:
         known = _CODE_PATTERN.search(text)
         code = known.group(1) if known else text.split(":", 1)[0].strip()
         if code:
             return GatewayError(code)
-    if getattr(cause, "sqlstate", None) == UNDEFINED_FUNCTION_SQLSTATE:
+    if sqlstate == UNDEFINED_FUNCTION_SQLSTATE:
         named = _MISSING_FUNCTION.search(text)
         logger.error("The database of the store has no such function: %s", text.splitlines()[0])
         return GatewayFunctionMissing(named.group(1) if named else "")
-    logger.error("The database of the store failed: %s", type(exc).__name__, exc_info=exc)
+    # Where it was called from and not what the database said: its text may quote a phone.
+    name = type(exc).__name__
+    logger.error("The database of the store failed: %s %s", name, sqlstate, stack_info=True)
     return GatewayUnavailable()
 
 

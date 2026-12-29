@@ -145,3 +145,50 @@ class ReviewTests(SecurityTestCase):
         sign_in_as_panel_admin(client)
         self.assertEqual(client.post(self.review_url(self.alert)).status_code, 403)
         self.assertIsNone(self.reviewed())
+
+
+class CrowdedListTests(SecurityTestCase):
+    def test_repeated_alerts_of_a_person_make_one_row_with_the_account(self):
+        for _ in range(3):
+            Alerta.anotar(Alerta.Tipo.CONTRASENA, "Contraseña ••••", cuenta=ANA)
+
+        slips = self.group(self.section(), "Cuidado de datos")
+
+        self.assertEqual(slips.count("<li"), 1)
+        self.assertIn("Ana López", slips)
+        self.assertIn("3 avisos", slips)
+
+    def test_real_accounts_and_the_most_serious_go_first(self):
+        Alerta.anotar(Alerta.Tipo.PRECIO, "gratis", cuenta=ANA)
+        Alerta.anotar(Alerta.Tipo.DATOS_AJENOS, "compras de •••", huella="1111")
+        Alerta.anotar(Alerta.Tipo.PRECIO, "gratis", huella="2222")
+        Alerta.anotar(Alerta.Tipo.REGLAS, "sin reglas", huella="3333")
+
+        attempts = self.group(self.section(), "Intentos")
+
+        order = [attempts.index(who) for who in ("Ana López", "1111", "3333", "2222")]
+        self.assertEqual(order, sorted(order))
+
+    def test_visitors_cannot_fill_the_list(self):
+        Alerta.anotar(Alerta.Tipo.REGLAS, "sin reglas", cuenta=ANA)
+        for n in range(40):
+            Alerta.anotar(Alerta.Tipo.DATOS_AJENOS, "compras de •••", huella=f"v{n:03d}")
+
+        attempts = self.group(self.section(), "Intentos")
+
+        self.assertIn("Ana López", attempts)
+        self.assertEqual(attempts.count("Visita v"), 10)
+        self.assertIn("Y 30 más", attempts)
+
+    def test_marking_a_row_marks_every_alert_of_it(self):
+        first = Alerta.anotar(Alerta.Tipo.REGLAS, "sin reglas", huella="3f2a")
+        second = Alerta.anotar(Alerta.Tipo.PRECIO, "gratis", huella="3f2a")
+        slip = Alerta.anotar(Alerta.Tipo.CONTRASENA, "Contraseña ••••", huella="3f2a")
+        other = Alerta.anotar(Alerta.Tipo.REGLAS, "sin reglas", huella="9b1c")
+
+        self.assertIn(self.review_url(second), self.section())
+        self.client.post(self.review_url(second))
+
+        for alert, marked in ((first, True), (second, True), (slip, False), (other, False)):
+            alert.refresh_from_db()
+            self.assertEqual(alert.revisada is not None, marked, alert.tipo)

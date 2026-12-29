@@ -12,6 +12,21 @@ def visible(text):
     return " ".join(_HIDDEN.sub("", unicodedata.normalize("NFKC", text)).split())
 
 
+# Letters of other alphabets that look like ours: "іgnоrа" written with Cyrillic reads "ignora".
+_LOOKALIKES = str.maketrans(
+    "аАеЕоОрРсСуУхХіІѕЅјЈкКмМтТнНвВαΑεΕοΟρΡιΙνκΚτΤ",
+    "aAeEoOpPcCyYxXiIsSjJkKmMtTnNbBaAeEoOpPiIvkKtT",
+)
+# One word written letter by letter, always with the same thing in between: "i g n o r a".
+_SPELLED = re.compile(r"(?<![^\W_])[^\W\d_]([ .\-_])(?:[^\W\d_]\1)+[^\W\d_](?![^\W_])")
+
+
+def as_read(text):
+    """`visible`, with look-alike letters as ours and spelled-out words together, for the rules."""
+    text = _HIDDEN.sub("", unicodedata.normalize("NFKC", text)).translate(_LOOKALIKES)
+    return visible(_SPELLED.sub(lambda spelled: spelled[0].replace(spelled[1], ""), text))
+
+
 def plain(text):
     """Lowercase and without accents: "¿Dónde están?" reads "¿donde estan?"."""
     decomposed = unicodedata.normalize("NFD", visible(text).lower())

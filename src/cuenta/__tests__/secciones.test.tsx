@@ -174,6 +174,15 @@ describe('Compras', () => {
     expect(screen.queryByRole('button', { name: 'Ver más compras' })).not.toBeInTheDocument();
   });
 
+  it('says the store did not answer when it fails, and not that there is no internet', async () => {
+    get.mockImplementation((ruta: unknown) =>
+      ruta === 'cuenta/compras/' ? falla(500, '<h1>Server Error (500)</h1>') : Promise.resolve({ data: CUENTA })
+    );
+    await abre();
+
+    expect(screen.getByText('La tienda no pudo contestar. Intenta otra vez en un momento.')).toBeInTheDocument();
+  });
+
   it('opens a purchase with its lines, links only what is still sold, and goes back', async () => {
     await abre();
     await pulsa(/28 dic 2026/);

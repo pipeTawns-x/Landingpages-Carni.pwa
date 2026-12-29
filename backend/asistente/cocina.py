@@ -6,10 +6,10 @@ The model writes recipes; the numbers of a recipe and what is on sale are decide
 from asistente.texto import joined, words
 
 REST = " al centro y 3 minutos de reposo"
-_POULTRY = frozenset(
+POULTRY = frozenset(
     ["pollo", "pechuga", "pechugas", "muslo", "muslos", "alita", "alitas", "alas", "pavo"]
 )
-_GROUND = frozenset(
+GROUND = frozenset(
     [
         "molida",
         "molido",
@@ -112,9 +112,9 @@ def temperature(product):
     said = set(words(f"{product.name} {product.category.name}"))
     if said & {"paquete", "paquetes", "camiseta"}:
         return None
-    if said & _POULTRY:
+    if said & POULTRY:
         return 74, "74 °C al centro"
-    if said & _GROUND:
+    if said & GROUND:
         return 71, "71 °C al centro"
     if said & _WHOLE or product.category.slug in _WHOLE_CATEGORIES:
         return 63, f"63 °C{REST}"

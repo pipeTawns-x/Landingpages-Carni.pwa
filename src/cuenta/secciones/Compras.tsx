@@ -11,7 +11,9 @@ export function Compras(): JSX.Element {
   const tarjetaDejada = useRef<HTMLButtonElement>(null);
   // The observer is set up once per tray; it always calls the latest `mas`.
   const mas = useRef(lista.mas);
-  mas.current = lista.mas;
+  useEffect(() => {
+    mas.current = lista.mas;
+  });
 
   useEffect(() => {
     if (abierta || !lista.hayMas || lista.falla || !fin.current || !('IntersectionObserver' in window)) return;
