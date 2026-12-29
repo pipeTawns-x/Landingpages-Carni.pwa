@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import NamedTuple
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from inventory import packages, stock
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import CutSpec, Favorite, OrderItem, Product, StoreCutSpec
+from inventory.sources import InventoryError
 
 
 @dataclass(frozen=True)
@@ -243,3 +245,50 @@ def sync_store_spec(product: Product, by_piece: bool | None = None) -> None:
     if product.sale_modes != modes:
         product.sale_modes = modes
         product.save(update_fields=["sale_modes"])
+
+
+STOCK_CHANGED = (
+    "La existencia cambió mientras editabas (por ejemplo, una venta) y ya no alcanza para ese "
+    "número. Recarga la página, revisa la existencia y guarda de nuevo. No se guardó nada."
+)
+STOCK_REFUSED = "No se pudo cambiar la existencia: {detail}. No se guardó nada."
+
+
+def stock_refusal(error):
+    """The message for a stock change the ledger refused; the whole save was rolled back."""
+    if error.code == "insufficient_stock":
+        return STOCK_CHANGED
+    if error.code == "invalid_amount":
+        return STOCK_REFUSED.format(detail="un producto por pieza se cuenta en piezas enteras")
+    return STOCK_REFUSED.format(detail=error.code)
+
+
+def save_landing(form, product):
+    """Write the sections she marked, when the block was on the page (`LandingFields`)."""
+    if form.cleaned_data["portada_shown"]:
+        packages.save_picks(product, form.cleaned_data["portada"])
+
+
+def save_with_landing(
+    product_form: ProductForm, spec_form: CutSpecForm, staff_ref: str | None = None
+) -> Product | None:
+    """Save the product and its place on the landing, or neither: the errors stay on the form."""
+    # ventas imports this app; importing it here at load time would close the circle.
+    from ventas import services as ventas_services
+
+    try:
+        with transaction.atomic():
+            product = save_product(product_form, spec_form, staff_ref)
+            save_landing(product_form, product)
+    except (InventoryError, ventas_services.GatewayError) as error:
+        product_form.add_error("stock", stock_refusal(error))
+    except ValidationError as error:
+        product_form.add_error("portada", error)
+    else:
+        return product
+    return None
+
+
+def bound_data(form):
+    """What a form shows for the instance it was built with, as the data a POST would carry."""
+    return {name: form.initial[name] for name in form.fields if form.initial.get(name) is not None}

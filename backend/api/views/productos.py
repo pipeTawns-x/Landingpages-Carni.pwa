@@ -1,17 +1,15 @@
 """`/api/v1/productos/`: the window of the catalogue.
 
 Anyone reads it; only the administrator writes it (`api.permisos`), with the rules of the panel
-form (`api.escritura`).
+form (`api.escritura`). The routes come from the router in `api.urls`.
 """
 
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from rest_framework import status
-from rest_framework.exceptions import MethodNotAllowed
+from rest_framework import status, viewsets
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from api import escritura, representacion
 from api.permisos import SoloLaAdministradoraEscribe
@@ -22,8 +20,10 @@ from ventas import catalog
 
 def _any_product():
     """Every product, retired ones too: what the administrator reads and writes."""
-    return Product.objects.select_related("category", "spec", "package").prefetch_related(
-        "package__items", Promotion.of_today()
+    return (
+        Product.objects.select_related("category", "spec", "package")
+        .prefetch_related("package__items", Promotion.of_today())
+        .order_by("name", "pk")
     )
 
 
@@ -33,37 +33,45 @@ def _answer(pk, **kwargs) -> Response:
     return Response(representacion.producto(product, admin=True), **kwargs)
 
 
+def _stored(pk) -> Product:
+    return get_object_or_404(Product, pk=pk)
+
+
 # What a session reads depends on who it is, and a stored copy would show an old price.
 @method_decorator(never_cache, name="dispatch")
-class ProductoAPIView(APIView):
-    """The five methods, over the list (no `pk`) and over one product."""
+class ProductoViewSet(viewsets.ViewSet):
+    """The six methods of a product."""
 
     permission_classes = [SoloLaAdministradoraEscribe]
+    lookup_value_regex = "[0-9]+"
 
-    def get(self, request, pk=None):
-        admin = is_panel_admin(request)
-        if pk is None:
-            products = catalog.active_products()
-            return Response([representacion.producto(one, admin=admin) for one in products])
-        products = _any_product() if admin else catalog.active_products()
+    def _visible(self, request):
+        """What this person may read: the store window, or everything for the administrator."""
+        if is_panel_admin(request):
+            return _any_product(), True
+        return catalog.active_products(), False
+
+    def list(self, request):
+        products, admin = self._visible(request)
+        return Response([representacion.producto(one, admin=admin) for one in products])
+
+    def retrieve(self, request, pk=None):
+        products, admin = self._visible(request)
         product = get_object_or_404(products, pk=pk)
         return Response(representacion.producto(product, admin=admin))
 
-    def post(self, request, pk=None):
-        if pk is not None:
-            raise MethodNotAllowed(request.method)
+    def create(self, request):
         product = escritura.create(request, request.data)
-        headers = {"Location": reverse("api:producto", args=[product.pk])}
+        headers = {"Location": reverse("api:producto-detail", args=[product.pk])}
         return _answer(product.pk, status=status.HTTP_201_CREATED, headers=headers)
 
-    def put(self, request, pk=None):
-        if pk is None:
-            raise MethodNotAllowed(request.method)
-        product = get_object_or_404(Product, pk=pk)
-        escritura.replace(request, product, request.data)
+    def update(self, request, pk=None):
+        escritura.replace(request, _stored(pk), request.data)
         return _answer(pk)
 
-    def delete(self, request, pk=None):
-        if pk is None:
-            raise MethodNotAllowed(request.method)
-        return Response(escritura.remove(get_object_or_404(Product, pk=pk)))
+    def partial_update(self, request, pk=None):
+        escritura.change(request, _stored(pk), request.data)
+        return _answer(pk)
+
+    def destroy(self, request, pk=None):
+        return Response(escritura.remove(_stored(pk)))

@@ -47,6 +47,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M20 · Formularios | [`ebac-m20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m20) | Registro de clientes nuevos en el mostrador. |
 | M21 · Plantillas | [`ebac-m21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m21) | La comanda que imprime la mesa de corte. |
 | M22 · API REST | [`ebac-m22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m22) | El catálogo se lee y se cambia por una API. |
+| M23 · Django REST Framework | [`ebac-m23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m23) | La API pasa a un ViewSet y cambia un solo campo. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
@@ -499,13 +500,15 @@ El enunciado pide una API donde cada método HTTP haga un cambio real sobre un m
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| `APIView` | `ProductoAPIView`, [`productos.py:38`](backend/api/views/productos.py#L38), en `productos/` y `productos/<id>/` ([`urls.py:10`](backend/api/urls.py#L10)). |
-| `POST` crea | [`productos.py:52`](backend/api/views/productos.py#L52): responde 201 con la dirección del producto nuevo. |
-| `GET` lista y lee | [`productos.py:43`](backend/api/views/productos.py#L43). |
-| `PUT` actualiza | [`productos.py:59`](backend/api/views/productos.py#L59): se manda el producto completo. |
-| `DELETE` borra | [`productos.py:66`](backend/api/views/productos.py#L66): dice si lo borró o solo lo retiró de la tienda. |
+| `APIView` | `ProductoAPIView`, [`productos.py:38`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/views/productos.py#L38), en `productos/` y `productos/<id>/` ([`urls.py:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/urls.py#L10)). |
+| `POST` crea | [`productos.py:52`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/views/productos.py#L52): responde 201 con la dirección del producto nuevo. |
+| `GET` lista y lee | [`productos.py:43`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/views/productos.py#L43). |
+| `PUT` actualiza | [`productos.py:59`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/views/productos.py#L59): se manda el producto completo. |
+| `DELETE` borra | [`productos.py:66`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/views/productos.py#L66): dice si lo borró o solo lo retiró de la tienda. |
 | Cambios reales en un modelo guardado | `inventory.Product`, el mismo que venden la tienda y el mostrador. |
-| Cada método probado | [`test_productos.py`](backend/api/tests/test_productos.py) y la [colección de Postman](docs/postman/carni-tienda.postman_collection.json). |
+| Cada método probado | [`test_productos.py`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/tests/test_productos.py) y la [colección de Postman](docs/postman/carni-tienda.postman_collection.json). |
+
+Los enlaces al código apuntan a la etiqueta `ebac-m22`; en la rama, esta ventanilla ya es la de la M23.
 
 ### Cómo viaja una petición
 
@@ -522,9 +525,9 @@ flowchart LR
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Permiso como política | [`permisos.py:8`](backend/api/permisos.py#L8) | Quién escribe se decide en un solo lugar, con la misma regla que abre el panel. |
-| Adaptador | [`escritura.py:101`](backend/api/escritura.py#L101) | El JSON se convierte en los datos del formulario del panel: la regla de precio e inventario no se escribe dos veces. |
-| Vista de datos | [`representacion.py:43`](backend/api/representacion.py#L43) | Un solo lugar decide qué sale de un producto y para quién. |
+| Permiso como política | [`permisos.py:8`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/permisos.py#L8) | Quién escribe se decide en un solo lugar, con la misma regla que abre el panel. |
+| Adaptador | [`escritura.py:101`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/escritura.py#L101) | El JSON se convierte en los datos del formulario del panel: la regla de precio e inventario no se escribe dos veces. |
+| Vista de datos | [`representacion.py:43`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m22/backend/api/representacion.py#L43) | Un solo lugar decide qué sale de un producto y para quién. |
 
 ### Más allá del mínimo
 
@@ -548,7 +551,56 @@ Los campos que se escriben: `nombre`, `categoria`, `precio_lista`, `unidad` (`kg
 
 La ventanilla todavía no cambia un solo campo sin mandar todo (`PATCH`), no entrega el catálogo por partes y no acepta una llave: para escribir hay que entrar al panel.
 
-<a id="paquetes"></a>
+## Práctica M23 · Django REST Framework — dónde se cumple cada punto
+
+El enunciado pide los métodos de un `ViewSet` sobre un modelo guardado del comercio. Es la misma ventanilla de la M22, en las mismas direcciones: las pruebas de la M22 pasan sin cambiarlas.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| `ViewSet` | `ProductoViewSet(viewsets.ViewSet)`, [`productos.py:42`](backend/api/views/productos.py#L42). |
+| `create` | [`productos.py:63`](backend/api/views/productos.py#L63) |
+| `list` | [`productos.py:54`](backend/api/views/productos.py#L54) |
+| `retrieve` | [`productos.py:58`](backend/api/views/productos.py#L58) |
+| `update` | [`productos.py:68`](backend/api/views/productos.py#L68) |
+| `partial_update` | [`productos.py:72`](backend/api/views/productos.py#L72): cambia solo lo que se manda. |
+| `destroy` | [`productos.py:76`](backend/api/views/productos.py#L76) |
+| Rutas por `DefaultRouter` | [`urls.py:10`](backend/api/urls.py#L10) |
+| Modelo guardado | `inventory.Product`. |
+| Probado | [`test_productos_viewset.py`](backend/api/tests/test_productos_viewset.py), [`test_productos.py`](backend/api/tests/test_productos.py) y la [colección de Postman](docs/postman/carni-tienda.postman_collection.json). |
+
+### Cómo se reparte
+
+```mermaid
+flowchart LR
+    ruta["DefaultRouter"] -- "GET y POST de la lista" --> vista["ProductoViewSet"]
+    ruta -- "GET, PUT, PATCH y DELETE de uno" --> vista
+    vista -- "PATCH" --> cambio["escritura.change<br/>lo guardado más lo que se manda"]
+    cambio --> forma["ProductForm del panel"]
+    forma --> servicio["services.save_with_landing"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Enrutador por convención | [`urls.py:10`](backend/api/urls.py#L10) | Cada método HTTP llega a su método de la clase sin escribir rutas una por una. |
+| Capa de servicio | [`services.py`](backend/inventory/services.py) | El panel y la API guardan por el mismo camino. |
+
+### Más allá del mínimo
+
+- `PATCH` de un campo deja todo lo demás como estaba, sin mover existencia ni historial.
+- La administradora también ve en la lista los productos retirados; la visita no.
+- Un precio que no cabe en la base responde con palabras, en la API y en el panel ([`forms.py:56`](backend/inventory/forms.py#L56)); antes era un error del servidor.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test api inventory --parallel 1
+```
+
+En Postman, la [colección](docs/postman/carni-tienda.postman_collection.json) trae ahora el `PATCH`.
+
+### Funciones futuras
+
+La lista todavía llega completa, sin partirse, y para escribir hay que entrar al panel.
 
 ## Función nueva, fuera de las entregas · Paquetes desde el administrador
 

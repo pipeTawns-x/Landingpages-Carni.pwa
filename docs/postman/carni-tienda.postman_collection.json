@@ -117,7 +117,33 @@
           }
         },
         {
-          "name": "5. Borrarlo o retirarlo",
+          "name": "5. Cambiar solo el precio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('cambió el precio', () => pm.expect(pm.response.json().precio_lista).to.eql('205.00'));",
+                  "pm.test('lo demás sigue igual', () => pm.expect(pm.response.json().descripcion).to.eql('Actualizada desde Postman.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Cookie", "value": "{{cookie_sesion}}={{sessionid}}; {{cookie_csrf}}={{csrftoken}}" },
+              { "key": "X-CSRFToken", "value": "{{csrftoken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{ \"precio_lista\": \"205.00\" }" },
+            "url": "{{base_url}}/api/v1/productos/{{producto_id}}/"
+          }
+        },
+        {
+          "name": "6. Borrarlo o retirarlo",
           "event": [
             {
               "listen": "test",

@@ -13,8 +13,6 @@ Supabase handoff opened gets in, not just any Django user.
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -22,6 +20,9 @@ from django.views.decorators.http import require_POST
 from inventory import packages, pricing, services, storage, views_sizes
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import CutSpec, LandingPick, Product
+
+# The package views import it from here.
+from inventory.services import save_landing as save_landing
 from inventory.sources import InventoryError
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from panel.views_inventario import row_target
@@ -47,22 +48,6 @@ def _photo_upload(product):
         "max_bytes": storage.MAX_BYTES,
         "product_id": product.pk,
     }
-
-
-STOCK_CHANGED = (
-    "La existencia cambió mientras editabas (por ejemplo, una venta) y ya no alcanza para ese "
-    "número. Recarga la página, revisa la existencia y guarda de nuevo. No se guardó nada."
-)
-STOCK_REFUSED = "No se pudo cambiar la existencia: {detail}. No se guardó nada."
-
-
-def _stock_refusal(error):
-    """The message for a stock change the ledger refused; the whole save was rolled back."""
-    if error.code == "insufficient_stock":
-        return STOCK_CHANGED
-    if error.code == "invalid_amount":
-        return STOCK_REFUSED.format(detail="un producto por pieza se cuenta en piezas enteras")
-    return STOCK_REFUSED.format(detail=error.code)
 
 
 def _piece_context(product, spec):
@@ -111,29 +96,6 @@ def landing_block(form, product=None):
     ]
 
 
-def save_landing(form, product):
-    """Write the sections she marked, when the block was on the page (`LandingFields`)."""
-    if form.cleaned_data["portada_shown"]:
-        packages.save_picks(product, form.cleaned_data["portada"])
-
-
-def _save_product(request, product_form, spec_form):
-    """Save the product and its place on the landing, or neither: the errors stay on the form."""
-    try:
-        with transaction.atomic():
-            product = services.save_product(
-                product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
-            )
-            save_landing(product_form, product)
-    except (InventoryError, ventas_services.GatewayError) as error:
-        product_form.add_error("stock", _stock_refusal(error))
-    except ValidationError as error:
-        product_form.add_error("portada", error)
-    else:
-        return product
-    return None
-
-
 def resend_fields(data):
     """Every value of a form, repeated ones too, for the confirmation page to send again."""
     return [
@@ -167,11 +129,6 @@ def product_list(request):
     return redirect(f"{target}?{query}" if query else target)
 
 
-def _bound_data(form):
-    """What a form shows for the instance it was built with, as the data a POST would carry."""
-    return {name: form.initial[name] for name in form.fields if form.initial.get(name) is not None}
-
-
 @panel_admin_required
 @require_POST
 def product_price(request, product_id):
@@ -184,8 +141,8 @@ def product_price(request, product_id):
     """
     product = get_object_or_404(Product, pk=product_id)
     spec = CutSpec.objects.filter(product=product).first() or CutSpec(product=product)
-    product_data = _bound_data(ProductForm(instance=product))
-    spec_data = _bound_data(CutSpecForm(instance=spec))
+    product_data = services.bound_data(ProductForm(instance=product))
+    spec_data = services.bound_data(CutSpecForm(instance=spec))
     if product.price_unit != Product.PriceUnit.KG:
         # A piece or a package always sells by the piece; the switch is only for kilo products.
         spec_data["sells_by_piece"] = False
@@ -242,7 +199,7 @@ def product_price(request, product_id):
             product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
         )
     except (InventoryError, ventas_services.GatewayError) as error:
-        messages.error(request, _stock_refusal(error))
+        messages.error(request, services.stock_refusal(error))
     else:
         messages.success(request, f'El precio de "{product.name}" ahora es ${price}.')
     return redirect(back)
@@ -272,7 +229,9 @@ def product_create(request):
         spec_form = CutSpecForm(request.POST)
 
         if product_form.is_valid() and spec_form.is_valid():
-            product = _save_product(request, product_form, spec_form)
+            product = services.save_with_landing(
+                product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+            )
             if product:
                 messages.success(request, f'Producto "{product.name}" creado correctamente.')
                 return redirect("inventory:detail", product_id=product.id)
@@ -349,7 +308,9 @@ def product_update(request, product_id):
                 }
                 return render(request, "inventory/product_confirm_price_change.html", context)
 
-            saved = _save_product(request, product_form, spec_form)
+            saved = services.save_with_landing(
+                product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+            )
             if saved:
                 messages.success(request, f'Producto "{saved.name}" actualizado correctamente.')
                 return redirect("inventory:detail", product_id=saved.id)

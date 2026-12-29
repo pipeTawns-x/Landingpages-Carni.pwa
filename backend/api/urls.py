@@ -1,13 +1,16 @@
 """The routes of `/api/v1/`."""
 
 from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
-from api.views.productos import ProductoAPIView
+from api.views.productos import ProductoViewSet
 
 app_name = "api"
 
+router = DefaultRouter()
+router.register("productos", ProductoViewSet, basename="producto")
+
 urlpatterns = [
-    path("productos/", ProductoAPIView.as_view(), name="productos"),
-    path("productos/<int:pk>/", ProductoAPIView.as_view(), name="producto"),
     path("asistente/", include("asistente.urls")),
+    *router.urls,
 ]

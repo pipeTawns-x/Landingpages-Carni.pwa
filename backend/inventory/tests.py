@@ -33,7 +33,7 @@ from django.urls import reverse
 from django.utils.html import strip_tags
 
 from inventory import services
-from inventory.forms import CutSpecForm, ProductForm
+from inventory.forms import CutSpecForm, PackageForm, ProductForm
 from inventory.models import (
     Category,
     CutSpec,
@@ -2960,3 +2960,45 @@ class ProductFormStockLedgerTests(TestCase):
             ),
             [Decimal("4.500")],
         )
+
+
+class HugePriceTests(TestCase):
+    """A price the table cannot hold is refused with words, never with a server error."""
+
+    TOO_BIG = "Ese precio es demasiado grande."
+
+    def setUp(self):
+        sign_in_as_panel_admin(self.client)
+        self.category = Category.objects.create(name="Res", slug="res")
+
+    def data(self, price, entry="kg"):
+        return {
+            "name": "Rib Eye",
+            "category": self.category.pk,
+            "price_unit": "kg",
+            "price_per_kg": price,
+            "price_entry_unit": entry,
+            "min_quantity_kg": "0",
+            "stock": "0",
+        }
+
+    def test_the_panel_says_the_price_is_too_big(self):
+        for price in ("1e30", "1" + "0" * 30, "100,000,000"):
+            with self.subTest(price=price):
+                response = self.client.post(reverse("inventory:create"), self.data(price))
+
+                self.assertContains(response, self.TOO_BIG)
+        self.assertFalse(Product.objects.exists())
+
+    def test_a_price_per_100_g_that_grows_past_the_limit_is_refused_too(self):
+        response = self.client.post(
+            reverse("inventory:create"), self.data("50000000", entry="g100")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Product.objects.exists())
+
+    def test_the_price_of_a_package_has_the_same_limit(self):
+        errors = PackageForm(self.data("1e30")).errors
+
+        self.assertEqual(errors["price_per_kg"], [self.TOO_BIG])

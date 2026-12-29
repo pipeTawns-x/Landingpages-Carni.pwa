@@ -1,19 +1,16 @@
 """Writing a product through the API with the rules of the panel form.
 
 Nothing is decided here: the body becomes the data of `ProductForm` and `CutSpecForm`, and the
-panel's own path saves it (`inventory.views._save_product`), so the price history, the stock
+panel's own path saves it (`inventory.services.save_with_landing`), so the price history, the stock
 ledger and every refusal are the same as in Inventario.
 """
-
-from decimal import Decimal, InvalidOperation
 
 from rest_framework.exceptions import ValidationError
 
 from inventory import services
 from inventory.forms import CutSpecForm, ProductForm
 from inventory.models import CutSpec, Product
-from inventory.views import _bound_data, _save_product
-from ventas.numeros import ungroup
+from panel.access import PANEL_SESSION_KEY
 
 # The name in the JSON and the field of the panel form it fills.
 FIELDS = {
@@ -48,17 +45,7 @@ ONE_VALUE = "Manda un solo valor."
 TRUE_OR_FALSE = "Manda true o false."
 UNKNOWN_UNIT = "Usa kg, pieza o paquete."
 MISSING = "Falta este campo: aquí se manda el producto completo."
-TOO_BIG = "Ese precio es demasiado grande."
-# `products.price_per_kg` is numeric(10,2). The panel form replaces the validators of the price,
-# the one of its size too, so without this a huge number ends in a server error.
-PRICE_LIMIT = Decimal("100000000")
-
-
-def _too_big(value) -> bool:
-    try:
-        return Decimal(str(ungroup(value))) >= PRICE_LIMIT
-    except InvalidOperation:  # not a number: the form says so
-        return False
+NOT_SAVED = "No se pudo guardar el producto. Vuelve a intentarlo."
 
 
 def _checked(body) -> dict:
@@ -75,8 +62,6 @@ def _checked(body) -> dict:
             errors[name] = [TRUE_OR_FALSE]
         elif name == "unidad" and value not in UNITS:
             errors[name] = [UNKNOWN_UNIT]
-        elif name == "precio_lista" and _too_big(value):
-            errors[name] = [TOO_BIG]
     if errors:
         raise ValidationError(errors)
     return dict(body)
@@ -103,17 +88,21 @@ def _save(request, data: dict, product: Product | None) -> Product:
         spec, spec_data = CutSpec(), {}
     else:
         spec = CutSpec.objects.filter(product=product).first() or CutSpec(product=product)
-        spec_data = _bound_data(CutSpecForm(instance=spec))
-        # A piece or a package always sells by the piece; the switch is only for kilo products.
-        if product.price_unit != Product.PriceUnit.KG:
+        spec_data = services.bound_data(CutSpecForm(instance=spec))
+        # A piece or a package always sells by the piece; the switch is only for a product that
+        # is priced per kilo before and after this write.
+        kilo = Product.PriceUnit.KG
+        if product.price_unit != kilo or data.get("price_unit", kilo) != kilo:
             spec_data["sells_by_piece"] = False
     product_form = ProductForm(data, instance=product)
     spec_form = CutSpecForm(spec_data, instance=spec)
     if product_form.is_valid() and spec_form.is_valid():
-        saved = _save_product(request, product_form, spec_form)
+        saved = services.save_with_landing(
+            product_form, spec_form, request.session.get(PANEL_SESSION_KEY)
+        )
         if saved is not None:
             return saved
-    raise ValidationError(_errors(product_form, spec_form))
+    raise ValidationError(_errors(product_form, spec_form) or {"non_field_errors": [NOT_SAVED]})
 
 
 def create(request, body) -> Product:
@@ -126,6 +115,16 @@ def replace(request, product: Product, body) -> Product:
     if missing:
         raise ValidationError(missing)
     return _save(request, _form_data(values), product)
+
+
+def change(request, product: Product, body) -> Product:
+    """Write only what was sent: the rest goes back exactly as the product has it."""
+    sent = _form_data(_checked(body))
+    data = services.bound_data(ProductForm(instance=product))
+    # The stock seen is the one read just now, unless a new stock comes with the one it replaces.
+    if "stock" not in sent:
+        sent.pop("stock_seen", None)
+    return _save(request, data | sent, product)
 
 
 def remove(product: Product) -> dict:

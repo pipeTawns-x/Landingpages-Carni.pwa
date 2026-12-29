@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 from inventory import packages, storage
 from inventory.models import (
@@ -49,6 +49,14 @@ SWITCH = (
     "peer absolute inset-0 size-full cursor-pointer appearance-none rounded-control "
     "focus-visible:outline-none"
 )
+
+
+# `price_per_kg` is numeric(10,2). These replace the validators of the model, so the size is said
+# here too: without it a huge number ends in a server error.
+PRICE_VALIDATORS = [
+    MinValueValidator(Decimal("0.01"), message="El precio debe ser mayor que cero."),
+    MaxValueValidator(Decimal("99999999.99"), message="Ese precio es demasiado grande."),
+]
 
 
 class LandingFields(forms.Form):
@@ -152,9 +160,7 @@ class ProductForm(LandingFields, forms.ModelForm):
         # The price is the one thing a wrong value costs money on, so its messages are explicit.
         price = self.fields["price_per_kg"]
         price.label = "Precio"
-        price.validators = [
-            MinValueValidator(Decimal("0.01"), message="El precio debe ser mayor que cero.")
-        ]
+        price.validators = PRICE_VALIDATORS
         price.error_messages["required"] = "Escribe el precio del producto."
         price.error_messages["invalid"] = "Escribe el precio como un número, por ejemplo 189.50."
         self.fields["price_unit"].label = "El precio es"
@@ -324,9 +330,7 @@ class PackageForm(LandingFields, forms.ModelForm):
         self.fields["category"].empty_label = "Elige una categoría"
         price = self.fields["price_per_kg"]
         price.label = "Precio del paquete"
-        price.validators = [
-            MinValueValidator(Decimal("0.01"), message="El precio debe ser mayor que cero.")
-        ]
+        price.validators = PRICE_VALIDATORS
         price.error_messages["required"] = "Escribe el precio del paquete."
         price.error_messages["invalid"] = "Escribe el precio como un número, por ejemplo 1225."
         if self.instance.pk is None:
