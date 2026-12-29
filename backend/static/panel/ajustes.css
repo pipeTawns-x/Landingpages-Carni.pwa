@@ -90,6 +90,13 @@
   .aj-pasa li[data-bien] {background: #e3f3e8}
 
   /* ---------- Envío: the rings around the shop ---------- */
+  /* Seguridad: what the chat saw, in two groups */
+  .aj-grupo {margin: 1.25rem 0 0; font-weight: 600}
+  .aj-grupo + .aj-pasa {margin-top: .5rem}
+  .aj-fecha {white-space: nowrap}
+  li.aj-fila--corta {cursor: auto}
+  .aj-fila--corta small {overflow-wrap: anywhere}
+
   .aj-zonas {display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; counter-reset: zona}
   .aj-zona {display: grid; grid-template-columns: 1.75rem minmax(0, 1.35fr) minmax(0, 1fr) 2.75rem; align-items: center; gap: .375rem; padding: .5rem; border-radius: 1rem; background: rgb(255 255 255 / .34); counter-increment: zona}
   .aj-zona__punto {display: grid; width: 1.5rem; height: 1.5rem; place-items: center; border-radius: 9999px; font-size: .75rem; font-weight: 650; color: var(--letra, #1d1410); background: var(--lugar, #fbe9d9)}

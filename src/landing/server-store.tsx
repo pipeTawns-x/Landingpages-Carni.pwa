@@ -134,7 +134,7 @@ function controlCarousel(): void {
 
 export function initServerStore(): void {
   void import('../../js/modules/ui/hero-video.js');
-  void import('../../js/modules/chatbot.js');
+  void import('@src/asistente/montar').then(({ montarChat }) => montarChat());
   mountReviews();
   initSiteShell();
   initEmbers();

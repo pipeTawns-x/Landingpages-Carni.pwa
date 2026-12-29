@@ -1,7 +1,9 @@
 {% comment %}
-  The floating virtual assistant (the M44 chatbot). js/modules/chatbot.js wires it; without the
-  script the button simply does nothing, so the island loads it after the page.
-{% endcomment %}<div class="chat-widget" data-carni-chat>
+  The floating virtual assistant. src/asistente/montar.tsx wires it: the button opens the drawer
+  and React draws the conversation over `data-chat-cuerpo`. Without the script the button does
+  nothing. The token is outside that part so it stays when React takes it.
+{% endcomment %}<div class="chat-widget" data-carni-chat data-whatsapp="{{ negocio.whatsapp_href }}">
+  {% csrf_token %}
   <button class="chat-floating-btn" id="chatToggle" type="button"
     aria-label="Abrir asistente virtual" aria-expanded="false" aria-controls="chatPanel">
     <svg class="site-icon chat-floating-btn__icon" aria-hidden="true"><use href="#i-chat"></use></svg>
@@ -22,6 +24,7 @@
       </button>
     </header>
 
+    <div class="chat-body" data-chat-cuerpo>
     <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Mensajes del chat"></div>
 
     <form class="chat-input" id="chatForm" novalidate>
@@ -32,5 +35,6 @@
         <svg class="site-icon" aria-hidden="true"><use href="#i-send"></use></svg>
       </button>
     </form>
+    </div>
   </section>
 </div>

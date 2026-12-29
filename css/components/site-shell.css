@@ -1081,6 +1081,109 @@ html:has(#site-search:popover-open) #searchBtn {
   vertical-align: -0.25em;
 }
 
+/* The assistant (src/asistente): the part React draws fills the drawer under its header. */
+.chat-widget .chat-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-widget .chat-messages > * {
+  flex-shrink: 0;
+}
+
+.chat-widget .chat-bubble {
+  margin: 0;
+}
+
+.chat-widget .chat-turno {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chat-widget .chat-bubble a {
+  color: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.chat-widget .chat-productos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-widget .chat-producto {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  color: var(--carni-text);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.chat-widget .chat-producto img {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.chat-widget .chat-producto__precio {
+  white-space: nowrap;
+}
+
+.chat-widget .chat-turno__aviso,
+.chat-widget .chat-error,
+.chat-widget .chat-pie {
+  margin: 0;
+  color: var(--carni-text);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.chat-widget .chat-error {
+  padding: 0.375rem 0.75rem;
+  background: #7f1d1d;
+  color: #fff;
+}
+
+.chat-widget .chat-pie {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  background: var(--carni-charcoal);
+}
+
+.chat-widget .chat-pie p {
+  flex: 1 1 auto;
+  margin: 0;
+  opacity: 0.8;
+}
+
+.chat-widget .chat-pie button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.625rem;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 /* Under 520 px the bar is menu, search, logo and cart (capture 04): Contacto and the account are
  * entries of the menu, so the whole wordmark, subtitle and both lines, fits. */
 @media (max-width: 32.49rem) {

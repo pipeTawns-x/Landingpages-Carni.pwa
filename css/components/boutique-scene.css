@@ -43,6 +43,8 @@ body[data-boutique] :is(.landing-offers,.landing-about,.landing-faq-tiles){backg
   .django-landing[data-boutique] .home-hero-video__content {bottom:5rem}
   .django-landing[data-boutique] .home-hero-video__toggle {inset:auto 1rem 1rem auto}
 }
+/* The button of the chat lives in that corner (css/components/_chatbot.scss): the pause goes beside it. */
+.django-landing[data-boutique] .home-hero-video__toggle {right:calc(1.25rem + 60px + .75rem)}
 @media (prefers-reduced-motion:no-preference) {
   .django-landing[data-boutique] .home-hero-video__frame {
     animation:boutique-film-open 1.15s cubic-bezier(.22,.75,.24,1) both;

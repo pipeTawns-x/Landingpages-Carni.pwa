@@ -16,6 +16,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from asistente import resumen
 from ventas import negocio, services
 from ventas.models import DeliveryZone, ShopSettings, StoreProfile, StoreSettings
 from ventas.numeros import AmountField
@@ -491,8 +492,16 @@ SECTIONS = {
             "apariencia", "Apariencia", "Cómo se ve este panel en tu pantalla.", "gota", "morado"
         ),
         Section("cuenta", "Cuenta", "Quién está usando el panel.", "persona", "tinta"),
+        Section("seguridad", "Seguridad", "Lo que vio el chat de la tienda.", "escudo", "rojo"),
     )
 }
+
+
+def _alerts_said():
+    count = resumen.this_week()
+    if not count:
+        return "Sin avisos"
+    return f"{count} aviso{'s' if count != 1 else ''} esta semana"
 
 
 def values(user, look, fx):
@@ -513,4 +522,5 @@ def values(user, look, fx):
         "dolares": f"${rate:.2f}" if rate else "Sin tipo de cambio",
         "apariencia": "Sólido" if look == "solido" else "Vidrio",
         "cuenta": user.email or "Administrador",
+        "seguridad": _alerts_said(),
     }
