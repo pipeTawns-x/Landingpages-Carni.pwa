@@ -6,7 +6,9 @@
  *   with the wordmark shrunk (classes only; the CSS animates transform and opacity);
  * - the live suggestions of the search, from ventas:buscar, written with textContent only;
  * - links inside a panel that point to this same page close the panel, so the section they
- *   scroll to is not hidden behind it.
+ *   scroll to is not hidden behind it;
+ * - with an account open, the account link opens «Mi cuenta» over the page (src/cuenta, loaded at
+ *   the first click); without one, or without this, it goes to /acceso/.
  * No inline style and no inline handler: CSP 'self'.
  */
 
@@ -165,9 +167,26 @@ export function wireSearchSuggestions(root: Document = document): void {
   });
 }
 
+/** The account link Django marked with `data-mi-cuenta` opens the window instead of leaving. */
+export function wireMiCuenta(root: Document = document): void {
+  root.querySelectorAll<HTMLAnchorElement>('a[data-mi-cuenta]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      // A new tab or window is still a new tab or window.
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      event.preventDefault();
+      import('../cuenta/montar')
+        .then(({ abrirMiCuenta }) => abrirMiCuenta(link, root))
+        .catch(() => window.location.assign(link.href));
+    });
+  });
+}
+
 export function initSiteShell(root: Document = document): void {
   activarMenuAnimado(root);
   governSiteHeader(root);
   closePanelsOnSamePageLinks(root);
   wireSearchSuggestions(root);
+  wireMiCuenta(root);
 }

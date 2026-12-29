@@ -6,12 +6,17 @@
   account and the cart with its count. Every panel is a native popover opened by `popovertarget`,
   so the header works without any script and with the CSP 'self'; src/ui/site-shell.ts only
   enhances it (the transparent-to-black bar, the live suggestions of the search, focus return).
+  With an account open (the username of an account is its 36-character Supabase id; a visitor has
+  none and the users of the blue admin have another kind of name), the account link and the menu
+  entry carry `data-mi-cuenta`, and site-shell.ts opens «Mi cuenta» over the page. Only that goes
+  into the HTML, nothing about the person. The hidden token is what the islands write with
+  (src/lib/api.ts), also on the pages without the cart drawer.
   Parameters:
   - `activo` ("inicio", "productos", "acceso") marks the page in the menu;
   - `sin_bolsa` on a page without the cart drawer (#bolsa), so the cart stays a plain link;
   - `sobre_video` on the landing only, where the bar floats over the film.
   The search panel is _buscar.html; it is included by every page next to this partial.
-{% endcomment %}{% include "ventas/parciales/_iconos.html" %}<header class="main-header site-header{% if sobre_video %} main-header--over-media{% endif %}" id="mainHeader" data-site-header>
+{% endcomment %}{% include "ventas/parciales/_iconos.html" %}<input type="hidden" value="{{ csrf_token }}" data-csrf><header class="main-header site-header{% if sobre_video %} main-header--over-media{% endif %}" id="mainHeader" data-site-header>
   <nav class="site-header__bar" aria-label="Principal">
     <div class="site-header__zone site-header__zone--left">
       <button class="site-header__button site-header__menu boton-cobre" type="button" id="menuToggle" popovertarget="site-menu" aria-label="Menú">
@@ -38,7 +43,7 @@
         <svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg>
         <span class="site-header__text">Contacto</span>
       </button>
-      <a class="site-header__button site-header__wide boton-cobre" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
+      <a class="site-header__button site-header__wide boton-cobre" href="{% url 'ventas:acceso' %}"{% if user.username|length == 36 %} aria-label="Mi cuenta" aria-haspopup="dialog" data-mi-cuenta data-whatsapp="{{ negocio.whatsapp_href }}"{% else %} aria-label="Mi cuenta: entrar o registrarse"{% endif %}>
         <svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg>
       </a>
       <a class="site-header__button site-header__cart boton-cobre boton-cobre--bolsa" href="{% url 'ventas:carrito' %}" id="cartBtn" aria-label="Carrito"{% if not sin_bolsa %} aria-controls="bolsa"{% endif %}>
@@ -59,7 +64,7 @@
     <nav class="site-menu__nav" aria-label="Secciones">
       <a href="{% url 'ventas:landing' %}" class="site-menu__link"{% if activo == 'inicio' %} aria-current="page"{% endif %}>Inicio</a>
       <a href="{% url 'ventas:catalogo' %}" class="site-menu__link"{% if activo == 'productos' %} aria-current="page"{% endif %}>Productos</a>
-      <a href="{% url 'ventas:acceso' %}" class="site-menu__link"{% if activo == 'acceso' %} aria-current="page"{% endif %}>Club Misericordia</a>
+      <a href="{% url 'ventas:acceso' %}" class="site-menu__link"{% if activo == 'acceso' %} aria-current="page"{% endif %}{% if user.username|length == 36 %} aria-haspopup="dialog" data-mi-cuenta data-whatsapp="{{ negocio.whatsapp_href }}">Mi cuenta{% else %}>Club Misericordia{% endif %}</a>
       <a href="{% url 'ventas:landing' %}#sobre-nosotros" class="site-menu__link">Sobre Nosotros</a>
       <a href="{% url 'ventas:landing' %}#preguntas" class="site-menu__link">Preguntas frecuentes</a>
       {# On a phone the bar has no Contacto button: this entry opens the same panel. #}

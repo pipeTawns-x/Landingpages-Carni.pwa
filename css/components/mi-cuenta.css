@@ -1,0 +1,635 @@
+/*
+ * «Mi cuenta» (src/cuenta): a native modal dialog over any public page. The light surface of the
+ * store (tienda-clara.css): cream, dark ink, the boutique showing through the backdrop. It loads
+ * with the first opening, after the page's own styles, so every rule stays under .mi-cuenta.
+ */
+.mi-cuenta {
+  --mc-fondo: #fff4e4;
+  --mc-tarjeta: #fffaf2;
+  --mc-tinta: #231911;
+  --mc-tenue: #4f3c2f;
+  --mc-linea: rgb(84 52 30 / 0.22);
+  --mc-borde: #7d6450;
+  --mc-rojo: #840f0f;
+
+  box-sizing: border-box;
+  width: min(44rem, 100% - 2rem);
+  max-width: none;
+  height: min(46rem, 100dvh - 2rem);
+  max-height: none;
+  /* The store's own reset takes away the browser's centering of a modal dialog. */
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--mc-linea);
+  border-radius: 1.25rem;
+  background: var(--mc-fondo);
+  box-shadow: 0 24px 60px -20px rgb(60 34 16 / 0.45);
+  color: var(--mc-tinta);
+  color-scheme: light;
+  font: 400 1rem/1.45 var(--shell-sans, ui-sans-serif, system-ui, sans-serif);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  accent-color: var(--mc-tinta);
+  caret-color: var(--mc-tinta);
+}
+
+.mi-cuenta::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(255 238 213 / 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.mi-cuenta:modal {
+  overscroll-behavior: contain;
+}
+
+.mi-cuenta *,
+.mi-cuenta *::before,
+.mi-cuenta *::after {
+  box-sizing: border-box;
+}
+
+.mi-cuenta ::selection {
+  background: var(--mc-tinta);
+  color: var(--mc-tarjeta);
+}
+
+.mi-cuenta :focus-visible {
+  outline: 2px solid var(--mc-tinta);
+  outline-offset: 2px;
+}
+
+/* :where keeps this below the classes, so a card keeps its own padding. */
+.mi-cuenta :where(h2, h3, p, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.mi-cuenta h2 {
+  font: 600 1.625rem/1.15 var(--shell-display, Georgia, serif);
+}
+
+.mi-cuenta h3 {
+  font: 600 1.125rem/1.25 var(--shell-display, Georgia, serif);
+}
+
+.mi-cuenta ul {
+  list-style: none;
+}
+
+.mi-cuenta a {
+  color: var(--mc-rojo);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* --- Frame: header, sections, body ------------------------------------------------------- */
+.mi-cuenta__marco {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.mi-cuenta__cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem 0.75rem;
+}
+
+.mi-cuenta__cabeza > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mi-cuenta__cabeza p {
+  color: var(--mc-tenue);
+  font-size: 0.875rem;
+}
+
+.mi-cuenta__secciones {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--mc-linea);
+}
+
+.mi-cuenta__secciones button {
+  min-height: 44px;
+  margin: 0 0 -1px;
+  padding: 0.5rem 0.125rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--mc-tenue);
+  font: inherit;
+  font-size: clamp(0.8125rem, 3.4vw, 0.9375rem);
+  cursor: pointer;
+}
+
+.mi-cuenta__secciones button[aria-current] {
+  border-bottom-color: var(--mc-rojo);
+  color: var(--mc-tinta);
+  font-weight: 600;
+}
+
+.mi-cuenta__cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--mc-borde) transparent;
+  scrollbar-width: thin;
+}
+
+/* One pixel more than the box: it is then a real scroller, and the page behind does not move. */
+.mi-cuenta__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: calc(100% + 1px);
+  padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.mi-cuenta__contenido > * {
+  flex-shrink: 0;
+}
+
+.mi-cuenta__contenido > .mi-cuenta__boton {
+  align-self: flex-start;
+}
+
+.mi-cuenta__contenido > .mi-cuenta__boton--ancho {
+  align-self: stretch;
+}
+
+/* --- Pieces ------------------------------------------------------------------------------ */
+.mi-cuenta__boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--mc-borde);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-tinta);
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.mi-cuenta a.mi-cuenta__boton {
+  color: var(--mc-tinta);
+  text-decoration: none;
+}
+
+.mi-cuenta__boton:hover {
+  background: rgb(84 52 30 / 0.08);
+}
+
+.mi-cuenta__boton--fuerte,
+.mi-cuenta__boton--fuerte:hover {
+  border-color: var(--mc-tinta);
+  background: var(--mc-tinta);
+  color: var(--mc-tarjeta);
+}
+
+.mi-cuenta__boton:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.mi-cuenta__tarjetas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.mi-cuenta__tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--mc-linea);
+  border-radius: 0.875rem;
+  background: var(--mc-tarjeta);
+  overflow-wrap: anywhere;
+}
+
+.mi-cuenta__tarjeta ul:not(.mi-cuenta__filas) {
+  padding-left: 1.125rem;
+  list-style: disc;
+}
+
+/* A whole purchase is one button. */
+.mi-cuenta__compra {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mi-cuenta__compra:hover {
+  border-color: var(--mc-borde);
+}
+
+.mi-cuenta__renglon {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-cuenta__total {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--mc-linea);
+  font-size: 1.0625rem;
+}
+
+.mi-cuenta__nota,
+.mi-cuenta__cuenta,
+.mi-cuenta__cargando {
+  color: var(--mc-tenue);
+  font-size: 0.875rem;
+}
+
+/* Compact rows, as the search suggestions: name, detail, amount. */
+.mi-cuenta__filas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  border-top: 1px solid var(--mc-linea);
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-cuenta__filas li > strong {
+  min-width: 4.5rem;
+  text-align: right;
+}
+
+.mi-cuenta__vacio {
+  padding: 2rem 0;
+  text-align: center;
+}
+
+.mi-cuenta__error {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--mc-rojo);
+  border-radius: 0.875rem;
+  background: #fde8e4;
+  color: #5c0a0a;
+}
+
+.mi-cuenta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mi-cuenta__acciones > p {
+  flex-basis: 100%;
+}
+
+/* --- Points ------------------------------------------------------------------------------ */
+.mi-cuenta__cifras {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.mi-cuenta__cifras dt {
+  color: var(--mc-tenue);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.mi-cuenta__cifras dd {
+  font: 600 1.5rem/1.3 var(--shell-display, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-cuenta progress {
+  width: 100%;
+  height: 0.625rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #ead9c2;
+  appearance: none;
+}
+
+.mi-cuenta progress::-webkit-progress-bar {
+  background: #ead9c2;
+}
+
+.mi-cuenta progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--mc-rojo);
+}
+
+.mi-cuenta progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--mc-rojo);
+}
+
+/* --- Details and addresses --------------------------------------------------------------- */
+.mi-cuenta__datos dt {
+  color: var(--mc-tenue);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.mi-cuenta__datos dd {
+  margin-bottom: 0.375rem;
+}
+
+.mi-cuenta section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+}
+
+.mi-cuenta__marca {
+  align-self: flex-start;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: #ead9c2;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.mi-cuenta__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.mi-cuenta__formulario label {
+  display: block;
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.mi-cuenta__formulario input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--mc-borde);
+  border-radius: 0.625rem;
+  background: #fff;
+  color: var(--mc-tinta);
+  font: inherit;
+}
+
+.mi-cuenta__formulario input[aria-invalid] {
+  border-color: var(--mc-rojo);
+}
+
+.mi-cuenta__mal {
+  color: var(--mc-rojo);
+  font-size: 0.8125rem;
+}
+
+/* --- The assistant: the same component as the store's drawer, on the light surface -------- */
+.mi-cuenta__cuerpo--chat {
+  overflow: hidden;
+}
+
+.mi-cuenta__cuerpo--chat .mi-cuenta__contenido {
+  height: 100%;
+  min-height: 0;
+  gap: 0.5rem;
+}
+
+.mi-cuenta .chat-messages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.625rem;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: none;
+}
+
+.mi-cuenta .chat-messages > * {
+  flex-shrink: 0;
+}
+
+.mi-cuenta .chat-bubble {
+  max-width: 85%;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--mc-linea);
+  border-radius: 0.875rem;
+  background: var(--mc-tarjeta);
+  color: var(--mc-tinta);
+  font-size: 0.9375rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.mi-cuenta .chat-bubble--bot {
+  align-self: flex-start;
+}
+
+.mi-cuenta .chat-bubble--user {
+  align-self: flex-end;
+  border-color: var(--mc-tinta);
+  background: var(--mc-tinta);
+  color: var(--mc-tarjeta);
+}
+
+.mi-cuenta .chat-turno {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mi-cuenta .chat-productos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.mi-cuenta .chat-producto {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  padding: 0.375rem 0.625rem 0.375rem 0.375rem;
+  border: 1px solid var(--mc-linea);
+  border-radius: 0.75rem;
+  background: var(--mc-tarjeta);
+  color: var(--mc-tinta);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.mi-cuenta .chat-producto img {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+.mi-cuenta .chat-producto__precio {
+  white-space: nowrap;
+}
+
+.mi-cuenta .chat-turno__aviso {
+  color: var(--mc-tenue);
+  font-size: 0.8125rem;
+}
+
+.mi-cuenta .chat-error {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  background: #fde8e4;
+  color: #5c0a0a;
+  font-size: 0.875rem;
+}
+
+.mi-cuenta .chat-pie {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--mc-tenue);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.mi-cuenta .chat-pie p {
+  flex: 1 1 auto;
+}
+
+.mi-cuenta .chat-pie button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--mc-borde);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-tinta);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mi-cuenta .chat-input {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mi-cuenta .chat-input__field {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--mc-borde);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mc-tinta);
+  font: inherit;
+}
+
+.mi-cuenta .chat-input__field::placeholder {
+  color: var(--mc-tenue);
+}
+
+.mi-cuenta .chat-input__send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mc-tinta);
+  color: var(--mc-tarjeta);
+  cursor: pointer;
+}
+
+.mi-cuenta .chat-input__send svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.mi-cuenta .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Phone: the whole screen -------------------------------------------------------------- */
+@media (max-width: 40rem) {
+  .mi-cuenta {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .mi-cuenta__cabeza,
+  .mi-cuenta__contenido {
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mi-cuenta[open] {
+    transition:
+      opacity 0.2s ease-out,
+      transform 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  @starting-style {
+    .mi-cuenta[open] {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+  }
+}

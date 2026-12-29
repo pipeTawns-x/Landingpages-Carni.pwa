@@ -80,6 +80,8 @@ export function Asistente({ lugar = 'tienda', whatsapp = '' }: AsistenteProps): 
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const historial = useRef<HTMLDivElement>(null);
+  // The window of «Mi cuenta» can be open over the floating chat: each one has its own ids.
+  const id = lugar === 'cuenta' ? 'cuentaChat' : 'chat';
   // A second Enter can arrive before the disabled button is painted.
   const ocupado = useRef(false);
 
@@ -143,7 +145,7 @@ export function Asistente({ lugar = 'tienda', whatsapp = '' }: AsistenteProps): 
 
   return (
     <>
-      <div className="chat-messages" id="chatMessages" ref={historial} role="log" aria-live="polite" aria-label="Mensajes del chat">
+      <div className="chat-messages" id={`${id}Messages`} ref={historial} role="log" aria-live="polite" aria-label="Mensajes del chat">
         <p className="chat-bubble chat-bubble--bot">{SALUDOS[lugar]}</p>
         {mensajes.map((m, i) =>
           m.rol === 'persona' ? (
@@ -175,13 +177,13 @@ export function Asistente({ lugar = 'tienda', whatsapp = '' }: AsistenteProps): 
         ) : null}
       </div>
 
-      <form className="chat-input" id="chatForm" onSubmit={enviar} noValidate>
-        <label className="visually-hidden" htmlFor="chatInput">
+      <form className="chat-input" id={`${id}Form`} onSubmit={enviar} noValidate>
+        <label className="visually-hidden" htmlFor={`${id}Input`}>
           Escribe tu mensaje
         </label>
         <input
           className="chat-input__field"
-          id="chatInput"
+          id={`${id}Input`}
           type="text"
           placeholder="Escribe tu mensaje..."
           autoComplete="off"
@@ -189,7 +191,7 @@ export function Asistente({ lugar = 'tienda', whatsapp = '' }: AsistenteProps): 
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
         />
-        <button className="chat-input__send" id="chatSend" type="submit" aria-label="Enviar mensaje" disabled={enviando}>
+        <button className="chat-input__send" id={`${id}Send`} type="submit" aria-label="Enviar mensaje" disabled={enviando}>
           <svg className="site-icon" aria-hidden="true">
             <use href="#i-send" />
           </svg>

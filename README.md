@@ -52,6 +52,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M25 · Autenticación | [`ebac-m25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m25) | Cada quien entra con su cuenta y ve solo lo suyo; quien trabaja en la tienda ve los pedidos que le tocan, sin dinero. |
 | M26 · Web scraping | [`ebac-m26`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m26) | Un lector recorre las páginas públicas de nuestra tienda y de ahí contesta el asistente, con las reglas de Django antes del modelo. |
 | Proyecto 4 · Usuarios y productos | [`ebac-proyecto-4`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-proyecto-4) | Los modelos de las personas y de lo que se vende, con sus migraciones. |
+| Proyecto 5 · E-commerce completo (M27) | [`ebac-m27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27) | «Mi cuenta» en React: compras, puntos, asistente, datos y direcciones en una ventana sobre cualquier página. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
@@ -62,23 +63,23 @@ El enunciado pide armar las vistas de un e-commerce en una app `ventas`: listar 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | `views.py` dentro de la app `ventas` | [`backend/ventas/views/`](backend/ventas/views/), un módulo por tema; la venta está en `mostrador.py`. |
-| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:137`](backend/ventas/views/mostrador.py#L137): responde con `render` y `ventas/ventas.html`. |
-| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:170`](backend/ventas/views/mostrador.py#L170): guarda la línea y hace `redirect("ventas:nueva")`. |
-| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:178`](backend/ventas/views/mostrador.py#L178)) y `carrito_quitar` ([`:189`](backend/ventas/views/mostrador.py#L189)). |
-| Vista que procesa el pedido | `procesar`, [`mostrador.py:214`](backend/ventas/views/mostrador.py#L214): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
-| `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:76`](backend/ventas/views/comun.py#L76). |
+| Vista que muestra la lista de productos | `nueva`, [`mostrador.py:64`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/mostrador.py#L64): responde con `render` y `ventas/ventas.html`. |
+| Vista que agrega productos al carrito | `carrito_agregar`, [`mostrador.py:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/mostrador.py#L97): guarda la línea y hace `redirect("ventas:nueva")`. |
+| Vistas para cambiar o quitar una línea | `carrito_actualizar` ([`:105`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/mostrador.py#L105)) y `carrito_quitar` ([`:116`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/mostrador.py#L116)). |
+| Vista que procesa el pedido | `procesar`, [`mostrador.py:126`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/mostrador.py#L126): valida el formulario y redirige al detalle del pedido, o vuelve a mostrar la plantilla con los errores. |
+| `render`, `redirect` y respuestas HTTP | `render` y `redirect` en `mostrador.py`; `HttpResponsePermanentRedirect` en [`views/comun.py:44`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/comun.py#L44). |
 | Plantilla `templates/ventas/ventas.html` | [`backend/ventas/templates/ventas/ventas.html`](backend/ventas/templates/ventas/ventas.html). |
-| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:48`](backend/ventas/templates/ventas/ventas.html#L48). |
-| Carrito de compras | `{% for row in rows %}`, [`ventas.html:102`](backend/ventas/templates/ventas/ventas.html#L102). |
-| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:177`](backend/ventas/templates/ventas/ventas.html#L177). |
+| Lista de productos con el lenguaje de plantillas | `{% for product in page_obj %}`, [`ventas.html:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/templates/ventas/ventas.html#L32). |
+| Carrito de compras | `{% for row in rows %}`, [`ventas.html:86`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/templates/ventas/ventas.html#L86). |
+| Formulario de pedido | `{% url 'ventas:procesar' %}`, [`ventas.html:147`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/templates/ventas/ventas.html#L147). |
 | `urls.py` con URLs con nombre | [`backend/ventas/urls.py`](backend/ventas/urls.py): `app_name = "ventas"` (línea 7) y `nueva`, `carrito_agregar`, `carrito_actualizar`, `carrito_quitar`, `procesar` (líneas 31 a 41). |
-| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:54`](backend/ventas/templates/ventas/ventas.html#L54). |
+| Las URLs se usan por nombre en la plantilla | `{% url 'ventas:carrito_agregar' product.pk %}`, [`ventas.html:38`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/templates/ventas/ventas.html#L38). |
 | Prueba y depuración | [`backend/ventas/tests/test_sale.py`](backend/ventas/tests/test_sale.py): 61 pruebas de la venta, entre ellas `assertTemplateUsed(response, "ventas/ventas.html")` (línea 69). |
 
 ### Más allá del mínimo
 
 - El precio nunca lo decide la pantalla. El carrito de sesión guarda solo lo pedido (producto, modo y cantidad); los precios y el total los calcula Postgres a través de [`backend/ventas/services.py`](backend/ventas/services.py).
-- Cada POST lleva `{% csrf_token %}` ([`ventas.html:55`](backend/ventas/templates/ventas/ventas.html#L55)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:135`](backend/ventas/views/mostrador.py#L135)).
+- Cada POST lleva `{% csrf_token %}` ([`ventas.html:39`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/templates/ventas/ventas.html#L39)), y cada ruta del panel pasa por `panel_admin_required` ([`mostrador.py:62`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m16/backend/ventas/views/mostrador.py#L62)).
 - La misma app también sirve la tienda pública: el catálogo en `/productos/`, la ficha en `/productos/<id>/` y la bolsa del cliente, en [`views/productos.py`](backend/ventas/views/productos.py) y [`views/carrito.py`](backend/ventas/views/carrito.py).
 
 ### Cómo comprobarlo
@@ -98,15 +99,15 @@ El enunciado pide cinco aplicaciones, `order_manager`, `address`, `billing_profi
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Crear las cinco aplicaciones | [`order_manager`](backend/order_manager/), [`address`](backend/address/), [`billing_profile`](backend/billing_profile/), [`cart`](backend/cart/) y [`product`](backend/product/), registradas en `INSTALLED_APPS` ([`settings.py:79`](backend/config/settings.py#L79)). |
-| `Order`: uno a uno con `Cart` | `cart`, [`order_manager/models.py:17`](backend/order_manager/models.py#L17). En la etiqueta `ebac-m17` iba en cascada; hoy un ticket cobrado no se puede borrar (`PROTECT`), porque se llevaría la venta. |
-| `Order`: `total` decimal (10, 2) y `created_at` automático | [`order_manager/models.py:19`](backend/order_manager/models.py#L19) y [`:25`](backend/order_manager/models.py#L25). |
-| `Cart`: un usuario y varios productos | `user` ([`cart/models.py:38`](backend/cart/models.py#L38)) y `products`, muchos a muchos ([`:41`](backend/cart/models.py#L41)). |
-| `Product`: `name`, `description` y `price` | [`product/models.py:12`](backend/product/models.py#L12); `price` está en [`:31`](backend/product/models.py#L31). |
-| `Address`: calle (100), ciudad, estado y país (50) y código postal (10) | [`address/models.py:12`](backend/address/models.py#L12), campos en las líneas 13 a 17. |
-| `BillingProfile`: un usuario y una dirección | `user` ([`billing_profile/models.py:13`](backend/billing_profile/models.py#L13)) y `address` ([`:17`](backend/billing_profile/models.py#L17)). |
+| Crear las cinco aplicaciones | [`order_manager`](backend/order_manager/), [`address`](backend/address/), [`billing_profile`](backend/billing_profile/), [`cart`](backend/cart/) y [`product`](backend/product/), registradas en `INSTALLED_APPS` ([`settings.py:79`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/config/settings.py#L79)). |
+| `Order`: uno a uno con `Cart` | `cart`, [`order_manager/models.py:18`](backend/order_manager/models.py#L18). En la etiqueta `ebac-m17` iba en cascada; hoy un ticket cobrado no se puede borrar (`PROTECT`), porque se llevaría la venta. |
+| `Order`: `total` decimal (10, 2) y `created_at` automático | [`order_manager/models.py:19`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/models.py#L19) y [`:25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/models.py#L25). |
+| `Cart`: un usuario y varios productos | `user` ([`cart/models.py:38`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/cart/models.py#L38)) y `products`, muchos a muchos ([`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/cart/models.py#L41)). |
+| `Product`: `name`, `description` y `price` | [`product/models.py:12`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/product/models.py#L12); `price` está en [`:31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/product/models.py#L31). |
+| `Address`: calle (100), ciudad, estado y país (50) y código postal (10) | [`address/models.py:11`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/address/models.py#L11), campos en las líneas 13 a 17. |
+| `BillingProfile`: un usuario y una dirección | `user` ([`billing_profile/models.py:13`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/billing_profile/models.py#L13)) y `address` ([`:17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/billing_profile/models.py#L17)). |
 | `makemigrations` | Una migración inicial por aplicación, por ejemplo [`order_manager/migrations/0001_initial.py`](backend/order_manager/migrations/0001_initial.py) y [`cart/migrations/0001_initial.py`](backend/cart/migrations/0001_initial.py). |
-| `migrate` | La suite las aplica desde cero en SQLite en cada corrida, y [`test_schema.py:41`](backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
+| `migrate` | La suite las aplica desde cero en SQLite en cada corrida, y [`test_schema.py:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
 
 ### Cómo quedan los modelos
 
@@ -154,16 +155,16 @@ erDiagram
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Modelo proxy | [`product/models.py:26`](backend/product/models.py#L26) | La tienda ya tiene su tabla de productos. Una segunda tendría dos precios para el mismo corte. |
-| Tabla intermedia con datos | [`cart/models.py:53`](backend/cart/models.py#L53) | El muchos a muchos guarda cuánto se vendió y cómo: por dinero, por peso o por piezas. |
-| Capa de servicio | [`services.py:83`](backend/order_manager/services.py#L83) | La vista cobra; el servicio guarda el ticket, sus renglones y su orden en una sola transacción. |
-| Clave de idempotencia | [`order_manager/models.py:28`](backend/order_manager/models.py#L28) | Un pedido real deja una sola orden, aunque la petición llegue dos veces. |
+| Modelo proxy | [`product/models.py:26`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/product/models.py#L26) | La tienda ya tiene su tabla de productos. Una segunda tendría dos precios para el mismo corte. |
+| Tabla intermedia con datos | [`cart/models.py:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/cart/models.py#L53) | El muchos a muchos guarda cuánto se vendió y cómo: por dinero, por peso o por piezas. |
+| Capa de servicio | [`services.py:83`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/services.py#L83) | La vista cobra; el servicio guarda el ticket, sus renglones y su orden en una sola transacción. |
+| Clave de idempotencia | [`order_manager/models.py:28`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/models.py#L28) | Un pedido real deja una sola orden, aunque la petición llegue dos veces. |
 
 ### Más allá del mínimo
 
-- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:241`](backend/ventas/views/mostrador.py#L241)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
+- Los modelos se usan: la venta de la M16 llama al servicio al cobrar ([`mostrador.py:151`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/ventas/views/mostrador.py#L151)). Si algo falla al guardar, la venta ya está hecha y no se cobra dos veces.
 - El dinero va en `Decimal(10, 2)` y los kilos en `Decimal(10, 3)`, nunca en `float`.
-- La base rechaza lo imposible: totales negativos, cantidades en cero y el mismo producto dos veces en un ticket ([`order_manager/models.py:36`](backend/order_manager/models.py#L36) y [`cart/models.py:88`](backend/cart/models.py#L88)).
+- La base rechaza lo imposible: totales negativos, cantidades en cero y el mismo producto dos veces en un ticket ([`order_manager/models.py:36`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/order_manager/models.py#L36) y [`cart/models.py:88`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m17/backend/cart/models.py#L88)).
 
 ### Cómo comprobarlo
 
@@ -185,10 +186,10 @@ El enunciado pide el modelo de la orden, sus migraciones y su registro en el Dja
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Aplicación y modelo `Order` | [`backend/order_manager/`](backend/order_manager/), de la M17: [`order_manager/models.py:15`](backend/order_manager/models.py#L15). |
+| Aplicación y modelo `Order` | [`backend/order_manager/`](backend/order_manager/), de la M17: [`order_manager/models.py:15`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/models.py#L15). |
 | Migraciones | [`order_manager/migrations/0001_initial.py`](backend/order_manager/migrations/0001_initial.py). |
-| `admin.site.register(Order)` | [`order_manager/admin.py:34`](backend/order_manager/admin.py#L34). El enunciado dice `orders/admin.py`; aquí la aplicación se llama `order_manager`, el nombre que fijó la M17. |
-| Registro de los demás modelos | `Cart` con sus renglones ([`cart/admin.py:33`](backend/cart/admin.py#L33)), `Product` ([`product/admin.py:14`](backend/product/admin.py#L14)), `Address` ([`address/admin.py:9`](backend/address/admin.py#L9)) y `BillingProfile` ([`billing_profile/admin.py:9`](backend/billing_profile/admin.py#L9)). |
+| `admin.site.register(Order)` | [`order_manager/admin.py:34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/admin.py#L34). El enunciado dice `orders/admin.py`; aquí la aplicación se llama `order_manager`, el nombre que fijó la M17. |
+| Registro de los demás modelos | `Cart` con sus renglones ([`cart/admin.py:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/cart/admin.py#L33)), `Product` ([`product/admin.py:14`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/product/admin.py#L14)), `Address` ([`address/admin.py:9`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/address/admin.py#L9)) y `BillingProfile` ([`billing_profile/admin.py:9`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/billing_profile/admin.py#L9)). |
 | Probar el registro | [`order_manager/tests/test_admin.py`](backend/order_manager/tests/test_admin.py): 24 pruebas que abren cada lista y cada ficha. |
 
 ### Qué puede hacer la administradora
@@ -208,14 +209,14 @@ flowchart LR
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Permisos por objeto | [`cart/admin.py:12`](backend/cart/admin.py#L12) y [`:42`](backend/cart/admin.py#L42) | Un ticket sin cobrar se corrige; uno cobrado ya no, ni siquiera por un superusuario. |
-| Lista de permitidos | [`ventas/admin.py:16`](backend/ventas/admin.py#L16) | El pedido real muestra solo las columnas elegidas; una columna nueva no aparece sola. |
-| Máscara de datos personales | [`masks.py:9`](backend/ventas/masks.py#L9) | El teléfono se reconoce por sus cuatro últimos dígitos y nunca se ve completo. |
+| Permisos por objeto | [`cart/admin.py:12`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/cart/admin.py#L12) y [`:42`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/cart/admin.py#L42) | Un ticket sin cobrar se corrige; uno cobrado ya no, ni siquiera por un superusuario. |
+| Lista de permitidos | [`ventas/admin.py:16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/ventas/admin.py#L16) | El pedido real muestra solo las columnas elegidas; una columna nueva no aparece sola. |
+| Máscara de datos personales | [`masks.py:9`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/ventas/masks.py#L9) | El teléfono se reconoce por sus cuatro últimos dígitos y nunca se ve completo. |
 
 ### Más allá del mínimo
 
-- La lista de órdenes filtra por día y busca por el folio del pedido ([`order_manager/admin.py:15`](backend/order_manager/admin.py#L15) y [`:17`](backend/order_manager/admin.py#L17)).
-- El pedido real de la tienda se ve en modo de solo lectura, sin nombre, dirección ni notas ([`ventas/admin.py:37`](backend/ventas/admin.py#L37)).
+- La lista de órdenes filtra por día y busca por el folio del pedido ([`order_manager/admin.py:15`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/admin.py#L15) y [`:17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/order_manager/admin.py#L17)).
+- El pedido real de la tienda se ve en modo de solo lectura, sin nombre, dirección ni notas ([`ventas/admin.py:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m18/backend/ventas/admin.py#L37)).
 - Las listas no hacen una consulta por renglón: cada una declara `list_select_related`.
 
 ### Cómo comprobarlo
@@ -252,13 +253,13 @@ La forma viene de dos referencias: [Fernly](https://21st.dev/@codeandchill/compo
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Incluir Chart.js | No se incluye, a propósito (ver «Qué cambia respecto a Chart.js»). Lo reemplazan React y Motion, de npm: la isla se monta en [`grafica-ventas.tsx:6`](src/entry/grafica-ventas.tsx#L6) y [`GraficaVentas.tsx:267`](src/ventas/GraficaVentas.tsx#L267) abre `LazyMotion`. |
-| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:405`](backend/ventas/views/grafica.py#L405). |
-| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:419`](backend/ventas/views/grafica.py#L419); si la petición es Ajax, contesta `JsonResponse` ([`:433`](backend/ventas/views/grafica.py#L433)). |
-| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:53`](backend/ventas/urls.py#L53). |
-| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:39`](backend/ventas/templates/ventas/grafica_ventas.html#L39): el lugar vacío de la isla, y debajo la tabla con su total ([`:65`](backend/ventas/templates/ventas/grafica_ventas.html#L65)). En el inicio del panel, [`inicio.html:111`](backend/ventas/templates/ventas/inicio.html#L111). No hay `<canvas>`. |
-| JavaScript que pide los datos con Ajax por GET | `pedirVentas`, [`api.ts:31`](src/ventas/api.ts#L31) (el `fetch` está en [`:38`](src/ventas/api.ts#L38)); lo llama [`GraficaVentas.tsx:189`](src/ventas/GraficaVentas.tsx#L189). |
-| Dibujar la gráfica | Las barras ([`BarrasDeVentas.tsx:90`](src/ventas/BarrasDeVentas.tsx#L90)), la media luna ([`MediaLuna.tsx:24`](src/ventas/MediaLuna.tsx#L24)), el mosaico ([`Mosaico.tsx:82`](src/ventas/Mosaico.tsx#L82)), las tarjetas ([`TarjetaMedida.tsx:36`](src/ventas/TarjetaMedida.tsx#L36), [`TarjetaLider.tsx:21`](src/ventas/TarjetaLider.tsx#L21)), el mapa de horas ([`MapaDeHoras.tsx:33`](src/ventas/MapaDeHoras.tsx#L33)), la lista ([`ListaDeCortes.tsx:27`](src/ventas/ListaDeCortes.tsx#L27)) y la tabla ([`TablaDeVentas.tsx:14`](src/ventas/TablaDeVentas.tsx#L14)). |
+| Incluir Chart.js | No se incluye, a propósito (ver «Qué cambia respecto a Chart.js»). Lo reemplazan React y Motion, de npm: la isla se monta en [`grafica-ventas.tsx:6`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/entry/grafica-ventas.tsx#L6) y [`GraficaVentas.tsx:267`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/GraficaVentas.tsx#L267) abre `LazyMotion`. |
+| Vista de ventas en `views.py` | `VentasPorCorteView`, [`views/grafica.py:405`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py#L405). |
+| Su `get()` responde a la petición Ajax | `get`, [`views/grafica.py:419`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py#L419); si la petición es Ajax, contesta `JsonResponse` ([`:433`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py#L433)). |
+| URL en `urls.py` | `ventas:grafica`, [`ventas/urls.py:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/urls.py#L53). |
+| Plantilla HTML con `<canvas>` | [`grafica_ventas.html:39`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/grafica_ventas.html#L39): el lugar vacío de la isla, y debajo la tabla con su total ([`:65`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/grafica_ventas.html#L65)). En el inicio del panel, [`inicio.html:111`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/inicio.html#L111). No hay `<canvas>`. |
+| JavaScript que pide los datos con Ajax por GET | `pedirVentas`, [`api.ts:31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/api.ts#L31) (el `fetch` está en [`:38`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/api.ts#L38)); lo llama [`GraficaVentas.tsx:189`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/GraficaVentas.tsx#L189). |
+| Dibujar la gráfica | Las barras ([`BarrasDeVentas.tsx:90`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/BarrasDeVentas.tsx#L90)), la media luna ([`MediaLuna.tsx:24`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/MediaLuna.tsx#L24)), el mosaico ([`Mosaico.tsx:82`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/Mosaico.tsx#L82)), las tarjetas ([`TarjetaMedida.tsx:36`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/TarjetaMedida.tsx#L36), [`TarjetaLider.tsx:21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/TarjetaLider.tsx#L21)), el mapa de horas ([`MapaDeHoras.tsx:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/MapaDeHoras.tsx#L33)), la lista ([`ListaDeCortes.tsx:27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/ListaDeCortes.tsx#L27)) y la tabla ([`TablaDeVentas.tsx:14`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/TablaDeVentas.tsx#L14)). |
 | Probar y depurar | [`test_grafica.py`](backend/ventas/tests/test_grafica.py#L1): 90 pruebas del servidor; [`src/ventas/__tests__/`](src/ventas/__tests__/): 229 pruebas de la isla; y las dos páginas revisadas con las herramientas del navegador (consola y red). |
 
 ### Qué cambia respecto a Chart.js, punto por punto
@@ -267,7 +268,7 @@ La forma viene de dos referencias: [Fernly](https://21st.dev/@codeandchill/compo
 |---|---|---|
 | Un `<canvas>` en la plantilla. | Un lugar vacío (`data-grafica-isla`) donde React monta el tablero. | Un canvas se puede hacer accesible, pero hay que escribirle aparte el contenido alternativo y el manejo del teclado. Aquí las barras y las losetas son HTML, y la media luna es SVG con su lista de cifras al lado. |
 | `import … from 'chart.js'`. | `import { m, LazyMotion } from 'motion/react'`. | Motion ya estaba en el proyecto; no hay dependencia nueva que mantener ni que revisar. |
-| La librería dibuja las barras. | Cada barra es un botón que crece desde la base hasta su altura, medida contra la mejor. | Con el puntero, el dedo o las flechas del teclado dice cuándo fue, los ingresos, los kilos y los pedidos ([`BarrasDeVentas.tsx:138`](src/ventas/BarrasDeVentas.tsx#L138)). Con «reducir movimiento» del sistema aparece ya completa. |
+| La librería dibuja las barras. | Cada barra es un botón que crece desde la base hasta su altura, medida contra la mejor. | Con el puntero, el dedo o las flechas del teclado dice cuándo fue, los ingresos, los kilos y los pedidos ([`BarrasDeVentas.tsx:138`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/BarrasDeVentas.tsx#L138)). Con «reducir movimiento» del sistema aparece ya completa. |
 | Dos botones: kilos y pesos. | Cuatro medidas, dos órdenes y seis temporalidades, todos botones de radio nativos. | El teclado y las flechas funcionan sin código propio. |
 | El JSON traía los cortes. | Además trae `totales`, `serie` por barra, `canales`, `horas`, `clientes`, el periodo `anterior`, el `cambio` y la `participacion` de cada corte. | Las sumas de dinero, kilos y pedidos se hacen en el servidor con `Decimal`; el navegador solo ordena, mide y da formato. |
 | La tabla era el respaldo sin JavaScript. | La tabla sigue, con el total al final, y la isla la repite con las mismas cifras. | Las tarjetas, la tabla y la suma de los pedidos salen de la misma respuesta, así que dicen lo mismo. |
@@ -325,28 +326,28 @@ flowchart LR
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Decorator (del framework) | [`views/grafica.py:404`](backend/ventas/views/grafica.py#L404) | `panel_admin_required` envuelve `dispatch`: sin sesión del panel no hay página ni JSON. |
-| Template Method (del framework) | [`grafica_ventas.html:1`](backend/ventas/templates/ventas/grafica_ventas.html#L1) | La plantilla hereda el marco del panel y solo rellena sus bloques. |
-| Objeto valor | [`temporalidades.py:47`](backend/ventas/temporalidades.py#L47) | Una ventana de tiempo inmutable dice dónde empieza cada barra y contra qué se compara; la vista no hace cuentas de fechas. |
-| Facade | [`api.ts:31`](src/ventas/api.ts#L31) | `pedirVentas` esconde la dirección, los encabezados, la cancelación, la lectura de la respuesta y los mensajes de error detrás de una sola llamada. |
-| Observer | [`movimiento.ts:23`](src/ventas/movimiento.ts#L23) | La isla se suscribe a `prefers-reduced-motion` y se redibuja si la persona cambia el ajuste con la página abierta. |
-| Contenedor y presentacionales (de React, no del catálogo GoF) | [`GraficaVentas.tsx:150`](src/ventas/GraficaVentas.tsx#L150) | Un componente guarda el estado y pide los datos; las tarjetas, las barras, la media luna, el mosaico y la tabla solo escriben lo que reciben. |
-| Límite de error (de React, no del catálogo GoF) | [`LimiteDeError.tsx:16`](src/ventas/LimiteDeError.tsx#L16) | Si la isla falla al dibujarse, la página del servidor vuelve a estar a la vista. |
-| Mejora progresiva (una técnica, no un patrón del catálogo) | [`montar.tsx:32`](src/ventas/montar.tsx#L32) | La tabla llega desde el servidor y la isla la esconde solo cuando ya tiene los datos en pantalla. |
+| Decorator (del framework) | [`views/grafica.py:404`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py#L404) | `panel_admin_required` envuelve `dispatch`: sin sesión del panel no hay página ni JSON. |
+| Template Method (del framework) | [`grafica_ventas.html:1`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/templates/ventas/grafica_ventas.html#L1) | La plantilla hereda el marco del panel y solo rellena sus bloques. |
+| Objeto valor | [`temporalidades.py:47`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/temporalidades.py#L47) | Una ventana de tiempo inmutable dice dónde empieza cada barra y contra qué se compara; la vista no hace cuentas de fechas. |
+| Facade | [`api.ts:31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/api.ts#L31) | `pedirVentas` esconde la dirección, los encabezados, la cancelación, la lectura de la respuesta y los mensajes de error detrás de una sola llamada. |
+| Observer | [`movimiento.ts:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/movimiento.ts#L23) | La isla se suscribe a `prefers-reduced-motion` y se redibuja si la persona cambia el ajuste con la página abierta. |
+| Contenedor y presentacionales (de React, no del catálogo GoF) | [`GraficaVentas.tsx:150`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/GraficaVentas.tsx#L150) | Un componente guarda el estado y pide los datos; las tarjetas, las barras, la media luna, el mosaico y la tabla solo escriben lo que reciben. |
+| Límite de error (de React, no del catálogo GoF) | [`LimiteDeError.tsx:16`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/LimiteDeError.tsx#L16) | Si la isla falla al dibujarse, la página del servidor vuelve a estar a la vista. |
+| Mejora progresiva (una técnica, no un patrón del catálogo) | [`montar.tsx:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/montar.tsx#L32) | La tabla llega desde el servidor y la isla la esconde solo cuando ya tiene los datos en pantalla. |
 
-Una analogía, no un patrón: `valorDe` ([`ranking.ts:20`](src/ventas/ranking.ts#L20)) elige la medida con un `if`; no hay estrategias intercambiables en tiempo de ejecución.
+Una analogía, no un patrón: `valorDe` ([`ranking.ts:20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/ranking.ts#L20)) elige la medida con un `if`; no hay estrategias intercambiables en tiempo de ejecución.
 
 ### Más allá del mínimo
 
-- Todo total de dinero, kilos y pedidos lo suma el servidor con `Decimal` ([`views/grafica.py:125`](backend/ventas/views/grafica.py#L125)). La isla solo ordena, compara una barra contra otra y junta los porcentajes de los cortes que comparten la loseta «Otros».
+- Todo total de dinero, kilos y pedidos lo suma el servidor con `Decimal` ([`views/grafica.py:125`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py#L125)). La isla solo ordena, compara una barra contra otra y junta los porcentajes de los cortes que comparten la loseta «Otros».
 - El total de pedidos cuenta cada pedido una sola vez, aunque lleve varios cortes: por eso no es la suma de la columna de la tabla, y la página lo dice.
-- El cambio compara contra el mismo tramo de antes ([`views/grafica.py:177`](backend/ventas/views/grafica.py#L177)): una barra que todavía corre se mide hasta la misma fecha de la anterior. Si antes no hubo ventas, la tarjeta lo dice en lugar de escribir un porcentaje.
+- El cambio compara contra el mismo tramo de antes ([`views/grafica.py:177`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/backend/ventas/views/grafica.py#L177)): una barra que todavía corre se mide hasta la misma fecha de la anterior. Si antes no hubo ventas, la tarjeta lo dice en lugar de escribir un porcentaje.
 - El JSON lleva solo sumas: ni nombres de clientes, ni teléfonos, ni folios.
 - Los kilos y las piezas no se suman entre sí: un corte por pieza no aparece cuando se mide en kilos, y la lista lo dice.
 - La cantidad de consultas no crece con los pedidos.
-- La respuesta se valida antes de dibujar ([`leer.ts:140`](src/ventas/leer.ts#L140)): si no tiene la forma esperada se muestra un aviso y no números inventados. La página de un corte solo puede ser de este mismo sitio.
+- La respuesta se valida antes de dibujar ([`leer.ts:140`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/leer.ts#L140)): si no tiene la forma esperada se muestra un aviso y no números inventados. La página de un corte solo puede ser de este mismo sitio.
 - Si llegan dos respuestas en desorden, gana la última que se pidió.
-- El color de un corte es el mismo en el mosaico y en la lista, y cambiar de medida no lo repinta ([`colores.ts:30`](src/ventas/colores.ts#L30)). Ningún color va solo: cada pieza lleva escrito su nombre y su cifra.
+- El color de un corte es el mismo en el mosaico y en la lista, y cambiar de medida no lo repinta ([`colores.ts:30`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m19/src/ventas/colores.ts#L30)). Ningún color va solo: cada pieza lleva escrito su nombre y su cifra.
 - Accesible: botones de radio nativos, barras que se recorren con las flechas o deslizando el dedo, un detalle que se quita con Escape, una sola región `role="status"` que anuncia el resultado de cada cambio, contraste comprobado por prueba y `prefers-reduced-motion` respetado.
 - Sin estilos ni scripts en línea en las plantillas, como pide la política de seguridad del sitio: los estilos de Motion se escriben desde JavaScript.
 
@@ -382,12 +383,12 @@ El enunciado pide un `ModelForm` para que nuevos usuarios se registren en el e-c
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| `ModelForm` de registro | `AltaClienteForm`, [`clientes/forms.py:37`](backend/clientes/forms.py#L37), sobre el modelo `Cliente` ([`clientes/models.py:17`](backend/clientes/models.py#L17)). |
-| Vista | `alta`, [`clientes/views.py:50`](backend/clientes/views.py#L50): valida, guarda y redirige a la invitación. |
-| URL | `clientes:alta`, [`clientes/urls.py:10`](backend/clientes/urls.py#L10), incluida en [`config/urls.py:32`](backend/config/urls.py#L32). |
+| `ModelForm` de registro | `AltaClienteForm`, [`clientes/forms.py:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/forms.py#L37), sobre el modelo `Cliente` ([`clientes/models.py:17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/models.py#L17)). |
+| Vista | `alta`, [`clientes/views.py:39`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/views.py#L39): valida, guarda y redirige a la invitación. |
+| URL | `clientes:alta`, [`clientes/urls.py:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/urls.py#L10), incluida en [`config/urls.py:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/config/urls.py#L32). |
 | Plantilla con el formulario | [`clientes/alta.html`](backend/clientes/templates/clientes/alta.html). |
 | Probarlo varias veces en el navegador | La tabla de intentos, abajo. |
-| Revisar los registros en el admin | `ClienteAdmin`, [`clientes/admin.py:14`](backend/clientes/admin.py#L14), con el teléfono enmascarado. |
+| Revisar los registros en el admin | `ClienteAdmin`, [`clientes/admin.py:14`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/admin.py#L14), con el teléfono enmascarado. |
 
 ### Los intentos en el navegador
 
@@ -416,17 +417,17 @@ flowchart TD
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Post, redirigir, get | [`clientes/views.py:59`](backend/clientes/views.py#L59) | Recargar la página no registra al cliente otra vez. |
-| La base tiene la última palabra | [`clientes/forms.py:74`](backend/clientes/forms.py#L74) | Si dos cajas registran el mismo número a la vez, queda uno y la otra recibe el mensaje. |
-| Solo el identificador en la sesión | [`ventas/cart.py:18`](backend/ventas/cart.py#L18) | La venta recuerda a quién atiende sin copiar sus datos. |
+| Post, redirigir, get | [`clientes/views.py:44`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/views.py#L44) | Recargar la página no registra al cliente otra vez. |
+| La base tiene la última palabra | [`clientes/forms.py:74`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/forms.py#L74) | Si dos cajas registran el mismo número a la vez, queda uno y la otra recibe el mensaje. |
+| Solo el identificador en la sesión | [`ventas/cart.py:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/ventas/cart.py#L18) | La venta recuerda a quién atiende sin copiar sus datos. |
 
 ### Más allá del mínimo
 
 - En «Nueva venta» el registro se abre dentro del ticket, después de buscar el teléfono ([`Registro.tsx:30`](src/panel/caja/Registro.tsx#L30)). Manda el mismo formulario por Ajax y la vista contesta JSON ([`clientes/views.py:52`](backend/clientes/views.py#L52)).
-- Quien prefiere hacerlo por su cuenta se registra en la web, en `/acceso/`, con nombre, correo, teléfono y contraseña confirmada; esa cuenta la crea Supabase ([`acceso.js:216`](backend/static/tienda/acceso.js#L216)).
-- Django no guarda contraseñas ni crea usuarios para los clientes: sus cuentas viven en Supabase. Por eso el registro termina en una invitación ([`clientes/views.py:74`](backend/clientes/views.py#L74)).
-- El número acepta espacios, guiones y el prefijo +52, y se guarda siempre a 10 dígitos ([`clientes/forms.py:17`](backend/clientes/forms.py#L17)).
-- Quién registró y cuándo se aceptó el aviso lo decide el servidor, no el formulario ([`clientes/forms.py:61`](backend/clientes/forms.py#L61)).
+- Quien prefiere hacerlo por su cuenta se registra en la web, en `/acceso/`, con nombre, correo, teléfono y contraseña confirmada; esa cuenta la crea Supabase ([`acceso.js:216`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/static/tienda/acceso.js#L216)).
+- Django no guarda contraseñas ni crea usuarios para los clientes: sus cuentas viven en Supabase. Por eso el registro termina en una invitación ([`clientes/views.py:50`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/views.py#L50)).
+- El número acepta espacios, guiones y el prefijo +52, y se guarda siempre a 10 dígitos ([`clientes/forms.py:17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/forms.py#L17)).
+- Quién registró y cuándo se aceptó el aviso lo decide el servidor, no el formulario ([`clientes/forms.py:61`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m20/backend/clientes/forms.py#L61)).
 
 ### Cómo comprobarlo
 
@@ -447,12 +448,12 @@ El enunciado pide usar filtros, ciclos `for`, herencia e `include` con variables
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Filtros | `date` ([`comanda.html:27`](backend/ventas/templates/ventas/comanda/comanda.html#L27)), `default` ([`:29`](backend/ventas/templates/ventas/comanda/comanda.html#L29)), `floatformat` ([`:57`](backend/ventas/templates/ventas/comanda/comanda.html#L57)), `pluralize` y el filtro propio `kg` ([`_renglon.html:15`](backend/ventas/templates/ventas/comanda/_renglon.html#L15)). |
-| Ciclo `for` | `{% for linea in order.lines %}`, [`comanda.html:46`](backend/ventas/templates/ventas/comanda/comanda.html#L46). |
-| Atributo que dice si la iteración es divisible entre un número | `sombreada=forloop.counter\|divisibleby:2`, [`comanda.html:47`](backend/ventas/templates/ventas/comanda/comanda.html#L47): sombrea uno de cada dos renglones. |
+| Filtros | `date` ([`comanda.html:27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html#L27)), `default` ([`:29`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html#L29)), `floatformat` ([`:57`](backend/ventas/templates/ventas/comanda/comanda.html#L57)), `pluralize` y el filtro propio `kg` ([`_renglon.html:15`](backend/ventas/templates/ventas/comanda/_renglon.html#L15)). |
+| Ciclo `for` | `{% for linea in order.lines %}`, [`comanda.html:46`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html#L46). |
+| Atributo que dice si la iteración es divisible entre un número | `sombreada=forloop.counter\|divisibleby:2`, [`comanda.html:47`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html#L47): sombrea uno de cada dos renglones. |
 | Plantilla base | [`base_impresion.html`](backend/ventas/templates/ventas/comanda/base_impresion.html), con sus bloques `titulo`, `acciones`, `encabezado`, `contenido` y `pie`. |
-| Herencia | `{% extends %}`, [`comanda.html:1`](backend/ventas/templates/ventas/comanda/comanda.html#L1). |
-| `include` con variables | `{% include … with renglon=linea numero=… sombreada=… %}`, [`comanda.html:47`](backend/ventas/templates/ventas/comanda/comanda.html#L47). |
+| Herencia | `{% extends %}`, [`comanda.html:1`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html#L1). |
+| `include` con variables | `{% include … with renglon=linea numero=… sombreada=… %}`, [`comanda.html:47`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/comanda.html#L47). |
 
 ### Cómo se arma la hoja
 
@@ -467,18 +468,18 @@ flowchart LR
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Método plantilla | [`base_impresion.html:26`](backend/ventas/templates/ventas/comanda/base_impresion.html#L26) | La base fija la hoja y cada hija llena los bloques; otra hoja impresa solo escribe los suyos. |
-| Filtro puro | [`medidas.py:37`](backend/ventas/templatetags/medidas.py#L37) | Una función sin base de datos: «500 g» debajo de un kilo y «1.250 kg» de un kilo en adelante. |
+| Método plantilla | [`base_impresion.html:26`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templates/ventas/comanda/base_impresion.html#L26) | La base fija la hoja y cada hija llena los bloques; otra hoja impresa solo escribe los suyos. |
+| Filtro puro | [`medidas.py:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/templatetags/medidas.py#L37) | Una función sin base de datos: «500 g» debajo de un kilo y «1.250 kg» de un kilo en adelante. |
 
 ### Más allá del mínimo
 
 - La hoja no lleva teléfono ni dirección: un papel se queda olvidado en cualquier lado.
-- Los estilos de impresión ocultan los botones y no parten un renglón entre dos hojas ([`comanda.css:291`](backend/static/comanda/comanda.css#L291)).
+- Los estilos de impresión ocultan los botones y no parten un renglón entre dos hojas ([`comanda.css:224`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/static/comanda/comanda.css#L224)).
 - Todo lo que escribió una persona, nombre, notas e indicaciones, sale escapado.
 
 ### El recorrido completo, de la M16 a la M21
 
-Las cinco prácticas son una sola historia, y una prueba la recorre de principio a fin ([`test_recorrido.py:89`](backend/ventas/tests/test_recorrido.py#L89)):
+Las cinco prácticas son una sola historia, y una prueba la recorre de principio a fin ([`test_recorrido.py:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m21/backend/ventas/tests/test_recorrido.py#L58)):
 
 1. **M20.** El mostrador registra a Ana y le manda su invitación.
 2. **M16.** La venta toma sus datos y cobra medio kilo.
@@ -498,6 +499,7 @@ uv run python manage.py test ventas.tests.test_comanda ventas.tests.test_recorri
 
 Quedan fuera de esta entrega imprimir desde el tablero al empezar a preparar un pedido y una versión para impresora de tickets.
 
+<a id="m22"></a>
 ## Práctica M22 · API REST — dónde se cumple cada punto
 
 El enunciado pide una API donde cada método HTTP haga un cambio real sobre un modelo guardado. En la carnicería es el catálogo: los mismos productos que enseña la tienda, ahora legibles por un programa y editables por la administradora en `/api/v1/productos/`.
@@ -555,6 +557,7 @@ Los campos que se escriben: `nombre`, `categoria`, `precio_lista`, `unidad` (`kg
 
 La ventanilla todavía no cambia un solo campo sin mandar todo (`PATCH`), no entrega el catálogo por partes y no acepta una llave: para escribir hay que entrar al panel.
 
+<a id="m23"></a>
 ## Práctica M23 · Django REST Framework — dónde se cumple cada punto
 
 El enunciado pide los métodos de un `ViewSet` sobre un modelo guardado del comercio. Es la misma ventanilla de la M22, en las mismas direcciones: las pruebas de la M22 pasan sin cambiarlas.
@@ -608,17 +611,18 @@ En Postman, la [colección](docs/postman/carni-tienda.postman_collection.json) t
 
 La lista todavía llega completa, sin partirse, y para escribir hay que entrar al panel.
 
+<a id="m24"></a>
 ## Práctica M24 · Paginación — dónde se cumple cada punto
 
 El catálogo llega en charolas de 12: se baja y aparecen más, con un contador «48 de 93 productos» y sin números de página.
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Clase de paginación propia | `Charolas(CursorPagination)`, [`paginacion.py:40`](backend/api/paginacion.py#L40). |
-| Tamaño por omisión y máximo | [`paginacion.py:43`](backend/api/paginacion.py#L43) y [`:45`](backend/api/paginacion.py#L45): 12, hasta 48 con `cuantos`. |
-| Parámetro renombrado | [`paginacion.py:46`](backend/api/paginacion.py#L46): `despues`. |
-| Respuesta propia | [`paginacion.py:118`](backend/api/paginacion.py#L118): `total`, `siguiente`, `anterior`, `productos`. |
-| Aplicada a la lista de productos | [`productos.py:73`](backend/api/views/productos.py#L73). |
+| Clase de paginación propia | `Charolas(CursorPagination)`, [`paginacion.py:40`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/paginacion.py#L40). |
+| Tamaño por omisión y máximo | [`paginacion.py:43`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/paginacion.py#L43) y [`:45`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/paginacion.py#L45): 12, hasta 48 con `cuantos`. |
+| Parámetro renombrado | [`paginacion.py:46`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/paginacion.py#L46): `despues`. |
+| Respuesta propia | [`paginacion.py:118`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/paginacion.py#L118): `total`, `siguiente`, `anterior`, `productos`. |
+| Aplicada a la lista de productos | [`productos.py:73`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/views/productos.py#L73). |
 | Probado | [`test_paginacion.py`](backend/api/tests/test_paginacion.py) y [`ver-mas.test.tsx`](src/products/__tests__/ver-mas.test.tsx). |
 
 ### Cómo se reparte
@@ -636,8 +640,8 @@ sequenceDiagram
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Cursor por llave completa | [`paginacion.py:89`](backend/api/paginacion.py#L89) | La siguiente charola es lo que viene después del último producto visto: si el catálogo cambia a media bajada no se repite ni se salta ninguno, aun con nombres iguales. |
-| Estrategia de formato | [`tarjetas.py:10`](backend/api/tarjetas.py#L10) | La misma dirección contesta JSON o las tarjetas ya pintadas, según `Accept`. |
+| Cursor por llave completa | [`paginacion.py:89`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/paginacion.py#L89) | La siguiente charola es lo que viene después del último producto visto: si el catálogo cambia a media bajada no se repite ni se salta ninguno, aun con nombres iguales. |
+| Estrategia de formato | [`tarjetas.py:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/tarjetas.py#L10) | La misma dirección contesta JSON o las tarjetas ya pintadas, según `Accept`. |
 | Mejora progresiva | [`ver-mas.ts`](src/products/ver-mas.ts) | Sin JavaScript queda el enlace a la siguiente charola. |
 
 ### Más allá del mínimo
@@ -645,7 +649,7 @@ sequenceDiagram
 - La tarjeta es una sola para la tienda y la API: `ventas/parciales/_tarjeta_producto.html`.
 - Volver de una ficha deja la lista como estaba, en el mismo lugar.
 - Si falla la red aparece «Intentar otra vez»; la animación respeta `prefers-reduced-motion`.
-- La lectura pública tiene tope de 120 por minuto y responde 429 con un mensaje claro ([`limite.py:13`](backend/api/limite.py#L13)).
+- La lectura pública tiene tope de 120 por minuto y responde 429 con un mensaje claro ([`limite.py:13`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m24/backend/api/limite.py#L13)).
 - Las direcciones viejas `?page=2` siguen abriendo.
 
 ### Cómo comprobarlo
@@ -671,13 +675,13 @@ Cada quien entra con su cuenta y la API le contesta solo lo suyo: sus datos, sus
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| Autenticación por JWT en Django REST Framework | `LlaveSupabase(JWTAuthentication)`, [`autenticacion.py:18`](backend/api/autenticacion.py#L18), sobre Simple JWT. |
-| La llave se verifica | [`autenticacion.py:21`](backend/api/autenticacion.py#L21): firma, emisor y vigencia, con la misma puerta que usa el panel. |
-| Iniciar y cerrar sesión | `/acceso/` ([`acceso.js`](backend/static/tienda/acceso.js)) y `POST`/`DELETE /api/v1/cuenta/sesion/`, [`cuenta.py:123`](backend/api/views/cuenta.py#L123). |
-| Rutas protegidas | [`cuenta.py:38`](backend/api/views/cuenta.py#L38): sin cuenta no hay respuesta y nada se guarda en caché. |
-| Cada quien ve solo lo suyo | [`identidad.py:8`](backend/cuentas/identidad.py#L8) dice quién pregunta y [`compras.py:10`](backend/cuentas/compras.py#L10) cuáles son sus compras; lo ajeno contesta 404. |
-| Permisos según quién es | [`trabajo.py:22`](backend/api/views/trabajo.py#L22): los pedidos por preparar solo los ve quien está en el equipo; a los demás, 403. |
-| Recuperar la contraseña | [`acceso.js:284`](backend/static/tienda/acceso.js#L284) pide el correo y [`:302`](backend/static/tienda/acceso.js#L302) guarda la nueva; el correo está en [`recovery.html`](supabase/templates/recovery.html). |
+| Autenticación por JWT en Django REST Framework | `LlaveSupabase(JWTAuthentication)`, [`autenticacion.py:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/autenticacion.py#L18), sobre Simple JWT. |
+| La llave se verifica | [`autenticacion.py:21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/autenticacion.py#L21): firma, emisor y vigencia, con la misma puerta que usa el panel. |
+| Iniciar y cerrar sesión | `/acceso/` ([`acceso.js`](backend/static/tienda/acceso.js)) y `POST`/`DELETE /api/v1/cuenta/sesion/`, [`cuenta.py:123`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/views/cuenta.py#L123). |
+| Rutas protegidas | [`cuenta.py:38`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/views/cuenta.py#L38): sin cuenta no hay respuesta y nada se guarda en caché. |
+| Cada quien ve solo lo suyo | [`identidad.py:8`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/cuentas/identidad.py#L8) dice quién pregunta y [`compras.py:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/cuentas/compras.py#L10) cuáles son sus compras; lo ajeno contesta 404. |
+| Permisos según quién es | [`trabajo.py:22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/views/trabajo.py#L22): los pedidos por preparar solo los ve quien está en el equipo; a los demás, 403. |
+| Recuperar la contraseña | [`acceso.js:284`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/static/tienda/acceso.js#L284) pide el correo y [`:302`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/static/tienda/acceso.js#L302) guarda la nueva; el correo está en [`recovery.html`](supabase/templates/recovery.html). |
 | Probado | [`test_cuenta.py`](backend/api/tests/test_cuenta.py), [`test_trabajo.py`](backend/api/tests/test_trabajo.py), [`test_recuperar_clave.py`](backend/ventas/tests/test_recuperar_clave.py) y [`recuperar-clave.test.tsx`](src/acceso/__tests__/recuperar-clave.test.tsx). |
 
 ### Por qué la llave la firma Supabase
@@ -700,18 +704,18 @@ sequenceDiagram
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Un solo lugar que dice quién pregunta | [`identidad.py:8`](backend/cuentas/identidad.py#L8) | Ninguna vista toma la cuenta de la dirección o del cuerpo. |
-| Adaptador | [`autenticacion.py:18`](backend/api/autenticacion.py#L18) | Simple JWT lee la cabecera y la tienda revisa la llave a su manera. |
-| Plantilla de vista | [`cuenta.py:38`](backend/api/views/cuenta.py#L38) | Autenticación, permiso y caché se escriben una vez para todas las rutas de la cuenta. |
+| Un solo lugar que dice quién pregunta | [`identidad.py:8`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/cuentas/identidad.py#L8) | Ninguna vista toma la cuenta de la dirección o del cuerpo. |
+| Adaptador | [`autenticacion.py:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/autenticacion.py#L18) | Simple JWT lee la cabecera y la tienda revisa la llave a su manera. |
+| Plantilla de vista | [`cuenta.py:38`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/api/views/cuenta.py#L38) | Autenticación, permiso y caché se escriben una vez para todas las rutas de la cuenta. |
 
 ### Más allá del mínimo
 
-- «¿Olvidaste tu contraseña?» contesta lo mismo exista o no la cuenta; al guardar la nueva se cierran las sesiones de los otros aparatos, en Supabase y en la tienda ([`sesion.py:18`](backend/cuentas/sesion.py#L18)). Los correos van en español.
+- «¿Olvidaste tu contraseña?» contesta lo mismo exista o no la cuenta; al guardar la nueva se cierran las sesiones de los otros aparatos, en Supabase y en la tienda ([`sesion.py:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/cuentas/sesion.py#L18)). Los correos van en español.
 - La compra en línea queda ligada a la cuenta que pagó; la de mostrador, cuando la caja abona sus puntos.
 - El administrador da de alta al equipo por teléfono en Ajustes → Equipo y elige quién prepara cada pedido desde su ticket.
 - Los pedidos del equipo llegan sin dinero y con el teléfono tapado.
-- Un enlace de invitado solo mira: ni el panel ni la API le aceptan un cambio ([`access.py:131`](backend/panel/access.py#L131)). Una prueba recorre todas las rutas del panel.
-- Devolver todo el dinero de un pedido entregado quita los puntos que dio, una sola vez y sin dejar saldo negativo ([`loyalty.py:32`](backend/ventas/loyalty.py#L32)).
+- Un enlace de invitado solo mira: ni el panel ni la API le aceptan un cambio ([`access.py:131`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/panel/access.py#L131)). Una prueba recorre todas las rutas del panel.
+- Devolver todo el dinero de un pedido entregado quita los puntos que dio, una sola vez y sin dejar saldo negativo ([`loyalty.py:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/ventas/loyalty.py#L32)).
 - Una prueba falla si alguien prende códigos de acceso fijos en `supabase/config.toml`.
 
 ### Cómo comprobarlo
@@ -732,7 +736,6 @@ En la copia de prueba (`127.0.0.1`), `/acceso/` trae botones para entrar como la
 
 - En un proyecto de Supabase en la nube, los correos, la dirección de regreso y el mínimo de 8 caracteres se configuran en su panel.
 - Si la cuenta ya había gastado todos los puntos de un pedido devuelto, queda el aviso al administrador y en el registro del servidor, no en su historial de puntos.
-- Una compra devuelta todavía cuenta para el nivel.
 
 
 <a id="m26"></a>
@@ -805,12 +808,12 @@ El proyecto pide los modelos básicos del e-commerce, usuarios y productos, con 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | Instalar Django y crear el proyecto | Django está fijado en [`pyproject.toml`](backend/pyproject.toml) y [`uv.lock`](backend/uv.lock); el proyecto es [`config/`](backend/config/). |
-| Crear la aplicación | Una por tema: [`inventory`](backend/inventory/) para lo que se vende; [`cuentas`](backend/cuentas/) y [`clientes`](backend/clientes/) para las personas. Registradas en [`settings.py:67`](backend/config/settings.py#L67). |
-| Modelo de usuarios | El usuario de Django, uno por cuenta ([`access.py:44`](backend/panel/access.py#L44)), más `Trabajador` ([`cuentas/models.py:7`](backend/cuentas/models.py#L7)) y `Cliente` ([`clientes/models.py:17`](backend/clientes/models.py#L17)). |
-| Modelo de productos | `Category` ([`inventory/models.py:121`](backend/inventory/models.py#L121)), `Product` ([`:144`](backend/inventory/models.py#L144)) y `CutSpec`, el corte de cada pieza ([`:390`](backend/inventory/models.py#L390)). |
-| Realizar migraciones | [`inventory`](backend/inventory/migrations/0001_initial.py), [`cuentas`](backend/cuentas/migrations/0001_initial.py) y [`clientes`](backend/clientes/migrations/0001_initial.py). [`test_schema.py:41`](backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
+| Crear la aplicación | Una por tema: [`inventory`](backend/inventory/) para lo que se vende; [`cuentas`](backend/cuentas/) y [`clientes`](backend/clientes/) para las personas. Registradas en [`settings.py:67`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/config/settings.py#L67). |
+| Modelo de usuarios | El usuario de Django, uno por cuenta ([`access.py:44`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/panel/access.py#L44)), más `Trabajador` ([`cuentas/models.py:7`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/cuentas/models.py#L7)) y `Cliente` ([`clientes/models.py:17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/clientes/models.py#L17)). |
+| Modelo de productos | `Category` ([`inventory/models.py:121`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/inventory/models.py#L121)), `Product` ([`:144`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/inventory/models.py#L144)) y `CutSpec`, el corte de cada pieza ([`:390`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/inventory/models.py#L390)). |
+| Realizar migraciones | [`inventory`](backend/inventory/migrations/0001_initial.py), [`cuentas`](backend/cuentas/migrations/0001_initial.py) y [`clientes`](backend/clientes/migrations/0001_initial.py). [`test_schema.py:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/order_manager/tests/test_schema.py#L41) falla si un modelo cambia sin su migración. |
 | Crear usuarios y productos por shell | [Más abajo](#registros-por-shell), con la salida real. |
-| Interfaz de administración (opcional) | [`inventory/admin.py:24`](backend/inventory/admin.py#L24), [`:108`](backend/inventory/admin.py#L108) y [`clientes/admin.py:14`](backend/clientes/admin.py#L14). La usa quien desarrolla, con un superusuario; la tienda se administra desde su panel. |
+| Interfaz de administración (opcional) | [`inventory/admin.py:24`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/inventory/admin.py#L24), [`:108`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/inventory/admin.py#L108) y [`clientes/admin.py:14`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/clientes/admin.py#L14). La usa quien desarrolla, con un superusuario; la tienda se administra desde su panel. |
 
 ### Cómo se guarda cada cuenta
 
@@ -819,7 +822,7 @@ El correo y la contraseña los guarda Supabase Auth. Django guarda un usuario po
 | Cuenta | Qué la distingue |
 |---|---|
 | Superusuario | Usuario de Django con contraseña propia, creado con `createsuperuser`. Solo entra a `/admin/`. |
-| Administrador | Rol `admin` en Supabase; Django solo lo lee ([`panel/models.py:22`](backend/panel/models.py#L22)). |
+| Administrador | Rol `admin` en Supabase; Django solo lo lee ([`panel/models.py:22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/panel/models.py#L22)). |
 | Cliente | Su usuario de Django nace la primera vez que entra a la tienda. |
 | Trabajador | La misma cuenta de un cliente, con una fila en `Trabajador`. |
 
@@ -867,9 +870,9 @@ erDiagram
 
 | Patrón | Dónde | Para qué |
 |---|---|---|
-| Modelo de solo lectura | [`inventory/models.py:325`](backend/inventory/models.py#L325) | El rol de una cuenta se lee de Supabase; Django no puede cambiarlo ni por error. |
-| Modelo proxy | [`product/models.py:12`](backend/product/models.py#L12) | El ticket de la caja ve el mismo producto que la web, con un solo precio. |
-| Reglas en la base | [`clientes/models.py:41`](backend/clientes/models.py#L41) | Un teléfono que no tenga 10 dígitos no se guarda, venga de donde venga. |
+| Modelo de solo lectura | [`inventory/models.py:325`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/inventory/models.py#L325) | El rol de una cuenta se lee de Supabase; Django no puede cambiarlo ni por error. |
+| Modelo proxy | [`product/models.py:12`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/product/models.py#L12) | El ticket de la caja ve el mismo producto que la web, con un solo precio. |
+| Reglas en la base | [`clientes/models.py:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-proyecto-4/backend/clientes/models.py#L41) | Un teléfono que no tenga 10 dígitos no se guarda, venga de donde venga. |
 
 <a id="registros-por-shell"></a>
 ### Crear registros por shell
@@ -929,6 +932,81 @@ Para ver los modelos en la pantalla azul de Django, crea tu superusuario con `do
 ### Funciones futuras
 
 - `Cliente` (la libreta de la caja) y la cuenta web de la misma persona se ligan por teléfono solo para los puntos; falta juntarlas en una sola ficha.
+
+<a id="m27"></a>
+## Proyecto 5 · E-commerce completo (M27) — dónde se cumple cada punto
+
+«Mi cuenta» es una ventana que se abre encima de cualquier página de la tienda, sin salir de ella. React la dibuja y le pide todo a la API de Django: compras, puntos, asistente, datos, direcciones y, para quien trabaja aquí, sus pedidos por preparar.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| React pide los datos con Axios | Un solo cliente, [`lib/api.ts:14`](src/lib/api.ts#L14), con el token CSRF en lo que escribe. |
+| Hook propio | [`cuenta/hooks.ts:23`](src/cuenta/hooks.ts#L23), y uno por recurso: cuenta, resumen, compra, direcciones, facturación y trabajo. |
+| `useEffect` | [`cuenta/hooks.ts:27`](src/cuenta/hooks.ts#L27): pide al abrir la sección y corta la petición al cerrarla. |
+| Listas con `key` | Compras ([`Compras.tsx:57`](src/cuenta/secciones/Compras.tsx#L57)), favoritos y meses ([`Puntos.tsx:47`](src/cuenta/secciones/Puntos.tsx#L47)), direcciones ([`Datos.tsx:92`](src/cuenta/secciones/Datos.tsx#L92)). |
+| Registro de usuarios | En `/acceso/`: [`acceso.js:225`](backend/static/tienda/acceso.js#L225) crea la cuenta en Supabase Auth y la API abre la sesión en la tienda. |
+| Backend, piezas y rutas | La tabla de abajo. |
+| Probado | [`test_direcciones.py:37`](backend/api/tests/test_direcciones.py#L37), [`test_resumen.py:82`](backend/api/tests/test_resumen.py#L82), [`test_compra_renglones.py:27`](backend/api/tests/test_compra_renglones.py#L27) y [`src/cuenta/__tests__`](src/cuenta/__tests__). |
+
+### Las seis piezas del backend
+
+| Pieza | Aplicación | Rutas en `/api/v1/` |
+|---|---|---|
+| Cuentas | `cuentas` | `cuenta/`, `cuenta/sesion/`, `trabajo/pedidos/` |
+| Direcciones | `address` | `cuenta/direcciones/`, `cuenta/direcciones/<id>/` |
+| Analítica | `cuentas/nivel.py`, `api/views/resumen.py` | `cuenta/resumen/`: lo gastado en la semana, el nivel, los favoritos y los últimos seis meses. Las ventas de la tienda se ven en Inicio y Productividad del panel. |
+| Facturación y pagos | `billing_profile`, `ventas/payments` | `cuenta/facturacion/`: qué dirección va en las facturas. El cobro con tarjeta es de Stripe: [`pagos.py:67`](backend/ventas/views/pagos.py#L67) y su aviso en [`:108`](backend/ventas/views/pagos.py#L108). |
+| Pedidos | `order_manager`, `cart` | `cuenta/compras/`, `cuenta/compras/<id>/` |
+| Productos | `inventory`, `product` | `productos/`, `productos/<id>/` |
+
+### Cómo se reparte
+
+```mermaid
+flowchart LR
+    P[Cualquier página de la tienda] -->|clic en la cuenta| V[Ventana «Mi cuenta» · React]
+    V --> H[Un hook por recurso]
+    H -->|Axios, misma sesión y CSRF| A[API /api/v1/ · Django REST Framework]
+    A --> Q{¿De quién es?}
+    Q -->|suyo| D[(Postgres de Supabase)]
+    Q -->|ajeno| X[404]
+    Q -->|sin cuenta| Y[401]
+    V --> C[Asistente de la tienda]
+    C --> A
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Un hook por recurso | [`cuenta/hooks.ts:23`](src/cuenta/hooks.ts#L23) | Cargando, listo o falló se resuelve una vez; cada sección solo pinta. |
+| Carga diferida | [`site-shell.ts:179`](src/ui/site-shell.ts#L179) | La ventana se descarga con el primer clic; las páginas no pesan más. |
+| Una sola regla del nivel | [`cuentas/nivel.py:60`](backend/cuentas/nivel.py#L60) | La ventana, la caja y los puntos dicen el mismo nivel. |
+| Una relación en uso | [`api/renglones.py:68`](backend/api/renglones.py#L68) | La compra de mostrador sale de su orden, su ticket y sus renglones en pocas consultas, y una prueba las cuenta. |
+
+### Más allá del mínimo
+
+- La ventana es un `<dialog>` nativo: Escape la cierra, el teclado no se sale de ella y el foco regresa a donde estaba.
+- El nivel es por semana, de lunes a domingo, y suma lo comprado en línea y en mostrador; una compra devuelta o cancelada no cuenta.
+- Hasta cinco direcciones por cuenta. La que está en las facturas no se borra hasta elegir otra ([`billing_profile/models.py:19`](backend/billing_profile/models.py#L19)).
+- El asistente de la tienda contesta dentro de la ventana, con las mismas reglas de seguridad de la M26.
+- Quien trabaja en la tienda compra con esa misma cuenta y ve además la sección «Trabajo», con sus pedidos y sin dinero.
+- Las compras llegan en charolas de diez con cursor, como el catálogo.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test api cuentas address billing_profile ventas --parallel 1
+```
+
+```bash
+docker exec -w /workspace carni-panel npm test -- src/cuenta
+```
+
+A mano: `docker compose up`, entra en `/acceso/` como Ana Montes o Beto Salas y toca el icono de la cuenta; en el celular está en el menú, «Mi cuenta».
+
+### Funciones futuras
+
+- El folio de cada compra todavía es un código largo.
+- La factura electrónica (CFDI): hoy solo se guarda qué dirección llevaría.
+- Cambiar el nombre o el teléfono desde la ventana.
 
 <a id="paquetes"></a>
 ## Función nueva, fuera de las entregas · Paquetes desde el administrador

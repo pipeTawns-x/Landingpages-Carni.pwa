@@ -3,7 +3,6 @@
 import http.server
 import json
 import threading
-import uuid
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -104,8 +103,9 @@ class AssistantTestCase(TestCase):
             stock=Decimal("20"),
         )
         read_the_store(self.ribeye, self.molida)
-        self.ana = User.objects.create_user(username=str(uuid.uuid4()))
-        self.beto = User.objects.create_user(username=str(uuid.uuid4()))
+        # Fixed on purpose: a random id with 13 digits in a row reads as a card number (reglas.py).
+        self.ana = User.objects.create_user(username="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        self.beto = User.objects.create_user(username="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
         self.address = "/api/v1/asistente/mensajes/"
 
     def sign_in(self, user):
