@@ -21,8 +21,34 @@ def parse_http_url(value: str, name: str) -> str:
     """Return an http(s) URL, or fail: anything else would only break on the first request."""
     url = value.strip()
     parts = urlsplit(url)
-    if parts.scheme not in DEFAULT_PORTS or not parts.hostname:
+    try:
+        # `urlsplit` only looks at the port when it is read: a bad one raises ValueError here.
+        valid = parts.scheme in DEFAULT_PORTS and parts.hostname and parts.port != 0
+    except ValueError:
+        valid = False
+    if not valid:
         raise ImproperlyConfigured(f"{name} must be an http(s) URL, got {value!r}.")
+    return url
+
+
+# The machine Django runs on, seen from itself and from inside its Docker container.
+OWN_MACHINE = ("127.0.0.1", "localhost", "::1", "host.docker.internal")
+
+
+def parse_own_machine_url(raw: str | None, name: str) -> str:
+    """Return the URL of a service on this same machine, "" when it is left out, or fail.
+
+    It is for the services that receive what customers write: a slip in the variable must never
+    send that to somebody else's server.
+    """
+    if not raw or not raw.strip():
+        return ""
+    url = parse_http_url(raw, name).rstrip("/")
+    parts = urlsplit(url)
+    if parts.hostname not in OWN_MACHINE or parts.username or parts.path or parts.query:
+        raise ImproperlyConfigured(
+            f"{name} must be a service on this machine, such as http://127.0.0.1:11434."
+        )
     return url
 
 

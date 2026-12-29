@@ -9,6 +9,7 @@ from config.env import (
     parse_optional_origins,
     parse_origin,
     parse_origins,
+    parse_own_machine_url,
     parse_positive_int,
     parse_samesite,
 )
@@ -134,9 +135,42 @@ class ParseHttpUrlTests(SimpleTestCase):
         self.assertEqual(parse_http_url("http://127.0.0.1:54321", "X"), "http://127.0.0.1:54321")
 
     def test_anything_else_fails(self):
-        for value in ("", "127.0.0.1:54321", "file:///etc/passwd", "ftp://host", "http://"):
+        for value in (
+            "",
+            "127.0.0.1:54321",
+            "file:///etc/passwd",
+            "ftp://host",
+            "http://",
+            "http://127.0.0.1:puerto",
+            "http://127.0.0.1:99999",
+        ):
             with self.subTest(value=value), self.assertRaises(ImproperlyConfigured):
                 parse_http_url(value, "X")
+
+
+class ParseOwnMachineUrlTests(SimpleTestCase):
+    def test_left_out_it_is_empty(self):
+        for value in (None, "", "  "):
+            with self.subTest(value=value):
+                self.assertEqual(parse_own_machine_url(value, "X"), "")
+
+    def test_it_accepts_this_machine_and_this_machine_seen_from_docker(self):
+        for url in ("http://127.0.0.1:11434", "http://host.docker.internal:11434"):
+            with self.subTest(url=url):
+                self.assertEqual(parse_own_machine_url(f"{url}/", "X"), url)
+
+    def test_it_refuses_any_other_machine_and_any_disguise(self):
+        for value in (
+            "https://api.example.com",
+            "http://192.168.1.20:11434",
+            "http://127.0.0.1.example.com",
+            "http://127.0.0.1@example.com",
+            "http://user:secret@127.0.0.1:11434",
+            "http://127.0.0.1:11434/otra",
+            "http://127.0.0.1:11434?a=1",
+        ):
+            with self.subTest(value=value), self.assertRaises(ImproperlyConfigured):
+                parse_own_machine_url(value, "X")
 
 
 class ParseBoolTests(SimpleTestCase):

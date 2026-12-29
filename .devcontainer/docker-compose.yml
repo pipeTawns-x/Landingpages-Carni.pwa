@@ -3,6 +3,7 @@
 #
 #   docker compose up                        prende la tienda con datos de ejemplo
 #   docker compose run --rm app npm test     usa las herramientas de las pantallas
+#   docker compose run --rm pruebas          corre las pruebas de Django
 services:
   # La tienda, el panel y la pantalla azul de Django. No necesita llaves ni internet.
   tienda:
@@ -36,6 +37,20 @@ services:
           path: ../backend
           target: /workspace/backend
           ignore: [.env, .venv/, staticfiles/]
+
+  # Las pruebas de Django, con las mismas versiones que la tienda. Se prende a pedido.
+  pruebas:
+    profiles: [pruebas]
+    build:
+      context: ..
+      dockerfile: .devcontainer/tienda.Dockerfile
+    working_dir: /workspace/backend
+    command: ["python", "manage.py", "test", "--parallel", "1"]
+    volumes:
+      - ..:/workspace:cached
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
   # Node con React, Tailwind, Vite y Jest, para cambiar y probar las pantallas. Se prende a pedido.
   app:

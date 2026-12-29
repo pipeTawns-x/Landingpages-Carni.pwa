@@ -121,6 +121,8 @@ def docker_gateway(raw: str) -> str:
 # the gateway of the Docker network, because the port is published on 127.0.0.1 and nowhere else.
 PREVIEW_GATEWAY = docker_gateway(os.environ.get("CARNI_PREVIEW_GATEWAY", ""))
 STORE_ORIGIN = f"http://127.0.0.1:{_preview_port}"
+# The local model of this computer, if Ollama is open; the container sees it by another name.
+ASSISTANT_MODEL_URL = f"http://{'host.docker.internal' if PREVIEW_GATEWAY else '127.0.0.1'}:11434"
 PANEL_ALLOWED_ORIGINS = [STORE_ORIGIN, f"http://localhost:{_preview_port}"]
 
 # The preview is opened with a review invite (scripts/preview.sh prints it).

@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+import django
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -20,6 +21,7 @@ from .env import (
     parse_optional_origins,
     parse_origin,
     parse_origins,
+    parse_own_machine_url,
     parse_positive_int,
     parse_samesite,
 )
@@ -69,6 +71,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
     "inventory.apps.InventoryConfig",
     "panel.apps.PanelConfig",
     # The store sales: public catalogue and the sale at the counter (EBAC M16 on the real store).
@@ -83,7 +86,21 @@ INSTALLED_APPS = [
     "order_manager.apps.OrderManagerConfig",
     # The customers the staff signs up at the counter.
     "clientes.apps.ClientesConfig",
+    # The one window of the store (/api/v1/), who works here, and the assistant of the customers.
+    "cuentas.apps.CuentasConfig",
+    "api.apps.ApiConfig",
+    "asistente.apps.AsistenteConfig",
 ]
+
+# Closed by default: each view opens what it needs. JSON only, because the browsable pages of the
+# library would be one more screen to protect.
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "TEST_REQUEST_DEFAULT_FORMAT": "json",
+}
 
 MIDDLEWARE = [
     # CSP, Permissions-Policy and Cross-Origin-Resource-Policy (config/middleware.py). First, so
@@ -176,6 +193,10 @@ TIME_ZONE = "America/Mexico_City"
 
 USE_I18N = True
 
+# Django's own words win over the ones an installed library translates again: without this line,
+# REST framework turns "Este campo es obligatorio." into "Este campo es requerido." on every form.
+LOCALE_PATHS = [Path(django.__file__).resolve().parent / "conf" / "locale"]
+
 USE_TZ = True
 
 
@@ -264,6 +285,13 @@ PANEL_ALLOWED_ORIGINS = parse_origins(require_env("PANEL_ALLOWED_ORIGINS"), "PAN
 PANEL_TOKEN_MAX_AGE_SECONDS = parse_positive_int(
     require_env("PANEL_TOKEN_MAX_AGE_SECONDS"), "PANEL_TOKEN_MAX_AGE_SECONDS"
 )
+
+# The language model of the store. Only a service on this same machine is accepted, never a third
+# party: a model reads what customers write. Empty means there is no model.
+ASSISTANT_MODEL_URL = parse_own_machine_url(
+    os.environ.get("ASSISTANT_MODEL_URL"), "ASSISTANT_MODEL_URL"
+)
+ASSISTANT_MODEL_NAME = os.environ.get("ASSISTANT_MODEL_NAME", "").strip() or "qwen3:4b"
 
 # Review invite links: a reviewer opens the panel from a link instead of signing in at the
 # store (see "Enlaces de invitado para revisión" in backend/README.md). A link is a way into

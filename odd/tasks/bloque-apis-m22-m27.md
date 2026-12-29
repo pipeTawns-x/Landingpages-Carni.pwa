@@ -1,0 +1,72 @@
+# Bloque de APIs M22 a M27 · Carni-mvp
+
+Objetivo: un solo ticket que entrega completa la nueva funcionalidad de la tienda: la API, el scroll con cursor, las cuentas de cliente y de trabajador, el asistente de recetas y «Mi cuenta» en React. Las prácticas M22 a M27 salen de aquí, una etiqueta cada una.
+Por qué: Eduardo, 2026-12-28: «arrancar con toda la funcionalidad […] entregando al final la funcionalidad completa»; 2026-12-29: «Arranca el bloque». Sus palabras completas: Engram #4278 y #4264; decisiones ordenadas: #4265; consignas del curso: #4236 (no volver a leer el curso).
+Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practicas-ebac`. Pruebas de Django: `docker compose run --rm pruebas python manage.py test <etiquetas> --parallel 1`. Pruebas de pantallas: `docker compose run --rm app npm test -- <archivos>` (nunca `npx jest` a secas, nunca más de dos a la vez).
+
+## El recorrido que une todo
+
+1. Ana baja por el catálogo y los productos llegan en charolas de 12 (M24), por la misma ventanilla que se prueba con Postman (M22 y M23).
+2. Olvidó su contraseña, la recupera por correo y entra (M25).
+3. Abre «Mi cuenta» encima de cualquier página: sus datos, sus compras, sus puntos y su nivel (M25 y M27).
+4. Le pide al asistente «quiero un ribeye con romero» y recibe una receta con los precios de hoy, leídos de nuestra propia tienda (M26).
+5. Beto, trabajador, entra con su cuenta: ve sus compras como cliente y, en «Mi trabajo», solo los pedidos que le tocan (M25 y M27).
+6. Alguien pide las compras de Ana: no recibe nada, y la alerta queda en Ajustes, Seguridad, y en la pantalla azul (M26).
+
+## Criterios de aceptación
+
+- **M22, etiqueta `ebac-m22`**: `ProductoAPIView(APIView)` en `/api/v1/productos/` y `/api/v1/productos/<id>/` con todos los métodos (POST crea, GET lista y lee, PUT actualiza, DELETE retira) sobre `inventory.Product`. Lee cualquiera; escribe solo quien pasa `panel_admin_required`, con las reglas de `inventory/services.py` (historial de precio incluido). Precio negativo 400, sin cuenta 403, producto inexistente 404. Colección de Postman en `docs/postman/`, sin llaves.
+- **M23, `ebac-m23`**: la misma ventanilla pasa a `ProductoViewSet(viewsets.ViewSet)` con los seis métodos escritos (`create`, `list`, `retrieve`, `update`, `partial_update`, `destroy`) y `DefaultRouter`. Las pruebas de M22 siguen pasando sin cambiarlas.
+- **M24, `ebac-m24`**: clase propia sobre `CursorPagination` con sus atributos renombrados: 12 por charola, `despues`, `cuantos` (máximo 48), y `total`. El catálogo la usa: scroll infinito, contador «48 de 93 productos», animación corta de recarga que respeta `prefers-reduced-motion`. La tarjeta sigue siendo una sola: `ventas/parciales/_tarjeta_producto.html` (la API la entrega ya pintada con `Accept: text/html`). Sin JavaScript sigue el enlace a la página siguiente. Filtros y búsqueda siguen funcionando.
+- **M25, `ebac-m25`**: autenticación sobre `JWTAuthentication` de Simple JWT que verifica el token de Supabase con los mismos ajustes de `panel/supabase_auth.py`; el usuario de Django es el mismo de `panel/access.py` (username = id de Supabase, sin contraseña). `/api/v1/cuenta/` y `/api/v1/cuenta/compras/` devuelven solo lo de quien entró. `/api/v1/trabajo/pedidos/` devuelve solo los pedidos con su `OrderAssignment`, y solo a quien el administrador dio de alta como trabajador (tabla propia de Django en la app `cuentas`; `profiles.role` no cambia). Una compra en línea con la cuenta abierta queda ligada a la cuenta. «¿Olvidaste tu contraseña?» en `/acceso/`: correo, código o enlace de Supabase, clave nueva; la respuesta es la misma exista o no la cuenta. Correos en español. Prueba con dos clientas, un trabajador y sin cuenta.
+- **M26, `ebac-m26`**: `manage.py leer_tienda` lee solo las páginas públicas de nuestra tienda (dirección fija en los ajustes): el selector de la lista da los enlaces y los selectores de la ficha dan nombre, precio, unidad y existencia; guarda lo leído con su fecha. El asistente contesta con lo que vendemos y dice lo que no vendemos, sin mandar a otra carnicería. Modelo local por Ollama con dirección fija; si no hay modelo, contesta con reglas y lo dice.
+- **Proyecto 4, `ebac-proyecto-4`**: modelos de usuarios y de productos, migraciones y registros por consola o pantalla azul. Ya existen; se documentan y se prueban.
+- **M27 y proyecto 5, `ebac-m27`**: «Mi cuenta» es una ventana de React encima de cualquier página, con Axios, un hook por recurso, listas con `key` y tres estados: cargando, listo y error. Consume Accounts (`cuentas`), Addresses (`address`), Analytics, Billing (`billing_profile`), Order y Products. Incluye el asistente y, para trabajadores, «Mi trabajo».
+- **Folio del día** (idea de Eduardo, al final y en commit aparte): 1, 2, 3 y se reinicia cada día, siempre con la fecha; lo asigna la base; el código largo se queda para los enlaces.
+- **Cada entrega**: su commit con pruebas y su sección del README (tabla «Punto del enunciado | Dónde se cumple», «Más allá del mínimo», «Cómo comprobarlo», «Funciones futuras»). El código nunca menciona el curso.
+
+## Reglas que comparten todos
+
+- **Precio**: lo pone el servidor. Nadie manda un precio salvo el administrador.
+- **Dueño del dato**: sale de la cuenta que entró, nunca de un número o un nombre en la dirección, el cuerpo o el texto del chat. Lo ajeno contesta 404.
+- **Memoria del asistente**: un modelo para todos, sin memoria propia; el historial vive en nuestra base por cuenta y se puede borrar. Nunca se entrena con conversaciones. Ni tarjetas ni contraseñas llegan al modelo.
+- **Alertas**: reglas de Django antes del modelo; guardan fecha, tipo y un pedazo tapado que caduca. Dos vistas: pantalla azul (detalle) y Ajustes, Seguridad (palabras simples). El chat lo avisa a la vista.
+- **Códigos fijos**: `test_otp` solo en copias desechables; una prueba falla si alguien lo prende en `supabase/config.toml`. Las cuentas de ejemplo existen solo con `config.settings_preview`; fuera de ahí, 404.
+- **Diseño**: fondo de la boutique visible, vidrio claro, letras negras, una palabra por título en celular, nada se corta. Skills: `impeccable`, `unslop`.
+
+## Quién toca qué
+
+- **Orquestador (Claudia)**: git, etiquetas, `pyproject.toml`, `uv.lock`, `config/settings.py`, `config/urls.py`, `.devcontainer/`, el build de `backend/static/vite/`, README final y entregas.
+- **Agente «API y cuentas»**: `backend/api/`, `backend/cuentas/`, catálogo (`ventas/views/productos.py` y su plantilla, `src/products/ver-mas.ts`), acceso (`ventas/views/acceso.py`, `tienda/acceso*.html`, `static/tienda/acceso.js`, `src/acceso/`), ligar la compra (`ventas/services.py`, `ventas/views/carrito.py`), `supabase/config.toml`, `supabase/templates/`, migración nueva si hace falta, cuentas de ejemplo (`settings_preview.py`, `urls_preview.py`, `preview_seed.py`), Ajustes, sección Equipo.
+- **Agente «Lector y asistente»**: `backend/asistente/`, `src/asistente/`, `ventas/parciales/_chat.html`, Ajustes, sección Seguridad.
+- Archivo compartido: el registro de secciones de Ajustes. Se vuelve a leer justo antes de editar y solo se agrega la entrada propia.
+- **M27** arranca cuando los dos terminaron.
+
+## Qué NO hacer
+
+- No crear una segunda tienda, panel, tarjeta ni página paralela: se mejora lo que existe. No romper nada de lo que ya funciona.
+- No migrar ninguna base real. No leer ni crear `.env`. SQL solo en `comercio_v1_test`.
+- No tocar `js/modules/chatbot.js` (cambio pendiente de Eduardo), `backend/facturacion/`, ni otros worktrees.
+- No bajar librerías fuera de las dos aprobadas (Django REST Framework y Simple JWT).
+- No leer sitios ajenos. No poner número de página en pantalla. No burbuja nueva en el panel.
+- Los agentes no hacen commit, ni push, ni etiquetas; no borran archivos que no crearon.
+
+## Tareas
+
+- [ ] T1 Base: librerías, apps `api`, `cuentas` y `asistente`, servicio `pruebas`. Orquestador.
+- [ ] T2 M22. Agente API.
+- [ ] T3 M23. Agente API.
+- [ ] T4 M24. Agente API.
+- [ ] T5 M25. Agente API.
+- [ ] T6 M26. Agente asistente, en paralelo desde T1.
+- [ ] T7 Proyecto 4. Orquestador.
+- [ ] T8 M27 y proyecto 5. Agente API, después de T5 y T6.
+- [ ] T9 Ciberseguridad sobre lo terminado: tres especialistas y uno general solo; se comparan fallas reales, falsas alarmas y gasto.
+- [ ] T10 Folio del día.
+- [ ] T11 Suite completa, etiquetas, archivos de entrega y web a la vista.
+
+## Bitácora
+
+- L1, 2026-12-29 02:44, Eduardo: «Arranca el bloque». Incluye bajar Django REST Framework y Simple JWT dentro de Docker e instalar Postman en la Mac.
+- L2, 2026-12-29: la Mac se reinició: Docker apagado (ya prendido) y la USB `ialabs` sin conectar. El asistente se construye con un modelo falso en las pruebas; para la demostración sirve `qwen3:4b`, que está en el disco interno.
+- L3, 2026-12-29: `ventas/models.py:627` `OrderAssignment` ya guarda qué colaborador lleva cada pedido (`staff_ref` = id de Supabase). «Mi trabajo» lo lee; no se crea otra asignación.

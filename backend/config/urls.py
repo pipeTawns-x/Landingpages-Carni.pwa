@@ -35,4 +35,5 @@ urlpatterns = [
     path("", include("ventas.checkout_urls")),
     path("", include("ventas.urls")),
     path("panel/", include("panel.urls")),
+    path("api/v1/", include("api.urls")),
 ]

@@ -31,6 +31,8 @@ os.environ["DJANGO_COOKIE_SAMESITE"] = "Lax"
 # The review invites stay off unless a test turns them on. An empty value is the "unset" case, so
 # the tests see the default whatever backend/.env says.
 os.environ["REVIEW_INVITES_ENABLED"] = ""
+# No test talks to a real model.
+os.environ["ASSISTANT_MODEL_URL"] = ""
 # The deployment settings start unset, for the same reason.
 os.environ["DJANGO_BEHIND_PROXY"] = ""
 os.environ["DJANGO_CSRF_TRUSTED_ORIGINS"] = ""
