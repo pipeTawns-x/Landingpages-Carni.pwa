@@ -25,6 +25,24 @@ Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practica
 - **Folio del día** (idea de Eduardo, al final y en commit aparte): 1, 2, 3 y se reinicia cada día, siempre con la fecha; lo asigna la base; el código largo se queda para los enlaces.
 - **Cada entrega**: su commit con pruebas y su sección del README (tabla «Punto del enunciado | Dónde se cumple», «Más allá del mínimo», «Cómo comprobarlo», «Funciones futuras»). El código nunca menciona el curso.
 
+## Contrato de «Mi cuenta» (M27)
+
+Todo cuelga de `/api/v1/cuenta/`, contesta JSON con `Cache-Control: private, no-store`, solo lo de la cuenta que entró; lo ajeno es 404 y sin cuenta es 403. El dinero viaja como texto con dos decimales.
+
+| App | Ruta | Qué contesta |
+|---|---|---|
+| Accounts | `GET cuenta/` (ya existe) | `{nombre, correo, telefono, puntos, nivel, trabaja_en_la_tienda}` |
+| Order | `GET cuenta/compras/?cuantos=&despues=` (ya existe) | `{total, siguiente, anterior, compras:[{id, folio, fecha, canal, estado, articulos, total}]}` |
+| Order | `GET cuenta/compras/<uuid>/` | lo mismo más `renglones:[{producto, nombre, cantidad, unidad, importe, url}]`; los de mostrador salen del ticket con `prefetch_related`; `producto` es null y `url` vacía si ya no se vende |
+| Addresses | `cuenta/direcciones/` y `cuenta/direcciones/<id>/`: GET, POST 201, PUT y PATCH 200, DELETE 204 | `{direcciones:[{id, calle, ciudad, estado, pais, codigo_postal, en_facturas}]}`; máximo 5; borrar la de facturas contesta 409 con `detail` |
+| Billing | `cuenta/facturacion/`: GET, PUT `{direccion: <id>}`, DELETE | `{direccion: <id> o null}`; una por cuenta y solo una dirección propia |
+| Analytics | `GET cuenta/resumen/` | `{semana:{gastado, nivel, siguiente:{nombre, desde, falta} o null, termina}, favoritos:[{producto, nombre, veces, cantidad, unidad, url}] (5), meses:[{mes, compras, total}] (6)}` |
+| Products | `GET productos/` (ya existe) | catálogo |
+| Trabajo | `GET /api/v1/trabajo/pedidos/` (M25) | `{pedidos:[{id, folio, estado, entrega, tipo, articulos:[texto], telefono}]}`; sin dinero, teléfono tapado; 403 a quien no trabaja aquí |
+| Asistente | `asistente/mensajes/` con `lugar="cuenta"` (ya existe) | igual que en la tienda |
+
+Los errores llegan como `{detail}` o como `{campo: [texto]}` cuando el dato está mal.
+
 ## Reglas que comparten todos
 
 - **Precio**: lo pone el servidor. Nadie manda un precio salvo el administrador.
@@ -56,11 +74,11 @@ Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practica
 - [x] T1 Base: librerías, apps `api`, `cuentas` y `asistente`, servicio `pruebas`. Orquestador. Commit a78c4398; 36 pruebas de la base y 3 de `src/lib/api.ts`.
 - [x] T2 M22. Agente API. Commit 65d910d7, etiqueta `ebac-m22`.
 - [x] T3 M23. Agente API. Commit 39b72b3f, etiqueta `ebac-m23`.
-- [ ] T4 M24. Agente API.
-- [ ] T5 M25. Agente API.
+- [x] T4 M24. Agente API. Commit 7e110bec, etiqueta `ebac-m24`.
+- [ ] T5 M25. Agente API. Parte 1: commit 016a35a3; parte 2 en curso.
 - [ ] T6 M26. Agente asistente, en paralelo desde T1.
 - [ ] T7 Proyecto 4. Orquestador.
-- [ ] T8 M27 y proyecto 5. Agente API, después de T5 y T6.
+- [ ] T8 M27 y proyecto 5. Dos piezas con el contrato de arriba: las rutas (agente API, después de T5) y la ventana de React (agente asistente, en paralelo desde el 2026-12-29 07:50, `src/cuenta/`).
 - [ ] T9 Ciberseguridad sobre lo terminado: tres especialistas y uno general solo; se comparan fallas reales, falsas alarmas y gasto.
 - [ ] T10 Folio del día.
 - [ ] T11 Suite completa, etiquetas, archivos de entrega y web a la vista.
@@ -90,3 +108,8 @@ Base: `practicas-ebac` 3137653e, HEAD suelto en `.claude/worktrees/rama-practica
   4. Si se usa otra herramienta que la de la clase, se explica el motivo con hechos y no se descalifica la de la clase. (M19: un canvas sí puede ser accesible; README corregido.) Toca a la M25 (llave de Supabase sobre `JWTAuthentication`) y a la M26 (`html.parser`).
   5. Una relación se enseña en uso, no solo definida. (M17: traer el carrito con sus productos y cantidades en una consulta con `prefetch_related`; va en el endpoint de órdenes de la M27.)
 - L17, 2026-12-29: M25 parte 1 terminada: compra ligada en `carrito.py` y `pagos.py`, `/acceso/` abre y cierra la sesión de la tienda, y las cuentas de ejemplo entran con un clic. Django: 1,432 + 836 + 912; base de datos: 1,975, sin fallas. Se corrigió que las compras de ejemplo usaban productos inventados. Pendiente en la parte 2: al devolver el dinero de un pedido ya entregado, quitar los puntos que ganó la cuenta.
+- L18, 2026-12-29 04:25: guardados `2e8b13ca` (un ticket cobrado no se borra) y `016a35a3` (M25 parte 1, sin etiqueta). Una venta de mostrador cuenta como compra de la cuenta solo cuando ya se acreditaron sus puntos. Pausa al 87 % del límite de 5 horas; sigue sola a las 07:44 con la M25 parte 2. En el índice no queda nada; el README de trabajo lleva la sección de la M26 sin guardar.
+- Observaciones de GGA para revisar en T9: `pagos.py` `_customer` rechaza `address: null` en un pedido para recoger; `carrito._throttled` es privado y lo usa `pagos.py`; `preview_seed.py` repite el armado de renglones.
+- L19, 2026-12-29 04:55, Eduardo: «con lo que queda haz un video en notebocklm modo de resumen o actualizacion de como vamos en el proyecto». Catorce láminas con capturas reales de la copia de prueba, subidas a su cuaderno; video en generación. De paso, la M25 parte 1 quedó probada en un navegador de verdad: Ana y Carla entran con un clic, el chat le dice a cada una solo su última compra y `/api/v1/cuenta/compras/<compra de Ana>/` le contesta 404 a Carla.
+- Por corregir en la M25 parte 2: en `/acceso/`, el texto y los botones de las cuentas de ejemplo quedan sobre el piso de madera y casi no se leen; van sobre una superficie clara.
+- L20, 2026-12-29 07:45: límite de 5 horas reiniciado (4 %). Salen a la vez la M25 parte 2 (agente API) y la ventana «Mi cuenta» de React (agente asistente) contra el contrato; no comparten archivos. Las direcciones son una libreta de la cuenta (`address.Address` gana dueño) y `billing_profile` dice cuál va en las facturas; borrar esa dirección choca con `PROTECT` y contesta 409.

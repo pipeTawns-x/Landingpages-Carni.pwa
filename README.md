@@ -49,6 +49,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M22 · API REST | [`ebac-m22`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m22) | El catálogo se lee y se cambia por una API. |
 | M23 · Django REST Framework | [`ebac-m23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m23) | La API pasa a un ViewSet y cambia un solo campo. |
 | M24 · Paginación | [`ebac-m24`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m24) | El catálogo llega en charolas de 12 con cursor, sin números de página. |
+| M26 · Web scraping | [`ebac-m26`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m26) | Un lector recorre las páginas públicas de nuestra tienda y de ahí contesta el asistente, con las reglas de Django antes del modelo. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son dos funciones, cada una con sus propios commits y su etiqueta: [los paquetes que se arman desde el administrador](#paquetes), en `paquetes-administrador`, y [el panel en nueve vistas](#panel-nueve-vistas), en `panel-nueve-vistas`.
 
@@ -662,6 +663,67 @@ En Postman, la [colección](docs/postman/carni-tienda.postman_collection.json) t
 - El tope de lecturas cuenta por proceso; con más de un servidor hará falta una caché compartida.
 
 <a id="paquetes"></a>
+
+## Práctica M26 · Web scraping y asistente — dónde se cumple cada punto
+
+El sitio elegido es **nuestra propia tienda**. Un lector recorre sus páginas públicas, guarda lo que hoy se vende y de ahí contesta el chat. La dirección está fija en los ajustes: no lee ningún otro sitio.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Elegir el sitio | `STORE_ORIGIN` en [`settings.py:276`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/config/settings.py#L276). [`lector.py:62`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L62) rechaza cualquier otra dirección y [`lector.py:69`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L69), cualquier salto a otro sitio. |
+| Selector de la lista que da los enlaces a la ficha | [`lector.py:31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L31): `ul[data-product-grid] a.tw-card-shell__enlace`. [`lector.py:105`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L105) junta los enlaces y sigue el de «ver más» hasta que no hay otro. |
+| Selectores de los datos en la ficha | [`lector.py:35`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L35): nombre, precio, unidad, existencia y descripción. [`lector.py:127`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L127) los convierte en datos: el precio llega sin `$` ni comas, como `Decimal`. |
+| Escribir el lector | [`lector.py:167`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L167), sobre los selectores de [`selectores.py:141`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/selectores.py#L141). |
+| Correrlo | `python manage.py leer_tienda` ([`leer_tienda.py`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/management/commands/leer_tienda.py)). En la tienda de ejemplo contesta: `Leí 93 productos en 101 páginas.` Son 93 fichas y 8 charolas del catálogo. |
+| Guardar lo leído | `Lectura` y `ProductoLeido` en [`models.py:15`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/models.py#L15), con su fecha. Una lectura a medias nunca reemplaza a la última completa. |
+| Probado | [`asistente/tests`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/tests) y [`test_ajustes_seguridad.py`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/panel/test_ajustes_seguridad.py), con páginas guardadas: ninguna prueba sale a internet. |
+
+### Por qué `html.parser`
+
+En la clase se abre la página con Selenium y se buscan los datos con Beautiful Soup. Selenium sirve cuando JavaScript pinta la página, y Beautiful Soup perdona el HTML mal cerrado. Las páginas de esta tienda llegan completas desde Django, así que basta con pedirlas. `html.parser` viene con Python y es uno de los analizadores que Beautiful Soup usa por dentro; con él no se agrega otra librería a un servicio que maneja pedidos. Los selectores se escriben igual: cambiar de librería sería cambiar una función, [`parse()`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/selectores.py#L141).
+
+### Más allá del mínimo: el asistente
+
+El chat de la tienda usa lo leído para contestar «quiero un ribeye con romero» con la receta, el precio de hoy y lo que no se vende.
+
+```mermaid
+flowchart TD
+    msj["Mensaje de la persona"] --> reglas{"reglas.revisar<br/>¿es de riesgo?"}
+    reglas -- "sí" --> alerta["Alerta con pedazo tapado<br/>el modelo no lo ve"]
+    reglas -- "no" --> datos["Django junta los datos:<br/>última lectura + precio y existencia del momento"]
+    datos --> modelo["Modelo local<br/>solo redacta"]
+    modelo --> revision["revision.revisada<br/>quita precios, temperaturas y enlaces ajenos"]
+    revision --> resp["Respuesta con sus productos"]
+    datos -. "sin modelo" .-> resp
+    alerta --> panel["Ajustes → Seguridad<br/>y el admin de Django"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Canal de filtros | [`cerebro.py:187`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/cerebro.py#L187) | Las reglas ([`reglas.py:191`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/reglas.py#L191)) corren antes del modelo y la revisión ([`revision.py:100`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/revision.py#L100)), después. |
+| Degradación controlada | [`cerebro.py:141`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/cerebro.py#L141) | Si el modelo ([`modelo.py:54`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/modelo.py#L54)) falla o está ocupado, contesta Django con los productos. |
+| Copia local de lectura | [`lector.py:167`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/lector.py#L167) | El chat no recorre la tienda en cada mensaje. |
+
+- **Precios:** salen del catálogo del momento. Una frase del modelo con otro precio no se muestra.
+- **Cocina:** las temperaturas las pone Django: 63 °C y 3 minutos de reposo en res y cerdo enteros, 71 °C en molida, embutidos y vísceras, 74 °C en pollo. Los tiempos y grados que invente el modelo se quitan.
+- **Compras de cada quien:** «¿qué compré la última vez?» se contesta con la cuenta que está abierta, nunca con un nombre escrito ([`compras.py:29`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/backend/asistente/compras.py#L29)).
+- **Tarjetas y contraseñas:** se tapan antes de guardar y no llegan al modelo.
+- **Quién insiste:** la alerta dice la cuenta o una huella de la visita que cambia cada día; la IP no se guarda. Los avisos se borran a los 30 días.
+- **La pantalla:** el mismo chat de la tienda, en [`Asistente.tsx:77`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m26/src/asistente/Asistente.tsx#L77).
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test asistente panel.test_ajustes_seguridad --parallel 1
+docker compose up -d --build                                      # la tienda de ejemplo, en 127.0.0.1:8000
+docker compose exec tienda python manage.py leer_tienda           # Leí 93 productos en 101 páginas.
+```
+
+Luego, en la tienda, abrir el chat y pedir «quiero un ribeye con romero».
+
+### Funciones futuras
+
+Programar la lectura cada noche: hoy se lanza a mano y al preparar la tienda de ejemplo.
 
 ## Función nueva, fuera de las entregas · Paquetes desde el administrador
 
