@@ -329,6 +329,17 @@ describe('Caja', () => {
     expect(alCobrar).toHaveBeenCalledWith(URL_PEDIDO);
   });
 
+  it('prints the number of the day the store gave to the sale', async () => {
+    const api = hacerApi({ cobrar: jest.fn<ApiCaja['cobrar']>().mockResolvedValue({ ok: true, order_url: URL_PEDIDO, folio: '14' }) });
+    render(<Caja api={api} config={CONFIG} />);
+    await agregarBistec();
+    await userEvent.click(screen.getByRole('button', { name: /Cobrar/ }));
+
+    const ticket = await screen.findByRole('article', { name: 'Ticket' });
+    expect(await within(ticket).findByText('#14')).toBeInTheDocument();
+    expect(within(ticket).queryByText('#34da1628')).not.toBeInTheDocument();
+  });
+
   it('prints the ticket of the sale and starts the next one empty, with the cursor in the search', async () => {
     const api = hacerApi();
     render(<Caja api={api} config={CONFIG} />);

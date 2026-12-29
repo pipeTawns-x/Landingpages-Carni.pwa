@@ -70,6 +70,9 @@ def make_order(status="pending", name="Cliente", total="100.00", **fields):
         created_at=fields.get("created_at", now),
         updated_at=now,
         lines=[],
+        daily_number=fields.get("daily_number"),
+        second_batch=fields.get("second_batch", False),
+        shortfalls=fields.get("shortfalls", []),
     )
     models.Model.save(row, force_insert=True)
     return row

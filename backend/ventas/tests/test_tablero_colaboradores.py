@@ -4,16 +4,13 @@
 assignee on each card and a ranking of the collaborators, in a window of today, 7 days or 30 days.
 """
 
-import datetime
-import uuid
 from decimal import Decimal
 from unittest import mock
 
 from django.db import models
 from django.urls import reverse
-from django.utils import timezone
 
-from ventas.models import OrderAssignment, claim_order, finish_order
+from ventas.models import OrderAssignment, claim_order
 from ventas.services import GatewayError
 from ventas.tests.support import SalesTestCase
 from ventas.tests.test_dashboard import make_order
@@ -24,17 +21,6 @@ def with_lines(order, kilos=("1.500", "0.750")):
     order.lines = [{"product_name": f"Corte {n}", "quantity_kg": k} for n, k in enumerate(kilos)]
     models.Model.save(order, update_fields=["lines"])
     return order
-
-
-def take(staff, name, *, lines=1, kilos="1.000", minutes=30, hours_ago=1):
-    """An order that `staff` took and finished `hours_ago` hours ago, in `minutes` minutes."""
-    start = timezone.now() - datetime.timedelta(hours=hours_ago, minutes=minutes)
-    order_id = uuid.uuid4()
-    claim_order(
-        order_id, staff, staff_name=name, lines_count=lines, kilos=Decimal(kilos), now=start
-    )
-    finish_order(order_id, now=start + datetime.timedelta(minutes=minutes))
-    return order_id
 
 
 class MoveRecordsTheDispatchTests(WithViteManifest, SalesTestCase):

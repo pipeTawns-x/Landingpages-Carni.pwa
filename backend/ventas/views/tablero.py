@@ -364,7 +364,7 @@ KPI_COPY = {
     "abiertos": (
         "Abiertos",
         "Pagados y sin entregar",
-        "Cada barra cuenta los pedidos pagados creados ese día que siguen abiertos (sin entregar).",
+        "Cada barra cuenta los pedidos pagados creados ese día que siguen sin entregar.",
     ),
     "atrasados": (
         "Atrasados",
@@ -412,7 +412,8 @@ def _day_series(window):
     days = [today - datetime.timedelta(days=n) for n in range(KPI_DAYS - 1, -1, -1)]
     first = timezone.make_aware(datetime.datetime.combine(days[0], datetime.time.min))
     cohorts = {day: [] for day in days}
-    for order in PanelOrder.objects.filter(status__in=BOARD_STATUSES, created_at__gte=first):
+    recent = PanelOrder.objects.filter(status__in=BOARD_STATUSES, created_at__gte=first)
+    for order in recent.defer("lines", "delivery_address"):
         cohorts.get(timezone.localtime(order.created_at).date(), []).append(order)
     series = {key: [] for key in KPI_COPY}
     for day in days:
@@ -489,7 +490,7 @@ def _board_data(request, columns):
             orders.append(
                 {
                     "id": str(order.pk),
-                    "shortId": order.short_id,
+                    "folio": order.folio,
                     "customer": order.customer_name or "Sin nombre",
                     "total": str(order.total_mxn),
                     "summary": order.items_summary,
@@ -683,7 +684,7 @@ def pedido_mover(request, pk):
 
             loyalty.award(pk, request.session.get(PANEL_SESSION_KEY))
         said = domain.status_label(status, order.delivery_type if order else "").lower()
-        messages.success(request, f"Pedido {str(pk)[:8]}: {said}.")
+        messages.success(request, f"Pedido {order.folio if order else str(pk)[:8]}: {said}.")
     return _back(request)
 
 
@@ -737,7 +738,7 @@ def _track_dispatch(request, pk, status, order):
 CARD_ORDER_CANCEL = (
     "Un pedido pagado con tarjeta solo se cancela con su reembolso, desde el detalle del pedido."
 )
-REFUND_REFUSED = "No se pudo reembolsar: Stripe no aceptó la devolución. No se canceló el pedido."
+REFUND_REFUSED = "No se pudo reembolsar: Stripe no aceptó la devolución y el pedido sigue igual."
 REFUND_NEEDS_REASON = "Escribe el motivo del reembolso."
 POINTS_SPENT = "La cuenta ya había gastado {} de esos puntos: se quitó lo que quedaba."
 POINTS_KEPT = "No se pudieron quitar los puntos de ese pedido. Quítalos a mano en Clientes."

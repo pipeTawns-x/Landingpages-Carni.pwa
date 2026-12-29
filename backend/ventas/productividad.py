@@ -2,9 +2,9 @@
 
 Per collaborator, their share of the orders of the window, the active orders, the ones delivered
 today, the late ones and the average preparation time (`collaborator_ranking`); and why orders are
-stuck or not being prepared. Eduardo, 2026-12-11: «por qué no se están preparando pedidos, por qué
-hay pedidos atrasados»; 2026-12-22: «necesitamos monitorear … y eso sí es una vista». It reads the
-open orders with the rules of the board and writes nothing.
+stuck or not being prepared. It reads the open orders with the rules of the board and writes
+nothing. Eduardo, 2026-12-11: «por qué no se están preparando pedidos, por qué hay pedidos
+atrasados»; 2026-12-22: «necesitamos monitorear … y eso sí es una vista».
 """
 
 import datetime
@@ -110,7 +110,7 @@ def stuck_reasons(orders, waiting_lot):
                 "text": "Nadie ha tomado "
                 + _count(len(unclaimed), "pedido pagado", "pedidos pagados"),
                 "detail": detail,
-                "orders": [o.short_id for o in unclaimed],
+                "orders": [o.folio for o in unclaimed],
             }
         )
         preparing = [o for o in open_orders if o.status == "preparing"]
@@ -127,7 +127,7 @@ def stuck_reasons(orders, waiting_lot):
     for order in open_orders:
         assignee = getattr(order, "assignee", None)
         if assignee is not None and order.is_late and order.status == "preparing":
-            holders.setdefault(assignee.staff_name or "Sin nombre", []).append(order.short_id)
+            holders.setdefault(assignee.staff_name or "Sin nombre", []).append(order.folio)
     for name, ids in holders.items():
         reasons.append(
             {
@@ -154,7 +154,7 @@ def stuck_reasons(orders, waiting_lot):
                     if len(handoff) == 1
                     else "Están preparados y siguen esperando al cliente o al repartidor."
                 ),
-                "orders": [o.short_id for o in handoff],
+                "orders": [o.folio for o in handoff],
             }
         )
     if waiting_lot:

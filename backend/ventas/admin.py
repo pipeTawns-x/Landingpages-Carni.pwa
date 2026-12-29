@@ -15,6 +15,7 @@ from ventas.models import PanelOrder
 # shown (or loaded) until someone decides it should be.
 SHOWN = (
     "order_id",
+    "daily_number",
     "status",
     "channel",
     "delivery_type",
@@ -30,8 +31,15 @@ SHOWN = (
 
 @admin.register(PanelOrder)
 class PanelOrderAdmin(admin.ModelAdmin):
-    list_display = ("created_at", "status", "total_mxn", "delivery_type", "phone_masked")
-    fields = (*SHOWN[:7], "phone_masked", *SHOWN[7:])
+    list_display = (
+        "created_at",
+        "status",
+        "total_mxn",
+        "delivery_type",
+        "phone_masked",
+        "daily_number",
+    )
+    fields = (*SHOWN[:8], "phone_masked", *SHOWN[8:])
     readonly_fields = ("phone_masked",)
 
     def get_queryset(self, request):

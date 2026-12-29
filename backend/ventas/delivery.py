@@ -57,7 +57,7 @@ def issue(order_id, gateway=None):
 
 
 def read_code(text: str) -> str | None:
-    """Six digits typed, or the text of the QR (`CARNI:<folio>:<code>`) a scanner types."""
+    """Six digits typed, or the text of the QR (`CARNI:<order>:<code>`) a scanner types."""
     text = (text or "").strip()
     found = _QR.fullmatch(text)
     if found:

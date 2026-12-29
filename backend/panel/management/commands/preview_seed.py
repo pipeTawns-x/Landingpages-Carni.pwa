@@ -197,6 +197,23 @@ def ensure_tables():
         with connection.schema_editor() as editor:
             for model in missing:
                 editor.create_model(model)
+    add_missing_columns(all_models)
+
+
+def add_missing_columns(all_models):
+    """A preview database kept from an older version gains the columns its mirrors have now."""
+    behind = []
+    for model in all_models:
+        if model._meta.managed:
+            continue
+        with connection.cursor() as cursor:
+            table = connection.introspection.get_table_description(cursor, model._meta.db_table)
+        names = {column.name for column in table}
+        behind += [(model, f) for f in model._meta.local_concrete_fields if f.column not in names]
+    if behind:
+        with connection.schema_editor() as editor:
+            for model, field in behind:
+                editor.add_field(model, field)
 
 
 def refuse_foreign_products(catalog):
@@ -410,7 +427,10 @@ LEGACY_EXAMPLE_KEY = "ejemplo-segundo-lote"
 
 def retire_legacy_names():
     """Rename the customers and collaborators an older seed named «Test» or «Prueba», and drop
-    its «Ejemplo» order: Eduardo, 2026-12-10, «no le pongas cliente de ejemplo, ponle un nombre»."""
+    its «Ejemplo» order.
+
+    Eduardo, 2026-12-10: «no le pongas cliente de ejemplo, ponle un nombre».
+    """
     from ventas.models import OrderAssignment
 
     with connection.cursor() as cursor:
@@ -661,6 +681,27 @@ def seed_package_order(now):
     models.Model.save(row, force_insert=True)
 
 
+def number_orders():
+    """The number of the day of each order, by the time it was paid. In the store the database
+    gives it when the order is born; here the orders are written in any order."""
+    orders = [
+        (pk, timezone.localdate(created), number)
+        for pk, created, number in PanelOrder.objects.order_by(
+            "created_at", "order_id"
+        ).values_list("order_id", "created_at", "daily_number")
+    ]
+    last = {}
+    for _, day, number in orders:
+        last[day] = max(number or 0, last.get(day, 0))
+    rows = []
+    for pk, day, number in orders:
+        if number is None:
+            last[day] += 1
+            rows.append((last[day], pk.hex))
+    with connection.cursor() as cursor:
+        cursor.executemany("UPDATE panel_orders SET daily_number = %s WHERE order_id = %s", rows)
+
+
 def seed_ledger():
     """One opening-balance row per product whose ledger does not add up to its stock (rule 4:
     products.stock = sum(stock_movements)). A second run finds it adding up and writes nothing."""
@@ -751,6 +792,7 @@ class Command(BaseCommand):
             seed_affiliate_plan()
             seed_admin()
             sembrar_cuentas(lambda name, kilos: _line(products[name], kilos))
+            number_orders()
         if options["verbosity"]:
             self.stdout.write(
                 f"Preview data ready: {Product.objects.count()} products from supabase/seed.sql, "

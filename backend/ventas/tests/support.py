@@ -22,7 +22,7 @@ from django.utils import timezone
 from inventory.models import Category, CutSpec, Product
 from panel.tests import sign_in_as_panel_admin
 from ventas import negocio
-from ventas.models import PanelOrder, StoreProfile
+from ventas.models import PanelOrder, StoreProfile, claim_order, finish_order
 from ventas.services import GatewayError, PostgresGateway, Quote, QuoteLine
 from ventas.tests.payment_doors import PaymentDoors, StockDoors
 
@@ -556,3 +556,14 @@ class SalesTestCase(TestCase):
     def cart(self):
         """Return the cart the session of the test client holds."""
         return self.client.session.get("ventas_cart", [])
+
+
+def take(staff, name, *, lines=1, kilos="1.000", minutes=30, hours_ago=1):
+    """An order that `staff` took and finished `hours_ago` hours ago, in `minutes` minutes."""
+    start = timezone.now() - datetime.timedelta(hours=hours_ago, minutes=minutes)
+    order_id = uuid.uuid4()
+    claim_order(
+        order_id, staff, staff_name=name, lines_count=lines, kilos=Decimal(kilos), now=start
+    )
+    finish_order(order_id, now=start + datetime.timedelta(minutes=minutes))
+    return order_id

@@ -62,7 +62,7 @@ export function crearApi(rutas: Rutas): ApiCaja {
       const r = await pedir(rutas.cobrar, cuerpo).catch(() => null);
       if (!r || r.status >= 500) return { ok: false, errors: { lines: sinRespuesta((cuerpo as Record<string, unknown>).channel) } };
       const datos = await r.json().catch(() => ({}));
-      if (r.ok && datos.order_url) return { ok: true, paid: datos.paid, order_url: datos.order_url, points: datos.points, quote: datos.quote };
+      if (r.ok && datos.order_url) return { ok: true, paid: datos.paid, order_url: datos.order_url, folio: datos.folio, points: datos.points, quote: datos.quote };
       if (r.ok) return { ok: false, errors: { lines: SIN_SESION } };
       if (r.status === 409 && datos.checks) return { ok: false, errors: {}, checks: datos.checks };
       return { ok: false, errors: datos.errors ?? { lines: 'No se pudo registrar la venta.' } };

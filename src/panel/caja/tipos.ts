@@ -84,6 +84,8 @@ export type ResultadoCobro =
   | {
       ok: true;
       order_url: string;
+      /** The number of the day the store gave to the sale. */
+      folio?: string;
       /** false when the order is saved but still to be paid (WhatsApp); the counter is paid on the spot. */
       paid?: boolean;
       points?: ResultadoPuntos;

@@ -74,7 +74,7 @@ class CuentaView(VistaDeLaCuenta):
 def _purchase(order):
     return {
         "id": str(order.order_id),
-        "folio": str(order.order_id)[:8],
+        "folio": order.folio,
         "fecha": timezone.localtime(order.created_at).isoformat(),
         "canal": "mostrador" if order.channel == "mostrador" else "en línea",
         "estado": status_label(order.status, order.delivery_type),

@@ -22,11 +22,18 @@ export interface VentaImpresa {
   porCobrar?: boolean;
 }
 
+/** The order the store registered: `folio` is what people say («14»), `codigo` is never repeated. */
+export interface PedidoImpreso {
+  url: string;
+  folio: string;
+  codigo: string;
+}
+
 interface Props {
   venta: VentaImpresa;
   tienda: DatosTienda;
   /** The order once the server registered it; null while it is charging. */
-  pedido: { url: string; folio: string } | null;
+  pedido: PedidoImpreso | null;
   /** What happened with the points of the customer, when there were any. */
   aviso?: string;
   onVerPedido: (url: string) => void;
@@ -61,12 +68,12 @@ export function avanceDelPapel(renglones: number): { y: string[]; times: number[
   return { y, times };
 }
 
-function Barras({ folio }: { folio: string }): JSX.Element | null {
-  const codigo = useMemo(() => codigo39(folio), [folio]);
-  if (!codigo) return null;
+function Barras({ codigo }: { codigo: string }): JSX.Element | null {
+  const dibujo = useMemo(() => codigo39(codigo), [codigo]);
+  if (!dibujo) return null;
   return (
-    <svg className="papel__barras" viewBox={`0 0 ${codigo.ancho} 26`} preserveAspectRatio="none" shapeRendering="crispEdges" aria-hidden="true">
-      {codigo.barras.map((barra) => (
+    <svg className="papel__barras" viewBox={`0 0 ${dibujo.ancho} 26`} preserveAspectRatio="none" shapeRendering="crispEdges" aria-hidden="true">
+      {dibujo.barras.map((barra) => (
         <rect key={barra.x} x={barra.x} width={barra.ancho} height="26" />
       ))}
     </svg>
@@ -230,7 +237,7 @@ export function Impresora({ venta, tienda, pedido, aviso, onVerPedido, onTermina
             {venta.pago}, {venta.entrega.toLowerCase()}
           </p>
           {aviso ? <p className="papel__aviso">{aviso}</p> : null}
-          {pedido ? <Barras folio={pedido.folio} /> : null}
+          {pedido ? <Barras codigo={pedido.codigo} /> : null}
           <p>{venta.porCobrar ? 'Por cobrar' : 'Gracias por tu compra'}</p>
         </motion.article>
       </div>

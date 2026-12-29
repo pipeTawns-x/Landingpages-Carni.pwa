@@ -15,7 +15,7 @@
   <div class="ticket-hoja">
     <header class="ticket-cabecera">
       <div class="ticket-titulo">
-        <h3 id="pedido-{{ order.pk }}-titulo" class="font-display text-titulo">Pedido #{{ order.short_id }}</h3>
+        <h3 id="pedido-{{ order.pk }}-titulo" class="font-display text-titulo">Pedido #{{ order.folio }}</h3>
         <p class="ticket-chips">
           <span class="ticket-chip" data-chip="estado" data-estado="{{ order.status }}">{{ order.status_label }}</span>
           <span class="ticket-chip" data-chip="tipo" data-tipo="{{ order.delivery_type }}">{% if order.is_delivery %}Domicilio{% else %}Recoger en tienda{% endif %}</span>
@@ -88,7 +88,7 @@
       <fieldset class="flex flex-col gap-2"{% if not code_url %} disabled{% endif %}>
         <legend class="mb-2 font-semibold">Código de entrega</legend>
         <div class="flex gap-2">
-          <label class="sr-only" for="codigo-{{ order.pk }}">Código de entrega del pedido {{ order.short_id }}</label>
+          <label class="sr-only" for="codigo-{{ order.pk }}">Código de entrega del pedido {{ order.folio }}</label>
           <input id="codigo-{{ order.pk }}" name="code" inputmode="numeric" autocomplete="off" maxlength="64" required class="min-h-11 min-w-0 flex-1 rounded-control border border-border-control bg-surface-2 px-3 text-ui tabular-nums tracking-[0.3em] text-text disabled:opacity-60">
           <button type="submit" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-pill bg-red px-5 text-ui font-semibold text-white hover:bg-red-hover disabled:opacity-60">Validar</button>
         </div>

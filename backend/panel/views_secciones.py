@@ -15,7 +15,7 @@ from inventory.models import Product
 from panel import agenda, metrics
 from panel import asistente as chat
 from panel import inventario as pages
-from panel.access import panel_admin_required
+from panel.access import only_looks, panel_admin_required
 from ventas import productividad as team
 from ventas.models import StockMovement
 from ventas.numeros import ungroup
@@ -61,7 +61,9 @@ def _suggestions(late):
             {
                 "kind": "low_stock",
                 "title": f"Stock bajo: {row['name']}",
-                "text": f"Quedan {row['stock']} {row['unit']}. Anota lo que llegue con «Stock +».",
+                "text": (
+                    f"Quedan {row['stock']} {row['unit']}. Anota lo que llegue con «Stock +»."
+                ),
                 "url": reverse("panel:inventario"),
             }
         )
@@ -136,7 +138,7 @@ def asistente_mensaje(request):
     """
     question = (request.POST.get("sugerida") or request.POST.get("pregunta", "")).strip()
     question = question[: chat.QUESTION_MAX]
-    reply = chat.reply(question, request.POST.get("antes", ""))
+    reply = chat.reply(question, request.POST.get("antes", ""), accounts=not only_looks(request))
     if is_ajax(request):
         return render(request, "panel/parciales/chat_respuesta.html", {"reply": reply})
     return _asistente(request, question=question, reply=reply)

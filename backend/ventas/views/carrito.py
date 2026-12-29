@@ -18,8 +18,6 @@ exists anywhere in Python (rule 1). Anonymous checkout is throttled per client I
 (`CHECKOUT_THROTTLE_*` in settings).
 """
 
-import logging
-
 from django import forms
 from django.conf import settings
 from django.contrib import messages
@@ -43,8 +41,6 @@ from ventas.views.comun import (
     store_quote_rows,
     wants_json,
 )
-
-logger = logging.getLogger("ventas.checkout")
 
 PUBLIC_CART_KEY = cart.PUBLIC_SESSION_KEY
 LAST_ORDER_KEY = "tienda_ultimo_pedido"
@@ -486,7 +482,6 @@ def confirmado(request):
         if code_row is None
         else delivery.code_for(order.pk, bytes(code_row.nonce)),
         "delivery_code_warning": delivery.WARNING,
-        "short_id": str(order.pk)[:8],
         "delivery_label": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),
     }
     return render(request, "ventas/tienda/pedido_confirmado.html", context)

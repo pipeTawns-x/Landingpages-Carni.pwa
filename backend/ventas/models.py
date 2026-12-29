@@ -77,6 +77,8 @@ class PanelOrder(ReadOnlyModel):
     shortfalls = models.JSONField(default=list)
     # 20261128000009: the first moment the order reached "ready" (a trigger fills it).
     ready_at = models.DateTimeField(null=True, blank=True)
+    # 20261229000003: 1, 2, 3… and again from 1 the next day. Empty in the orders from before.
+    daily_number = models.PositiveIntegerField(null=True, blank=True, verbose_name="folio del día")
 
     class Meta:
         managed = False
@@ -90,8 +92,13 @@ class PanelOrder(ReadOnlyModel):
 
     @property
     def short_id(self) -> str:
-        """The first eight characters of the id: what the staff says out loud."""
+        """The first eight characters of the id: the code that is never repeated."""
         return str(self.pk)[:8]
+
+    @property
+    def folio(self) -> str:
+        """What people say out loud: the number of the day, or the code of an older order."""
+        return str(self.daily_number or self.short_id)
 
 
 ROUNDING_STEP_LABELS = {

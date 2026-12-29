@@ -69,7 +69,7 @@ Viven en `.claude/skills/<nombre>/SKILL.md`. Estuvieron en `agents/skills/` hast
 - Django sirve la tienda en `/`, `/productos/` y `/acceso/`; `/index.html`, `/products.html` y `/accessweb.html` redirigen con 301.
 - El panel de administracion no vive en la raiz: lo sirve Django desde `backend/templates/`. `dashboar.html` se movio a `backend/templates/panel/base.html` (marco) y `panel/inicio.html` (Inicio).
 - No renombrar rutas ni mover HTML sin revisar referencias en JS, CSS, manifest y service worker.
-- El JS heredado de las páginas estáticas vive en `js/modules/`; el código de Vite y React vive en `src/` (landing, products, catalogo, acceso, ui, components, lib, panel, asistente).
+- El JS heredado de las páginas estáticas vive en `js/modules/`; el código de Vite y React vive en `src/` (landing, products, catalogo, acceso, cuenta, ui, components, lib, panel, asistente).
 - Los guiones que una página de Django carga sin Vite (`acceso.js`, `carrito.js`, `ticket.js` y sus hermanos) viven en `backend/static/<app>/`. Si esa página también usa Vite, su parte va en `src/` y la cabecera de cada archivo dice de qué se ocupa: `acceso.js` inicia la sesión y `src/acceso/server-acceso.ts` solo atiende los campos.
 
 ### Estilos
@@ -173,6 +173,7 @@ Esta lista manda sobre cualquier doc anterior. Si algo la contradice, se corrige
 - Nueva venta: al cobrar, el ticket se imprime con animacion y la caja se queda lista para la siguiente venta (referencia receipt-printer de 21st.dev). Lo que se escribe ahi son pesos, tambien cuando se cobra en dolares, y cambiar de moneda no borra el ticket. Una venta arriba de los limites de Ajustes pide «Revisa el ticket» antes de cobrar. Toda venta cobrada ahi deja su ticket y su orden en Django (`record_counter_order`), y el registro de clientes vive dentro del ticket, despues de buscar el telefono.
 - «Como va la tienda» y Ventas por corte (Eduardo, 2026-12-22): seis temporalidades, hora, dia, semana, mes, 6 meses y año, con flechas para ir atras (`ventas/temporalidades.py`).
 - Pedidos: la hora de entrega corre solo con la tienda abierta (`ventas/ventana.py`), y «Cancelar» pregunta antes de hacerlo.
+- Folio (Eduardo, 2026-12-28): cada pedido se llama por su numero del dia, 1, 2, 3…, y al dia siguiente empieza otra vez en 1 (`PanelOrder.folio`). El codigo largo se queda como llave, en la direccion y en el codigo de barras del ticket.
 - Numeros: todo campo de dinero o de cantidad acepta la coma de los miles (`ventas/numeros.py` y `normalizarCantidad` en `src/lib/solicitudLinea.ts`).
 - Las islas del panel no importan Tailwind propio: `panel.css` ya cubre sus carpetas, y una segunda copia le gana a las clases `lg:` del marco.
 - Asistente del panel: un chat dentro de la vista, nunca una burbuja; contesta con datos de la tienda y reglas propias, sin modelo de IA ni datos hacia terceros.
@@ -183,7 +184,7 @@ Esta lista manda sobre cualquier doc anterior. Si algo la contradice, se corrige
 - Header: Menu, Buscar, Contacto, cuenta y bolsa llevan el mismo anillo de cobre (`BotonCobre`, referencia liquid-metal-button de 21st.dev). Las entradas del menu usan el text roll (referencia animated-menu de 21st.dev). El efecto del header nunca se quita.
 - Tarjeta de producto: un solo estilo, `ventas/parciales/_tarjeta_producto.html`, en el catalogo y en los similares de la ficha («La card de los productos debe de ser idéntica a la de la web products, así como cuando te la pedí de la lupa»). Las sugerencias que la lupa muestra al teclear son una lista compacta de filas (foto, nombre, precio), no tarjetas; si deben pasar a esta tarjeta esta pendiente de Eduardo.
 - Catalogo (Eduardo, 2026-12-27): scroll infinito con el contador de cuantos productos se ven, nunca numeros de pagina en pantalla. Lo mismo vale para lo que entregue la API.
-- Perfil del cliente (Eduardo, 2026-12-27, por construir): un modal que se abre encima de cualquier pagina, no una vista nueva. Quien trabaja en la tienda tambien es cliente y compra con esa misma cuenta.
+- Perfil del cliente (Eduardo, 2026-12-27): «Mi cuenta» es un modal que se abre encima de cualquier pagina (`src/cuenta/`), no una vista nueva. Quien trabaja en la tienda tambien es cliente y compra con esa misma cuenta.
 - Ficha (referencia Louis Vuitton):
   - panel de configuracion con superficie beige translucida;
   - columna de fotos sin superficie, para que se vea la boutique;

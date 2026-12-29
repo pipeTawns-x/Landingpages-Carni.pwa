@@ -9,7 +9,7 @@ import type { DatosTablero, Pedido } from '../tipos';
 function pedido(id: string, status: Pedido['status'], extra: Partial<Pedido> = {}): Pedido {
   return {
     id,
-    shortId: id.slice(0, 8),
+    folio: id.slice(0, 8),
     customer: `Cliente ${id}`,
     total: '385.00',
     summary: 'Arrachera, Bistec',

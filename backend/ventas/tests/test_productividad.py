@@ -9,9 +9,8 @@ from django.utils import timezone
 
 from ventas import productividad
 from ventas.models import claim_order
-from ventas.tests.support import SalesTestCase
+from ventas.tests.support import SalesTestCase, take
 from ventas.tests.test_dashboard import make_order
-from ventas.tests.test_tablero_colaboradores import take
 
 
 class ProductivityTests(SalesTestCase):
@@ -61,7 +60,7 @@ class ProductivityTests(SalesTestCase):
                 status=status,
                 assignee=person,
                 is_late=True,
-                short_id="a1",
+                folio="1",
                 created_at=timezone.now(),
             )
 

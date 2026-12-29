@@ -17,7 +17,7 @@ const VENTA: VentaImpresa = {
   total: '364.50'
 };
 const TIENDA = { name: 'Carnicería El Señor de La Misericordia', lines: ['Agua Marina 110'], phone: '+52 444 271 5470' };
-const PEDIDO = { url: '/panel/ventas/pedidos/34da1628-0f2b-4a53-9f0a-7c1f0d6a1b22/', folio: '34da1628' };
+const PEDIDO = { url: '/panel/ventas/pedidos/34da1628-0f2b-4a53-9f0a-7c1f0d6a1b22/', folio: '14', codigo: '34da1628' };
 
 describe('Impresora', () => {
   const onTerminar = jest.fn();
@@ -66,7 +66,7 @@ describe('Impresora', () => {
     render(pintar(PEDIDO, 'Se registraron 12 puntos'));
     const ticket = within(screen.getByRole('article', { name: 'Ticket' }));
 
-    for (const texto of [TIENDA.name, '#34da1628', 'Doña Meche', '1.5 kg Arrachera', '$405.00', '2 piezas Tomahawk', '-$40.50', '$364.50', 'Efectivo, recoger en tienda', 'Se registraron 12 puntos'])
+    for (const texto of [TIENDA.name, '#14', 'Doña Meche', '1.5 kg Arrachera', '$405.00', '2 piezas Tomahawk', '-$40.50', '$364.50', 'Efectivo, recoger en tienda', 'Se registraron 12 puntos'])
       expect(ticket.getByText(texto)).toBeInTheDocument();
     expect(ticket.getByText(/22 dic 2026/)).toBeInTheDocument();
   });

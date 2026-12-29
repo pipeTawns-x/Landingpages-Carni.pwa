@@ -547,7 +547,7 @@ class WebhookCreatesThePaidOrderTests(WebhookCase):
         # The context names the confirmation template reads (contract §0.3).
         self.assertIs(response.context["processing"], False)
         self.assertEqual(response.context["order"].pk, order.pk)
-        self.assertEqual(response.context["short_id"], str(order.pk)[:8])
+        self.assertContains(response, order.folio)
         self.assertEqual(response.context["delivery_label"], "Recoger en tienda")
 
     def test_the_thank_you_page_asks_the_door_never_the_attempts_table(self):
@@ -935,7 +935,7 @@ class RefundSetupMixin:
 
 class RefundTests(RefundSetupMixin, WebhookCase):
     """Rule 3: refunds only through Stripe, to the same card, from the order's modal
-    (`orders:reembolsar`, 20261128000005: request_order_refund → Stripe → record_refund_result)."""
+    (`orders:reembolsar`, 20261128000005: request_order_refund, Stripe, record_refund_result)."""
 
     def test_a_full_refund_goes_to_the_same_card_once_and_cancels_the_order(self):
         response = self.refund()
@@ -1148,7 +1148,7 @@ class RefundUpdatedWebhookTests(WebhookCase):
         # So refund.updated can name the refund the store asked for.
         ((args, kwargs),) = self.stripe_calls
         self.assertEqual(args[:2], ("pi_test_1", "refund-1"))
-        self.assertEqual(kwargs.get("refund_id", args[3] if len(args) > 3 else None), 1)
+        self.assertEqual(kwargs, {"refund_id": 1})
 
 
 class RefundAfterDeliveryTests(RefundSetupMixin, WebhookCase):

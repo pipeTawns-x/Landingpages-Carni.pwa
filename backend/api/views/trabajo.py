@@ -38,7 +38,7 @@ def _masked(phone):
 def _order(order, window):
     return {
         "id": str(order.order_id),
-        "folio": str(order.order_id)[:8],
+        "folio": order.folio,
         "estado": domain.status_label(order.status, order.delivery_type),
         "entrega": timezone.localtime(window.promised_at(order.created_at)).isoformat(),
         "tipo": domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type),

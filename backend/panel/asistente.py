@@ -44,6 +44,8 @@ START = (
 )
 HELP = "Puedo decirte las ventas, los pedidos, el stock, la agenda o la cuenta de un cliente."
 
+ACCOUNTS_CLOSED = "Las cuentas de los clientes solo las ve la administradora."
+
 
 @dataclass
 class Row:
@@ -94,6 +96,11 @@ class Ask:
     fresh: str
     text: str
     today: datetime.date
+    # Off when a review invite asks: no answer names a customer or opens an account.
+    accounts: bool = True
+
+    def name(self, customer):
+        return customer if self.accounts else ""
 
 
 def _plain(text):
@@ -263,8 +270,10 @@ def _best(ask):
 # ---------- Orders and customers ----------
 
 PHONE = re.compile(r"\+?\d(?:[\s().-]*\d){9,12}")
-# The number of an order, as the panel shows it: eight characters, one digit at least.
+# The code of an order: eight characters, one digit at least.
 ORDER = re.compile(r"\b(?=[a-f]*\d)[0-9a-f]{8}\b")
+# And its number of the day: «#14», «pedido 14», «pedido número 14».
+DAILY = re.compile(r"(?:#|\bpedido (?:numero )?)(\d{1,4})\b")
 
 
 def _day_words(moment):
@@ -281,7 +290,7 @@ def _order_row(order, name="", alert=False):
         part for part in (status, _day_words(order.created_at), items_summary(order.lines)) if part
     )
     return Row(
-        name or f"#{order.short_id}",
+        name or f"#{order.folio}",
         _money(order.total_mxn),
         note,
         reverse("ventas:pedido_detalle", args=[order.pk]),
@@ -291,6 +300,8 @@ def _order_row(order, name="", alert=False):
 
 def _account(ask):
     """What a customer owes and bought, by the phone or by the number of an order."""
+    if not ask.accounts:
+        return Reply(ACCOUNTS_CLOSED)
     if match := ORDER.search(ask.fresh):
         orders = list(PanelOrder.objects.filter(order_id__startswith=match.group())[:ROWS])
         missing = f"No encontré el pedido #{match.group()}."
@@ -301,6 +312,13 @@ def _account(ask):
         orders = [one for one in recent[:ORDERS_READ] if phone_key(one.customer_phone) == key]
         fallback = f"El teléfono {mask_phone(key)}"
         missing = f"{fallback} no tiene pedidos."
+    elif match := DAILY.search(ask.fresh):
+        # The numbers start again every day: the newest one is the one people talk about, and the
+        # row says its day.
+        same = PanelOrder.objects.filter(daily_number=int(match.group(1)))
+        orders = list(same.order_by("-created_at")[:1])
+        missing = f"No encontré el pedido #{match.group(1)}."
+        fallback = f"Pedido #{match.group(1)}"
     else:
         return Reply("¿De quién? Dime su teléfono a 10 dígitos o el número del pedido.")
     if not orders:
@@ -323,7 +341,7 @@ def _unpaid(ask):
     if not owed:
         return Reply("No hay nada por cobrar.", asks=("¿Cuánto vendimos hoy?",))
     total = _money(sum(one.total_mxn for one in owed))
-    rows = [_order_row(one, one.customer_name) for one in owed]
+    rows = [_order_row(one, ask.name(one.customer_name)) for one in owed]
     return Reply(f"Por cobrar: {total} en {_many(len(owed), 'pedido')}.", rows)
 
 
@@ -341,7 +359,7 @@ def _orders(ask):
     if late:
         text += f" y {late} {'va atrasado' if late == 1 else 'van atrasados'}"
     # From the oldest, so the late ones go first.
-    rows = [_order_row(one, one.customer_name, window.is_late(one)) for one in found]
+    rows = [_order_row(one, ask.name(one.customer_name), window.is_late(one)) for one in found]
     return Reply(f"{text}.", rows, [("Ver los pedidos", reverse("orders:board"))], asks)
 
 
@@ -351,7 +369,7 @@ def _second_batch(ask):
         return Reply("Ningún pedido espera mercancía.", asks=("¿Cómo van los pedidos?",))
     rows = [
         Row(
-            one.customer,
+            ask.name(one.customer) or f"#{one.order.folio}",
             note=", ".join(missing.text for missing in one.missing),
             url=reverse("ventas:pedido_detalle", args=[one.order.pk]),
         )
@@ -364,7 +382,11 @@ def _team(ask):
     label, _, days = _period(ask, default="semana")
     window = "hoy" if days == 1 else "30d" if days >= 28 or "mes" in label else "7d"
     people = [one for one in productividad.ranking(window) if one["rank"].orders]
-    when = {"hoy": "Hoy", "7d": "En los últimos 7 días", "30d": "En los últimos 30 días"}[window]
+    when = {
+        "hoy": "Hoy",
+        "7d": "En los últimos 7 días",
+        "30d": "En los últimos 30 días",
+    }[window]
     if not people:
         return Reply(f"{when} nadie ha despachado pedidos.", asks=("¿Cómo van los pedidos?",))
     rows = [
@@ -565,7 +587,7 @@ RULES = (
     (r"", _note),
     (r"\b(?:por|sin|falta) (?:cobrar|pagar)\b|\bquien(?:es)? (?:me |nos )?debe", _unpaid),
     (r"\bcuenta\b|\bdebe\b|\bcobr[ao]", _account),
-    (r"^\W*\+?[\d\s().-]{10,}\W*$|^#?[0-9a-f]{8}$", _account),
+    (r"^\W*\+?[\d\s().-]{10,}\W*$|^#?[0-9a-f]{8}$|^#\d{1,4}$", _account),
     (r"\bquien\b.*\b(?:despach|trabaj|entreg|atiend)|productiv|\bemplead|\btrabajador|\bequipo\b"
      r"|\branking\b", _team),
     (r"segundo lote|esperan? (?:mercancia|stock)|sin surtir", _second_batch),
@@ -586,15 +608,18 @@ RULES = (
 )  # fmt: skip
 
 
-def reply(question, previous=""):
-    """Answer one question. `previous` is the `about` of the last answer, for «¿y ayer?»."""
+def reply(question, previous="", *, accounts=True):
+    """Answer one question. `previous` is the `about` of the last answer, for «¿y ayer?».
+
+    With `accounts` off (a review invite asks) no answer names a customer or opens an account.
+    """
     raw = " ".join(question.split())[:QUESTION_MAX]
     fresh = _plain(raw).strip(" ¿?¡!.")
     text = fresh
     if previous and re.match(r"y\b", fresh):
         before = re.sub(WHEN, " ", _plain(previous)[:QUESTION_MAX])
         text = " ".join(f"{before} {fresh[1:]}".split())
-    ask = Ask(raw, fresh, text, timezone.localdate())
+    ask = Ask(raw, fresh, text, timezone.localdate(), accounts)
     if not fresh:
         return _hello(ask)
     try:

@@ -3,8 +3,8 @@
   One order as the store registered it (/panel/ventas/pedidos/<uuid>/, ventas:pedido_detalle). It
   reads the `panel_orders` view and never writes: the status changes from the orders board.
 {% endcomment %}
-{% block title %}<title>Pedido {% if order.customer_name %}de {{ order.customer_name }}{% else %}{{ order.short_id }}{% endif %} · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
-{% block titulo %}{% if order.customer_name %}{{ order.customer_name }}{% else %}Pedido {{ order.short_id }}{% endif %}{% endblock %}
+{% block title %}<title>Pedido {% if order.customer_name %}de {{ order.customer_name }}{% else %}{{ order.folio }}{% endif %} · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block titulo %}{% if order.customer_name %}{{ order.customer_name }}{% else %}Pedido {{ order.folio }}{% endif %}{% endblock %}
 {% block accion %}{% url "ventas:nueva" as nueva_url %}{% include "panel/parciales/accion.html" with url=nueva_url texto="Venta" nombre="Nueva venta" icono="venta" %}{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{% static 'panel/ticket.css' %}">
 <script src="{% static 'panel/ticket.js' %}" defer></script>{% endblock %}
@@ -21,7 +21,7 @@
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Pago</dt><dd class="min-w-0 break-words text-ui text-text">{{ payment_label }}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Entrega</dt><dd class="min-w-0 break-words text-ui text-text">{{ delivery_label }}{% if address %} · {{ address }}{% endif %}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Notas</dt><dd class="min-w-0 break-words text-ui text-text">{{ order.notes|default:"Sin notas" }}</dd></div>
-      <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Pedido</dt><dd class="min-w-0 break-words text-ui text-text tabular-nums">#{{ order.short_id }}</dd></div>
+      <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Pedido</dt><dd class="min-w-0 break-words text-ui text-text tabular-nums">#{{ order.folio }}{% if order.daily_number %} <span class="text-meta text-text-muted">Código {{ order.short_id }}</span>{% endif %}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Registrado</dt><dd class="min-w-0 break-words text-ui text-text">{{ order.created_at|date:"d/m/Y H:i" }}</dd></div>
     </dl>
     <div class="no-imprimir flex flex-wrap gap-2"><button type="button" data-print-ticket class="ticket-boton ticket-boton--primario">Imprimir ticket</button></div>

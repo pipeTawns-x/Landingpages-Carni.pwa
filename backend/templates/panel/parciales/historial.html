@@ -22,7 +22,7 @@
     <tbody role="rowgroup">
       {% for order in history.rows %}
       <tr role="row" data-historial-row="{{ order.pk }}">
-        <td role="cell" data-celda="nota" class="tabular-nums"><a href="{% url 'ventas:pedido_detalle' order.pk %}" data-ver-ticket="{{ order.pk }}">#{{ order.short_id }}</a><span class="solo-telefono"> · {{ order.created_at|date:"d/m H:i" }}</span></td>
+        <td role="cell" data-celda="nota" class="tabular-nums"><a href="{% url 'ventas:pedido_detalle' order.pk %}" data-ver-ticket="{{ order.pk }}">#{{ order.folio }}</a><span class="solo-telefono"> · {{ order.created_at|date:"d/m H:i" }}</span></td>
         <td role="cell" data-celda="titulo" class="hist-cliente">{{ order.customer_name|default:"Sin nombre" }}</td>
         <td role="cell">{% if order.is_delivery %}Domicilio{% else %}Recoger en tienda{% endif %}</td>
         <td role="cell" data-celda="estado"><span class="chip" data-estado="{{ order.status }}"><span class="col-dot" aria-hidden="true"></span>{{ order.status_label }}</span></td>

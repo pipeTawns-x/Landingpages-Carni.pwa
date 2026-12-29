@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import urlsplit
 
+from django.apps import apps
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection, models
@@ -144,6 +145,33 @@ class PreviewSeedDataTests(TestCase):
         call_command("preview_seed", verbosity=0)
 
         self.assertEqual(seeded_counts(), first)
+
+    def test_the_orders_of_each_day_are_numbered_from_one_by_their_time(self):
+        days = {}
+        for order in PanelOrder.objects.order_by("created_at", "order_id"):
+            days.setdefault(timezone.localdate(order.created_at), []).append(order.daily_number)
+
+        self.assertTrue(days)
+        for day, numbers in days.items():
+            with self.subTest(day=day):
+                self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+
+    def test_an_order_that_arrives_later_takes_the_next_number_of_its_day(self):
+        from panel.management.commands.preview_seed import number_orders
+
+        first = PanelOrder.objects.order_by("created_at", "order_id").first()
+        day = timezone.localdate(first.created_at)
+        same_day = [
+            order.daily_number
+            for order in PanelOrder.objects.all()
+            if timezone.localdate(order.created_at) == day
+        ]
+        first.pk, first.daily_number = uuid.uuid4(), None
+        models.Model.save(first, force_insert=True)
+
+        number_orders()
+
+        self.assertEqual(PanelOrder.objects.get(pk=first.pk).daily_number, max(same_day) + 1)
 
     def test_the_ledger_adds_up_for_every_product(self):
         # Rule 4: products.stock = sum(stock_movements); the preview opens each product with one
@@ -590,3 +618,29 @@ class EnsureTablesGuardTests(TestCase):
             self.assertRaises(CommandError),
         ):
             preview_seed.ensure_tables()
+
+
+class MissingColumnsTests(TestCase):
+    """The example store keeps its data between versions, so its mirrors gain the new columns."""
+
+    def test_an_older_database_gains_the_columns_its_mirrors_have_now(self):
+        from panel.management.commands import preview_seed
+
+        real = connection.introspection.get_table_description
+
+        def older(cursor, table):
+            columns = real(cursor, table)
+            return [c for c in columns if (table, c.name) != ("panel_orders", "daily_number")]
+
+        editor = mock.MagicMock()
+        with (
+            mock.patch.object(PanelOrder._meta, "managed", False),  # the test runner turns it on
+            mock.patch.object(connection.introspection, "get_table_description", older),
+            mock.patch.object(connection, "schema_editor", return_value=editor),
+        ):
+            preview_seed.add_missing_columns(apps.get_models())
+
+        added = editor.__enter__.return_value.add_field.call_args_list
+        self.assertEqual(
+            [(call.args[0], call.args[1].name) for call in added], [(PanelOrder, "daily_number")]
+        )

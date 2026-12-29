@@ -59,7 +59,7 @@ export function TarjetaPedido({ pedido, movimientos, onMover, bloqueado }: Props
           </time>
         )}
         {pedido.secondBatch ? <span className="chip chip--lote">Segundo lote</span> : null}
-        <span className="tp__numero tabular-nums">#{pedido.shortId}</span>
+        <span className="tp__numero tabular-nums">#{pedido.folio}</span>
         {movimientos.length === 0 ? ticket : null}
       </div>
       {pedido.assignee ? <AvatarIniciales despachador={pedido.assignee} /> : null}

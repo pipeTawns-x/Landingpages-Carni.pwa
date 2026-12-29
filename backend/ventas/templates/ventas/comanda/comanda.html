@@ -9,7 +9,7 @@
   - an include with variables: _renglon.html gets `renglon`, `numero` and `sombreada`;
   - filters: date, default, floatformat here; kg and pluralize in the row.
 {% endcomment %}
-{% block titulo %}Comanda {{ order.short_id }}{% endblock %}
+{% block titulo %}Comanda {{ order.folio }}{% endblock %}
 
 {% block acciones %}
   <nav class="acciones no-imprimir" aria-label="Acciones de la comanda">
@@ -19,7 +19,7 @@
 {% endblock %}
 
 {% block encabezado %}
-    <h1>Comanda <span class="folio">{{ order.short_id }}</span></h1>
+    <h1>Comanda <span class="folio">{{ order.folio }}</span></h1>
     {% if order.status == "cancelled" %}
     <p class="aviso">Pedido cancelado: no preparar.</p>
     {% endif %}
@@ -33,7 +33,7 @@
 
 {% block contenido %}
     <table class="renglones">
-      <caption>Productos del pedido {{ order.short_id }}</caption>
+      <caption>Productos del pedido {{ order.folio }}</caption>
       <thead>
         <tr>
           <th scope="col">N.º</th>

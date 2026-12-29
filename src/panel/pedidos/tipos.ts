@@ -12,7 +12,8 @@ export interface Despachador {
 
 export interface Pedido {
   id: string;
-  shortId: string;
+  /** The number of the day (1, 2, 3…), or the code of an order from before the numbers. */
+  folio: string;
   customer: string;
   total: string;
   /** What to cut and pack: «1.5 kg Arrachera, 2 pz Chorizo y 1 más». */

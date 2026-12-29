@@ -5,7 +5,7 @@ import { formatearDinero, formatearDolares } from '@src/ventas/formato';
 import { cn } from '../comun/cn';
 import { Combobox } from './Combobox';
 import { Configurador, ETIQUETA_MODO, estimarDeLista, estimarLinea } from './Configurador';
-import { Impresora, type VentaImpresa } from './Impresora';
+import { Impresora, type PedidoImpreso, type VentaImpresa } from './Impresora';
 import { Precio } from './Precio';
 import { lineasParaServidor } from './api';
 import { cuerpoDeCuenta, cuerpoDePuntos, mensajeDePuntos, puedePedirPuntos, puntosEnEspera } from './puntos';
@@ -22,8 +22,8 @@ interface Props {
   alCobrar?: (url: string) => void;
 }
 
-/** The number of an order as the panel shows it: the first eight characters of its id. */
-const folioDe = (url: string) => /([0-9a-f]{8})-[0-9a-f-]{27}/i.exec(url)?.[1] ?? '';
+/** The code of an order, never repeated: the first eight characters of its id. */
+const codigoDe = (url: string) => /([0-9a-f]{8})-[0-9a-f-]{27}/i.exec(url)?.[1] ?? '';
 
 const enCentavos = (importe: string | null) => (importe === null ? 0 : Math.round(Number(importe) * 100));
 const enPesos = (centavos: number) => (centavos / 100).toFixed(2);
@@ -113,7 +113,7 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
   const [venta, setVenta] = useState<VentaImpresa | null>(null);
   // What the cashier has to look at before charging, while the question is open.
   const [revisar, setRevisar] = useState<string[] | null>(null);
-  const [pedido, setPedido] = useState<{ url: string; folio: string } | null>(null);
+  const [pedido, setPedido] = useState<PedidoImpreso | null>(null);
   const [aviso, setAviso] = useState('');
   const buscador = useRef<HTMLElement>(null);
   const contador = useRef(0);
@@ -252,7 +252,8 @@ function TicketEnCaja({ api, config, cliente, alCobrar = (url) => window.locatio
       const enEspera = resultado.paid === false ? puntosEnEspera(resultado.points) : null;
       setAviso(enEspera ?? mensajeDePuntos(resultado.points, telefono, cuentaWeb?.found && cuentaConfirmada ? cuentaWeb.masked_name : null));
     }
-    setPedido({ url: resultado.order_url, folio: folioDe(resultado.order_url) });
+    const codigo = codigoDe(resultado.order_url);
+    setPedido({ url: resultado.order_url, folio: resultado.folio ?? codigo, codigo });
   };
 
   const cuenta = lineas.length;

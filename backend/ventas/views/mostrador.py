@@ -15,6 +15,7 @@ import logging
 import re
 
 from django.contrib import messages
+from django.db import DatabaseError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -511,9 +512,9 @@ def _checks(quote):
     found = []
     if heaviest is not None:
         found += [
-            f"{name}: {_kilos(line.weight_kg)} en una línea. Lo normal es hasta {_kilos(heaviest)}."
-            for name, line in zip(quote.names, quote.lines, strict=True)
-            if line.weight_kg > heaviest
+            f"{name}: {_kilos(one.weight_kg)} en una línea. Lo normal es hasta {_kilos(heaviest)}."
+            for name, one in zip(quote.names, quote.lines, strict=True)
+            if one.weight_kg > heaviest
         ]
     if highest is not None and quote.total_mxn > highest:
         found.append(f"El ticket suma ${quote.total_mxn:,.2f}. Lo normal es hasta ${highest:,.2f}.")
@@ -635,6 +636,7 @@ def _charged(request, body, order_id, paid, printed, *, repeated=False):
         "ok": True,
         "paid": paid,
         "order_url": reverse("ventas:pedido_detalle", args=[order_id]),
+        "folio": _folio(order_id),
         "quote": printed,
     }
     phone = str(body.get("customer_phone") or "").strip()
@@ -651,6 +653,16 @@ def _charged(request, body, order_id, paid, printed, *, repeated=False):
             )
         )
     return JsonResponse(answer)
+
+
+def _folio(order_id):
+    """The number the ticket prints. The sale is stored: a failed read prints its code instead."""
+    try:
+        order = PanelOrder.objects.only("daily_number").filter(pk=order_id).first()
+    except DatabaseError:
+        logger.warning("counter: the number of a stored sale could not be read", exc_info=True)
+        order = None
+    return order.folio if order else str(order_id)[:8]
 
 
 def _award_points(order_id, phone, body, staff_ref):
