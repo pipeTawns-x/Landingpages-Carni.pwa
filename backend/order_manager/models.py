@@ -13,8 +13,9 @@ from django.db.models import CheckConstraint, Q
 
 
 class Order(models.Model):
-    # One paid ticket makes exactly one order, and an order does not outlive its ticket.
-    cart = models.OneToOneField("cart.Cart", on_delete=models.CASCADE, verbose_name="ticket")
+    # One paid ticket makes exactly one order. A ticket that was charged cannot be deleted: with
+    # CASCADE its order would go with it, and a sale is history that has to stay.
+    cart = models.OneToOneField("cart.Cart", on_delete=models.PROTECT, verbose_name="ticket")
     # A snapshot of what the store charged, in pesos: the server's number, never a typed one.
     total = models.DecimalField(
         max_digits=10,

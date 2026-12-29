@@ -262,7 +262,7 @@ La forma viene de dos referencias: [Fernly](https://21st.dev/@codeandchill/compo
 
 | Con Chart.js | Con React y Motion | Por qué |
 |---|---|---|
-| Un `<canvas>` en la plantilla. | Un lugar vacío (`data-grafica-isla`) donde React monta el tablero. | Un canvas es una imagen: no se enfoca con el teclado ni lo lee un lector de pantalla. Las barras y las losetas son HTML, y la media luna es SVG con su lista de cifras al lado. |
+| Un `<canvas>` en la plantilla. | Un lugar vacío (`data-grafica-isla`) donde React monta el tablero. | Un canvas se puede hacer accesible, pero hay que escribirle aparte el contenido alternativo y el manejo del teclado. Aquí las barras y las losetas son HTML, y la media luna es SVG con su lista de cifras al lado. |
 | `import … from 'chart.js'`. | `import { m, LazyMotion } from 'motion/react'`. | Motion ya estaba en el proyecto; no hay dependencia nueva que mantener ni que revisar. |
 | La librería dibuja las barras. | Cada barra es un botón que crece desde la base hasta su altura, medida contra la mejor. | Con el puntero, el dedo o las flechas del teclado dice cuándo fue, los ingresos, los kilos y los pedidos ([`BarrasDeVentas.tsx:138`](src/ventas/BarrasDeVentas.tsx#L138)). Con «reducir movimiento» del sistema aparece ya completa. |
 | Dos botones: kilos y pesos. | Cuatro medidas, dos órdenes y seis temporalidades, todos botones de radio nativos. | El teclado y las flechas funcionan sin código propio. |

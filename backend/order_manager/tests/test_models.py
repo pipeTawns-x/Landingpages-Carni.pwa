@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -36,12 +37,13 @@ class OrderTests(TestCase):
 
         self.assertEqual(Order.objects.count(), 2)
 
-    def test_deleting_the_cart_deletes_its_order(self):
-        Order.objects.create(cart=self.cart, total=Decimal("150.00"))
+    def test_a_ticket_that_was_charged_cannot_be_deleted(self):
+        order = Order.objects.create(cart=self.cart, total=Decimal("100.00"))
 
-        self.cart.delete()
+        with self.assertRaises(ProtectedError):
+            self.cart.delete()
 
-        self.assertFalse(Order.objects.exists())
+        self.assertTrue(Order.objects.filter(pk=order.pk, cart=self.cart).exists())
 
     def test_the_total_is_a_decimal_with_two_places_and_never_negative(self):
         total = Order._meta.get_field("total")
