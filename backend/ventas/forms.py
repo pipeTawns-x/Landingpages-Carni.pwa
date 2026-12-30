@@ -177,7 +177,7 @@ class CloseForm(forms.Form):
             pairs = [mark.split(":") for mark in self.cleaned_data["seen"].split()]
             return [(UUID(order), CashMovement.Kind(kind).value) for order, kind in pairs]
         except ValueError:
-            raise ValidationError("Vuelve a abrir el corte y cuenta otra vez.") from None
+            raise ValidationError("Vuelve a abrir esta página y cuenta otra vez.") from None
 
     def clean(self):
         given = super().clean()

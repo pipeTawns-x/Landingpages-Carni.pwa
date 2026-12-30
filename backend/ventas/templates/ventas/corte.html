@@ -24,9 +24,9 @@
         <h2 id="corte-titulo" class="font-display text-titulo">Cuenta lo que hay</h2>
         <p class="text-meta text-text-muted">Lo cobrado en la tienda desde el {{ opened.since|date:"j \d\e F, g:i a"|lower }}</p>
       </div>
-      <p class="chip">Corte {{ opened.number }}</p>
+      <p class="chip">N.º {{ opened.number }}</p>
     </header>
-    {% if form.seen.errors or form.number.errors %}<p class="corte__error" role="alert">{{ form.seen.errors.0|default:"Vuelve a abrir el corte y cuenta otra vez." }}</p>{% endif %}
+    {% if form.seen.errors or form.number.errors %}<p class="corte__error" role="alert">{{ form.seen.errors.0|default:"Vuelve a abrir esta página y cuenta otra vez." }}</p>{% endif %}
 
     <fieldset class="corte__grupo">
       <legend class="bloque__titulo">La caja</legend>
@@ -64,16 +64,18 @@
     {% include "panel/parciales/campo.html" with field=form.note %}
     <footer class="corte__cierre">
       <p class="corte__suma" data-suma aria-live="polite"></p>
-      <button class="boton-vidrio boton-vidrio--primario">Cerrar el corte</button>
-      <p class="nota">Al cerrarlo queda guardado y ya no se cambia.</p>
+      <button class="boton-vidrio boton-vidrio--primario">Cerrar la caja</button>
+      <p class="nota">Al cerrarla queda guardado y ya no se cambia.</p>
     </footer>
   </form>
 
   <section class="vidrio vidrio--denso bloque" aria-labelledby="vendido-titulo">
     <h2 id="vendido-titulo" class="bloque__titulo">Lo vendido en la tienda</h2>
     <p class="corte__total">${{ opened.total|floatformat:"2g" }}</p>
-    {% if last %}<p class="text-meta">El último fue el <a class="underline" href="{% url 'ventas:corte_hecho' last.number %}">corte {{ last.number }}</a>, el {{ last.until|date:"j \d\e F, g:i a"|lower }}</p>{% else %}<p class="text-meta">Es el primero: empieza con las ventas de hoy.</p>{% endif %}
+    {% if last %}<p class="text-meta">El último fue el <a class="underline" href="{% url 'ventas:corte_hecho' last.number %}">número {{ last.number }}</a>, el {{ last.until|date:"j \d\e F, g:i a"|lower }}</p>{% else %}<p class="text-meta">Es el primero: empieza con las ventas de hoy.</p>{% endif %}
     {% include "ventas/_en_linea.html" with online=opened.online %}
+    {% include "ventas/_reparto.html" with shares=ways titulo="Cómo pagaron" %}
+    {% include "ventas/_reparto.html" with shares=people titulo="Quién cobró" con_lugar=True %}
   </section>
   {% include "ventas/_ventas_del_corte.html" %}
 </div>

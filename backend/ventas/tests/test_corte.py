@@ -11,9 +11,11 @@ from django.db import IntegrityError, models, transaction
 from django.test import TestCase
 from django.utils import timezone
 
+from cuentas.models import Trabajador
 from ventas import corte
 from ventas.ejemplo import CLOSES_DAYS, sembrar_cobros, sembrar_cortes
 from ventas.models import CashClose, CashMovement, FinalRecordError, PanelOrder
+from ventas.tests.support import take
 
 
 class CloseCase(TestCase):
@@ -250,6 +252,69 @@ class CountTests(CloseCase):
         for act in (done.save, done.delete, CashClose.objects.all().delete):
             with self.subTest(act=act.__name__), self.assertRaises(FinalRecordError):
                 act()
+
+
+class SharesTests(CloseCase):
+    ANA, LUIS, MARTA = (str(uuid.UUID(int=number)) for number in (1, 2, 3))
+
+    def setUp(self):
+        super().setUp()
+        for account, name in ((self.ANA, "Ana Ruiz"), (self.LUIS, "Luis Mora")):
+            Trabajador.objects.create(account_id=account, name=name)
+
+    def people(self):
+        movements = corte.open_close(self.now).movements
+        return [
+            (one.place, one.name, one.sales, one.amount, one.percent)
+            for one in corte.by_person(movements)
+        ]
+
+    def test_who_charged_more_goes_first_with_their_part_of_the_total(self):
+        self.sale("100.00", staff_ref=self.LUIS)
+        self.sale("200.00", staff_ref=self.ANA)
+        self.sale("100.00", "tarjeta", staff_ref=self.ANA)
+
+        self.assertEqual(
+            self.people(),
+            [(1, "Ana Ruiz", 2, Decimal("300.00"), 75), (2, "Luis Mora", 1, Decimal("100.00"), 25)],
+        )
+
+    def test_the_same_amount_shares_the_place_and_the_next_one_is_skipped(self):
+        self.sale("100.00", staff_ref=self.LUIS)
+        self.sale("100.00", staff_ref=self.ANA)
+        self.sale("50.00", staff_ref=self.MARTA)
+
+        self.assertEqual([one[0] for one in self.people()], [1, 1, 3])
+
+    def test_whoever_is_not_in_the_team_is_the_administration(self):
+        self.sale("100.00", staff_ref="algo que no es una cuenta")
+        self.sale("50.00")
+
+        self.assertEqual(self.people(), [(1, "Administración", 2, Decimal("150.00"), 100)])
+
+    def test_who_has_no_account_keeps_the_name_they_prepared_an_order_with(self):
+        take("mostrador-2", "Marta Salinas")
+        self.sale("100.00", staff_ref="mostrador-2")
+
+        self.assertEqual(self.people()[0][1], "Marta Salinas")
+
+    def test_a_return_is_taken_from_whoever_charged_it(self):
+        sale = self.sale("100.00", staff_ref=self.ANA)
+        self.close()
+        self.change(sale, "cancelled")
+        self.sale("300.00", staff_ref=self.ANA)
+
+        self.assertEqual(self.people(), [(1, "Ana Ruiz", 1, Decimal("200.00"), 100)])
+
+    def test_dollars_count_in_pesos_next_to_the_other_ways_of_paying(self):
+        self.sale("300.00", currency="USD", total_usd=Decimal("16.00"))
+        self.sale("700.00", "tarjeta")
+
+        ways = corte.by_way(corte.open_close(self.now).movements)
+        self.assertEqual(
+            [(one.name, one.percent) for one in ways],
+            [("Terminal", 70), ("Dólares en efectivo", 30)],
+        )
 
 
 class ExampleStoreTests(CloseCase):

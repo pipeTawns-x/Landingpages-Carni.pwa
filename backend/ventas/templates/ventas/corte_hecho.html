@@ -42,6 +42,7 @@
       {% if close.note %}<div><dt>Nota</dt><dd>{{ close.note|linebreaksbr }}</dd></div>{% endif %}
     </dl>
     {% include "ventas/_en_linea.html" %}
+    {% include "ventas/_reparto.html" with shares=people titulo="Quién cobró" con_lugar=True %}
   </section>
   {% include "ventas/_ventas_del_corte.html" %}
 </div>

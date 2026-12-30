@@ -107,6 +107,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M29 · Introducción a SQL | [`ebac-m29`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m29) | El catálogo se filtra por precio y se ordena por el más barato, el más caro o lo más nuevo. |
 | M30 · Creación y manipulación de tablas | [`ebac-m30`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m30) | El corte de caja: la dueña cuenta lo que hay, la página dice si cuadra, falta o sobra, y queda guardado. |
 | M31 · Relacionar tablas | [`ebac-m31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m31) | El corte de caja sabe qué ventas le tocan: ninguna entra dos veces, lo cancelado después se resta y lo pagado en línea va aparte. |
+| M32 · Agregación y funciones de ventana | [`ebac-m32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m32) | El corte de caja dice cómo pagaron y quién cobró, con su lugar y su parte del total. |
 | M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
@@ -1186,6 +1187,53 @@ docker compose run --rm pruebas python manage.py test ventas.tests.test_corte ve
 ### Funciones futuras
 
 - Avisar cuando lo que falta en efectivo es lo mismo que sobra en la terminal: suele ser una venta anotada con otra forma de pago.
+
+<a id="m32-sql"></a>
+## Práctica M32 · Agregación y funciones de ventana — dónde se cumple cada punto
+
+Las consultas corren sobre los renglones de los pedidos de la tienda, en [`M32-agregar-y-rankear.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql).
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Totales por producto | [`:20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L20): renglones, kilos, total y promedio de los doce cortes. |
+| `HAVING` con más de 50 | [`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L41): tres cortes pasaron de 50 kilos en el último mes. |
+| `SUM` con `OVER (PARTITION BY …)` | [`:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L53): cada renglón junto al total de su pedido. |
+| `ROW_NUMBER`, `RANK` y `DENSE_RANK` | [`:78`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L78): en pedidos con empate, que es donde se distinguen. |
+| Total mayor a 5,000, de mayor a menor | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L97): once cortes. |
+
+### Cómo se reparte un corte
+
+```mermaid
+flowchart LR
+    M["Ventas del corte"] --> G["Agrupar por persona<br/>o por forma de pago"]
+    G --> S["Sumar"]
+    S --> R["Lugar: RANK"]
+    S --> P["Parte del total: SUM … OVER ()"]
+    R --> T["Cómo pagaron · Quién cobró"]
+    P --> T
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Estrategia | [`corte.py:147`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/backend/ventas/corte.py#L147) | Una sola cuenta recibe por qué agrupar; la usan [`corte.py:126`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/backend/ventas/corte.py#L126) y [`corte.py:131`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/backend/ventas/corte.py#L131). |
+| Objeto de valor | [`corte.py:68`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/backend/ventas/corte.py#L68) | Lugar, nombre, ventas, importe y porcentaje viajan juntos y no se cambian. |
+| Página que se reparte | [`_reparto.html`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/backend/ventas/templates/ventas/_reparto.html) | La misma lista con barras sirve para el corte abierto y para uno guardado. |
+
+### Más allá del mínimo
+
+- Quien empata comparte el lugar y el siguiente se salta, como `RANK`.
+- Una devolución se le resta a quien había cobrado esa venta.
+- Los dólares cuentan en pesos al compararlos con lo demás.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_corte.SharesTests
+```
+
+### Funciones futuras
+
+- La misma comparación por hora del día, para saber cuándo hace falta más gente.
 
 <a id="m34-sql"></a>
 ## Práctica M34 · Vistas, funciones y procedimientos — dónde se cumple cada punto

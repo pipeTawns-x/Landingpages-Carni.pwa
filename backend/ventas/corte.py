@@ -18,8 +18,16 @@ from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, Exists, F, OuterRef, Sum, TextField, Value, When
 from django.utils import timezone
 
+from cuentas.models import Trabajador
 from ventas.domain import PAYMENT_LABELS, SALE_STATUSES, STAFF_CHANNELS
-from ventas.models import CashClose, CashCount, CashMethod, CashMovement, PanelOrder
+from ventas.models import (
+    CashClose,
+    CashCount,
+    CashMethod,
+    CashMovement,
+    OrderAssignment,
+    PanelOrder,
+)
 
 ZERO = Decimal("0")
 # The ones that are always on the page, with sales or without.
@@ -54,6 +62,17 @@ class MethodTotal:
     @property
     def label(self) -> str:
         return CashMethod(self.method).label
+
+
+@dataclass(frozen=True)
+class Share:
+    """Someone, or a way of paying, with its place and its part of what was sold."""
+
+    place: int
+    name: str
+    sales: int
+    amount: Decimal
+    percent: int
 
 
 @dataclass(frozen=True)
@@ -102,6 +121,46 @@ def _total(method, movements) -> MethodTotal:
     returns = sum(one.kind == CashMovement.Kind.RETURN for one in movements)
     amount = sum((one.amount for one in movements), ZERO)
     return MethodTotal(method.value, len(movements) - returns, returns, amount)
+
+
+def by_way(movements) -> list[Share]:
+    """How much came in by each way of paying, in pesos."""
+    return _shares(movements, lambda one: CashMethod(one.method).label)
+
+
+def by_person(movements) -> list[Share]:
+    """How much each person charged, by the name the team has in Ajustes or the one they prepared
+    an order with. Whoever has neither is the administration."""
+    accounts = {one.staff_ref for one in movements}
+    names = dict(
+        OrderAssignment.objects.filter(staff_ref__in=accounts)
+        .exclude(staff_name="")
+        .order_by("started_at")
+        .values_list("staff_ref", "staff_name")
+    )
+    for account, name in Trabajador.objects.values_list("account_id", "name"):
+        if str(account) in accounts:
+            names[str(account)] = name
+    return _shares(movements, lambda one: names.get(one.staff_ref, "Administración"))
+
+
+def _shares(movements, name_of) -> list[Share]:
+    """The movements grouped by a name, the biggest first. A tie shares its place, like RANK."""
+    groups = defaultdict(list)
+    for one in movements:
+        groups[name_of(one)].append(one)
+    amounts = {name: sum(one.amount_mxn for one in group) for name, group in groups.items()}
+    total = sum(amounts.values())
+    return [
+        Share(
+            place=1 + sum(other > amount for other in amounts.values()),
+            name=name,
+            sales=sum(one.kind == CashMovement.Kind.SALE for one in groups[name]),
+            amount=amount,
+            percent=max(round(amount * 100 / total), 0) if total > 0 else 0,
+        )
+        for name, amount in sorted(amounts.items(), key=lambda pair: (-pair[1], pair[0]))
+    ]
 
 
 def paid_online(since, until) -> Online:

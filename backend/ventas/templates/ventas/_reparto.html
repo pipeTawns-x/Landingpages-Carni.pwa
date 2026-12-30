@@ -1,0 +1,12 @@
+{# Who, or what, sold how much of the total. Context: shares (ventas.corte.Share), titulo and con_lugar. {% static 'panel/corte.css' %} is linked by the page that includes this one. #}{% if shares %}
+<h3 class="bloque__titulo">{{ titulo }}</h3>
+<ol class="corte__reparto" role="list">
+  {% for one in shares %}
+  <li>
+    <p><span>{% if con_lugar %}<b>{{ one.place }}.º</b> {% endif %}{{ one.name }}</span><b>${{ one.amount|floatformat:"2g" }}</b></p>
+    <progress value="{{ one.percent }}" max="100" aria-label="{{ one.name }}: {{ one.percent }} % de lo vendido"></progress>
+    <p class="text-meta"><span>{{ one.sales }} venta{{ one.sales|pluralize }}</span><span>{{ one.percent }} %</span></p>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}

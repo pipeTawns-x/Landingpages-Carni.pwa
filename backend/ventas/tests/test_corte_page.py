@@ -8,6 +8,7 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
+from cuentas.models import Trabajador
 from ventas.models import CashClose, PanelOrder
 from ventas.tests.support import SalesTestCase
 
@@ -56,7 +57,7 @@ class ClosePageTests(SalesTestCase):
         self.assertContains(page, "$5,200.00")
         self.assertContains(page, "$3,200.00")
         self.assertContains(page, "$8,400.00")
-        self.assertContains(page, "Corte 1")
+        self.assertContains(page, "N.º 1")
 
     def test_closing_keeps_it_and_shows_the_result(self):
         self.sale("5200.00")
@@ -86,6 +87,17 @@ class ClosePageTests(SalesTestCase):
         self.assertContains(done, reverse("ventas:pedido_detalle", args=[sale.pk]))
         self.assertContains(done, "$800.00")
 
+    def test_it_says_who_charged_in_an_open_close_and_in_one_already_made(self):
+        ana = Trabajador.objects.create(account_id=uuid.uuid4(), name="Ana Ruiz")
+        self.sale("300.00", staff_ref=str(ana.account_id))
+        self.sale("100.00", "tarjeta")
+
+        self.assertContains(self.client.get(self.url), "Ana Ruiz")
+        self.send(counted_efectivo="300")
+        done = self.client.get(reverse("ventas:corte_hecho", args=[1]))
+        self.assertContains(done, "Ana Ruiz")
+        self.assertContains(done, "75 %")
+
     def test_a_sale_cancelled_after_its_close_shows_as_money_returned(self):
         sale = self.sale("120.00")
         self.send(counted_efectivo="120")
@@ -108,7 +120,7 @@ class ClosePageTests(SalesTestCase):
             ({"counted_efectivo": "1,5"}, "Escribe un número"),
             ({"counted_efectivo": "-3"}, "mayor o igual a 0"),
             ({"cash_out": "80"}, "Escribe para qué se sacó."),
-            ({"seen": "cualquier cosa"}, "Vuelve a abrir el corte"),
+            ({"seen": "cualquier cosa"}, "Vuelve a abrir esta página"),
         ):
             with self.subTest(typed=typed):
                 page = self.send(**typed)

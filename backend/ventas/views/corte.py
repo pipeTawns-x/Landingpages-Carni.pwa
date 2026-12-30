@@ -14,9 +14,18 @@ from ventas.forms import CloseForm
 from ventas.models import CashClose
 
 CHANGED = (
-    "Ese corte ya estaba hecho, o una venta cambió mientras contabas. "
+    "Ese corte de caja ya estaba hecho, o una venta cambió mientras contabas. "
     "Estos son los números de ahora."
 )
+
+
+def _sold(movements):
+    """What the sales of a close say, the same for the one that is open and for one already made."""
+    return {
+        "entries": closes.with_their_orders(movements),
+        "people": closes.by_person(movements),
+        "ways": closes.by_way(movements),
+    }
 
 
 def _page(request, opened, form):
@@ -24,7 +33,7 @@ def _page(request, opened, form):
         "opened": opened,
         "form": form,
         "last": closes.last_close(),
-        "entries": closes.with_their_orders(opened.movements),
+        **_sold(opened.movements),
     }
     return render(request, "ventas/corte.html", context, status=400 if form.is_bound else 200)
 
@@ -52,7 +61,7 @@ def corte_cerrar(request):
     except closes.CloseChangedError:
         messages.warning(request, CHANGED)
         return redirect("ventas:corte")
-    messages.success(request, f"Corte {done.number} guardado.")
+    messages.success(request, f"Corte de caja {done.number} guardado.")
     return redirect("ventas:corte_hecho", done.number)
 
 
@@ -62,7 +71,7 @@ def corte_hecho(request, number):
     done = get_object_or_404(CashClose.objects.prefetch_related("counts"), number=number)
     context = {
         "close": done,
-        "entries": closes.with_their_orders(done.movements.all()),
+        **_sold(list(done.movements.all())),
         "online": closes.Online(done.online_sales, done.online_amount),
     }
     return render(request, "ventas/corte_hecho.html", context)
