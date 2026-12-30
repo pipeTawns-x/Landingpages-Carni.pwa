@@ -30,7 +30,7 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - [x] T2 M30. Tablas del corte y formulario para cerrarlo. Etiqueta `ebac-m30`.
 - [x] T3 M31. Las ventas que entran en el corte y las que no pasan por la caja. Etiqueta `ebac-m31`.
 - [x] T4 M32. Totales por forma de pago y por persona, con su lugar y su parte. Por corte de carne ya existía «Ventas por corte». Etiqueta `ebac-m32`.
-- [ ] T5 M33. Comparación con cortes anteriores e historial.
+- [x] T5 M33. Comparación con cortes anteriores e historial. Etiqueta `ebac-m33`.
 - [x] T6 M34. Búsqueda sin acentos: función en la base, usada por la lupa, el catálogo, la API, la caja y el inventario. Etiqueta `ebac-m34`.
 - [ ] T7 M35. Respaldo que se prueba solo, usuario de solo lectura para la contadora y archivo para Excel.
 - [ ] T8 M36. Solicitud de requerimientos y diagrama entidad-relación.
@@ -46,3 +46,4 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - L6 (05:55) T2: `ventas/corte.py`, tres tablas propias de Django (migración `ventas/0006`), página `/panel/ventas/corte/` desde «Nueva venta». Se llama «Corte de caja» completo: «corte» a secas se confunde con un corte de carne. Probado también contra PostgreSQL 17 con 5,922 pedidos: abrir el corte tarda 4 ms. La tienda de ejemplo nace con seis semanas de cortes.
 - L7 (06:05) T3: lo cancelado después de su corte entra al siguiente restando (`UNION ALL`), lo pagado en línea va aparte y cada venta de la lista abre su pedido. La consulta a mano y el código dan lo mismo en PostgreSQL: 10 movimientos, $3,789.75.
 - L8 (06:15) T4: `by_way` y `by_person` en `ventas/corte.py`. El nombre sale de Ajustes → Equipo o del que preparó pedidos; quien no está es «Administración».
+- L9 (06:25) T5: `history` y `usual_of` en `ventas/corte.py`; el archivo SQL y el código dan los mismos 14 cortes de caja en PostgreSQL. Las tablas del ejercicio quedan en el esquema `practica` de una base desechable.

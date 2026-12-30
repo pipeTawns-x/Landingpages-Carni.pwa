@@ -15,7 +15,23 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import Case, Count, Exists, F, OuterRef, Sum, TextField, Value, When
+from django.db.models import (
+    Avg,
+    Case,
+    Count,
+    DecimalField,
+    Exists,
+    F,
+    OuterRef,
+    RowRange,
+    Subquery,
+    Sum,
+    TextField,
+    Value,
+    When,
+    Window,
+)
+from django.db.models.functions import Coalesce, ExtractIsoWeekDay
 from django.utils import timezone
 
 from cuentas.models import Trabajador
@@ -32,6 +48,8 @@ from ventas.models import (
 ZERO = Decimal("0")
 # The ones that are always on the page, with sales or without.
 USUAL = (CashMethod.CASH, CashMethod.CARD, CashMethod.TRANSFER)
+# How many closes of the same day of the week make the usual one: about a month.
+SAME_DAYS = 4
 COLUMNS = ("order_id", "kind", "method", "total_mxn", "total_usd", "staff_ref", "created_at")
 
 
@@ -305,6 +323,49 @@ def _counts(done, movements, counted):
                 expected=total.amount + in_the_drawer.get(method, ZERO),
                 counted=counted.get(method),
             )
+
+
+def history(limit=None):
+    """The closes, the newest first, each with what it sold (`sold`) and what the four before it on
+    the same day of the week sold on average (`usual`, None for the first one of its day)."""
+    closes = _with_what_they_sold().annotate(
+        usual=Window(
+            Avg("sold"), partition_by=["weekday"], order_by="number", frame=RowRange(-SAME_DAYS, -1)
+        )
+    )
+    rows = list(closes.prefetch_related("counts").order_by("-number")[:limit])
+    for one in rows:
+        one.compared = compared(one.sold, one.usual)
+    return rows
+
+
+def usual_of(moment, before=None) -> Decimal | None:
+    """What a day of the week like that one sells: the average of its last four closes, or of the
+    four earlier than the number `before`."""
+    alike = _with_what_they_sold().filter(weekday=timezone.localtime(moment).isoweekday())
+    if before is not None:
+        alike = alike.filter(number__lt=before)
+    sold = [one.sold for one in alike.order_by("-number")[:SAME_DAYS]]
+    return sum(sold) / len(sold) if sold else None
+
+
+def compared(sold, usual) -> int | None:
+    """How many per cent more, or fewer when negative, than the usual."""
+    return round((sold - usual) * 100 / usual) if usual else None
+
+
+def _with_what_they_sold():
+    sold = (
+        CashMovement.objects.filter(close=OuterRef("pk"))
+        .order_by()
+        .values("close")
+        .annotate(total=Sum("amount_mxn"))
+        .values("total")
+    )
+    return CashClose.objects.annotate(
+        sold=Coalesce(Subquery(sold), Value(ZERO), output_field=DecimalField()),
+        weekday=ExtractIsoWeekDay("until"),
+    )
 
 
 def with_their_orders(movements):

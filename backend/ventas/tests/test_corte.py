@@ -317,6 +317,50 @@ class SharesTests(CloseCase):
         )
 
 
+class HistoryTests(CloseCase):
+    def days(self, *sold):
+        """A close for each pair of days ago and total, the oldest first."""
+        today = self.now
+        for days_ago, total in sold:
+            self.now = today - timedelta(days=days_ago)
+            self.sale(total)
+            self.close(counted={"efectivo": Decimal(total)})
+        self.now = today
+
+    def test_each_close_is_compared_with_the_four_before_it_of_the_same_day_of_the_week(self):
+        self.days(
+            (35, "9000"), (28, "100"), (21, "200"), (14, "300"), (8, "7000"), (7, "400"), (0, "500")
+        )
+
+        last = corte.history()[0]
+        self.assertEqual((last.sold, last.usual), (Decimal("500"), Decimal("250")))
+        self.assertEqual(last.compared, 100)
+
+    def test_the_list_asks_the_database_twice_however_long_it_is(self):
+        self.days((3, "100"), (2, "200"), (1, "300"))
+
+        with self.assertNumQueries(2):
+            self.assertEqual([one.difference for one in corte.history()], [Decimal("0")] * 3)
+
+    def test_the_first_one_of_its_day_has_nothing_to_be_compared_with(self):
+        self.days((1, "100"), (0, "500"))
+
+        self.assertEqual([one.usual for one in corte.history()], [None, None])
+        self.assertEqual([one.compared for one in corte.history()], [None, None])
+
+    def test_a_close_without_sales_sold_nothing(self):
+        self.close()
+
+        self.assertEqual(corte.history()[0].sold, Decimal("0"))
+
+    def test_what_is_open_knows_what_a_day_like_today_sells(self):
+        self.days((14, "300"), (7, "500"), (1, "9000"))
+
+        self.assertEqual(corte.usual_of(self.now), Decimal("400"))
+        self.assertEqual(corte.usual_of(self.now, before=2), Decimal("300"))
+        self.assertIsNone(corte.usual_of(self.now + timedelta(days=2)))
+
+
 class ExampleStoreTests(CloseCase):
     def test_the_invented_sales_get_their_payment_and_the_real_tickets_keep_theirs(self):
         invented = [self.sale("100.00", status="delivered") for _ in range(40)]

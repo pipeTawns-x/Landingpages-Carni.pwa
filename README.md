@@ -108,6 +108,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M30 · Creación y manipulación de tablas | [`ebac-m30`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m30) | El corte de caja: la dueña cuenta lo que hay, la página dice si cuadra, falta o sobra, y queda guardado. |
 | M31 · Relacionar tablas | [`ebac-m31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m31) | El corte de caja sabe qué ventas le tocan: ninguna entra dos veces, lo cancelado después se resta y lo pagado en línea va aparte. |
 | M32 · Agregación y funciones de ventana | [`ebac-m32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m32) | El corte de caja dice cómo pagaron y quién cobró, con su lugar y su parte del total. |
+| M33 · Subconsultas, CTE y tablas temporales | [`ebac-m33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m33) | Cada corte de caja se compara con los cuatro anteriores del mismo día de la semana. |
 | M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
@@ -1234,6 +1235,56 @@ docker compose run --rm pruebas python manage.py test ventas.tests.test_corte.Sh
 ### Funciones futuras
 
 - La misma comparación por hora del día, para saber cuándo hace falta más gente.
+
+<a id="m33-sql"></a>
+## Práctica M33 · Subconsultas, CTE y tablas temporales — dónde se cumple cada punto
+
+Las consultas corren sobre la base de la tienda, en [`M33-subconsultas-cte-y-temporales.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql).
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Productos pedidos con una subconsulta, por nombre | [`:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L33): doce cortes. |
+| Empleados con su departamento actual | [`:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L58): quien trabaja en la tienda, con su último renglón en el historial. |
+| Lo mismo con una CTE | [`:82`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L82): primero se arma «lo actual» y después se une. |
+| Tabla temporal local | [`:101`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L101): solo la ve la conexión que la hizo. |
+| Tabla temporal global | [`:114`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L114): PostgreSQL no tiene `##tablas`; la más parecida es `UNLOGGED`. |
+| Pedidos de un solo año | [`:133`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L133): con un rango de fechas, que sí aprovecha el índice. |
+| Números sin sus dos primeros caracteres | [`:152`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/docs/entregas/sql/M33-subconsultas-cte-y-temporales.sql#L152): `NewSalesOrderNumber` y `NewPurchaseOrderNumber`. |
+
+### Contra qué se compara un corte de caja
+
+```mermaid
+flowchart LR
+    M["Ventas de cada corte de caja"] --> C1["CTE: cuánto vendió"]
+    C1 --> C2["CTE: promedio de los cuatro<br/>anteriores del mismo día"]
+    C1 --> R["Diferencia en porcentaje"]
+    C2 --> R
+    R --> A["Cortes de caja anteriores"]
+    C2 --> H["Hoy llevas tanto de un día normal"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Consulta que se compone | [`corte.py:357`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/backend/ventas/corte.py#L357) | Lo que vendió cada uno se arma una vez; lo usan [`corte.py:328`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/backend/ventas/corte.py#L328) y [`corte.py:342`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/backend/ventas/corte.py#L342). |
+| Ventana de los anteriores | [`corte.py:333`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/backend/ventas/corte.py#L333) | `ROWS BETWEEN 4 PRECEDING AND 1 PRECEDING`: un corte nunca se compara consigo mismo. |
+| Lectura en dos consultas | [`corte.py:336`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m33/backend/ventas/corte.py#L336) | La lista pregunta dos veces a la base, sean 3 cortes o 300. |
+
+### Más allá del mínimo
+
+- La consulta a mano y el código de la tienda dan los mismos 14 renglones en PostgreSQL.
+- Un sábado se compara con sábados: vender menos un martes no es mala noticia.
+- El primero de su día no inventa una comparación: muestra una raya.
+- Desde cualquier corte de caja se llega al anterior y al siguiente.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_corte.HistoryTests ventas.tests.test_corte_page
+```
+
+### Funciones futuras
+
+- Avisar cuando tres días seguidos venden menos de lo normal.
 
 <a id="m34-sql"></a>
 ## Práctica M34 · Vistas, funciones y procedimientos — dónde se cumple cada punto

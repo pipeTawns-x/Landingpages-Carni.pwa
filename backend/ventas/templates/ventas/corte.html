@@ -3,7 +3,8 @@
 {% comment %}
   The cash close (/panel/ventas/corte/, ventas:corte): what the store charged since the last one, by
   way of paying, and a box beside each to write what was counted. Context (ventas.views.corte):
-  opened (ventas.corte.OpenClose), form (CloseForm) and last (CashClose, or None). The result
+  opened (ventas.corte.OpenClose), form (CloseForm), last (CashClose, or None), usual and reached
+  (what this day of the week sells, and how much of it there is already) and history. The result
   beside each box is said while she types by src/panel/corte; the one that is kept is worked out by
   the store when the close is sent, with or without JavaScript.
 {% endcomment %}
@@ -69,14 +70,36 @@
     </footer>
   </form>
 
+  <div class="corte__lado">
   <section class="vidrio vidrio--denso bloque" aria-labelledby="vendido-titulo">
     <h2 id="vendido-titulo" class="bloque__titulo">Lo vendido en la tienda</h2>
     <p class="corte__total">${{ opened.total|floatformat:"2g" }}</p>
+    {% if usual %}{% now "l" as hoy %}<p class="text-meta">Llevas <b>{{ reached }} %</b> de un {{ hoy|lower }} normal (${{ usual|floatformat:"2g" }}).</p>{% endif %}
     {% if last %}<p class="text-meta">El último fue el <a class="underline" href="{% url 'ventas:corte_hecho' last.number %}">número {{ last.number }}</a>, el {{ last.until|date:"j \d\e F, g:i a"|lower }}</p>{% else %}<p class="text-meta">Es el primero: empieza con las ventas de hoy.</p>{% endif %}
     {% include "ventas/_en_linea.html" with online=opened.online %}
     {% include "ventas/_reparto.html" with shares=ways titulo="Cómo pagaron" %}
     {% include "ventas/_reparto.html" with shares=people titulo="Quién cobró" con_lugar=True %}
   </section>
   {% include "ventas/_ventas_del_corte.html" %}
+  </div>
+  {% if history %}
+  <section class="vidrio vidrio--denso bloque corte__anteriores" aria-labelledby="anteriores-titulo">
+    <h2 id="anteriores-titulo" class="bloque__titulo">Cortes de caja anteriores</h2>
+    <table class="corte__tabla">
+      <thead><tr><th scope="col">Día</th><th scope="col">Vendió</th><th scope="col">Comparado</th><th scope="col">Resultado</th></tr></thead>
+      <tbody>
+        {% for one in history %}
+        <tr>
+          <th scope="row"><a class="underline" href="{% url 'ventas:corte_hecho' one.number %}">{{ one.until|date:"l j \d\e F"|lower|capfirst }}</a> <span class="text-meta">N.º {{ one.number }}, {{ one.until|date:"g:i a"|lower }}</span></th>
+          <td data-columna="Vendió">${{ one.sold|floatformat:"2g" }}</td>
+          <td data-columna="Comparado">{% if one.compared is None %}—{% else %}{% if one.compared > 0 %}+{% endif %}{{ one.compared }} %{% endif %}</td>
+          <td data-columna="Resultado">{% include "ventas/_resultado.html" with method="" difference=one.difference %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="nota">«Comparado» es contra el promedio de los cuatro anteriores del mismo día de la semana.</p>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

@@ -1,6 +1,9 @@
 /* The cash close (templates/ventas/corte.html and corte_hecho.html), over vidrio.css and piezas.css. */
 @layer components {
   .corte {display: grid; gap: .75rem; align-items: start}
+  .corte__lado {display: grid; min-width: 0; gap: inherit}
+  .corte__vecinos {display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem}
+  .corte__vecinos > [rel="next"] {margin-left: auto}
   .corte__grupo {display: flex; min-width: 0; flex-direction: column; gap: .625rem; margin: 0; padding: 0; border: 0}
   .corte__grupo > legend {padding: 0; margin-bottom: .625rem}
   .corte__caja {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem}
@@ -78,8 +81,7 @@
   }
   @media (min-width: 64rem) {
     .corte {grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1rem}
-    /* The count takes the wide column and everything else goes one below another beside it. */
-    .corte > :first-child {grid-row: 1 / span 9}
+    .corte__anteriores {grid-column: 1 / -1}
   }
 }
 

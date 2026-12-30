@@ -2,7 +2,8 @@
 {% load static %}
 {% comment %}
   One cash close already made (/panel/ventas/corte/<number>/, ventas:corte_hecho). It is read and
-  printed; nothing on it changes. Context: close (CashClose with its counts).
+  printed; nothing on it changes. Context: close (CashClose with its counts), sold, usual and
+  compared (per cent more or fewer than its day of the week), and newer (there is one after it).
 {% endcomment %}
 {% block title %}<title>Corte de caja {{ close.number }} · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
 {% block head_extra %}<link rel="stylesheet" href="{% static 'panel/corte.css' %}" />
@@ -34,8 +35,11 @@
       </tbody>
     </table>
   </section>
+  <div class="corte__lado">
   <section class="vidrio vidrio--denso bloque" aria-labelledby="caja-titulo">
-    <h2 id="caja-titulo" class="bloque__titulo">La caja</h2>
+    <h2 id="caja-titulo" class="bloque__titulo">Lo vendido en la tienda</h2>
+    <p class="corte__total">${{ sold|floatformat:"2g" }}</p>
+    {% if usual %}<p class="text-meta">{% if compared == 0 %}Igual que{% else %}<b>{{ compared|cut:"-" }} % {% if compared > 0 %}más{% else %}menos{% endif %}</b> que{% endif %} un {{ close.until|date:"l"|lower }} normal (${{ usual|floatformat:"2g" }}).</p>{% endif %}
     <dl class="corte__datos">
       <div><dt>Abrió con</dt><dd>${{ close.opening_cash|floatformat:"2g" }}</dd></div>
       <div><dt>Se sacó</dt><dd>${{ close.cash_out|floatformat:"2g" }}{% if close.cash_out_reason %}<span class="text-meta">{{ close.cash_out_reason }}</span>{% endif %}</dd></div>
@@ -45,5 +49,10 @@
     {% include "ventas/_reparto.html" with shares=people titulo="Quién cobró" con_lugar=True %}
   </section>
   {% include "ventas/_ventas_del_corte.html" %}
+  <nav class="corte__vecinos no-imprimir" aria-label="Otros cortes de caja">
+    {% if close.number > 1 %}<a class="boton-vidrio" href="{% url 'ventas:corte_hecho' close.number|add:'-1' %}" rel="prev">Anterior</a>{% endif %}
+    {% if newer %}<a class="boton-vidrio" href="{% url 'ventas:corte_hecho' close.number|add:'1' %}" rel="next">Siguiente</a>{% endif %}
+  </nav>
+  </div>
 </div>
 {% endblock %}

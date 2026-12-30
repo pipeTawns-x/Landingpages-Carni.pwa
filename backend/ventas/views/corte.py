@@ -6,6 +6,7 @@ store when the close is kept (`ventas.corte`); the page only sends what was coun
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
@@ -13,6 +14,8 @@ from ventas import corte as closes
 from ventas.forms import CloseForm
 from ventas.models import CashClose
 
+# Two weeks: enough to see every day of the week twice. From there each one leads to the one before.
+HISTORY = 14
 CHANGED = (
     "Ese corte de caja ya estaba hecho, o una venta cambió mientras contabas. "
     "Estos son los números de ahora."
@@ -29,10 +32,14 @@ def _sold(movements):
 
 
 def _page(request, opened, form):
+    usual = closes.usual_of(timezone.now())
     context = {
         "opened": opened,
         "form": form,
         "last": closes.last_close(),
+        "usual": usual,
+        "reached": round(opened.total * 100 / usual) if usual else None,
+        "history": closes.history(HISTORY),
         **_sold(opened.movements),
     }
     return render(request, "ventas/corte.html", context, status=400 if form.is_bound else 200)
@@ -69,9 +76,16 @@ def corte_cerrar(request):
 @require_safe
 def corte_hecho(request, number):
     done = get_object_or_404(CashClose.objects.prefetch_related("counts"), number=number)
+    movements = list(done.movements.all())
+    sold = sum((one.amount_mxn for one in movements), closes.ZERO)
+    usual = closes.usual_of(done.until, before=done.number)
     context = {
         "close": done,
-        **_sold(list(done.movements.all())),
+        "sold": sold,
+        "usual": usual,
+        "compared": closes.compared(sold, usual),
+        "newer": closes.last_close().number > done.number,
+        **_sold(movements),
         "online": closes.Online(done.online_sales, done.online_amount),
     }
     return render(request, "ventas/corte_hecho.html", context)

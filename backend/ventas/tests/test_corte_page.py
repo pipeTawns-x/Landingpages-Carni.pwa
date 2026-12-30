@@ -7,10 +7,16 @@ from django.contrib.messages import get_messages
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from cuentas.models import Trabajador
 from ventas.models import CashClose, PanelOrder
 from ventas.tests.support import SalesTestCase
+
+
+def today():
+    """The day of the week as the page writes it: «miércoles»."""
+    return date_format(timezone.localtime(), "l").lower()
 
 
 class ClosePageTests(SalesTestCase):
@@ -97,6 +103,31 @@ class ClosePageTests(SalesTestCase):
         done = self.client.get(reverse("ventas:corte_hecho", args=[1]))
         self.assertContains(done, "Ana Ruiz")
         self.assertContains(done, "75 %")
+
+    def test_the_closes_before_this_one_are_listed_with_their_result(self):
+        self.sale("100.00")
+        self.send(counted_efectivo="80")
+
+        page = self.client.get(self.url)
+        self.assertContains(page, "Cortes de caja anteriores")
+        self.assertContains(page, reverse("ventas:corte_hecho", args=[1]))
+        self.assertContains(page, "Faltaron $20.00")
+        self.assertContains(page, f"Llevas <b>0 %</b> de un {today()} normal ($100.00).")
+
+    def test_a_close_already_made_is_compared_and_leads_to_the_others(self):
+        self.sale("100.00")
+        self.send(counted_efectivo="100")
+        self.sale("150.00")
+        self.send(counted_efectivo="150")
+
+        first, second = (
+            self.client.get(reverse("ventas:corte_hecho", args=[number])) for number in (1, 2)
+        )
+        self.assertContains(second, f"<b>50 % más</b> que un {today()} normal ($100.00).")
+        self.assertContains(second, 'rel="prev"')
+        self.assertNotContains(second, 'rel="next"')
+        self.assertContains(first, 'rel="next"')
+        self.assertNotContains(first, "normal")
 
     def test_a_sale_cancelled_after_its_close_shows_as_money_returned(self):
         sale = self.sale("120.00")
