@@ -34,7 +34,7 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - [x] T6 M34. Búsqueda sin acentos: función en la base, usada por la lupa, el catálogo, la API, la caja y el inventario. Etiqueta `ebac-m34`.
 - [x] T7 M35. Respaldo que se prueba solo, usuario de solo lectura para la contadora y archivo para Excel. Etiqueta `ebac-m35`.
 - [x] T8 M36. Solicitud de requerimientos y diagrama entidad-relación. Etiqueta `ebac-m36`.
-- [ ] T9 Suite completa, archivos de entrega, mensajes cortos y la tienda a la vista. Se envía cuando él lo diga.
+- [x] T9 Suite completa, archivos de entrega, mensajes cortos y la tienda a la vista. Se envía cuando él lo diga.
 
 ## Registro
 
@@ -50,3 +50,4 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - L10 (06:40) T7: `respaldo.sh` copia, restaura aparte y compara (72 tablas, 44,151 renglones iguales en 4 s); su prueba, 11 bien. El usuario `respaldo` solo lee (pgTAP 2,074 en verde). Al quitarle a todos el permiso de `update_order_status`, a Django se le dio por nombre: lo pedía una prueba. Hoja para Excel en `ventas/hoja.py`. Paperclip corrió en un servidor desechable: la única base que se borró y restauró fue esa.
 - L11 (06:45) T8: al comparar el modelo con la base real, `purchase_lots.supplier` era texto suelto (tercera forma normal rota) y el panel no preguntaba el proveedor, que Eduardo pidió el 2026-11-24 («con costo/kg, proveedor y fecha»). Tabla `suppliers`, campo en las dos entradas, «A quién le compras», historial por proveedor y corrección de nombres. La mudanza se probó con las 144 compras de práctica: ida, regreso e ida dan la misma huella. pgTAP 2,113 en verde.
 - L12 (07:05) T9: Django completo 3,454 bien (887 + 1,556 + 1,011), base 2,113, respaldo 11 y guion del acceso 19, sin fallas. Los tres PDF (M30, M32, M36) salen de la salida real de `psql`; los otros archivos son el `.sql` de cada tarea y `Paperclip.backup`. El diagrama de arquitectura ya enseña el respaldo.
+- L13 (07:10) T9: React 800 bien. La tienda del puerto 8000 ya corre este bloque con los datos que tenía (copia previa hecha); recorrida en 1280 y 390 px, sin nada cortado ni errores. gitleaks: 10 commits sin llaves. Falta que Eduardo la vea y diga «envía»; las etiquetas `ebac-m29` a `ebac-m36` suben en ese momento. Pendiente suyo: la M35 pide un `.bak` de SQL Server y el nuestro es un respaldo de PostgreSQL.
