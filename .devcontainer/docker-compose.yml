@@ -68,9 +68,10 @@ services:
       - ..:/workspace:cached
       - node_modules:/workspace/node_modules
     ports:
-      - "3000:3000"
-      - "3002:3002"
-      - "4173:4173"
+      # Solo esta computadora, igual que la tienda: Vite enseña los archivos de la carpeta.
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3002:3002"
+      - "127.0.0.1:4173:4173"
     stdin_open: true
     tty: true
 
