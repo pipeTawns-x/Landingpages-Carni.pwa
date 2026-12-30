@@ -144,6 +144,9 @@ class ErrorCodesTests(SimpleTestCase):
                     "customer_not_found",
                     "insufficient_points",
                     "invalid_rate",
+                    # 20261230000003 (suppliers).
+                    "invalid_supplier",
+                    "supplier_not_found",
                 ]
             ),
         )
@@ -200,6 +203,23 @@ class PostgresGatewayTests(SimpleTestCase):
         gateway, patcher = gateway_over(cursor)
         self.addCleanup(patcher.stop)
         return gateway, cursor
+
+    def test_a_purchase_and_its_supplier_are_written_in_one_statement(self):
+        gateway, cursor = self.open_gateway(result=7)
+
+        self.assertEqual(gateway.register_purchase(1, "10", "800", "", "ana", "Rastro"), 7)
+        gateway.register_lot(1, 20, "1.8", "900", "bolsa", "ana", "")
+        gateway.rename_supplier(3, "Rastro Municipal")
+
+        (purchase, first), (lot, second), (rename, third) = cursor.calls
+        self.assertIn("public.register_source_entry", purchase)
+        self.assertEqual(first, [1, "10", "800", "Rastro", None, "ana"])
+        self.assertIn("public.set_lot_supplier(public.register_lot(", lot)
+        self.assertEqual(second, [1, 20, "1.8", "900", "bolsa", "ana", None])
+        self.assertIn("public.rename_supplier", rename)
+        self.assertEqual(third, [3, "Rastro Municipal"])
+        for sql, params in cursor.calls:
+            self.assertEqual(sql.count("%s"), len(params))
 
     def test_quote_cart_calls_the_function_with_the_cart_and_the_currency_as_parameters(self):
         gateway, cursor = self.open_gateway(result=json.dumps(QUOTE))

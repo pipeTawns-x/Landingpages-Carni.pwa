@@ -53,7 +53,7 @@ END $$;
 
 -- ---------------------------------------------------------------- shape and privileges
 SELECT is(t.col('products', 'source_product_id'), 'integer|NULL|', 'products.source_product_id exists');
-SELECT is(t.col('purchase_lots', 'supplier'), 'text|NULL|', 'purchase_lots.supplier exists');
+SELECT is(t.col('purchase_lots', 'supplier_id'), 'bigint|NULL|', 'purchase_lots.supplier_id exists');
 SELECT ok(NOT t.can_exec('anon', 'record_shrink(integer, numeric, text, text, text)'),
           'anon cannot record shrink');
 SELECT ok(NOT t.can_exec('authenticated', 'cut_source(integer, jsonb, text, text)'),
@@ -72,7 +72,8 @@ SELECT ok(public.register_source_entry(9601, 10, 1200, 'Proveedor Prueba', 'lune
           'the 10 kg pierna enters with cost and supplier');
 SELECT t.reset();
 SELECT is(t.stock(9601), 10.000::numeric, 'the 10 kg stay on the source, unsplit');
-SELECT is((SELECT supplier FROM public.purchase_lots WHERE product_id = 9601), 'Proveedor Prueba',
+SELECT is((SELECT s.name FROM public.purchase_lots AS l INNER JOIN public.suppliers AS s ON s.id = l.supplier_id
+           WHERE l.product_id = 9601), 'Proveedor Prueba',
           'the lot remembers its supplier');
 
 -- ---------------------------------------------------------------- S14.2 deferred split

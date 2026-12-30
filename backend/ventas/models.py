@@ -606,6 +606,48 @@ class StockMovement(models.Model):
         return f"{self.delta} of {self.product_id} ({self.reason})"
 
 
+class Supplier(ReadOnlyModel):
+    """Who the store buys from (`public.suppliers`): one row each, however the name is typed.
+
+    The database writes it with the purchase (`set_lot_supplier`) and corrects it
+    (`rename_supplier`), supabase/migrations/20261230000003.
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    name = models.CharField(max_length=120)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "suppliers"
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PurchaseLot(ReadOnlyModel):
+    """What the store bought at one time (`public.purchase_lots`): from whom, for how much, when.
+
+    Only the columns the panel adds up. The movement that raised the stock carries the lot in
+    `StockMovement.lot_id`. A lot that came out of cutting another one has no supplier.
+    """
+
+    id = models.BigAutoField(primary_key=True)
+    supplier = models.ForeignKey(
+        Supplier, on_delete=models.PROTECT, related_name="lots", null=True, blank=True
+    )
+    total_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = "purchase_lots"
+
+    def __str__(self) -> str:
+        return f"lot {self.pk}"
+
+
 class StoreSettings(models.Model):
     """The store's minimum order by delivery type (`public.store_settings`, one row, id = 1).
 

@@ -35,7 +35,15 @@ from panel.management.commands.preview_seed import (
 from panel.models import Profile
 from ventas import services, temporalidades
 from ventas.forms_mostrador import ANONYMOUS_NAME
-from ventas.models import DeliveryZone, LoyaltyCustomer, PanelOrder, ProductSize, ShopSettings
+from ventas.models import (
+    DeliveryZone,
+    LoyaltyCustomer,
+    PanelOrder,
+    ProductSize,
+    PurchaseLot,
+    ShopSettings,
+    Supplier,
+)
 from ventas.views.grafica import sales_by_cut, sales_in
 
 ORDER_STATUSES = {"pending", "confirmed", "preparing", "ready", "delivered", "cancelled"}
@@ -596,6 +604,37 @@ class PreviewGatewayTests(TestCase):
         models.Model.save(old, force_insert=True)
 
         self.assertEqual(PreviewGateway().panel_kpis()["ticket_promedio_30d"], before)
+
+    def test_every_seeded_purchase_says_what_it_cost_and_who_it_came_from(self):
+        lots = PurchaseLot.objects.filter(supplier__isnull=False, total_cost__gt=0)
+
+        self.assertEqual(lots.count(), SAMPLE_LOTS)
+        self.assertEqual(Supplier.objects.count(), 3)
+        call_command("preview_seed", verbosity=0)
+        self.assertEqual(PurchaseLot.objects.count(), SAMPLE_LOTS)
+
+    def test_a_purchase_writes_its_supplier_once_and_a_correction_joins_two(self):
+        gateway, product = PreviewGateway(), Product.objects.filter(price_unit="kg").first()
+        first = gateway.register_purchase(
+            product.pk, Decimal("5"), Decimal("400"), supplier="Don Beto"
+        )
+        same = gateway.register_purchase(
+            product.pk, Decimal("5"), Decimal("390"), supplier=" dón  beto "
+        )
+        wrong = gateway.register_purchase(
+            product.pk, Decimal("1"), Decimal("80"), supplier="Don Veto"
+        )
+        none = gateway.register_purchase(product.pk, Decimal("1"), Decimal("75"))
+
+        beto = PurchaseLot.objects.get(pk=first).supplier
+        self.assertEqual(PurchaseLot.objects.get(pk=same).supplier, beto)
+        self.assertIsNone(PurchaseLot.objects.get(pk=none).supplier)
+        mistake = PurchaseLot.objects.get(pk=wrong).supplier
+        self.assertEqual(gateway.rename_supplier(mistake.pk, "DON BETO"), beto.pk)
+        self.assertEqual(PurchaseLot.objects.get(pk=wrong).supplier, beto)
+        self.assertEqual(gateway.rename_supplier(beto.pk, "Carnes Don Beto"), beto.pk)
+        self.assertEqual(Supplier.objects.get(pk=beto.pk).name, "Carnes Don Beto")
+        self.assertEqual(Supplier.objects.count(), 4)
 
     def test_no_lot_is_invented_seed_sql_has_no_lots_nor_piece_weights(self):
         self.assertTrue(Product.objects.exclude(price_unit="kg").exists())

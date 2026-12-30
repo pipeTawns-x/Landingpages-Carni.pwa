@@ -77,6 +77,8 @@ ERROR_CODES = (
     "customer_not_found",
     "insufficient_points",
     "invalid_rate",
+    "invalid_supplier",
+    "supplier_not_found",
 )
 _CODE_PATTERN = re.compile(r"\b(" + "|".join(ERROR_CODES) + r")\b")
 RULE_SQLSTATE = "P0001"
@@ -497,21 +499,36 @@ class PostgresGateway:
         """Record the rate a public source gave for a day; the function checks all three."""
         return self._call("SELECT public.record_fx_rate(%s, %s, %s)", [rate, source, fetched_on])
 
-    def register_purchase(self, product_id, qty, total_cost, note=None, staff_ref=None):
+    def register_purchase(
+        self, product_id, qty, total_cost, note=None, staff_ref=None, supplier=None
+    ):
         """Record a purchase lot; the function applies the yield, the cost and the stock."""
+        note, supplier = _blank_to_none(note), _blank_to_none(supplier)
         return self._call(
-            "SELECT public.register_purchase(%s, %s, %s, %s, %s)",
-            [product_id, qty, total_cost, _blank_to_none(note), staff_ref],
+            "SELECT public.register_source_entry(%s, %s, %s, %s, %s, %s)",
+            [product_id, qty, total_cost, supplier, note, staff_ref],
         )
 
     def register_lot(
-        self, product_id, pieces, piece_weight_kg, total_cost, note=None, staff_ref=None
+        self,
+        product_id,
+        pieces,
+        piece_weight_kg,
+        total_cost,
+        note=None,
+        staff_ref=None,
+        supplier=None,
     ):
         """Record a bag counted by the piece; the function prices each piece from its weight."""
+        lot = [product_id, pieces, piece_weight_kg, total_cost, _blank_to_none(note), staff_ref]
         return self._call(
-            "SELECT public.register_lot(%s, %s, %s, %s, %s, %s)",
-            [product_id, pieces, piece_weight_kg, total_cost, _blank_to_none(note), staff_ref],
+            "SELECT public.set_lot_supplier(public.register_lot(%s, %s, %s, %s, %s, %s), %s)",
+            [*lot, _blank_to_none(supplier)],
         )
+
+    def rename_supplier(self, supplier_id, name):
+        """Correct a supplier's name; return the one that stays (another, when two become one)."""
+        return self._call("SELECT public.rename_supplier(%s, %s)", [supplier_id, name])
 
     def cut_lot(self, source_lot_id, pieces, outputs, note=None, staff_ref=None):
         """Cut pieces of a lot into other products; return the ids of the new lots.

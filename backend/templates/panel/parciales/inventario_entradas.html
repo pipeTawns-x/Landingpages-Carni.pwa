@@ -1,7 +1,8 @@
 {% comment %}
   Entradas y conteo: what to write down on the left, its form on the right. Context
   (panel.views_compras.page): tasks, task, task_key, form (a Django form, or None for the three that
-  post on their own), chosen (the product of the link), stocked and sellable (the selects).
+  post on their own), chosen (the product of the link), stocked and sellable (the selects), suppliers
+  (panel.inventario.suppliers) and supplier_names (what the field Proveedor suggests).
 {% endcomment %}
 <div class="inv-entradas">
   <nav aria-label="Qué quieres registrar" class="vidrio inv-tareas">
@@ -22,6 +23,7 @@
       {% for field in form %}{% if field.name == "product" or field.name == "note" or field.name == "reason" %}{% include "panel/parciales/campo.html" with wide=True %}{% else %}{% include "panel/parciales/campo.html" with wide=False %}{% endif %}{% endfor %}
       <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">{{ task.submit }}</button></p>
     </form>
+    {% if form.supplier %}<datalist id="proveedores-lista">{% for name in supplier_names %}<option value="{{ name }}"></option>{% endfor %}</datalist>{% endif %}
     {% elif task_key == "traspaso" %}
     <form method="post" action="{% url 'panel:inv_traspasar' %}" class="forma" data-form="inv_traspasar">
       {% csrf_token %}
@@ -61,4 +63,5 @@
     {% endif %}
   </section>
 </div>
+{% if suppliers %}{% include "panel/parciales/inventario_proveedores.html" %}{% endif %}
 <p class="vidrio-tira text-meta">Todo lo que registras aquí queda en el <a class="enlace" href="{% url 'panel:inventario' %}?seccion=historial">Historial</a>, con su fecha y su nota.</p>

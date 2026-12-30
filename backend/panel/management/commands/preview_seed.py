@@ -44,7 +44,7 @@ from inventory.models import Category, Product
 from panel.ajustes import DEFAULT_MAX_KILOS, DEFAULT_MAX_ORDER
 from panel.models import Profile
 from panel.preview_catalog import load_catalog
-from ventas.ejemplo import sembrar_cobros, sembrar_cortes
+from ventas.ejemplo import sembrar_cobros, sembrar_compras, sembrar_cortes
 from ventas.forms_mostrador import ANONYMOUS_NAME
 from ventas.models import (
     DeliveryZone,
@@ -818,6 +818,7 @@ class Command(BaseCommand):
                 sembrar_cortes(now)
             seed_dispatches(now)
             seed_ledger()
+            sembrar_compras()
             seed_shop_rules()
             seed_affiliate_plan()
             seed_admin()

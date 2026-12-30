@@ -155,6 +155,8 @@ ERROR_MESSAGES = {
     "same_product": "Un traspaso necesita dos productos distintos.",
     "invalid_customer": "No encontramos tu cuenta: vuelve a iniciar sesión.",
     "invalid_rate": "El tipo de cambio debe estar entre 0 y 1,000 pesos por dólar.",
+    "invalid_supplier": "Escribe el nombre del proveedor (máximo 120 letras).",
+    "supplier_not_found": "Ese proveedor ya no existe. Vuelve a abrir la página.",
 }
 WARNING_MESSAGES = {
     "low_stock": "Poco stock: puede que no alcance.",

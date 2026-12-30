@@ -1,4 +1,5 @@
-"""The invented money of the example store: how its sales were paid, to whom, and its closes.
+"""The invented money of the example store: how its sales were paid, to whom, its closes, and what
+its purchases cost and who they were bought from.
 
 `preview_seed` draws the sales and this says how each one was paid, always the same way for the
 same order, so running it again changes nothing. Only the throwaway SQLite of the preview, which
@@ -8,11 +9,12 @@ stands in for the database that writes the orders in production, goes through he
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from django.db import connection
+from django.db import connection, models
 from django.utils import timezone
 
+from inventory.search import clean_text
 from ventas import corte
-from ventas.models import CashClose, CashMethod
+from ventas.models import CashClose, CashMethod, PurchaseLot, StockMovement, Supplier
 
 CASHIERS = ("preview-colab-ana", "preview-colab-luis", "preview-colab-marta")
 # Up to which number of a hundred a sale is paid in each way.
@@ -26,6 +28,10 @@ CLOSES_AT = time(20)
 CHANGE = Decimal("500")
 # What the drawer was off by, one day after another. Most days it matches.
 SLIPS = [Decimal(slip) for slip in ("0", "0", "-50", "0", "20", "0", "0", "-5.50", "0", "0", "0")]
+
+SUPPLIERS = ("Rastro Municipal", "Carnes del Bajío", "Ganadera Potosina")
+# What an invented purchase cost, of what it sells for today.
+COST = Decimal("0.6")
 
 
 def _paid(order_id, channel):
@@ -76,3 +82,40 @@ def _close_the_day(until):
         cash_out_reason="Hielo" if ice else "",
         now=until,
     )
+
+
+def one_spaced(name):
+    """A name as it is kept: no spaces around and one between words."""
+    return " ".join((name or "").split())
+
+
+def supplier_called(name, write=True):
+    """The supplier with that name, accents and capitals aside; written when it is new."""
+    name = one_spaced(name)
+    if not name:
+        return None
+    for one in Supplier.objects.all():
+        if clean_text(one.name) == clean_text(name):
+            return one
+    if not write:
+        return None
+    new = Supplier(name=name)
+    models.Model.save(new)
+    return new
+
+
+def sembrar_compras():
+    """Write the lot of each purchase that has none yet: what it cost and who it came from."""
+    written = set(PurchaseLot.objects.values_list("pk", flat=True))
+    bought = StockMovement.objects.filter(reason="purchase", lot_id__isnull=False)
+    for one in bought.select_related("product").order_by("lot_id"):
+        if one.lot_id in written:
+            continue
+        cost = (one.product.price_per_kg * one.delta * COST).quantize(Decimal("0.01"))
+        lot = PurchaseLot(
+            pk=one.lot_id,
+            supplier=supplier_called(SUPPLIERS[one.lot_id % len(SUPPLIERS)]),
+            total_cost=cost,
+            created_at=one.created_at,
+        )
+        models.Model.save(lot, force_insert=True)

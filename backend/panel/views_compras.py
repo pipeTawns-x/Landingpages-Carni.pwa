@@ -6,14 +6,15 @@ The POST forms share the address `panel:compras`, told apart by `action`: `purch
 weight times the price per kilo), `count` calls `adjust_stock` (a physical count with its reason)
 and `cut` calls `cut_lot` (pieces of a lot become lots of other products, listed in the formset
 `salida`). Every action goes through the gateway and redirects to its own form; one with errors
-draws the section again. A GET lands in Inventario (`panel.views_redirects`).
+draws the section again. A purchase says who it was bought from, and `supplier` corrects that name
+for all of them. A GET lands in Inventario (`panel.views_redirects`).
 """
 
 from dataclasses import dataclass
 
 from django import forms
 from django.contrib import messages
-from django.db import transaction
+from django.db import models, transaction
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
@@ -28,6 +29,8 @@ from ventas import domain, services
 from ventas.numeros import AmountField
 
 MAX_AMOUNT_DIGITS = 10
+SUPPLIER_MAX_LENGTH = 120
+BIGINT_MAX = models.BigIntegerField.MAX_BIGINT
 
 
 def _product_field():
@@ -62,6 +65,24 @@ def _amount_field(label, decimals, help_text=""):
     )
 
 
+def _supplier_field():
+    return forms.CharField(
+        label="Proveedor",
+        required=False,
+        max_length=SUPPLIER_MAX_LENGTH,
+        help_text="A quién se lo compraste. Los que ya conoces salen al escribir.",
+        widget=forms.TextInput(
+            attrs={
+                "class": TEXT,
+                "maxlength": SUPPLIER_MAX_LENGTH,
+                "list": "proveedores-lista",
+                "autocomplete": "off",
+            }
+        ),
+        error_messages={"max_length": domain.message_for("invalid_supplier")},
+    )
+
+
 class PurchaseForm(forms.Form):
     """A lot bought from a supplier. The store checks every range again."""
 
@@ -70,6 +91,7 @@ class PurchaseForm(forms.Form):
         "Cantidad comprada", 3, "En kilos, o en piezas si el producto es por pieza."
     )
     total_cost = _amount_field("Costo total (MXN)", 2, "Lo que pagaste por todo el lote.")
+    supplier = _supplier_field()
     yield_pct = forms.DecimalField(
         label="Rendimiento del corte (%)",
         required=False,
@@ -146,6 +168,7 @@ class LotForm(forms.Form):
         "Peso de una pieza (kg)", 3, "Pesa una sola pieza: ese peso vale para todo el lote."
     )
     total_cost = _amount_field("Costo total (MXN)", 2, "Lo que pagaste por todo el lote.")
+    supplier = _supplier_field()
     note = forms.CharField(
         label="Nota",
         required=False,
@@ -343,6 +366,11 @@ TASKS = {
 }
 
 
+class SupplierNameForm(forms.Form):
+    supplier = forms.IntegerField(min_value=1, max_value=BIGINT_MAX)
+    name = forms.CharField(max_length=SUPPLIER_MAX_LENGTH)
+
+
 def page(request, key=None, form=None, **context):
     """Entradas with one task open: the one of `?registrar=`, or the one whose form had errors."""
     key = key or request.GET.get("registrar", "")
@@ -352,6 +380,7 @@ def page(request, key=None, form=None, **context):
     if form is None and task.form:
         form = task.form(auto_id=f"{key}_%s", initial={"product": product})
     names = Product.objects.order_by("name").values("id", "name")
+    suppliers = pages.suppliers()
     return pages.draw(
         request,
         "entradas",
@@ -371,28 +400,54 @@ def page(request, key=None, form=None, **context):
         # Traspaso and Despiece move a stock, so no packages; a package can be paused like the rest.
         stocked=names.filter(package__isnull=True),
         sellable=names,
+        suppliers=suppliers,
+        supplier_names=sorted(one.name for one in suppliers),
         **context,
     )
 
 
 def _send(request, call, success):
-    """Run one write of the gateway; True when the store took it."""
+    """Run one write of the gateway; True when the store took it.
+
+    `success` is what to say then, or a function that says it from what the store answered.
+    """
     try:
-        call()
+        answer = call()
     except services.GatewayError as error:
         messages.error(request, domain.message_for(error.code))
     except services.GatewayUnavailable:
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
     else:
-        messages.success(request, success)
+        messages.success(request, success(answer) if callable(success) else success)
         return True
     return False
+
+
+def _correct_supplier(request, gateway):
+    """Correct the name of a supplier; with the name of another one, the two become one."""
+    form = SupplierNameForm(request.POST)
+    if form.is_valid():
+        supplier_id, name = form.cleaned_data["supplier"], form.cleaned_data["name"]
+        _send(
+            request,
+            lambda: gateway.rename_supplier(supplier_id, name),
+            lambda kept: (
+                f"Nombre corregido: {name}."
+                if kept == supplier_id
+                else "Ya eran el mismo proveedor: sus compras quedaron juntas."
+            ),
+        )
+    else:
+        messages.error(request, domain.message_for("invalid_supplier"))
+    return redirect(f"{pages.address('entradas')}#proveedores")
 
 
 @panel_admin_required
 @require_POST
 def compras(request):
     action = request.POST.get("action")
+    if action == "supplier":
+        return _correct_supplier(request, services.get_gateway())
     if action not in ("purchase", "lot", "cut", "count"):
         return HttpResponseBadRequest("Acción desconocida.")
     purchase = PurchaseForm(request.POST if action == "purchase" else None, auto_id="mercancia_%s")
@@ -417,7 +472,12 @@ def compras(request):
                         defaults={"yield_pct": yield_pct, "updated_by": staff_ref},
                     )
                 gateway.register_purchase(
-                    product.pk, data["qty"], data["total_cost"], data["note"] or None, staff_ref
+                    product.pk,
+                    data["qty"],
+                    data["total_cost"],
+                    data["note"] or None,
+                    staff_ref,
+                    data["supplier"] or None,
                 )
 
         detail = f" (rendimiento {yield_pct.normalize():f} %)" if yield_pct is not None else ""
@@ -440,6 +500,7 @@ def compras(request):
                 data["total_cost"],
                 data["note"] or None,
                 staff_ref,
+                data["supplier"] or None,
             ),
             success,
         ):

@@ -111,6 +111,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M33 · Subconsultas, CTE y tablas temporales | [`ebac-m33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m33) | Cada corte de caja se compara con los cuatro anteriores del mismo día de la semana. |
 | M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
 | M35 · Respaldo, restauración y permisos | [`ebac-m35`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m35) | Un respaldo de la base que se restaura aparte y se compara solo, un usuario que solo lee y los cortes de caja en una hoja para Excel. |
+| M36 · Diseño de la base de datos | [`ebac-m36`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m36) | La solicitud del negocio, el diagrama entidad-relación en tercera forma normal y los proveedores en su propia tabla: el panel ya dice a quién se le compra. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
 
@@ -1407,6 +1408,72 @@ docker compose --env-file backend/.env run --rm respaldo
 
 - Que se haga solo cada noche y avise si no sirvió.
 - Probar la restauración en un proyecto nuevo de Supabase: hasta hoy se probó en un PostgreSQL vacío.
+
+<a id="m36-sql"></a>
+## Práctica M36 · Diseño de la base de datos — dónde se cumple cada punto
+
+La solicitud, el diagrama y las formas normales están en [`M36-solicitud-y-diagrama.md`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-solicitud-y-diagrama.md); el modelo corre en [`M36-modelo-de-datos.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql).
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Solicitud de requerimientos, con entidades en negrita y atributos en cursiva | [Sección 1](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-solicitud-y-diagrama.md#1-solicitud-de-requerimientos) |
+| Diagrama entidad-relación con llaves y cardinalidades | [`M36-diagrama.svg`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-diagrama.svg): catorce tablas y catorce relaciones con pata de gallo. |
+| Tercera forma normal | [Sección 4](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-solicitud-y-diagrama.md#4-hasta-la-tercera-forma-normal), de un renglón con todo a sus tablas. |
+| `IDENTITY` | [`:90`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql#L90): en PostgreSQL es `GENERATED ALWAYS AS IDENTITY`. |
+| `NOT NULL` y llaves primarias | [`:49`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql#L49) |
+| Llaves foráneas con su nombre | [`:107`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql#L107) |
+| Reglas con `CHECK` y `UNIQUE` | [`:86`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql#L86) y [`:126`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql#L126) |
+| Que las reglas se cumplan | [`:319`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/docs/entregas/sql/M36-modelo-de-datos.sql#L319): se intentan romper ocho y la base detiene las ocho. |
+
+### En la tienda: el proveedor se escribe una sola vez
+
+```mermaid
+erDiagram
+    suppliers |o--o{ purchase_lots : surte
+    products ||--o{ purchase_lots : "llega en"
+    purchase_lots |o--o{ stock_movements : "sube la existencia"
+    suppliers {
+        bigint id PK
+        text name UK "sin acentos ni mayúsculas"
+        timestamptz created_at
+    }
+    purchase_lots {
+        bigint id PK
+        integer product_id FK
+        bigint supplier_id FK "antes: el nombre escrito a mano"
+        numeric qty
+        numeric total_cost
+        timestamptz created_at
+    }
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Tercera forma normal | [`proveedores.sql:17`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/supabase/migrations/20261230000003_proveedores.sql#L17) | El nombre depende del proveedor, no de la compra. |
+| Mudanza sin perder datos | [`proveedores.sql:51`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/supabase/migrations/20261230000003_proveedores.sql#L51) | Los nombres ya escritos pasan a la tabla, y se puede regresar. |
+| Buscar o crear en una sola orden | [`proveedores.sql:81`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/supabase/migrations/20261230000003_proveedores.sql#L81) | Dos compras a la vez no escriben dos veces al mismo. |
+| Puerta única a la base | [`services.py:508`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/backend/ventas/services.py#L508) | La compra y su proveedor se guardan juntos o no se guarda nada. |
+| Sumar en la consulta | [`inventario.py:383`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/backend/panel/inventario.py#L383) | A quién se le compró y cuánto en treinta días, en una sola consulta. |
+
+### Más allá del mínimo
+
+- «rastro municipal» y «Rástro  Municipal» son el mismo proveedor.
+- Un nombre mal escrito se corrige una vez para todas sus compras ([`views_compras.py:426`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/backend/panel/views_compras.py#L426)). Si ya existía el otro, los dos se juntan.
+- El historial dice de quién vino cada compra y se puede buscar por proveedor.
+- Un proveedor con compras no se puede borrar, y ningún cliente los ve.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test panel.test_proveedores
+```
+
+Las reglas de la base se prueban en [`proveedores.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m36/supabase/tests/proveedores.sql), 36 pruebas.
+
+### Funciones futuras
+
+- Comparar a cuánto da el kilo cada proveedor.
+- Teléfono y días de entrega de cada uno.
 
 <a id="folio"></a>
 ## Función nueva, fuera de las entregas · El folio del día

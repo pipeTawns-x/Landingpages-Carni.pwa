@@ -23,13 +23,16 @@ from config.urls import urlpatterns as real_urlpatterns
 from cuentas.ejemplo import entrar
 from inventory.models import Product, StoreCutSpec
 from ventas import domain, services
+from ventas.ejemplo import one_spaced, supplier_called
 from ventas.models import (
     LoyaltyCustomer,
     LoyaltySettings,
     LoyaltyTier,
     PanelOrder,
+    PurchaseLot,
     StockMovement,
     StoreSettings,
+    Supplier,
 )
 from ventas.tests.support import FakeGateway
 
@@ -46,26 +49,46 @@ class PreviewGateway(FakeGateway):
 
     def __init__(self):
         super().__init__(products={}, fx=dict(EXCHANGE_RATE))
-        # What each lot saved by hand cost; the ledger does not keep it. Lost on a restart.
-        self.costs = {}
 
-    def register_purchase(self, product_id, qty, total_cost, note=None, staff_ref=None):
-        return self._receive(product_id, qty, total_cost, note, staff_ref)
+    def register_purchase(
+        self, product_id, qty, total_cost, note=None, staff_ref=None, supplier=None
+    ):
+        return self._receive(product_id, qty, total_cost, note, staff_ref, supplier)
 
     def register_lot(
-        self, product_id, pieces, piece_weight_kg, total_cost, note=None, staff_ref=None
+        self,
+        product_id,
+        pieces,
+        piece_weight_kg,
+        total_cost,
+        note=None,
+        staff_ref=None,
+        supplier=None,
     ):
         qty = pieces * piece_weight_kg
-        return self._receive(product_id, qty, total_cost, note, staff_ref)
+        return self._receive(product_id, qty, total_cost, note, staff_ref, supplier)
 
     @transaction.atomic
-    def _receive(self, product_id, qty, total_cost, note, staff_ref):
-        """Add the lot to the stock and to the ledger; return its id."""
-        last = StockMovement.objects.aggregate(last=models.Max("lot_id"))["last"]
-        lot_id = (last or 0) + 1
-        self._move(product_id, qty, "purchase", note, staff_ref, lot_id)
-        self.costs[lot_id] = total_cost
-        return lot_id
+    def _receive(self, product_id, qty, total_cost, note, staff_ref, supplier):
+        """Write the lot with its supplier, add it to the stock and to the ledger; return its id."""
+        lot = PurchaseLot(supplier=supplier_called(supplier), total_cost=total_cost)
+        models.Model.save(lot)
+        self._move(product_id, qty, "purchase", note, staff_ref, lot.pk)
+        return lot.pk
+
+    @transaction.atomic
+    def rename_supplier(self, supplier_id, name):
+        row = Supplier.objects.filter(pk=supplier_id).first()
+        if row is None:
+            raise services.GatewayError("supplier_not_found")
+        same = supplier_called(name, write=False)
+        if same is None or same.pk == row.pk:
+            row.name = one_spaced(name)
+            models.Model.save(row)
+            return row.pk
+        models.QuerySet(PurchaseLot).filter(supplier=row).update(supplier=same)
+        models.Model.delete(row)
+        return same.pk
 
     @transaction.atomic
     def adjust_stock(self, product_id, new_stock, reason, staff_ref=None):
@@ -146,15 +169,15 @@ class PreviewGateway(FakeGateway):
     def _synthetic_purchases(self):
         """The lots of the ledger with what each one cost.
 
-        Two figures are invented, only for this preview: the cost of a lot nobody wrote, 60 % of
-        its price today, and the 4 kg sold of every lot. The store reads both from its database.
+        One figure is invented, only for this preview: the 4 kg sold of every lot. The store reads
+        it from its database.
         """
-        rows = []
+        costs, rows = dict(PurchaseLot.objects.values_list("pk", "total_cost")), []
         lots = StockMovement.objects.filter(reason="purchase", lot_id__isnull=False)
         for lot in lots.select_related("product").order_by("-created_at"):
             lot_id, product, qty = lot.lot_id, lot.product, lot.delta
             revenue = (product.price_per_kg * qty).quantize(Decimal("0.01"))
-            cost = self.costs.get(lot_id) or (revenue * Decimal("0.6")).quantize(Decimal("0.01"))
+            cost = costs.get(lot_id, Decimal("0"))
             margin = revenue - cost
             rows.append({
                 "lot_id": lot_id,

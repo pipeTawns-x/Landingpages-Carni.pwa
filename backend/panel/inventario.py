@@ -8,12 +8,14 @@ answer to a form lands where the work was. This module only reads: the forms are
 """
 
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from math import ceil
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, Q, Sum
+from django.db.models.functions import Coalesce
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
@@ -24,7 +26,7 @@ from inventory.search import carries
 from panel.metrics import LOW_STOCK_THRESHOLD, low_stock
 from ventas import services
 from ventas.catalog import category_digits, search_text
-from ventas.models import StockMovement
+from ventas.models import PurchaseLot, StockMovement, Supplier
 
 ZERO, CENT = Decimal("0"), Decimal("0.01")
 # The stock that fills the meter of a row. The number beside it says the exact amount.
@@ -375,7 +377,31 @@ KINDS = {
 }
 
 
-def _movement(row, costs):
+SUPPLIER_DAYS = 30
+
+
+def suppliers():
+    """Who the store buys from: what was bought and paid these thirty days, the most paid first."""
+    recent = Q(lots__created_at__gte=timezone.now() - timedelta(days=SUPPLIER_DAYS))
+    money = DecimalField(max_digits=12, decimal_places=2)
+    found = Supplier.objects.annotate(
+        purchases=Count("lots", filter=recent),
+        paid=Coalesce(Sum("lots__total_cost", filter=recent), ZERO, output_field=money),
+        last_at=Max("lots__created_at"),
+    ).order_by("-paid", "name")
+    for one in found:
+        one.url = address("historial", tipo="entradas", q=one.name)
+    return found
+
+
+def _sellers(rows):
+    """Who each purchase came from, by lot. One without a supplier is not here."""
+    lots = {row.lot_id for row in rows if row.reason == "purchase"}
+    bought = PurchaseLot.objects.filter(pk__in=lots, supplier__isnull=False)
+    return dict(bought.values_list("pk", "supplier__name"))
+
+
+def _movement(row, costs, sellers):
     """One movement in words: what happened, the note without its signature, and its cost."""
     note, what = row.note or "", REASONS.get(row.reason, row.reason)
     if row.reason == "adjustment":
@@ -388,6 +414,7 @@ def _movement(row, costs):
         "product": row.product.name,
         "what": what,
         "other": row.via_product.name if row.via_product_id else "",
+        "supplier": sellers.get(row.lot_id, "") if row.reason == "purchase" else "",
         "delta": row.delta.normalize(),
         "is_in": row.delta > 0,
         "unit": "pz" if row.product.stock_unit == "piece" else "kg",
@@ -415,7 +442,8 @@ def history(query):
     text = search_text(query.get("q", ""))
     found = StockMovement.objects.select_related("product", "via_product").filter(KINDS[kind][1])
     if text:
-        found = found.filter(carries("product__name", text))
+        bought_from = PurchaseLot.objects.filter(carries("supplier__name", text)).values("pk")
+        found = found.filter(Q(carries("product__name", text)) | Q(lot_id__in=bought_from))
     page = Paginator(found.order_by("-created_at", "-pk"), HISTORY_PAGE).get_page(
         query.get("pagina")
     )
@@ -424,9 +452,9 @@ def history(query):
         return address("historial", tipo=kind, q=text, pagina=number)
 
     rows = list(page)
-    costs = _costs(rows)
+    costs, sellers = _costs(rows), _sellers(rows)
     return {
-        "movements": [_movement(row, costs) for row in rows],
+        "movements": [_movement(row, costs, sellers) for row in rows],
         "page": page,
         "newer": at(page.previous_page_number()) if page.has_previous() else "",
         "older": at(page.next_page_number()) if page.has_next() else "",

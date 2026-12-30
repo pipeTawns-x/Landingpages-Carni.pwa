@@ -1,0 +1,37 @@
+{% load l10n %}
+{% comment %}
+  Who the store buys from, with what was paid these thirty days. Each name opens its purchases in
+  Historial. A misspelled one is corrected here once for all of them. Context: suppliers
+  (panel.inventario.suppliers).
+{% endcomment %}
+<section id="proveedores" aria-labelledby="proveedores-titulo" class="vidrio vidrio--denso bloque">
+  <header class="bloque__cabeza">
+    <h2 id="proveedores-titulo" class="font-display text-titulo">A quién le compras</h2>
+    <p class="text-meta text-text-muted">Últimos 30 días</p>
+  </header>
+  <table class="tabla" role="table">
+    <caption class="sr-only">Proveedores, del que más se le pagó al que menos</caption>
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Proveedor</th><th role="columnheader" scope="col">Compras</th><th role="columnheader" scope="col">Última compra</th><th role="columnheader" scope="col" data-celda="valor">Pagado</th></tr></thead>
+    <tbody role="rowgroup">
+      {% for one in suppliers %}
+      <tr data-proveedor="{{ one.pk|unlocalize }}" role="row">
+        <td role="cell" data-celda="titulo" class="font-semibold"><a class="underline" href="{{ one.url }}">{{ one.name }}</a></td>
+        <td role="cell" data-celda="nota">{{ one.purchases }} compra{{ one.purchases|pluralize }}{% if one.last_at %}<span class="solo-telefono"> · última: {{ one.last_at|date:"j \d\e F"|lower }}</span>{% endif %}</td>
+        <td role="cell">{% if one.last_at %}<time datetime="{{ one.last_at|date:'c' }}">{{ one.last_at|date:"j \d\e F"|lower }}</time>{% endif %}</td>
+        <td role="cell" data-celda="valor" class="font-semibold tabular-nums">${{ one.paid|floatformat:"2g" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <details class="pregunta">
+    <summary class="boton-vidrio boton-chico">Corregir un nombre</summary>
+    <form method="post" action="{% url 'panel:compras' %}" class="forma inv-corregir" data-form="supplier">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="supplier" />
+      <div class="campo"><label for="proveedor-cual">Cuál</label><select id="proveedor-cual" name="supplier" required class="vidrio-campo"><option value="">Elige un proveedor</option>{% for one in suppliers %}<option value="{{ one.pk|unlocalize }}">{{ one.name }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="proveedor-nombre">Cómo se llama</label><input id="proveedor-nombre" name="name" type="text" maxlength="120" autocomplete="off" required class="vidrio-campo" /></div>
+      <p class="nota forma__ancho">Se corrige en todas sus compras. Si escribes el nombre de otro proveedor, los dos se juntan en uno.</p>
+      <p class="forma__ancho"><button type="submit" class="boton-vidrio boton-vidrio--primario">Guardar nombre</button></p>
+    </form>
+  </details>
+</section>

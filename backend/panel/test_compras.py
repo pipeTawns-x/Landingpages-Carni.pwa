@@ -89,6 +89,7 @@ class PurchaseTests(PurchasesTestCase):
                     Decimal("1500"),
                     "Proveedor del rastro",
                     self.client.session[PANEL_SESSION_KEY],
+                    None,
                 )
             ],
         )
@@ -303,6 +304,7 @@ class LotTests(PurchasesTestCase):
                     Decimal("3000"),
                     "Bolsa nueva",
                     self.client.session[PANEL_SESSION_KEY],
+                    None,
                 )
             ],
         )
@@ -406,8 +408,8 @@ class LotGatewayTests(TestCase):
 
         self.assertEqual(result, 7)
         call.assert_called_once_with(
-            "SELECT public.register_lot(%s, %s, %s, %s, %s, %s)",
-            [5, 20, Decimal("2.5"), Decimal("3000"), None, "staff-1"],
+            "SELECT public.set_lot_supplier(public.register_lot(%s, %s, %s, %s, %s, %s), %s)",
+            [5, 20, Decimal("2.5"), Decimal("3000"), None, "staff-1", None],
         )
 
 

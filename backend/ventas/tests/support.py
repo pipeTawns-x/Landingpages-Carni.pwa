@@ -170,20 +170,39 @@ class FakeGateway(PaymentDoors, StockDoors):
         self.order_lot_asks = []
         self.counts = []
         self.lots = []
+        self.renamed = []
+        self.kept_supplier = None
 
-    def register_purchase(self, product_id, qty, total_cost, note=None, staff_ref=None):
-        """Record the purchase the way `register_purchase` receives it; return the lot id."""
+    def register_purchase(
+        self, product_id, qty, total_cost, note=None, staff_ref=None, supplier=None
+    ):
+        """Record the purchase the way the store receives it; return the lot id."""
         self._fail_if_asked("register_purchase")
-        self.purchases.append((product_id, qty, total_cost, note, staff_ref))
+        self.purchases.append((product_id, qty, total_cost, note, staff_ref, supplier))
         return len(self.purchases)
 
     def register_lot(
-        self, product_id, pieces, piece_weight_kg, total_cost, note=None, staff_ref=None
+        self,
+        product_id,
+        pieces,
+        piece_weight_kg,
+        total_cost,
+        note=None,
+        staff_ref=None,
+        supplier=None,
     ):
         """Record the lot the way `register_lot` receives it; return the lot id."""
         self._fail_if_asked("register_lot")
-        self.piece_lots.append((product_id, pieces, piece_weight_kg, total_cost, note, staff_ref))
+        self.piece_lots.append(
+            (product_id, pieces, piece_weight_kg, total_cost, note, staff_ref, supplier)
+        )
         return len(self.piece_lots)
+
+    def rename_supplier(self, supplier_id, name):
+        """Record the correction; return `kept_supplier` when the test says two become one."""
+        self._fail_if_asked("rename_supplier")
+        self.renamed.append((supplier_id, name))
+        return self.kept_supplier or supplier_id
 
     def cut_lot(self, source_lot_id, pieces, outputs, note=None, staff_ref=None):
         """Record the cut the way `cut_lot` receives it; return one new lot id per output."""

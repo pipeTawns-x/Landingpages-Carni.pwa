@@ -133,6 +133,8 @@
     .inv-entradas .bloque {max-width: 52rem}
   }
 
+  .inv-corregir {margin-top: .875rem}
+
   .inv-rebajas {margin: 0; padding: 0; list-style: none}
   .inv-rebajas li {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem 1rem; padding: .75rem 0; border-bottom: 1px solid var(--color-border)}
   .inv-rebajas li > :first-child:last-child {grid-column: 1 / -1}
