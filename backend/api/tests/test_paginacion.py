@@ -33,6 +33,8 @@ def cursor(position):
 class TrayCase(ApiTestCase):
     def setUp(self):
         cache.clear()
+        # The test of the limit spends it: whatever runs next in this process starts from zero.
+        self.addCleanup(cache.clear)
 
     def fill(self, count, name="Corte {:02d}", **fields):
         return [

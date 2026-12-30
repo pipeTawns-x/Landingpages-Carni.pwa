@@ -1858,6 +1858,11 @@ agents/                  -> reglas locales y prompt visual del producto
 5. RLS en Supabase cuando la base sea real.
 6. Rate limiting en auth y pedidos cuando exista backend.
 7. Nada de contraseñas en `localStorage`.
+8. Quién puede usar cada dirección está escrito en una tabla que se prueba: la API con cada tipo de
+   cuenta (`backend/api/tests/test_permisos.py`), el panel (`backend/panel/tests.py` y
+   `backend/ventas/tests/test_access.py`) y las que abren sin cuenta
+   (`backend/config/test_open_addresses.py`). Una dirección nueva falla ahí hasta que alguien decide
+   quién la usa.
 
 ### Validación frontend actual
 

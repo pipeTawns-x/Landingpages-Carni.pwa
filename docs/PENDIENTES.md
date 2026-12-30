@@ -437,12 +437,14 @@ La política `chat_messages_insert_anon` es `WITH CHECK (true)` y `session_id`, 
 
 ---
 
-### P-45 · El lock de npm trae 9 vulnerabilidades, una crítica
-**Estado:** abierto · **Evidencia:** `npm audit --omit=dev` del 2026-11-23, `src/redux/slices/busquedaSlice.ts:17`
+### P-45 · Django y las librerías tienen avisos de seguridad ya corregidos por sus autores
+**Estado:** abierto, espera el sí de Eduardo para descargar · **Evidencia:** `backend/uv.lock`, `package-lock.json`; avisos de PyPI y `npm audit --omit=dev` del 2026-12-30
 
-1 crítica (proxy-addr), 5 altas (axios, body-parser, form-data, ip-address, ws) y 3 moderadas. Solo axios llega al navegador de Django; el resto es la cadena de `express` de `server/app.ts`, que no se despliega.
+- **Django 5.2.19:** siete avisos del 2026-12-02, uno crítico (búsquedas `in` y `range` con nombres que escribe una persona). Se corrigen en la 5.2.20. Hoy no alcanzan a la tienda: ninguna búsqueda usa nombres que lleguen de afuera, y no se usan `truncatechars_html`, GIS ni caché por página. Los dos del admin piden una cuenta del personal, y ahí solo entra quien desarrolla.
+- **sqlparse 0.6.0:** uno, de una función que aquí no se usa. Se corrige en la 0.6.1.
+- **npm:** 4 altos (body-parser, ip-address, react-router, ws) y 4 moderados (axios, express-rate-limit, qs, react-router-dom); ya no queda ninguno crítico. Los de `express` son de `server/app.ts`, que no se despliega; los de React Router, de su modo de servidor, que no se usa; `ws` solo corre en Node. axios sí llega al navegador, pero su aviso pide una dirección base de solo «/» y la nuestra es `/api/v1/` (`src/lib/api.ts:15`). Todos tienen arreglo sin cambiar de versión mayor.
 
-**Arreglo:** subir axios y regenerar el lock dentro de Docker; decidir si `server/` se congela con BuildAds (P-03). El plazo de parcheo del contrato (ASVS 15.1.1) ya venció.
+**Arreglo:** subir Django y sqlparse en `backend/uv.lock` y correr `npm audit fix` dentro de Docker, con todas las pruebas después. Queda por decidir si `server/` se congela con BuildAds (P-03).
 
 ---
 
