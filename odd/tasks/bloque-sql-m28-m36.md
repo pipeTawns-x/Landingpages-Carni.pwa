@@ -1,0 +1,44 @@
+# Bloque de SQL M28 a M36 · Carni-mvp
+
+Objetivo: construir el corte de caja piso por piso con SQL, y cerrar tres huecos reales de la tienda: filtrar por precio, buscar sin acentos y respaldar la base. Las prácticas M29 a M36 salen de aquí, una etiqueta cada una. La M28 es instalar programas y no se entrega.
+Por qué: Eduardo, 2026-12-30: «no ahora pasate a sql el sieguente bloque e igual trabaj implementando las practicas a nuestro proyecto Carni». El corte ya estaba aprobado desde el 2026-12-15 («el corte de caja entra y es solo de la administración», #3896 y #3898) y seguía sin construirse. Consignas completas: Engram #4379 (no volver a leer el curso).
+Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practicas-ebac`. Pruebas de Django: `docker compose -p carni-final run --rm -T pruebas python manage.py test <etiquetas> --parallel 2`. Base de datos: Postgres 17.6, la misma imagen de Supabase, en un contenedor propio (`carni-sql`); la suya no se toca.
+
+## El recorrido que une todo
+
+1. Ana busca «carbon» sin acento y sí lo encuentra (M34); luego pide lo que cuesta de $20 a $100, del más barato al más caro (M29).
+2. Luis cobra en el mostrador todo el día: efectivo, terminal y transferencias.
+3. En la noche la dueña abre «Corte de caja»: la tienda ya sumó lo que entró desde el último corte (M31), por forma de pago (M32), y lo compara con los martes anteriores (M33).
+4. Cuenta el dinero, escribe cuánto hay y el sistema dice si cuadra, falta o sobra. El corte queda guardado y no se puede repetir (M30).
+5. La contadora entra con un usuario que solo lee ventas y se lleva el mes en un archivo para Excel. Esa noche la base se respalda, y el respaldo se prueba restaurándolo (M35).
+6. Todo eso sale de un solo diseño: la solicitud de requerimientos y el diagrama de la base (M36).
+
+## Reglas de este bloque
+
+- Los ejercicios se resuelven sobre la base de Carni, no sobre AdventureWorks. Cada respuesta dice qué tabla del enunciado sustituye. El profe lo respalda: las uniones son estándar en SQL Server, Postgres y Oracle (31.2), y la tecnología se elige según el cliente (36.1).
+- Cada entrega lleva su ejercicio completo y una mejora que se usa en la tienda. Nada paralelo.
+- El corte es solo de la administración. No es una vista nueva del menú: se abre desde «Nueva venta».
+- Un corte abarca todo lo cobrado desde el corte anterior: ninguna venta se cuenta dos veces ni se pierde. No se edita ni se borra.
+- Lo que se cobra en línea (Stripe) no pasa por la caja y sale aparte.
+- El código no menciona el curso. Los datos de los archivos son inventados.
+- Ninguna migración se aplica a una base real desde aquí.
+
+## Tareas
+
+- [x] T0 Base de práctica: Postgres 17.6 con las migraciones y los cinco años de ventas de ejemplo.
+- [x] T1 M29. Precio de–a y orden en el catálogo y en la API. Etiqueta `ebac-m29`.
+- [ ] T2 M30. Tablas del corte y formulario para cerrarlo.
+- [ ] T3 M31. Las ventas que entran en el corte y las que no pasan por la caja.
+- [ ] T4 M32. Totales por forma de pago, por persona y por corte de carne, con su lugar.
+- [ ] T5 M33. Comparación con cortes anteriores e historial.
+- [ ] T6 M34. Búsqueda sin acentos: función en la base, usada por la lupa, el catálogo, la API y el asistente.
+- [ ] T7 M35. Respaldo que se prueba solo, usuario de solo lectura para la contadora y archivo para Excel.
+- [ ] T8 M36. Solicitud de requerimientos y diagrama entidad-relación.
+- [ ] T9 Suite completa, archivos de entrega, mensajes cortos y la tienda a la vista. Se envía cuando él lo diga.
+
+## Registro
+
+- L1 (2026-12-30 05:00) Eduardo: «no ahora pasate a sql el sieguente bloque e igual trabaj implementando las practicas a nuestro po++ proyectro Carni.» Leídas las nueve prácticas y 40 clases en texto. Ocho se entregan, tres intentos cada una.
+- L2 (05:20) El plan del corte se le contó a Eduardo en el chat antes de construirlo, como se le había prometido el 2026-12-24. Mientras puede corregirlo van primero M29 y M34.
+- L3 (05:30) T0: contenedor `carni-sql` (127.0.0.1:55432), base `tienda`: 5,922 pedidos, 10,937 renglones, 462 cuentas, 144 compras. Todo inventado.
+- L4 (05:45) T1: `ventas/filtros.py`. Se compara el precio de hoy, con descuento, en centavos enteros para el cursor. 22 pruebas nuevas de Django y 5 de Jest.

@@ -2,6 +2,8 @@
   The catalogue half of products.html: the category rail and the grid of cards, as the React
   island drew them (CarrilCategorias + ProductList), painted by Django from the real catalogue.
   The chips are links, so the filter works without script and the address says what is shown.
+  The price and the order are one form that travels in the address too (ventas.filtros); the script
+  sends it by itself and takes its button away.
   The cards come a tray at a time, with no page numbers: "Ver más" is a plain link to the next
   tray, and the script turns it into scrolling that reads the same cards from the API. The arrows of the rail are the one thing only the
   script can drive, so they stay hidden until it shows them.
@@ -15,17 +17,31 @@
       <div class="tw-filter-carril">
         <button class="tw-filter-flecha tw-filter-flecha--izq" type="button" aria-label="Ver categorías anteriores" data-carril-flecha="-1" hidden>‹</button>
         <nav class="tw-filter-row" aria-label="Categorías" data-carril>
-          <a class="tw-filter-chip{% if not selected_category %} tw-filter-chip--active" aria-current="page{% endif %}" href="{% url 'ventas:catalogo' %}{% if query %}?q={{ query|urlencode }}{% endif %}">Todo el catálogo</a>
-          {% for category in categories %}<a class="tw-filter-chip{% if selected_category == category.pk|stringformat:'d' %} tw-filter-chip--active" aria-current="page{% endif %}" href="{% url 'ventas:catalogo' %}?category={{ category.pk }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">{{ category.name }}</a>
+          <a class="tw-filter-chip{% if not selected_category %} tw-filter-chip--active" aria-current="page{% endif %}" href="{% url 'ventas:catalogo' %}{% if sin_categoria %}?{{ sin_categoria }}{% endif %}">Todo el catálogo</a>
+          {% for category in categories %}<a class="tw-filter-chip{% if selected_category == category.pk|stringformat:'d' %} tw-filter-chip--active" aria-current="page{% endif %}" href="{% url 'ventas:catalogo' %}?category={{ category.pk }}{% if sin_categoria %}&amp;{{ sin_categoria }}{% endif %}">{{ category.name }}</a>
           {% endfor %}
         </nav>
         <button class="tw-filter-flecha tw-filter-flecha--der" type="button" aria-label="Ver más categorías" data-carril-flecha="1" hidden>›</button>
       </div>
 
+      <form class="tw-filtro" method="get" action="{% url 'ventas:catalogo' %}" autocomplete="off" data-filtro>
+        {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+        {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+        <fieldset class="tw-filtro__precio" data-filtro-precio>
+          <legend class="visually-hidden">Precio en pesos</legend>
+          <label class="tw-filtro__campo"><span class="visually-hidden">Precio desde</span><span aria-hidden="true">$</span><input type="text" inputmode="decimal" enterkeyhint="go" name="precio_desde" value="{{ precio.desde }}" placeholder="Desde" maxlength="12"></label>
+          <label class="tw-filtro__campo"><span class="visually-hidden">Precio hasta</span><span aria-hidden="true">$</span><input type="text" inputmode="decimal" enterkeyhint="go" name="precio_hasta" value="{{ precio.hasta }}" placeholder="Hasta" maxlength="12"></label>
+        </fieldset>
+        <label class="tw-filtro__campo tw-filtro__campo--orden"><span class="visually-hidden">Ordenar</span><select name="orden" data-filtro-orden>{% for value, label in precio.orders %}<option value="{{ value }}"{% if value == precio.order %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <button type="submit" class="tw-filter-chip tw-filtro__aplicar">Aplicar</button>
+      </form>
+      {% if precio.words %}
+      <p class="tw-filter-row__hint">{{ precio.words|capfirst }} <a href="{% url 'ventas:catalogo' %}{% if sin_precio %}?{{ sin_precio }}{% endif %}" class="tw-filter-row__limpiar">Quitar precio</a></p>
+      {% endif %}
       {% if query %}
       <p class="tw-filter-row__hint">
         Buscando: <strong>{{ query }}</strong>
-        <a href="{% url 'ventas:catalogo' %}{% if selected_category %}?category={{ selected_category }}{% endif %}" class="tw-filter-row__limpiar">Limpiar búsqueda</a>
+        <a href="{% url 'ventas:catalogo' %}{% if sin_busqueda %}?{{ sin_busqueda }}{% endif %}" class="tw-filter-row__limpiar">Limpiar búsqueda</a>
       </p>
       {% endif %}
     </div>
@@ -42,7 +58,7 @@
     </nav>
     {% else %}
     <div class="tw-empty-state">
-      <p>{% if query %}No encontramos cortes con «{{ query }}». Prueba con otra palabra o quita el filtro.{% else %}Por ahora no tenemos cortes publicados en esta categoría. Prueba con otra selección.{% endif %}</p>
+      <p>{% if query %}No encontramos cortes con «{{ query }}»{% if precio.words %} {{ precio.words }}{% endif %}. Prueba con otra palabra o quita el filtro.{% elif precio.words %}No hay cortes {{ precio.words }} aquí. Cambia el precio o quítalo.{% else %}Por ahora no tenemos cortes publicados en esta categoría. Prueba con otra selección.{% endif %}</p>
     </div>
     {% endif %}
   </section>

@@ -490,7 +490,7 @@
     ]
   },
   "src/entry/products.tsx": {
-    "file": "assets/products-BR6jmzlu.js",
+    "file": "assets/products-BSYgYmKY.js",
     "name": "products",
     "src": "src/entry/products.tsx",
     "isEntry": true,
@@ -505,7 +505,7 @@
       "src/products/legacy-products.tsx"
     ],
     "css": [
-      "assets/products-CWvb-7tG.css",
+      "assets/products-BMH53yJA.css",
       "assets/boutique-scene-7PYzTTg0.css"
     ],
     "assets": [
@@ -603,7 +603,7 @@
     ]
   },
   "src/products/server-products.ts": {
-    "file": "assets/server-products-PyfqNfsu.js",
+    "file": "assets/server-products-cWn0hd9M.js",
     "name": "server-products",
     "src": "src/products/server-products.ts",
     "isDynamicEntry": true,

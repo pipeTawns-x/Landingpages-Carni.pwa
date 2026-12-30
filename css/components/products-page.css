@@ -60,6 +60,54 @@
 .tw-filter-row__limpiar { margin-left: 0.5rem; color: #e4d1b0; text-underline-offset: 3px; }
 .tw-filter-chip { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
 
+/* Price from, price to and the order: one row even on a phone, in the glass of the chips. The text
+   is 16 px so a phone does not zoom in when a price is typed. */
+.tw-filtro { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0 0; }
+.tw-filtro__precio { display: flex; flex: 1 1 0; gap: 0.75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.tw-filtro__campo {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 1rem;
+  border: 1px solid rgb(228 209 176 / 0.4);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.28);
+  color: #e4d1b0;
+  font-size: 1rem;
+  transition: border-color 0.2s ease;
+}
+.tw-filtro__campo:is(:hover, :focus-within) { border-color: #e4d1b0; }
+.tw-filtro__campo:focus-within { outline: 2px solid #e4d1b0; outline-offset: 2px; }
+.tw-filtro__campo :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fffaf1;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.tw-filtro__campo input::placeholder { color: rgb(228 209 176 / 0.8); opacity: 1; }
+.tw-filtro__campo select { min-height: 42px; cursor: pointer; }
+.tw-filtro__campo select option { background: #1b1615; color: #fffaf1; }
+.tw-filtro[data-enhanced] .tw-filtro__aplicar { display: none; }
+@media (max-width: 40rem) {
+  .tw-filtro, .tw-filtro__precio { gap: 0.5rem; }
+  .tw-filtro__campo { padding-inline: 0.75rem; }
+  .tw-filtro__campo--orden { flex: 0 1 8.25rem; }
+}
+@media (min-width: 40.01rem) {
+  .tw-filtro__precio { flex: 0 1 19rem; }
+  .tw-filtro__campo--orden { flex: 0 1 11rem; }
+}
+@media (prefers-reduced-motion: reduce) { .tw-filtro__campo { transition: none; } }
+
 /* One column on a phone, as many as fit from there: a card never gets narrower than 17rem. */
 ul.product-list {
   list-style: none;

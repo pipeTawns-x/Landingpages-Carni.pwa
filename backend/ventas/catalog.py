@@ -1,20 +1,21 @@
 """What the sales pages know about a product before asking the store: how it can be sold.
 
-The store decides the price and refuses a way of selling it does not allow (`quote_line`). This
-module only decides which choices a form offers, so nobody is offered a choice the store would
-refuse: a product priced per piece or package is sold by pieces; a product priced per kilo by
-money and by weight, and also by pieces when the owner turned "Se vende por pieza" on in the
-panel (`products.sale_modes` lists it) and its cut spec says what a piece weighs. The thickness
-is only asked for when the spec has a default thickness to compare it with.
+The one quote of the server decides the price and refuses a way of selling that is not allowed
+(`checkout_total.quote_order`). This module only decides which choices a form offers, so nobody is
+offered a choice that would be refused: a product priced per piece or package is sold by pieces; a
+product priced per kilo by money and by weight, and also by pieces when the owner turned "Se vende
+por pieza" on in the panel (`products.sale_modes` lists it) and its cut spec says what a piece
+weighs. The thickness is only asked for when the spec has a default thickness to compare it with.
 """
 
 from django.db.models import Case, Q, Value, When
 
 from inventory.models import CutSpec, Product, Promotion
+from ventas.filtros import PriceFilter
 
 MODES = ("money", "weight", "pieces")
 # What the public pages accept from the address bar. A search longer than this is cut, and a
-# category id longer than the digits of a 32-bit integer cannot name a category: both are input
+# category id of more than nine digits may not fit the integer of the database: both are input
 # nobody types, so they are shaped here instead of reaching the database as a 500.
 SEARCH_MAX_LENGTH = 80
 CATEGORY_ID_MAX_DIGITS = 9
@@ -65,10 +66,13 @@ def clean_query(text):
 
 
 def from_address(products, params):
-    """Narrow `products` by the `q` and `category` of an address: (products, query, category id)."""
+    """Narrow `products` by what an address asks for: (products, query, category id).
+
+    It reads `q`, `category` and the price range and order of `ventas.filtros`.
+    """
     query = clean_query(params.get("q", "")).strip()[:SEARCH_MAX_LENGTH]
     products, category_id = filtered(products, query, params.get("category", "").strip())
-    return products, query, category_id
+    return PriceFilter.from_address(params).apply(products), query, category_id
 
 
 def filtered(products, query, category_id):

@@ -17,6 +17,7 @@ from django.views.decorators.http import require_safe
 
 from inventory.models import Category, amount_text
 from ventas import catalog, checkout_total, domain, services
+from ventas.filtros import PriceFilter
 
 # What a card says of an order before «y 2 más».
 SHOWN_ITEMS = 3
@@ -56,10 +57,16 @@ def page_of(request, products, per_page):
 def searched(request):
     """The store's products as the address narrows them, and what the catalogue shows with them."""
     products, query, category_id = catalog.from_address(catalog.active_products(), request.GET)
+    precio = PriceFilter.from_address(request.GET)
     return products, {
         "categories": Category.objects.filter(is_active=True).order_by("order", "name"),
         "query": query,
         "selected_category": category_id,
+        "precio": precio,
+        # What each link of the page keeps when it changes one thing.
+        "sin_categoria": precio.address(q=query),
+        "sin_busqueda": precio.address(category=category_id),
+        "sin_precio": precio.address(with_range=False, q=query, category=category_id),
     }
 
 
