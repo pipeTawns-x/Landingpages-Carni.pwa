@@ -1,0 +1,1 @@
+Hola profe, va la M35. Creé la base Paperclip, la cargué con sus cinco CSV, di permisos, la respaldé, la borré y la restauré igual. Mi proyecto usa PostgreSQL, por eso el archivo es .backup y no .bak. En la tienda quedó un respaldo que se prueba solo: se restaura aparte y compara cada tabla. Repo: https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m35 Salu2

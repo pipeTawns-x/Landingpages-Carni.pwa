@@ -1,0 +1,1 @@
+Hola profe, va la M29. Hice las consultas con SELECT, WHERE, BETWEEN y ORDER BY en la base de mi proyecto, que es PostgreSQL; arriba de cada una va su versión para SQL Server. De ahí salió algo útil: el catálogo de la tienda ya filtra por precio, desde y hasta, y se puede ordenar. Repo: https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m29 Salu2

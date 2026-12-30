@@ -449,7 +449,7 @@
     "repository": {
       "url": "https://github.com/pipeTawns-x/Landingpages-Carni.pwa",
       "provider": "github",
-      "revision": "3130710f9450de0b73da5fb427e6d8ebe783b957"
+      "revision": "1f11d4225548d118758afeb225eb509fdcb1614a"
     }
   },
   "components": [
@@ -611,13 +611,13 @@
       "sources": [
         {
           "path": "backend/ventas/services.py",
-          "line": 194,
+          "line": 196,
           "label": "PostgresGateway"
         },
         {
           "path": "backend/ventas/services.py",
-          "line": 620,
-          "end_line": 625,
+          "line": 637,
+          "end_line": 642,
           "label": "una sola instancia por proceso"
         }
       ],
@@ -687,6 +687,37 @@
           "line": 49,
           "end_line": 64,
           "label": "políticas RLS para el rol"
+        }
+      ]
+    },
+    {
+      "id": "respaldo",
+      "type": "cloud",
+      "label": "Respaldo",
+      "sublabel": "se restaura aparte y se compara",
+      "pos": [
+        1160,
+        180
+      ],
+      "size": [
+        164,
+        68
+      ],
+      "sources": [
+        {
+          "path": ".devcontainer/docker-compose.yml",
+          "line": 81,
+          "label": "servicio respaldo"
+        },
+        {
+          "path": "backend/scripts/respaldo.sh",
+          "line": 80,
+          "label": "copia la base en un solo instante"
+        },
+        {
+          "path": "backend/scripts/respaldo.sh",
+          "line": 101,
+          "label": "la restaura aparte y compara cada tabla"
         }
       ]
     },
@@ -1036,12 +1067,12 @@
         },
         {
           "path": ".devcontainer/docker-compose.yml",
-          "line": 9,
+          "line": 10,
           "label": "servicio tienda: Django"
         },
         {
           "path": ".devcontainer/docker-compose.yml",
-          "line": 61,
+          "line": 62,
           "label": "servicio app: Node"
         }
       ]
@@ -1288,6 +1319,12 @@
       "from": "api",
       "to": "modelo",
       "label": "pregunta"
+    },
+    {
+      "id": "respaldo-pub",
+      "from": "respaldo",
+      "to": "pub",
+      "label": "solo lee"
     }
   ],
   "cards": [
@@ -1326,7 +1363,8 @@
       "items": [
         "public es de Supabase: Django lo mapea con managed=False y no emite DDL",
         "django guarda las tablas de Django, con el rol django",
-        "El rol lee solo id y role de profiles, y solo filas de administradores"
+        "El rol lee solo id y role de profiles, y solo filas de administradores",
+        "El respaldo entra con el usuario respaldo, que solo lee, y copia los dos esquemas"
       ]
     },
     {

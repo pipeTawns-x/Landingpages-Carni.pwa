@@ -1,0 +1,1 @@
+Hola profe, va la M33. Van subconsultas, CTE, tablas temporales y funciones de fecha y texto sobre la base de mi proyecto. Lo llevé a la tienda: cada corte de caja se compara con los cuatro anteriores del mismo día de la semana, porque un sábado no se parece a un martes. Repo: https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m33 Salu2

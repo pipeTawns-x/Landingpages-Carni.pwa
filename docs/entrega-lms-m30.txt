@@ -1,0 +1,1 @@
+Hola profe, va la M30. Creé, renombré, cambié, vacié y borré tablas en la base de mi proyecto, con la versión de SQL Server al lado. En la tienda sirvió para el corte de caja: tres tablas guardan lo que debía haber, lo que se contó y qué ventas entraron. En el PDF va el resultado de cada punto. Repo: https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m30 Salu2

@@ -1,0 +1,1 @@
+Hola profe, va la M31. Relacioné clientes, trabajadores, pedidos y productos con todos los JOIN, más UNION, CASE y COALESCE. Con eso el corte de caja ya sabe qué ventas le tocan, cuáles se devolvieron y qué se pagó en línea, sin contar nada dos veces. Cada consulta lleva su versión para SQL Server. Repo: https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m31 Salu2
