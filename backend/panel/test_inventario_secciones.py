@@ -8,11 +8,13 @@ import re
 from datetime import timedelta
 from decimal import Decimal
 
+from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
 from inventory.models import Promotion
-from panel.inventario import HISTORY_PAGE, SECTIONS, address
+from panel.inventario import HISTORY_PAGE, SECTIONS, address, history, product_filters
+from ventas.catalog import SEARCH_MAX_LENGTH
 from ventas.models import StockMovement
 from ventas.services import GatewayUnavailable
 from ventas.tests.support import SalesTestCase
@@ -55,6 +57,27 @@ class SectionsTests(InventoryTestCase):
         self.assertIn("Descuentos", bar)
         # «Ofertas» is a category of the store, not this section.
         self.assertNotIn("Ofertas", bar)
+
+    def test_an_address_written_by_hand_never_breaks_the_page(self):
+        """PostgreSQL refuses a NUL in a text and an integer longer than its column."""
+        cases = {
+            "productos": {"category": "9" * 12, "q": "rib\x00eye"},
+            "historial": {"q": "rib\x00eye"},
+        }
+        for section, params in cases.items():
+            with self.subTest(section=section):
+                found = product_filters if section == "productos" else history
+                request = RequestFactory().get("/", params)
+
+                clean = found(request) if section == "productos" else found(request.GET)
+
+                self.assertEqual(clean.get("category", ""), "")
+                self.assertEqual(clean.get("q", clean.get("query")), "ribeye")
+
+    def test_a_very_long_search_is_cut_like_the_one_of_the_store(self):
+        clean = product_filters(RequestFactory().get("/", {"q": "a" * 500}))
+
+        self.assertEqual(len(clean["q"]), SEARCH_MAX_LENGTH)
 
     def test_a_section_that_does_not_exist_opens_the_products(self):
         self.assertIn('data-seccion="productos"', self.html(None, seccion="otra"))

@@ -380,7 +380,7 @@ def _product_row(product):
 @require_safe
 def caja_buscar(request):
     """Search the real catalogue while typing: two characters at least, eight products at most."""
-    query = catalog.clean_query(request.GET.get("q", "")).strip()[: catalog.SEARCH_MAX_LENGTH]
+    query = catalog.search_text(request.GET.get("q", ""))
     if len(query) < SEARCH_MIN_CHARS:
         return JsonResponse({"results": []})
     products, _ = catalog.filtered(catalog.active_products(), query, "")

@@ -66,13 +66,29 @@ def clean_query(text):
     return text.replace("\x00", "")
 
 
+def search_text(raw):
+    """What somebody typed to search: clean, with no spaces around and cut to a search."""
+    return clean_query(raw).strip()[:SEARCH_MAX_LENGTH]
+
+
+def category_digits(raw):
+    """The id of a category as plain digits, or "" when it cannot be one.
+
+    isdecimal(), not isdigit(): "²" passes isdigit() but int("²") raises. PostgreSQL refuses a
+    number longer than its column.
+    """
+    raw = raw.strip()
+    fits = raw.isdecimal() and len(raw) <= CATEGORY_ID_MAX_DIGITS
+    return str(int(raw)) if fits else ""
+
+
 def from_address(products, params):
     """Narrow `products` by what an address asks for: (products, query, category id).
 
     It reads `q`, `category` and the price range and order of `ventas.filtros`.
     """
-    query = clean_query(params.get("q", "")).strip()[:SEARCH_MAX_LENGTH]
-    products, category_id = filtered(products, query, params.get("category", "").strip())
+    query = search_text(params.get("q", ""))
+    products, category_id = filtered(products, query, params.get("category", ""))
     return PriceFilter.from_address(params).apply(products), query, category_id
 
 
@@ -93,10 +109,10 @@ def filtered(products, query, category_id):
             .annotate(name_rank=rank)
             .order_by("name_rank", "name", "pk")
         )
-    if category_id.isdecimal() and len(category_id) <= CATEGORY_ID_MAX_DIGITS:
-        category = int(category_id)
-        return products.filter(category_id=category), str(category)
-    return products, ""
+    category = category_digits(category_id)
+    if category:
+        products = products.filter(category_id=int(category))
+    return products, category
 
 
 OFFER_COUNT = 4

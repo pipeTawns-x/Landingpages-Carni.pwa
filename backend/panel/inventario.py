@@ -23,6 +23,7 @@ from inventory.models import Category, LandingPick, Product, Promotion
 from inventory.search import carries
 from panel.metrics import LOW_STOCK_THRESHOLD, low_stock
 from ventas import services
+from ventas.catalog import category_digits, search_text
 from ventas.models import StockMovement
 
 ZERO, CENT = Decimal("0"), Decimal("0.01")
@@ -226,12 +227,10 @@ def product_stats():
 
 def product_filters(request):
     """The search, the category and the level of the address, as clean values."""
-    category = request.GET.get("category", "").strip()
     level = request.GET.get("estado", "")
     return {
-        "q": request.GET.get("q", "").strip(),
-        # isdecimal(), not isdigit(): "²" passes isdigit() but int("²") raises.
-        "category": category if category.isdecimal() else "",
+        "q": search_text(request.GET.get("q", "")),
+        "category": category_digits(request.GET.get("category", "")),
         "estado": level if level in LEVELS else "",
     }
 
@@ -413,7 +412,7 @@ def history(query):
     """Every movement of the stock, from the newest to the first, fifty by page."""
     kind = query.get("tipo", "")
     kind = kind if kind in KINDS else ""
-    text = query.get("q", "").strip()[:80]
+    text = search_text(query.get("q", ""))
     found = StockMovement.objects.select_related("product", "via_product").filter(KINDS[kind][1])
     if text:
         found = found.filter(carries("product__name", text))
