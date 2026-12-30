@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from inventory import packages
 from inventory.models import Category, LandingPick, Product, Promotion
+from inventory.search import carries
 from panel.metrics import LOW_STOCK_THRESHOLD, low_stock
 from ventas import services
 from ventas.models import StockMovement
@@ -239,7 +240,7 @@ def find_products(filters):
     found = packages.stocked().select_related("category").order_by("name", "pk")
     if filters["q"]:
         found = found.filter(
-            Q(name__icontains=filters["q"]) | Q(description__icontains=filters["q"])
+            Q(carries("name", filters["q"])) | Q(carries("description", filters["q"]))
         )
     if filters["category"]:
         found = found.filter(category_id=int(filters["category"]))
@@ -415,7 +416,7 @@ def history(query):
     text = query.get("q", "").strip()[:80]
     found = StockMovement.objects.select_related("product", "via_product").filter(KINDS[kind][1])
     if text:
-        found = found.filter(product__name__icontains=text)
+        found = found.filter(carries("product__name", text))
     page = Paginator(found.order_by("-created_at", "-pk"), HISTORY_PAGE).get_page(
         query.get("pagina")
     )

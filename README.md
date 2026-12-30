@@ -105,6 +105,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | Proyecto 4 · Usuarios y productos | [`ebac-proyecto-4`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-proyecto-4) | Los modelos de las personas y de lo que se vende, con sus migraciones. |
 | Proyecto 5 · E-commerce completo (M27) | [`ebac-m27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27) | «Mi cuenta» en React: compras, puntos, asistente, datos y direcciones en una ventana sobre cualquier página. |
 | M29 · Introducción a SQL | [`ebac-m29`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m29) | El catálogo se filtra por precio y se ordena por el más barato, el más caro o lo más nuevo. |
+| M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
 
@@ -1061,6 +1062,58 @@ A mano: `docker compose up`, entra en `/acceso/` como Ana Montes o Beto Salas y 
 - El folio de cada compra todavía es un código largo.
 - La factura electrónica (CFDI): hoy solo se guarda qué dirección llevaría.
 - Cambiar el nombre o el teléfono desde la ventana.
+
+<a id="m34-sql"></a>
+## Práctica M34 · Vistas, funciones y procedimientos — dónde se cumple cada punto
+
+Los seis puntos corren sobre la base de la tienda, en [`M34-vistas-funciones-y-procedimientos.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql). La función que limpia un texto se quedó en el buscador.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Vista con el producto y su precio | [`:21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L21), `v_costo_producto_simple`. |
+| Vista con el historial de costos | [`:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L37), `v_producto_con_costo`: el precio de hoy junto a lo que costó cada compra. |
+| Función de descuento | [`:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L53), `fn_calcular_descuento`. |
+| Función que limpia un texto | [`:80`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L80), `fn_limpiar_texto`. |
+| Procedimiento con un precio mínimo | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L97). En PostgreSQL un `PROCEDURE` no devuelve filas; lo hace una función que regresa una tabla. |
+| Ejecutarlo con 1000 | [`:114`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L114): siete productos. |
+
+### La misma regla de los dos lados
+
+```mermaid
+flowchart LR
+    E["Se escribe: carbon"] --> L1["clean_text"]
+    G["Guardado: Carbón de Mezquite"] --> L2["clean_text"]
+    L1 --> C{"CARBON DE MEZQUITE<br/>¿lleva CARBON?"}
+    L2 --> C
+    C -->|sí| R["Lupa, catálogo, API,<br/>caja e inventario"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Función pura en la base | [`buscar_sin_acentos.sql:10`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/supabase/migrations/20261230000001_buscar_sin_acentos.sql#L10) | El mismo texto da siempre la misma respuesta, así que se puede indexar. |
+| Especificación | [`search.py:28`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/backend/inventory/search.py#L28) | «Este campo lleva este texto» se escribe una vez y la usan [el catálogo](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/backend/ventas/catalog.py#L88) y [el inventario](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/backend/panel/inventario.py#L419). |
+| Adaptador | [`search.py:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/backend/inventory/search.py#L33) | SQLite, donde corren las pruebas y la tienda de ejemplo, aprende la misma función. |
+
+### Más allá del mínimo
+
+- Quita cualquier acento, también el que viene escrito aparte de su letra, y la ñ cuenta como n.
+- Los signos `%` y `_` se buscan como texto y no como comodines.
+- La API pública no puede llamar la función: solo el servidor.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_buscar_sin_acentos
+```
+
+```bash
+# la base de datos, en una desechable
+bash supabase/tests/correr.sh
+```
+
+### Funciones futuras
+
+- Encontrar aunque la palabra venga mal escrita, por ejemplo «arachera».
 
 <a id="folio"></a>
 ## Función nueva, fuera de las entregas · El folio del día

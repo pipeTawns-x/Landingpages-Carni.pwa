@@ -31,7 +31,7 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - [ ] T3 M31. Las ventas que entran en el corte y las que no pasan por la caja.
 - [ ] T4 M32. Totales por forma de pago, por persona y por corte de carne, con su lugar.
 - [ ] T5 M33. Comparación con cortes anteriores e historial.
-- [ ] T6 M34. Búsqueda sin acentos: función en la base, usada por la lupa, el catálogo, la API y el asistente.
+- [x] T6 M34. Búsqueda sin acentos: función en la base, usada por la lupa, el catálogo, la API, la caja y el inventario. Etiqueta `ebac-m34`.
 - [ ] T7 M35. Respaldo que se prueba solo, usuario de solo lectura para la contadora y archivo para Excel.
 - [ ] T8 M36. Solicitud de requerimientos y diagrama entidad-relación.
 - [ ] T9 Suite completa, archivos de entrega, mensajes cortos y la tienda a la vista. Se envía cuando él lo diga.
@@ -42,3 +42,4 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - L2 (05:20) El plan del corte se le contó a Eduardo en el chat antes de construirlo, como se le había prometido el 2026-12-24. Mientras puede corregirlo van primero M29 y M34.
 - L3 (05:30) T0: contenedor `carni-sql` (127.0.0.1:55432), base `tienda`: 5,922 pedidos, 10,937 renglones, 462 cuentas, 144 compras. Todo inventado.
 - L4 (05:45) T1: `ventas/filtros.py`. Se compara el precio de hoy, con descuento, en centavos enteros para el cursor. 22 pruebas nuevas de Django y 5 de Jest.
+- L5 (05:55) T6: `clean_text` en la base (migración 20261230000001) e `inventory/search.py`. Al publicar, la migración va antes que este código. El asistente ya quitaba los acentos por su cuenta.

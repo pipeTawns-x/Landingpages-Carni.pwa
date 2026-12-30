@@ -11,6 +11,7 @@ weighs. The thickness is only asked for when the spec has a default thickness to
 from django.db.models import Case, Q, Value, When
 
 from inventory.models import CutSpec, Product, Promotion
+from inventory.search import carries
 from ventas.filtros import PriceFilter
 
 MODES = ("money", "weight", "pieces")
@@ -76,7 +77,7 @@ def from_address(products, params):
 
 
 def filtered(products, query, category_id):
-    """Narrow `products` by free text (name or description) and by category.
+    """Narrow `products` by free text (name or description, accents aside) and by category.
 
     With a text, the products that carry it in their name go first: «rib» finds Rib Eye before a
     package that only mentions it.
@@ -84,11 +85,11 @@ def filtered(products, query, category_id):
     none, or it is not a number, or it has more digits than an id can).
     """
     if query:
-        in_name = Q(name__icontains=query)
+        in_name = Q(carries("name", query))
         # Named so that a cursor can stand on it (api.paginacion).
         rank = Case(When(in_name, then=Value(0)), default=Value(1))
         products = (
-            products.filter(in_name | Q(description__icontains=query))
+            products.filter(in_name | Q(carries("description", query)))
             .annotate(name_rank=rank)
             .order_by("name_rank", "name", "pk")
         )
