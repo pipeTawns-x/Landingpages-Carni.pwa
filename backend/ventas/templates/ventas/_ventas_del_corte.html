@@ -1,0 +1,18 @@
+{% comment %}
+  The sales inside a cash close, folded: what to look at when it does not match. Context: entries,
+  pairs of movement (ventas.corte.Movement or CashMovement) and order (PanelOrder, or None).
+{% endcomment %}
+{% load static %}{# {% static 'panel/corte.css' %} is linked by the page that includes this one. #}
+{% if entries %}
+<details class="vidrio vidrio--denso bloque corte__ventas">
+  <summary class="bloque__titulo">Ventas que entran <span class="chip">{{ entries|length }}</span></summary>
+  <ul role="list">
+    {% for one, order in entries %}
+    <li>
+      <a href="{% url 'ventas:pedido_detalle' one.order_id %}"><b>#{{ order.folio|default:"—" }}</b> {{ order.customer_name|default:"Venta de mostrador" }}<span class="text-meta">{{ one.sold_at|date:"j M, g:i a"|lower }}{% if one.amount < 0 %} · Se canceló: devolución{% endif %}</span></a>
+      <span class="corte__importe">{% include "ventas/_importe.html" with method=one.method amount=one.amount %}<span class="text-meta">{% include "ventas/_forma.html" with method=one.method %}</span></span>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}

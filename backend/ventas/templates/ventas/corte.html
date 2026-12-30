@@ -45,7 +45,7 @@
           <div class="corte__que">
             {% if field %}<label for="{{ field.id_for_label }}">{{ total.label }}</label>{% else %}<strong>{{ total.label }}</strong>{% endif %}
             <p class="corte__debe">Debe haber <b data-debe>{% include "ventas/_importe.html" with method=total.method amount=total.amount %}</b></p>
-            <p class="text-meta text-text-muted">{{ total.sales }} venta{{ total.sales|pluralize }}</p>
+            <p class="text-meta text-text-muted">{{ total.sales }} venta{{ total.sales|pluralize }}{% if total.returns %} · {{ total.returns }} devoluci{{ total.returns|pluralize:"ón,ones" }}{% endif %}</p>
           </div>
           {% if field %}
           <div class="campo corte__entrada">
@@ -73,6 +73,8 @@
     <h2 id="vendido-titulo" class="bloque__titulo">Lo vendido en la tienda</h2>
     <p class="corte__total">${{ opened.total|floatformat:"2g" }}</p>
     {% if last %}<p class="text-meta">El último fue el <a class="underline" href="{% url 'ventas:corte_hecho' last.number %}">corte {{ last.number }}</a>, el {{ last.until|date:"j \d\e F, g:i a"|lower }}</p>{% else %}<p class="text-meta">Es el primero: empieza con las ventas de hoy.</p>{% endif %}
+    {% include "ventas/_en_linea.html" with online=opened.online %}
   </section>
+  {% include "ventas/_ventas_del_corte.html" %}
 </div>
 {% endblock %}

@@ -71,6 +71,30 @@ class ClosePageTests(SalesTestCase):
         self.assertContains(page, "Faltaron $50.00")
         self.assertContains(page, "Hubo cola")
 
+    def test_it_lists_the_sales_that_enter_and_tells_the_online_ones_apart(self):
+        sale = self.sale("120.00", daily_number=9, customer_name="Rocío Salazar")
+        web = self.sale("800.00", None, channel="web")
+
+        page = self.client.get(self.url)
+        self.assertContains(page, reverse("ventas:pedido_detalle", args=[sale.pk]))
+        self.assertContains(page, "Rocío Salazar")
+        self.assertContains(page, "$800.00")
+        self.send(counted_efectivo="120")
+        # What happens later does not change a close already made.
+        models.QuerySet(PanelOrder).filter(pk=web.pk).update(status="cancelled")
+        done = self.client.get(reverse("ventas:corte_hecho", args=[1]))
+        self.assertContains(done, reverse("ventas:pedido_detalle", args=[sale.pk]))
+        self.assertContains(done, "$800.00")
+
+    def test_a_sale_cancelled_after_its_close_shows_as_money_returned(self):
+        sale = self.sale("120.00")
+        self.send(counted_efectivo="120")
+        models.QuerySet(PanelOrder).filter(pk=sale.pk).update(status="cancelled")
+
+        page = self.client.get(self.url)
+        self.assertContains(page, "1 devolución")
+        self.assertContains(page, "-$120.00")
+
     def test_the_amounts_of_the_page_are_not_taken_from_the_browser(self):
         self.sale("5200.00")
 

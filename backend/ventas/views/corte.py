@@ -20,7 +20,12 @@ CHANGED = (
 
 
 def _page(request, opened, form):
-    context = {"opened": opened, "form": form, "last": CashClose.objects.first()}
+    context = {
+        "opened": opened,
+        "form": form,
+        "last": closes.last_close(),
+        "entries": closes.with_their_orders(opened.movements),
+    }
     return render(request, "ventas/corte.html", context, status=400 if form.is_bound else 200)
 
 
@@ -55,4 +60,9 @@ def corte_cerrar(request):
 @require_safe
 def corte_hecho(request, number):
     done = get_object_or_404(CashClose.objects.prefetch_related("counts"), number=number)
-    return render(request, "ventas/corte_hecho.html", {"close": done})
+    context = {
+        "close": done,
+        "entries": closes.with_their_orders(done.movements.all()),
+        "online": closes.Online(done.online_sales, done.online_amount),
+    }
+    return render(request, "ventas/corte_hecho.html", context)

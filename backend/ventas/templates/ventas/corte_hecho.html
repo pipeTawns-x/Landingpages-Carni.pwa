@@ -41,6 +41,8 @@
       <div><dt>Se sacó</dt><dd>${{ close.cash_out|floatformat:"2g" }}{% if close.cash_out_reason %}<span class="text-meta">{{ close.cash_out_reason }}</span>{% endif %}</dd></div>
       {% if close.note %}<div><dt>Nota</dt><dd>{{ close.note|linebreaksbr }}</dd></div>{% endif %}
     </dl>
+    {% include "ventas/_en_linea.html" %}
   </section>
+  {% include "ventas/_ventas_del_corte.html" %}
 </div>
 {% endblock %}

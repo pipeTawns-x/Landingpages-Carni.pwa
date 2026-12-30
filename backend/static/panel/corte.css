@@ -42,6 +42,13 @@
   .corte__datos dd {margin: 0; text-align: right; font-weight: 600}
   .corte__datos dd span {display: block; font-weight: 400}
 
+  .corte__ventas > summary {display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; cursor: pointer}
+  .corte__ventas ul {margin: 0; padding: 0; list-style: none}
+  .corte__ventas li {display: flex; min-width: 0; justify-content: space-between; gap: .75rem; padding: .625rem 0; border-top: 1px solid var(--color-border)}
+  .corte__ventas a {min-width: 0; overflow-wrap: anywhere}
+  .corte__ventas :is(a, .corte__importe) > .text-meta {display: block; font-weight: 400}
+  .corte__importe {flex: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums}
+
   @media (min-width: 40rem) {
     .corte__caja {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr)}
     .corte__caja > :last-child {grid-column: auto}
@@ -61,6 +68,8 @@
   }
   @media (min-width: 64rem) {
     .corte {grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1rem}
+    /* The count takes the wide column and everything else goes one below another beside it. */
+    .corte > :first-child {grid-row: 1 / span 9}
   }
 }
 

@@ -3,8 +3,9 @@
 The rule is that every sale charged in the store enters exactly one close, and what keeps it is a
 row of `CashMovement` per sale: a sale is still to be closed while it has none. Nothing is dated
 or guessed, so a sale charged while the owner counts, or paid after she closed, waits for the next
-one. The money never comes from the page: the page says which sales it showed, and what each one is
-worth is read here again.
+one. A closed sale that is cancelled later enters the next close as money returned, because the
+first one is not rewritten. What a sale is worth never comes from the page: the page says which
+ones it showed, and each one is read here again.
 """
 
 from collections import defaultdict
@@ -14,7 +15,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import Case, Exists, F, OuterRef, TextField, Value, When
+from django.db.models import Case, Count, Exists, F, OuterRef, Sum, TextField, Value, When
 from django.utils import timezone
 
 from ventas.domain import PAYMENT_LABELS, SALE_STATUSES, STAFF_CHANNELS
@@ -23,7 +24,7 @@ from ventas.models import CashClose, CashCount, CashMethod, CashMovement, PanelO
 ZERO = Decimal("0")
 # The ones that are always on the page, with sales or without.
 USUAL = (CashMethod.CASH, CashMethod.CARD, CashMethod.TRANSFER)
-COLUMNS = ("pk", "kind", "method", "total_mxn", "total_usd", "staff_ref", "created_at")
+COLUMNS = ("order_id", "kind", "method", "total_mxn", "total_usd", "staff_ref", "created_at")
 
 
 class CloseChangedError(Exception):
@@ -32,7 +33,7 @@ class CloseChangedError(Exception):
 
 @dataclass(frozen=True)
 class Movement:
-    """One sale still to be closed."""
+    """One sale still to be closed, or the money returned of one that already was (negative)."""
 
     order_id: UUID
     kind: str
@@ -47,11 +48,20 @@ class Movement:
 class MethodTotal:
     method: str
     sales: int
+    returns: int
     amount: Decimal
 
     @property
     def label(self) -> str:
         return CashMethod(self.method).label
+
+
+@dataclass(frozen=True)
+class Online:
+    """What was paid on the web: it is already in the bank, so nobody counts it."""
+
+    sales: int
+    amount: Decimal
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,7 @@ class OpenClose:
     since: datetime
     opening_cash: Decimal
     movements: list[Movement]
+    online: Online
 
     @property
     def methods(self) -> list[MethodTotal]:
@@ -83,12 +94,21 @@ def totals_by_method(movements) -> list[MethodTotal]:
     for one in movements:
         groups[one.method].append(one)
     return [
-        MethodTotal(
-            method.value, len(groups[method]), sum((o.amount for o in groups[method]), ZERO)
-        )
-        for method in CashMethod
-        if method in USUAL or groups[method]
+        _total(method, groups[method]) for method in CashMethod if method in USUAL or groups[method]
     ]
+
+
+def _total(method, movements) -> MethodTotal:
+    returns = sum(one.kind == CashMovement.Kind.RETURN for one in movements)
+    amount = sum((one.amount for one in movements), ZERO)
+    return MethodTotal(method.value, len(movements) - returns, returns, amount)
+
+
+def paid_online(since, until) -> Online:
+    paid = PanelOrder.objects.filter(
+        channel="web", status__in=SALE_STATUSES, created_at__gte=since, created_at__lte=until
+    ).aggregate(sales=Count("pk"), amount=Sum("total_mxn"))
+    return Online(paid["sales"], paid["amount"] or ZERO)
 
 
 def _beginning(now) -> datetime:
@@ -100,48 +120,67 @@ def _beginning(now) -> datetime:
 
 
 def _still_to_close(now):
-    """The sales charged in the store that are in no close yet, the oldest first."""
+    """What enters the next close, the oldest first: the sales charged in the store that are in
+    none yet, and the ones of an earlier close that were cancelled later, each only once."""
     closed = CashMovement.objects.filter(order_id=OuterRef("pk"))
     in_the_store = PanelOrder.objects.filter(
         channel__in=STAFF_CHANNELS, created_at__gte=_beginning(now)
     ).annotate(
         method=Case(
-            When(payment_method="efectivo", currency="USD", then=Value("dolares")),
+            When(
+                payment_method=CashMethod.CASH,
+                currency="USD",
+                then=Value(CashMethod.DOLLARS.value),
+            ),
             When(payment_method__in=list(PAYMENT_LABELS), then=F("payment_method")),
-            default=Value(""),
+            default=Value(CashMethod.UNKNOWN.value),
             output_field=TextField(),
         )
     )
-    return (
-        in_the_store.filter(~Exists(closed), status__in=SALE_STATUSES)
-        .annotate(kind=Value(CashMovement.Kind.SALE.value))
-        .order_by("created_at", "pk")
-        .values(*COLUMNS)
+    sale, returned = CashMovement.Kind.SALE, CashMovement.Kind.RETURN
+    sold = in_the_store.filter(~Exists(closed), status__in=SALE_STATUSES)
+    given_back = in_the_store.filter(
+        Exists(closed), ~Exists(closed.filter(kind=returned)), status="cancelled"
     )
+    sides = _side(sold, sale).union(_side(given_back, returned), all=True)
+    return sides.order_by("created_at", "order_id")
+
+
+def _side(orders, kind):
+    # A side of a UNION carries no order of its own.
+    said = orders.order_by().annotate(kind=Value(kind.value, output_field=TextField()))
+    return said.values(*COLUMNS)
 
 
 def _movement(row) -> Movement:
     in_dollars = row["method"] == CashMethod.DOLLARS
+    sign = -1 if row["kind"] == CashMovement.Kind.RETURN else 1
     return Movement(
-        order_id=row["pk"],
+        order_id=row["order_id"],
         kind=row["kind"],
         method=row["method"],
-        amount=(row["total_usd"] or ZERO) if in_dollars else row["total_mxn"],
-        amount_mxn=row["total_mxn"],
+        amount=sign * ((row["total_usd"] or ZERO) if in_dollars else row["total_mxn"]),
+        amount_mxn=sign * row["total_mxn"],
         staff_ref=row["staff_ref"] or "",
         sold_at=row["created_at"],
     )
 
 
+def last_close() -> CashClose | None:
+    return CashClose.objects.order_by("-number").first()
+
+
 def open_close(now=None) -> OpenClose:
     now = now or timezone.now()
-    last = CashClose.objects.first()
+    last = last_close()
+    since = last.until if last else _beginning(now)
     return OpenClose(
         number=last.number + 1 if last else 1,
-        since=last.until if last else _beginning(now),
+        since=since,
         # The change she opens with is the same one day after another.
         opening_cash=last.opening_cash if last else ZERO,
         movements=[_movement(row) for row in _still_to_close(now)],
+        online=paid_online(since, now),
     )
 
 
@@ -181,6 +220,8 @@ def close(
                 cash_out=cash_out,
                 cash_out_reason=cash_out_reason,
                 note=note,
+                online_sales=opened.online.sales,
+                online_amount=opened.online.amount,
             )
             CashMovement.objects.bulk_create(
                 CashMovement(close=done, **vars(one)) for one in movements
@@ -196,7 +237,7 @@ def _counts(done, movements, counted):
     in_the_drawer = {CashMethod.CASH: done.opening_cash - done.cash_out}
     totals = {one.method: one for one in totals_by_method(movements)}
     for method in CashMethod:
-        total = totals.get(method) or MethodTotal(method.value, 0, ZERO)
+        total = totals.get(method) or MethodTotal(method.value, 0, 0, ZERO)
         if method in totals or counted.get(method) is not None:
             yield CashCount(
                 close=done,
@@ -205,3 +246,11 @@ def _counts(done, movements, counted):
                 expected=total.amount + in_the_drawer.get(method, ZERO),
                 counted=counted.get(method),
             )
+
+
+def with_their_orders(movements):
+    """Each movement with its order, for a page that lists them. An order may be gone: None."""
+    orders = PanelOrder.objects.only("order_id", "daily_number", "customer_name").in_bulk(
+        [one.order_id for one in movements]
+    )
+    return [(one, orders.get(one.order_id)) for one in movements]

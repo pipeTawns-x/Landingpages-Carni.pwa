@@ -1,1 +1,1 @@
-{# An amount in the money it was paid with. Context: method, amount. #}{% if method == "dolares" %}US{% endif %}${{ amount|floatformat:"2g" }}
+{# An amount in the money it was paid with. Context: method, amount. #}{% if amount < 0 %}-{% endif %}{% if method == "dolares" %}US{% endif %}${% if amount < 0 %}{{ amount|cut:"-"|floatformat:"2g" }}{% else %}{{ amount|floatformat:"2g" }}{% endif %}

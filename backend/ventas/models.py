@@ -1026,6 +1026,11 @@ class CashClose(FinalModel):
         max_length=120, blank=True, default="", verbose_name="para qué se sacó"
     )
     note = models.TextField(blank=True, default="", verbose_name="nota")
+    # What the web charged meanwhile, as it was then: it is shown apart and nobody counts it.
+    online_sales = models.PositiveIntegerField(default=0, verbose_name="pedidos en línea")
+    online_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0"), verbose_name="pagado en línea"
+    )
 
     class Meta:
         ordering = ["-number"]

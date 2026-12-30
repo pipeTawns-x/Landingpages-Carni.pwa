@@ -106,6 +106,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | Proyecto 5 · E-commerce completo (M27) | [`ebac-m27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27) | «Mi cuenta» en React: compras, puntos, asistente, datos y direcciones en una ventana sobre cualquier página. |
 | M29 · Introducción a SQL | [`ebac-m29`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m29) | El catálogo se filtra por precio y se ordena por el más barato, el más caro o lo más nuevo. |
 | M30 · Creación y manipulación de tablas | [`ebac-m30`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m30) | El corte de caja: la dueña cuenta lo que hay, la página dice si cuadra, falta o sobra, y queda guardado. |
+| M31 · Relacionar tablas | [`ebac-m31`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m31) | El corte de caja sabe qué ventas le tocan: ninguna entra dos veces, lo cancelado después se resta y lo pagado en línea va aparte. |
 | M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
@@ -1132,6 +1133,59 @@ docker compose run --rm app npm test -- src/panel/corte
 ### Funciones futuras
 
 - Mandar la hoja del corte por correo a la contadora.
+
+<a id="m31-sql"></a>
+## Práctica M31 · Relacionar tablas — dónde se cumple cada punto
+
+Las consultas corren sobre la base de la tienda, en [`M31-relacionar-tablas.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql), cada una con el número de filas que devolvió.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| `INNER JOIN` | [`:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L23): quien trabaja en la tienda, con su nombre y su puesto. |
+| `LEFT JOIN` | [`:34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L34): las cuentas que todavía no compran. |
+| `RIGHT JOIN` | [`:46`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L46): los pedidos de quien compró sin cuenta. |
+| `FULL OUTER JOIN` | [`:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L58): los productos y lo que la gente pide de cada uno. |
+| `CROSS JOIN` | [`:72`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L72): cada producto con cada categoría. |
+| `UNION` y `UNION ALL` | [`:81`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L81) y [`:87`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L87): 96 nombres distintos y 155 con repetidos. |
+| `CASE` con `COALESCE` | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L97): si la nota pide un corte especial. |
+| `ISNULL` | [`:112`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L112): en PostgreSQL es `COALESCE`. |
+
+### Qué ventas entran al corte de caja
+
+```mermaid
+flowchart TD
+    P["Pedidos de la tienda"] --> C{"¿Ya está en un corte?"}
+    C -->|"no, y está pagado"| V["Entra como venta"]
+    C -->|"sí, y se canceló después"| D["Entra restando, una sola vez"]
+    C -->|"sí"| N["No vuelve a entrar"]
+    V --> U["UNION ALL"]
+    D --> U
+    U --> K["Corte de caja"]
+    W["Pagado en línea"] -.->|"se muestra aparte"| K
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Anti-join | [`corte.py:141`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/backend/ventas/corte.py#L141) | «No está en ningún corte» se pregunta con `NOT EXISTS`, sin guardar fechas ni marcar la venta. |
+| Unión de dos consultas | [`corte.py:145`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/backend/ventas/corte.py#L145) | Ventas y devoluciones salen de la base en una sola lista, en orden. |
+| Asiento contrario | [`corte.py:122`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/backend/ventas/corte.py#L122) | Un corte guardado no se corrige: lo que se canceló después se resta en el siguiente. |
+
+### Más allá del mínimo
+
+- La consulta a mano del archivo y el código de la tienda dan lo mismo: 10 movimientos por $3,789.75.
+- Lo pagado en la página web se muestra aparte ([`corte.py:107`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/backend/ventas/corte.py#L107)): ya está en el banco y nadie lo cuenta.
+- Cada venta de la lista abre su pedido, que es lo primero que se busca cuando algo no cuadra.
+- Una venta sin forma de pago anotada se dice, no se adivina.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_corte ventas.tests.test_corte_page
+```
+
+### Funciones futuras
+
+- Avisar cuando lo que falta en efectivo es lo mismo que sobra en la terminal: suele ser una venta anotada con otra forma de pago.
 
 <a id="m34-sql"></a>
 ## Práctica M34 · Vistas, funciones y procedimientos — dónde se cumple cada punto

@@ -1,0 +1,1 @@
+{# What the web charged in the same period, apart from the counting. Context: online (ventas.corte.Online). #}{% if online.sales %}<p class="text-meta">Aparte, en línea se pagaron <b>${{ online.amount|floatformat:"2g" }}</b> en {{ online.sales }} pedido{{ online.sales|pluralize }}. Ya están en el banco: no se cuentan aquí.</p>{% endif %}

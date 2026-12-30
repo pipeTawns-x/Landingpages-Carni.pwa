@@ -76,6 +76,17 @@ class WhichSalesTests(CloseCase):
 
         self.assertEqual(corte.open_close(self.now).movements, [])
 
+    def test_what_was_paid_online_is_told_apart(self):
+        self.sale("500.00", "card", channel="web")
+        self.sale("250.00", None, channel="web", status="delivered")
+        self.sale("90.00", "card", channel="web", status="cancelled")
+        self.sale("40.00", "card", channel="web", minutes_ago=60 * 24)
+        self.sale("70.00")
+
+        opened = corte.open_close(self.now)
+        self.assertEqual(self.expected()["efectivo"], Decimal("70.00"))
+        self.assertEqual((opened.online.sales, opened.online.amount), (2, Decimal("750.00")))
+
     def test_dollars_in_cash_are_counted_in_dollars(self):
         self.sale(
             "370.00", currency="USD", total_usd=Decimal("20.00"), fx_rate_used=Decimal("18.5")
@@ -126,6 +137,28 @@ class OnlyOnceTests(CloseCase):
         self.assertEqual(done.counts.get(method="efectivo").expected, Decimal("100.00"))
         self.assertEqual(self.expected()["efectivo"], Decimal("55.00"))
 
+    def test_a_closed_sale_that_is_cancelled_comes_back_as_money_returned(self):
+        sale = self.sale("100.00", "tarjeta")
+        self.close()
+        self.change(sale, "cancelled")
+        self.sale("300.00", "tarjeta")
+
+        card = next(m for m in corte.open_close(self.now).methods if m.method == "tarjeta")
+        self.assertEqual((card.sales, card.returns, card.amount), (1, 1, Decimal("200.00")))
+        self.close()
+        self.assertEqual(corte.open_close(self.now).movements, [])
+
+    def test_what_was_returned_is_returned_only_once(self):
+        sale = self.sale("100.00")
+        self.close()
+        self.change(sale, "cancelled")
+        self.close()
+        self.close()
+
+        self.assertEqual(
+            sum(one.amount for one in CashMovement.objects.filter(order_id=sale.pk)), Decimal("0")
+        )
+
     def test_the_database_refuses_the_same_sale_in_two_closes(self):
         self.sale("100.00")
         done = self.close()
@@ -141,7 +174,7 @@ class OnlyOnceTests(CloseCase):
                 amount_mxn=1,
             )
 
-    def test_two_closes_at_once_leave_one(self):
+    def test_the_same_close_sent_twice_leaves_one(self):
         self.sale("100.00")
         opened = corte.open_close(self.now)
         sent = {
