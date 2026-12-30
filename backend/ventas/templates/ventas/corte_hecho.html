@@ -1,0 +1,46 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% comment %}
+  One cash close already made (/panel/ventas/corte/<number>/, ventas:corte_hecho). It is read and
+  printed; nothing on it changes. Context: close (CashClose with its counts).
+{% endcomment %}
+{% block title %}<title>Corte de caja {{ close.number }} · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'panel/corte.css' %}" />
+<script src="{% static 'panel/ticket.js' %}" defer></script>{% endblock %}
+{% block lienzo %} lienzo-abierto{% endblock %}
+{% block titulo %}Corte de caja {{ close.number }}{% endblock %}
+{% block accion %}<a class="boton-vidrio" href="{% url 'ventas:corte' %}" aria-label="Ir al corte de caja">Caja</a>{% endblock %}
+{% block contenido %}
+<div class="corte">
+  <section class="vidrio vidrio--denso bloque" aria-labelledby="resultado-titulo">
+    <header class="bloque__cabeza">
+      <div>
+        <h2 id="resultado-titulo" class="font-display text-titulo">{% include "ventas/_resultado.html" with method="" difference=close.difference %}</h2>
+        <p class="text-meta text-text-muted">Del {{ close.since|date:"j \d\e F, g:i a"|lower }} al {{ close.until|date:"j \d\e F, g:i a"|lower }}{% if close.closed_by_name %} · Lo cerró {{ close.closed_by_name }}{% endif %}</p>
+      </div>
+      <button type="button" class="boton-vidrio no-imprimir" data-print-ticket>Imprimir</button>
+    </header>
+    <table class="corte__tabla">
+      <thead><tr><th scope="col">Forma de pago</th><th scope="col">Debía haber</th><th scope="col">Se contó</th><th scope="col">Resultado</th></tr></thead>
+      <tbody>
+        {% for one in close.counts.all %}
+        <tr>
+          <th scope="row">{{ one.get_method_display }} <span class="text-meta">{{ one.sales }} venta{{ one.sales|pluralize }}</span></th>
+          <td data-columna="Debía haber">{% include "ventas/_importe.html" with method=one.method amount=one.expected %}</td>
+          <td data-columna="Se contó">{% if one.was_counted %}{% include "ventas/_importe.html" with method=one.method amount=one.counted %}{% else %}—{% endif %}</td>
+          <td data-columna="Resultado">{% include "ventas/_resultado.html" with method=one.method difference=one.difference %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="vidrio vidrio--denso bloque" aria-labelledby="caja-titulo">
+    <h2 id="caja-titulo" class="bloque__titulo">La caja</h2>
+    <dl class="corte__datos">
+      <div><dt>Abrió con</dt><dd>${{ close.opening_cash|floatformat:"2g" }}</dd></div>
+      <div><dt>Se sacó</dt><dd>${{ close.cash_out|floatformat:"2g" }}{% if close.cash_out_reason %}<span class="text-meta">{{ close.cash_out_reason }}</span>{% endif %}</dd></div>
+      {% if close.note %}<div><dt>Nota</dt><dd>{{ close.note|linebreaksbr }}</dd></div>{% endif %}
+    </dl>
+  </section>
+</div>
+{% endblock %}

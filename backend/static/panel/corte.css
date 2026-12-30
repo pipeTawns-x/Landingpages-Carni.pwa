@@ -1,0 +1,70 @@
+/* The cash close (templates/ventas/corte.html and corte_hecho.html), over vidrio.css and piezas.css. */
+@layer components {
+  .corte {display: grid; gap: .75rem; align-items: start}
+  .corte__grupo {display: flex; min-width: 0; flex-direction: column; gap: .625rem; margin: 0; padding: 0; border: 0}
+  .corte__grupo > legend {padding: 0; margin-bottom: .625rem}
+  .corte__caja {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem}
+  .corte__caja > :last-child {grid-column: 1 / -1}
+
+  .corte__formas {margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border)}
+  .corte__forma {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 10rem); align-items: center; gap: .375rem .75rem;
+    padding: .75rem 0; border-bottom: 1px solid var(--color-border);
+  }
+  .corte__que :is(label, strong) {font-size: 1rem; font-weight: 650}
+  .corte__que p {margin: 0}
+  .corte__debe {font-size: .9375rem}
+  .corte__debe b {font-weight: 650; font-variant-numeric: tabular-nums}
+  .corte__entrada input {text-align: right; font-variant-numeric: tabular-nums}
+  .corte__sin {margin: 0; text-align: right}
+  .corte__resultado {grid-column: 1 / -1; justify-self: end; font-size: .9375rem; font-weight: 650; font-variant-numeric: tabular-nums}
+  .corte__resultado:empty, .corte__suma:empty {display: none}
+  .corte__error {margin: 0; font-weight: 600; color: var(--color-danger)}
+
+  .corte__cierre {display: flex; flex-direction: column; align-items: stretch; gap: .5rem}
+  .corte__suma {margin: 0; font-size: 1.5rem; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums}
+  .corte__total {margin: 0; font-size: 2rem; font-weight: 650; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums}
+
+  /* The word says it; the colour only helps. */
+  .corte [data-estado="falta"] {color: var(--color-danger)}
+  .corte [data-estado="cuadra"] {color: var(--color-success)}
+
+  .corte__tabla {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums}
+  .corte__tabla thead {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+  .corte__tabla tr {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem .75rem; padding: .75rem 0; border-top: 1px solid var(--color-border)}
+  .corte__tabla tbody th {grid-column: 1 / -1; text-align: left; font-weight: 650}
+  .corte__tabla tbody th span {margin-left: .375rem; font-weight: 400}
+  .corte__tabla td::before {content: attr(data-columna); display: block; font-size: .8125rem}
+  .corte__tabla td {font-weight: 600}
+
+  .corte__datos {margin: 0}
+  .corte__datos > div {display: flex; justify-content: space-between; gap: 1rem; padding: .625rem 0; border-top: 1px solid var(--color-border)}
+  .corte__datos dd {margin: 0; text-align: right; font-weight: 600}
+  .corte__datos dd span {display: block; font-weight: 400}
+
+  @media (min-width: 40rem) {
+    .corte__caja {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr)}
+    .corte__caja > :last-child {grid-column: auto}
+    .corte__forma {grid-template-columns: minmax(0, 1fr) 10rem 11rem}
+    .corte__resultado {grid-column: auto; justify-self: end; text-align: right}
+    .corte__sin {grid-column: 2 / -1}
+    .corte__cierre {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem 1rem}
+    .corte__cierre > button {grid-column: 2; grid-row: 1 / span 2}
+    .corte__tabla thead {position: static; width: auto; height: auto; clip-path: none}
+    .corte__tabla tr {grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); align-items: baseline}
+    .corte__tabla thead tr {padding: 0 0 .5rem; border-top: 0; font-size: .8125rem}
+    .corte__tabla thead th {text-align: right; font-weight: 500}
+    .corte__tabla thead th:first-child {text-align: left}
+    .corte__tabla tbody th {grid-column: auto}
+    .corte__tabla td {text-align: right}
+    .corte__tabla td::before {content: none}
+  }
+  @media (min-width: 64rem) {
+    .corte {grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1rem}
+  }
+}
+
+@media print {
+  .corte {display: block; color: #000}
+  .corte .no-imprimir {display: none}
+}

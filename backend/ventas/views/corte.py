@@ -1,0 +1,58 @@
+"""The cash close of the panel: count what there is, keep it, and look at one already made.
+
+Only the administration opens it, from «Nueva venta». What each sale is worth is read from the
+store when the close is kept (`ventas.corte`); the page only sends what was counted by hand.
+"""
+
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST, require_safe
+
+from panel.access import PANEL_SESSION_KEY, panel_admin_required
+from ventas import corte as closes
+from ventas.forms import CloseForm
+from ventas.models import CashClose
+
+CHANGED = (
+    "Ese corte ya estaba hecho, o una venta cambió mientras contabas. "
+    "Estos son los números de ahora."
+)
+
+
+def _page(request, opened, form):
+    context = {"opened": opened, "form": form, "last": CashClose.objects.first()}
+    return render(request, "ventas/corte.html", context, status=400 if form.is_bound else 200)
+
+
+@panel_admin_required
+@require_safe
+def corte(request):
+    opened = closes.open_close()
+    return _page(request, opened, CloseForm(opened=opened))
+
+
+@panel_admin_required
+@require_POST
+def corte_cerrar(request):
+    opened = closes.open_close()
+    form = CloseForm(request.POST, opened=opened)
+    if not form.is_valid():
+        return _page(request, opened, form)
+    try:
+        done = closes.close(
+            **form.cleaned_data["close"],
+            by=request.session.get(PANEL_SESSION_KEY, ""),
+            by_name=request.user.get_full_name().strip(),
+        )
+    except closes.CloseChangedError:
+        messages.warning(request, CHANGED)
+        return redirect("ventas:corte")
+    messages.success(request, f"Corte {done.number} guardado.")
+    return redirect("ventas:corte_hecho", done.number)
+
+
+@panel_admin_required
+@require_safe
+def corte_hecho(request, number):
+    done = get_object_or_404(CashClose.objects.prefetch_related("counts"), number=number)
+    return render(request, "ventas/corte_hecho.html", {"close": done})

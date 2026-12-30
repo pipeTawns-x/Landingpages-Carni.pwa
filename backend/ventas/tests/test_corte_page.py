@@ -1,0 +1,119 @@
+"""Tests of the page of the cash close: who opens it, what it shows and what it keeps."""
+
+import uuid
+from decimal import Decimal
+
+from django.contrib.messages import get_messages
+from django.db import models
+from django.urls import reverse
+from django.utils import timezone
+
+from ventas.models import CashClose, PanelOrder
+from ventas.tests.support import SalesTestCase
+
+
+class ClosePageTests(SalesTestCase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse("ventas:corte")
+        self.send_to = reverse("ventas:corte_cerrar")
+
+    def sale(self, total, method="efectivo", **fields):
+        order = PanelOrder(
+            order_id=uuid.uuid4(),
+            status=fields.pop("status", "confirmed"),
+            channel=fields.pop("channel", "mostrador"),
+            delivery_type="pickup",
+            payment_method=method,
+            currency="MXN",
+            total_mxn=Decimal(total),
+            created_at=fields.pop("created_at", timezone.now()),
+            **fields,
+        )
+        models.Model.save(order, force_insert=True)
+        return order
+
+    def send(self, **typed):
+        page = self.client.get(self.url)
+        sent = {
+            "number": page.context["opened"].number,
+            "seen": page.context["opened"].seen,
+            "opening_cash": "0",
+            "cash_out": "0",
+            "counted_efectivo": "0",
+            **typed,
+        }
+        return self.client.post(self.send_to, sent)
+
+    def test_new_sale_leads_to_it(self):
+        self.assertContains(self.client.get(reverse("ventas:nueva")), f'href="{self.url}"')
+
+    def test_it_shows_what_there_should_be_by_each_way_of_paying(self):
+        self.sale("5200.00")
+        self.sale("3200.00", "tarjeta")
+
+        page = self.client.get(self.url)
+        self.assertContains(page, "$5,200.00")
+        self.assertContains(page, "$3,200.00")
+        self.assertContains(page, "$8,400.00")
+        self.assertContains(page, "Corte 1")
+
+    def test_closing_keeps_it_and_shows_the_result(self):
+        self.sale("5200.00")
+        self.sale("3200.00", "tarjeta")
+
+        answer = self.send(counted_efectivo="5,150", counted_tarjeta="$3,200.00", note="Hubo cola")
+        done = CashClose.objects.get()
+        self.assertRedirects(answer, reverse("ventas:corte_hecho", args=[done.number]))
+        self.assertEqual(done.closed_by, str(self.admin_id))
+        self.assertEqual(done.difference, Decimal("-50.00"))
+        page = self.client.get(answer.url)
+        self.assertContains(page, "Faltaron $50.00")
+        self.assertContains(page, "Hubo cola")
+
+    def test_the_amounts_of_the_page_are_not_taken_from_the_browser(self):
+        self.sale("5200.00")
+
+        self.send(counted_efectivo="10", expected="10", total="10")
+        self.assertEqual(CashClose.objects.get().difference, Decimal("-5190.00"))
+
+    def test_what_is_wrong_is_said_and_nothing_is_kept(self):
+        self.sale("100.00")
+        for typed, told in (
+            ({"counted_efectivo": ""}, "Escribe cuánto efectivo contaste."),
+            ({"counted_efectivo": "1,5"}, "Escribe un número"),
+            ({"counted_efectivo": "-3"}, "mayor o igual a 0"),
+            ({"cash_out": "80"}, "Escribe para qué se sacó."),
+            ({"seen": "cualquier cosa"}, "Vuelve a abrir el corte"),
+        ):
+            with self.subTest(typed=typed):
+                page = self.send(**typed)
+                self.assertContains(page, told, status_code=400)
+                self.assertFalse(CashClose.objects.exists())
+
+    def test_what_was_typed_stays_when_something_is_wrong(self):
+        page = self.send(counted_efectivo="1,234.50", cash_out="80")
+
+        self.assertContains(page, 'value="1,234.50"', status_code=400)
+
+    def test_sending_it_twice_makes_one_close_and_says_so(self):
+        self.sale("100.00")
+        opened = self.client.get(self.url).context["opened"]
+        sent = {
+            "number": opened.number,
+            "seen": opened.seen,
+            "opening_cash": "0",
+            "cash_out": "0",
+            "counted_efectivo": "100",
+        }
+        self.client.post(self.send_to, sent)
+        again = self.client.post(self.send_to, sent)
+
+        self.assertRedirects(again, self.url)
+        self.assertEqual(CashClose.objects.count(), 1)
+        self.assertIn(
+            "mientras contabas", " ".join(str(m) for m in get_messages(again.wsgi_request))
+        )
+
+    def test_a_close_that_does_not_exist_is_not_found(self):
+        self.assertEqual(self.client.get(reverse("ventas:corte_hecho", args=[7])).status_code, 404)

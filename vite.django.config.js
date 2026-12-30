@@ -40,6 +40,7 @@ export default defineConfig({
         // Panel islands: the orders board and the counter sale.
         panelPedidos: resolve(root, 'src/entry/panel-pedidos.tsx'),
         panelCaja: resolve(root, 'src/entry/panel-caja.tsx'),
+        panelCorte: resolve(root, 'src/entry/panel-corte.ts'),
         // The store's scene behind every page of the panel.
         panelFondo: resolve(root, 'src/entry/panel-fondo.ts')
       }

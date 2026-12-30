@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from ventas.views import acceso, carrito, grafica, landing, mostrador, productos
+from ventas.views import acceso, carrito, corte, grafica, landing, mostrador, productos
 
 app_name = "ventas"
 
@@ -48,6 +48,10 @@ urlpatterns = [
     # The customer of the open ticket, one registered at the counter (clientes/urls.py).
     path("panel/ventas/cliente/<int:pk>/", mostrador.cliente_elegir, name="cliente_elegir"),
     path("panel/ventas/cliente/quitar/", mostrador.cliente_quitar, name="cliente_quitar"),
+    # The cash close, only for the administration, and the page of one already made.
+    path("panel/ventas/corte/", corte.corte, name="corte"),
+    path("panel/ventas/corte/cerrar/", corte.corte_cerrar, name="corte_cerrar"),
+    path("panel/ventas/corte/<int:number>/", corte.corte_hecho, name="corte_hecho"),
     # The sales chart, «¿Qué cortes se venden más?»: the same address answers JSON to an Ajax GET
     # and the page (the React island and its fallback table) to any other GET.
     path("panel/ventas/grafica/", grafica.VentasPorCorteView.as_view(), name="grafica"),

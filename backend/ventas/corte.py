@@ -1,0 +1,207 @@
+"""The cash close («corte de caja»): what the store charged since the last one, counted.
+
+The rule is that every sale charged in the store enters exactly one close, and what keeps it is a
+row of `CashMovement` per sale: a sale is still to be closed while it has none. Nothing is dated
+or guessed, so a sale charged while the owner counts, or paid after she closed, waits for the next
+one. The money never comes from the page: the page says which sales it showed, and what each one is
+worth is read here again.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from django.db import IntegrityError, transaction
+from django.db.models import Case, Exists, F, OuterRef, TextField, Value, When
+from django.utils import timezone
+
+from ventas.domain import PAYMENT_LABELS, SALE_STATUSES, STAFF_CHANNELS
+from ventas.models import CashClose, CashCount, CashMethod, CashMovement, PanelOrder
+
+ZERO = Decimal("0")
+# The ones that are always on the page, with sales or without.
+USUAL = (CashMethod.CASH, CashMethod.CARD, CashMethod.TRANSFER)
+COLUMNS = ("pk", "kind", "method", "total_mxn", "total_usd", "staff_ref", "created_at")
+
+
+class CloseChangedError(Exception):
+    """What the page showed is no longer what there is to close."""
+
+
+@dataclass(frozen=True)
+class Movement:
+    """One sale still to be closed."""
+
+    order_id: UUID
+    kind: str
+    method: str
+    amount: Decimal
+    amount_mxn: Decimal
+    staff_ref: str
+    sold_at: datetime
+
+
+@dataclass(frozen=True)
+class MethodTotal:
+    method: str
+    sales: int
+    amount: Decimal
+
+    @property
+    def label(self) -> str:
+        return CashMethod(self.method).label
+
+
+@dataclass(frozen=True)
+class OpenClose:
+    """What there is to close right now."""
+
+    number: int
+    since: datetime
+    opening_cash: Decimal
+    movements: list[Movement]
+
+    @property
+    def methods(self) -> list[MethodTotal]:
+        """The usual ways of paying, and the others only when something was paid that way."""
+        return totals_by_method(self.movements)
+
+    @property
+    def seen(self) -> str:
+        """The sales the page shows, for the form to send them back: «order:kind order:kind»."""
+        return " ".join(f"{one.order_id}:{one.kind}" for one in self.movements)
+
+    @property
+    def total(self) -> Decimal:
+        return sum((one.amount_mxn for one in self.movements), ZERO)
+
+
+def totals_by_method(movements) -> list[MethodTotal]:
+    groups = defaultdict(list)
+    for one in movements:
+        groups[one.method].append(one)
+    return [
+        MethodTotal(
+            method.value, len(groups[method]), sum((o.amount for o in groups[method]), ZERO)
+        )
+        for method in CashMethod
+        if method in USUAL or groups[method]
+    ]
+
+
+def _beginning(now) -> datetime:
+    """Where the sales start to count: the opening of the very first close, or today."""
+    first = CashClose.objects.order_by("number").first()
+    if first is not None:
+        return first.since
+    return timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _still_to_close(now):
+    """The sales charged in the store that are in no close yet, the oldest first."""
+    closed = CashMovement.objects.filter(order_id=OuterRef("pk"))
+    in_the_store = PanelOrder.objects.filter(
+        channel__in=STAFF_CHANNELS, created_at__gte=_beginning(now)
+    ).annotate(
+        method=Case(
+            When(payment_method="efectivo", currency="USD", then=Value("dolares")),
+            When(payment_method__in=list(PAYMENT_LABELS), then=F("payment_method")),
+            default=Value(""),
+            output_field=TextField(),
+        )
+    )
+    return (
+        in_the_store.filter(~Exists(closed), status__in=SALE_STATUSES)
+        .annotate(kind=Value(CashMovement.Kind.SALE.value))
+        .order_by("created_at", "pk")
+        .values(*COLUMNS)
+    )
+
+
+def _movement(row) -> Movement:
+    in_dollars = row["method"] == CashMethod.DOLLARS
+    return Movement(
+        order_id=row["pk"],
+        kind=row["kind"],
+        method=row["method"],
+        amount=(row["total_usd"] or ZERO) if in_dollars else row["total_mxn"],
+        amount_mxn=row["total_mxn"],
+        staff_ref=row["staff_ref"] or "",
+        sold_at=row["created_at"],
+    )
+
+
+def open_close(now=None) -> OpenClose:
+    now = now or timezone.now()
+    last = CashClose.objects.first()
+    return OpenClose(
+        number=last.number + 1 if last else 1,
+        since=last.until if last else _beginning(now),
+        # The change she opens with is the same one day after another.
+        opening_cash=last.opening_cash if last else ZERO,
+        movements=[_movement(row) for row in _still_to_close(now)],
+    )
+
+
+def close(
+    *,
+    number,
+    seen,
+    counted,
+    by="",
+    by_name="",
+    opening_cash=ZERO,
+    cash_out=ZERO,
+    cash_out_reason="",
+    note="",
+    now=None,
+) -> CashClose:
+    """Keep the close `number` with the sales the page showed (`seen`) and what was counted.
+
+    `seen` are pairs of order and kind, and `counted` goes by method. Raises `CloseChangedError`
+    when that close was already made, or when a sale she saw is no longer there.
+    """
+    now = now or timezone.now()
+    opened = open_close(now)
+    seen = set(seen)
+    movements = [one for one in opened.movements if (one.order_id, one.kind) in seen]
+    if number != opened.number or len(movements) != len(seen):
+        raise CloseChangedError
+    try:
+        with transaction.atomic():
+            done = CashClose.objects.create(
+                number=opened.number,
+                since=opened.since,
+                until=now,
+                closed_by=by,
+                closed_by_name=by_name,
+                opening_cash=opening_cash,
+                cash_out=cash_out,
+                cash_out_reason=cash_out_reason,
+                note=note,
+            )
+            CashMovement.objects.bulk_create(
+                CashMovement(close=done, **vars(one)) for one in movements
+            )
+            CashCount.objects.bulk_create(_counts(done, movements, counted))
+    except IntegrityError as error:
+        raise CloseChangedError from error
+    return done
+
+
+def _counts(done, movements, counted):
+    """One line per way of paying that had sales or was counted. The drawer adds its change."""
+    in_the_drawer = {CashMethod.CASH: done.opening_cash - done.cash_out}
+    totals = {one.method: one for one in totals_by_method(movements)}
+    for method in CashMethod:
+        total = totals.get(method) or MethodTotal(method.value, 0, ZERO)
+        if method in totals or counted.get(method) is not None:
+            yield CashCount(
+                close=done,
+                method=method,
+                sales=total.sales,
+                expected=total.amount + in_the_drawer.get(method, ZERO),
+                counted=counted.get(method),
+            )

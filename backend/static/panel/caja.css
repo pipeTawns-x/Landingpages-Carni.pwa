@@ -40,6 +40,19 @@ a.caja-accion {
 
 /* 4. the way back */
 @layer components {
+  .caja-corte {
+    gap: .5rem;
+    min-height: 2.75rem;
+  }
+
+  /* On a phone the banknote is enough: the title needs the room. */
+  @media (width < 40rem) {
+    .caja-corte {
+      width: 2.75rem;
+      padding: 0;
+    }
+  }
+
   .caja-cerrar {
     width: 2.75rem;
     min-height: 2.75rem;

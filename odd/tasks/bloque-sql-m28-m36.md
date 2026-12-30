@@ -27,7 +27,7 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 
 - [x] T0 Base de práctica: Postgres 17.6 con las migraciones y los cinco años de ventas de ejemplo.
 - [x] T1 M29. Precio de–a y orden en el catálogo y en la API. Etiqueta `ebac-m29`.
-- [ ] T2 M30. Tablas del corte y formulario para cerrarlo.
+- [x] T2 M30. Tablas del corte y formulario para cerrarlo. Etiqueta `ebac-m30`.
 - [ ] T3 M31. Las ventas que entran en el corte y las que no pasan por la caja.
 - [ ] T4 M32. Totales por forma de pago, por persona y por corte de carne, con su lugar.
 - [ ] T5 M33. Comparación con cortes anteriores e historial.
@@ -43,3 +43,4 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - L3 (05:30) T0: contenedor `carni-sql` (127.0.0.1:55432), base `tienda`: 5,922 pedidos, 10,937 renglones, 462 cuentas, 144 compras. Todo inventado.
 - L4 (05:45) T1: `ventas/filtros.py`. Se compara el precio de hoy, con descuento, en centavos enteros para el cursor. 22 pruebas nuevas de Django y 5 de Jest.
 - L5 (05:55) T6: `clean_text` en la base (migración 20261230000001) e `inventory/search.py`. Al publicar, la migración va antes que este código. El asistente ya quitaba los acentos por su cuenta.
+- L6 (05:55) T2: `ventas/corte.py`, tres tablas propias de Django (migración `ventas/0006`), página `/panel/ventas/corte/` desde «Nueva venta». Se llama «Corte de caja» completo: «corte» a secas se confunde con un corte de carne. Probado también contra PostgreSQL 17 con 5,922 pedidos: abrir el corte tarda 4 ms. La tienda de ejemplo nace con seis semanas de cortes.

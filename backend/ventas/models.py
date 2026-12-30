@@ -974,3 +974,178 @@ class ChargeKey(models.Model):
 
     def __str__(self) -> str:
         return f"ticket {self.key} -> order {self.order_id}"
+
+
+class FinalRecordError(Exception):
+    """Raised when code tries to change or erase a row that is written only once."""
+
+
+class FinalQuerySet(models.QuerySet):
+    def _refuse(self, *args, **kwargs):
+        raise FinalRecordError(f"{self.model.__name__} is written once and stays as it is.")
+
+    update = bulk_update = update_or_create = delete = _refuse
+
+
+class FinalModel(models.Model):
+    """A row that is written once: neither its page nor any other code changes or erases it."""
+
+    objects = FinalQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise FinalRecordError(f"{type(self).__name__} is written once and stays as it is.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise FinalRecordError(f"{type(self).__name__} is written once and stays as it is.")
+
+
+class CashClose(FinalModel):
+    """One cash close («corte de caja»): what the store charged since the last one, counted.
+
+    A managed table of the `django` schema, like its two children. `number` is unique, so of two
+    closes sent at the same time the database keeps one (`ventas.corte.close`).
+    """
+
+    number = models.PositiveIntegerField(unique=True, verbose_name="número")
+    since = models.DateTimeField(verbose_name="desde")
+    until = models.DateTimeField(verbose_name="hasta")
+    closed_by = models.CharField(max_length=100, blank=True, default="", verbose_name="quién cerró")
+    closed_by_name = models.CharField(max_length=100, blank=True, default="", verbose_name="nombre")
+    opening_cash = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0"), verbose_name="abrió con"
+    )
+    cash_out = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0"), verbose_name="se sacó de la caja"
+    )
+    cash_out_reason = models.CharField(
+        max_length=120, blank=True, default="", verbose_name="para qué se sacó"
+    )
+    note = models.TextField(blank=True, default="", verbose_name="nota")
+
+    class Meta:
+        ordering = ["-number"]
+        verbose_name = "corte de caja"
+        verbose_name_plural = "cortes de caja"
+        constraints = [
+            CheckConstraint(condition=Q(until__gte=F("since")), name="ventas_close_in_order"),
+            CheckConstraint(
+                condition=Q(opening_cash__gte=0) & Q(cash_out__gte=0),
+                name="ventas_close_cash_not_negative",
+            ),
+            CheckConstraint(
+                condition=Q(cash_out=0) | ~Q(cash_out_reason=""),
+                name="ventas_close_cash_out_says_why",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"close {self.number} ({self.until:%Y-%m-%d %H:%M})"
+
+    @property
+    def difference(self) -> Decimal:
+        """Pesos over (positive) or missing (negative) in what was counted. Dollars go apart."""
+        return sum(
+            (one.difference for one in self.counts.all() if one.in_pesos and one.was_counted),
+            Decimal("0"),
+        )
+
+
+class CashMethod(models.TextChoices):
+    """How the money came in. Dollars are only the cash ones: a card in dollars pays in pesos."""
+
+    CASH = "efectivo", "Efectivo"
+    CARD = "tarjeta", "Terminal"
+    TRANSFER = "transferencia", "Transferencias"
+    DOLLARS = "dolares", "Dólares en efectivo"
+    UNKNOWN = "", "Sin indicar"
+
+
+class CashCount(FinalModel):
+    """One line of a close: what there should be by one way of paying, and what there was."""
+
+    close = models.ForeignKey(
+        CashClose, on_delete=models.PROTECT, related_name="counts", verbose_name="corte"
+    )
+    method = models.CharField(
+        max_length=20, blank=True, choices=CashMethod.choices, verbose_name="forma de pago"
+    )
+    sales = models.PositiveIntegerField(default=0, verbose_name="ventas")
+    expected = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="debía haber")
+    # Empty when nobody checked it: that is neither a match nor a shortage.
+    counted = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, verbose_name="se contó"
+    )
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "cuenta del corte"
+        verbose_name_plural = "cuentas del corte"
+        constraints = [
+            models.UniqueConstraint(fields=["close", "method"], name="ventas_count_once"),
+            CheckConstraint(
+                condition=Q(counted__isnull=True) | Q(counted__gte=0),
+                name="ventas_count_not_negative",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"close {self.close_id}: {self.get_method_display()}"
+
+    @property
+    def in_pesos(self) -> bool:
+        return self.method != CashMethod.DOLLARS
+
+    @property
+    def was_counted(self) -> bool:
+        return self.counted is not None
+
+    @property
+    def difference(self) -> Decimal | None:
+        return self.counted - self.expected if self.was_counted else None
+
+
+class CashMovement(FinalModel):
+    """One sale inside a close, or the money returned of a sale of an earlier one.
+
+    `order_id` is the id of the order in `public.orders`, a plain UUID (no foreign key across
+    schemas). It is unique together with `kind`: a sale enters one close and no other.
+    """
+
+    class Kind(models.TextChoices):
+        SALE = "venta", "Venta"
+        RETURN = "devolucion", "Devolución"
+
+    close = models.ForeignKey(
+        CashClose, on_delete=models.PROTECT, related_name="movements", verbose_name="corte"
+    )
+    order_id = models.UUIDField(verbose_name="pedido")
+    kind = models.CharField(max_length=10, choices=Kind.choices, verbose_name="tipo")
+    method = models.CharField(
+        max_length=20, blank=True, choices=CashMethod.choices, verbose_name="forma de pago"
+    )
+    # In the money it was paid with: dollars for the cash in dollars, pesos for the rest.
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="importe")
+    amount_mxn = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="en pesos")
+    staff_ref = models.CharField(max_length=100, blank=True, default="", verbose_name="quién cobró")
+    sold_at = models.DateTimeField(verbose_name="cobrada el")
+
+    class Meta:
+        ordering = ["sold_at", "pk"]
+        verbose_name = "movimiento del corte"
+        verbose_name_plural = "movimientos del corte"
+        constraints = [
+            models.UniqueConstraint(fields=["order_id", "kind"], name="ventas_movement_once"),
+            CheckConstraint(
+                condition=Q(kind="venta", amount_mxn__gte=0)
+                | Q(kind="devolucion", amount_mxn__lte=0),
+                name="ventas_movement_sign_of_its_kind",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} {self.order_id}"

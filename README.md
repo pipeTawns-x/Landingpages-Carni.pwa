@@ -105,6 +105,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | Proyecto 4 · Usuarios y productos | [`ebac-proyecto-4`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-proyecto-4) | Los modelos de las personas y de lo que se vende, con sus migraciones. |
 | Proyecto 5 · E-commerce completo (M27) | [`ebac-m27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m27) | «Mi cuenta» en React: compras, puntos, asistente, datos y direcciones en una ventana sobre cualquier página. |
 | M29 · Introducción a SQL | [`ebac-m29`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m29) | El catálogo se filtra por precio y se ordena por el más barato, el más caro o lo más nuevo. |
+| M30 · Creación y manipulación de tablas | [`ebac-m30`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m30) | El corte de caja: la dueña cuenta lo que hay, la página dice si cuadra, falta o sobra, y queda guardado. |
 | M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
@@ -1062,6 +1063,75 @@ A mano: `docker compose up`, entra en `/acceso/` como Ana Montes o Beto Salas y 
 - El folio de cada compra todavía es un código largo.
 - La factura electrónica (CFDI): hoy solo se guarda qué dirección llevaría.
 - Cambiar el nombre o el teléfono desde la ventana.
+
+<a id="m30-sql"></a>
+## Práctica M30 · Creación y manipulación de tablas — dónde se cumple cada punto
+
+Los ocho puntos corren en [`M30-crear-y-modificar-tablas.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql), en un esquema aparte. Con lo mismo nacieron las tres tablas del corte de caja de la tienda.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| 1. Crear la tabla Ventas | [`:27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L27), con sus diez columnas; el estatus, la bandera y la forma de pago solo aceptan los valores del enunciado. |
+| 2. Cinco registros o más | [`:49`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L49): seis. |
+| 3. Renombrarla a Ordenes | [`:68`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L68) |
+| 4. Agregar Fecha de Envío | [`:75`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L75) |
+| 5. CompraOnline pasa a BanderaCompraOnline | [`:80`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L80) |
+| 6. Tabla Prueba con cinco registros | [`:88`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L88) |
+| 7. Vaciarla y borrarla | [`:95`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L95) |
+| 8. Eliminar solo las canceladas | [`:106`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L106): salen dos y quedan cuatro. |
+
+### Las tablas del corte de caja
+
+```mermaid
+erDiagram
+    CORTE ||--|{ CUENTA : "una por forma de pago"
+    CORTE ||--o{ MOVIMIENTO : "una por venta"
+    PEDIDO ||--o| MOVIMIENTO : "entra a un solo corte"
+    CORTE {
+        int number UK
+        timestamptz since
+        timestamptz until
+        numeric opening_cash
+        numeric cash_out
+    }
+    CUENTA {
+        varchar method
+        numeric expected
+        numeric counted
+    }
+    MOVIMIENTO {
+        uuid order_id UK
+        varchar kind UK
+        numeric amount
+    }
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Registro de solo agregar | [`models.py:990`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/backend/ventas/models.py#L990) | Un corte se escribe una vez: ni la página ni otro código lo cambia o lo borra. |
+| Reglas en la base | [`models.py:1142`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/backend/ventas/models.py#L1142) | Una venta entra a un solo corte aunque se cierren dos al mismo tiempo. |
+| Módulo de servicio | [`corte.py:148`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/backend/ventas/corte.py#L148) | La página dice qué ventas mostró; cuánto vale cada una lo vuelve a leer el servidor. |
+
+### Más allá del mínimo
+
+- Solo la administración abre el corte, desde «Nueva venta». Mientras ella escribe, la página dice si cuadra, cuánto falta o cuánto sobra.
+- El dinero con el que abrió y lo que sacó de la caja entran en la cuenta; lo que sacó pide su motivo.
+- Una venta que se cobra mientras ella cuenta espera al siguiente corte.
+- La hoja del corte se puede imprimir.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_corte ventas.tests.test_corte_page
+```
+
+```bash
+docker compose run --rm app npm test -- src/panel/corte
+```
+
+### Funciones futuras
+
+- Mandar la hoja del corte por correo a la contadora.
 
 <a id="m34-sql"></a>
 ## Práctica M34 · Vistas, funciones y procedimientos — dónde se cumple cada punto

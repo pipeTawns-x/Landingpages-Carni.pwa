@@ -614,5 +614,14 @@
     "dynamicImports": [
       "src/asistente/montar.tsx"
     ]
+  },
+  "src/entry/panel-corte.ts": {
+    "file": "assets/panelCorte-DUZHxELh.js",
+    "name": "panelCorte",
+    "src": "src/entry/panel-corte.ts",
+    "isEntry": true,
+    "imports": [
+      "_solicitudLinea-CJKbVAv3.js"
+    ]
   }
 }

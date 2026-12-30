@@ -16,6 +16,7 @@
 {% block titulo %}Nueva venta{% endblock %}
 {% block lienzo %} lienzo-abierto{% endblock %}
 {% block accion %}
+<a class="boton-vidrio caja-corte whitespace-nowrap text-ui" href="{% url 'ventas:corte' %}" aria-label="Corte de caja" title="Corte de caja"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="12" x="2" y="6" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg><span class="max-sm:hidden">Corte de caja</span></a>
 {# The island takes this link over (src/panel/caja/useMoneda.ts): it changes the ticket in place. #}
 <a class="boton-vidrio caja-accion whitespace-nowrap text-ui" href="?currency={{ other_currency }}" aria-label="Cobrar en {{ other_currency }}" data-caja-moneda><span class="max-sm:hidden">Cobrar en</span><span data-caja-otra>{{ other_currency }}</span></a>
 <a class="boton-vidrio caja-cerrar" href="{% url 'orders:board' %}" aria-label="Cerrar y volver a Pedidos"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>

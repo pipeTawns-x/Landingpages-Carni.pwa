@@ -1,16 +1,18 @@
-"""The two forms of the sale at the counter: a line of the cart, and the order.
+"""The forms of the counter: a line of the cart, the order, and the cash close.
 
-Neither has a price field. What the browser could send as a price is not a field, so it is never
+None has a price field. What the browser could send as a price is not a field, so it is never
 read: the numbers come from the quote of the store.
 """
 
 from decimal import Decimal
+from uuid import UUID
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 
 from ventas import cart, domain
+from ventas.models import CashMethod, CashMovement
 from ventas.numeros import AmountField
 
 
@@ -110,3 +112,81 @@ class OrderForm(forms.Form):
             "currency": data["currency"],
             "payment_method": data["payment_method"] or None,
         }
+
+
+def _money(label, *, required=True, missing="Escribe la cantidad."):
+    return AmountField(
+        label=label,
+        required=required,
+        min_value=Decimal("0"),
+        max_digits=10,
+        decimal_places=2,
+        widget=forms.TextInput(
+            attrs={"class": "vidrio-campo", "inputmode": "decimal", "autocomplete": "off"}
+        ),
+        error_messages={"required": missing, "invalid": "Escribe un número, por ejemplo 150."},
+    )
+
+
+class CloseForm(forms.Form):
+    """What the owner counted by hand, for the close that is open (`ventas.corte.OpenClose`).
+
+    There is one field per way of paying. Only the cash is required: the terminal, the transfers
+    and the dollars may be left without checking, and then nothing is said about them.
+    """
+
+    number = forms.IntegerField(min_value=1)
+    seen = forms.CharField(required=False)
+    opening_cash = _money("Abriste con")
+    cash_out = _money("Sacaste de la caja")
+    cash_out_reason = forms.CharField(
+        label="Para qué",
+        max_length=120,
+        required=False,
+        widget=forms.TextInput(
+            attrs={"class": "vidrio-campo", "placeholder": "Hielo, gas, cambio…"}
+        ),
+    )
+    note = forms.CharField(
+        label="Nota",
+        max_length=500,
+        required=False,
+        widget=forms.Textarea(attrs={"class": "vidrio-campo", "rows": 2}),
+    )
+
+    def __init__(self, *args, opened, **kwargs):
+        start = {"opening_cash": f"{opened.opening_cash:.2f}", "cash_out": "0"}
+        super().__init__(*args, initial=start, **kwargs)
+        self.opened = opened
+        for total in opened.methods:
+            if total.method == CashMethod.UNKNOWN:
+                continue  # Money that nobody said how it came in cannot be counted apart.
+            self.fields[f"counted_{total.method}"] = _money(
+                total.label,
+                required=total.method == CashMethod.CASH,
+                missing="Escribe cuánto efectivo contaste.",
+            )
+
+    def rows(self):
+        """Each way of paying with the box to write what was counted, or None, for the page."""
+        boxes = {name: self[name] for name in self.fields}
+        return [(total, boxes.get(f"counted_{total.method}")) for total in self.opened.methods]
+
+    def clean_seen(self):
+        try:
+            pairs = [mark.split(":") for mark in self.cleaned_data["seen"].split()]
+            return [(UUID(order), CashMovement.Kind(kind).value) for order, kind in pairs]
+        except ValueError:
+            raise ValidationError("Vuelve a abrir el corte y cuenta otra vez.") from None
+
+    def clean(self):
+        given = super().clean()
+        if given.get("cash_out") and not given.get("cash_out_reason"):
+            self.add_error("cash_out_reason", "Escribe para qué se sacó.")
+        if not self.errors:
+            counted = {
+                total.method: given.get(f"counted_{total.method}") for total in self.opened.methods
+            }
+            kept = ("number", "seen", "opening_cash", "cash_out", "cash_out_reason", "note")
+            given["close"] = {name: given[name] for name in kept} | {"counted": counted}
+        return given

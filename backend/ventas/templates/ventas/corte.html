@@ -1,0 +1,78 @@
+{% extends "panel/base.html" %}
+{% load static l10n vite %}
+{% comment %}
+  The cash close (/panel/ventas/corte/, ventas:corte): what the store charged since the last one, by
+  way of paying, and a box beside each to write what was counted. Context (ventas.views.corte):
+  opened (ventas.corte.OpenClose), form (CloseForm) and last (CashClose, or None). The result
+  beside each box is said while she types by src/panel/corte; the one that is kept is worked out by
+  the store when the close is sent, with or without JavaScript.
+{% endcomment %}
+{% block title %}<title>Corte de caja · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'panel/corte.css' %}" />
+{% vite_asset "src/entry/panel-corte.ts" %}{% endblock %}
+{% block lienzo %} lienzo-abierto{% endblock %}
+{% block titulo %}Corte de caja{% endblock %}
+{% block accion %}{% url "ventas:nueva" as nueva_url %}{% include "panel/parciales/accion.html" with url=nueva_url texto="Venta" nombre="Nueva venta" icono="venta" %}{% endblock %}
+{% block contenido %}
+<div class="corte">
+  <form method="post" action="{% url 'ventas:corte_cerrar' %}" class="vidrio vidrio--denso bloque" aria-labelledby="corte-titulo" data-corte>
+    {% csrf_token %}
+    <input type="hidden" name="number" value="{{ opened.number|unlocalize }}">
+    <input type="hidden" name="seen" value="{{ opened.seen }}">
+    <header class="bloque__cabeza">
+      <div>
+        <h2 id="corte-titulo" class="font-display text-titulo">Cuenta lo que hay</h2>
+        <p class="text-meta text-text-muted">Lo cobrado en la tienda desde el {{ opened.since|date:"j \d\e F, g:i a"|lower }}</p>
+      </div>
+      <p class="chip">Corte {{ opened.number }}</p>
+    </header>
+    {% if form.seen.errors or form.number.errors %}<p class="corte__error" role="alert">{{ form.seen.errors.0|default:"Vuelve a abrir el corte y cuenta otra vez." }}</p>{% endif %}
+
+    <fieldset class="corte__grupo">
+      <legend class="bloque__titulo">La caja</legend>
+      <div class="corte__caja">
+        {% include "panel/parciales/campo.html" with field=form.opening_cash %}
+        {% include "panel/parciales/campo.html" with field=form.cash_out %}
+        {% include "panel/parciales/campo.html" with field=form.cash_out_reason %}
+      </div>
+    </fieldset>
+
+    <fieldset class="corte__grupo">
+      <legend class="bloque__titulo">Lo que contaste</legend>
+      <ul class="corte__formas" role="list">
+        {% for total, field in form.rows %}
+        <li class="corte__forma" data-forma="{{ total.method }}" data-vendido="{{ total.amount|unlocalize }}">
+          <div class="corte__que">
+            {% if field %}<label for="{{ field.id_for_label }}">{{ total.label }}</label>{% else %}<strong>{{ total.label }}</strong>{% endif %}
+            <p class="corte__debe">Debe haber <b data-debe>{% include "ventas/_importe.html" with method=total.method amount=total.amount %}</b></p>
+            <p class="text-meta text-text-muted">{{ total.sales }} venta{{ total.sales|pluralize }}</p>
+          </div>
+          {% if field %}
+          <div class="campo corte__entrada">
+            {{ field }}
+            {% include "inventory/_field_error.html" with field=field %}
+          </div>
+          <output class="corte__resultado" for="{{ field.id_for_label }}" data-resultado></output>
+          {% else %}
+          <p class="corte__sin text-meta">No se anotó cómo pagaron.</p>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </fieldset>
+
+    {% include "panel/parciales/campo.html" with field=form.note %}
+    <footer class="corte__cierre">
+      <p class="corte__suma" data-suma aria-live="polite"></p>
+      <button class="boton-vidrio boton-vidrio--primario">Cerrar el corte</button>
+      <p class="nota">Al cerrarlo queda guardado y ya no se cambia.</p>
+    </footer>
+  </form>
+
+  <section class="vidrio vidrio--denso bloque" aria-labelledby="vendido-titulo">
+    <h2 id="vendido-titulo" class="bloque__titulo">Lo vendido en la tienda</h2>
+    <p class="corte__total">${{ opened.total|floatformat:"2g" }}</p>
+    {% if last %}<p class="text-meta">El último fue el <a class="underline" href="{% url 'ventas:corte_hecho' last.number %}">corte {{ last.number }}</a>, el {{ last.until|date:"j \d\e F, g:i a"|lower }}</p>{% else %}<p class="text-meta">Es el primero: empieza con las ventas de hoy.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,1 @@
+{# An amount in the money it was paid with. Context: method, amount. #}{% if method == "dolares" %}US{% endif %}${{ amount|floatformat:"2g" }}
