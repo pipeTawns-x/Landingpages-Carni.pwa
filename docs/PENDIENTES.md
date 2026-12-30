@@ -8,7 +8,7 @@ Estados: `abierto` · `en curso` · `congelado`
 
 Última revisión: 2026-11-24 (T5, página de acceso; antes, auditoría de seguridad del rediseño, `docs/auditoria/rediseno-seguridad.md`)
 
-> **Aviso de techo.** El archivo queda en 29 pendientes abiertos (contadas las líneas de estado «abierto» y «en curso», 2026-12-30), por encima del techo de ~20. No es un problema del archivo: se acumulan decisiones sin tomar. Las que esperan a Eduardo son P-34, P-47 y P-49; las demás son trabajo que ya tiene dueño en `odd/tasks/rediseno-moderno.md`.
+> **Aviso de techo.** El archivo queda en 29 pendientes abiertos (contadas las líneas de estado «abierto» y «en curso», 2026-12-30), por encima del techo de ~20. No es un problema del archivo: se acumulan decisiones sin tomar. La que espera a Eduardo es P-47; las demás son trabajo que ya tiene dueño en `odd/tasks/rediseno-moderno.md`.
 
 > **Estado operativo del 2026-09-02.** El trabajo ya está publicado en los dos destinos y ambos verificados en el navegador: nueve categorías con los nombres de la base, carrusel de seis, video reproduciéndose e imágenes en `image/webp`, a 375, 768 y 1440.
 
