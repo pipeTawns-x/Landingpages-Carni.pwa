@@ -18,6 +18,7 @@ from panel.models import ReviewInvite
 from ventas.models import PanelOrder
 from ventas.tests.support import SalesTestCase
 from ventas.tests.test_dashboard import make_order
+from ventas.views.comun import with_labels
 
 
 class NumberOfTheDayTests(SalesTestCase):
@@ -35,6 +36,38 @@ class NumberOfTheDayTests(SalesTestCase):
         self.assertIn('<span class="tp__numero tabular-nums">#14</span>', html)
         self.assertIn("Pedido #14</h3>", html)
         self.assertNotIn(f"#{order.short_id}", html)
+
+    def test_on_the_board_an_order_of_another_day_carries_its_date(self):
+        # The numbers start at 1 every day: «#9» alone would name two orders on the same board.
+        now = datetime.datetime(2026, 12, 29, 20, 0, tzinfo=timezone.get_default_timezone())
+        yesterday = now - datetime.timedelta(days=1)
+        with mock.patch("django.utils.timezone.now", return_value=now):
+            today = make_order("confirmed", "Ana", daily_number=9)
+            other = make_order("ready", "Beto", daily_number=9, created_at=yesterday)
+            response = self.client.get(reverse("orders:board"))
+
+        columns = response.context["board"]["columns"]
+        days = {card["id"]: card["folioDay"] for column in columns for card in column["orders"]}
+        self.assertEqual(days, {str(today.pk): "", str(other.pk): "28 dic"})
+        self.assertContains(response, '<span class="tp__numero tabular-nums">#9</span>')
+        self.assertContains(
+            response,
+            '<span class="tp__numero tabular-nums">'
+            '#9 · <time datetime="2026-12-28">28 dic</time></span>',
+        )
+
+    def test_the_day_of_the_number_changes_at_midnight_in_the_store(self):
+        def day_of(created, now):
+            with mock.patch("django.utils.timezone.now", return_value=now):
+                return with_labels(make_order(created_at=created)).folio_day
+
+        def utc(day, hour, minute=0):
+            return datetime.datetime(2026, 12, day, hour, minute, tzinfo=datetime.UTC)
+
+        # Sold at 23:59 and seen at 00:10, eleven minutes later: it is already another day.
+        self.assertEqual(day_of(utc(29, 5, 59), utc(29, 6, 10)), datetime.date(2026, 12, 28))
+        # Sold at 17:00 and seen at 20:00: UTC changed its day in between, the store did not.
+        self.assertIsNone(day_of(utc(29, 23), utc(30, 2)))
 
     def test_the_history_says_the_number_next_to_the_date(self):
         order = make_order("delivered", daily_number=14)

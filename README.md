@@ -1019,6 +1019,7 @@ Cada pedido se llama por su número del día: 1, 2, 3… y al día siguiente emp
 |---|---|
 | Da el número cuando nace el pedido, uno por uno y por día de la tienda | [`20261229000003_folio_del_dia.sql:49`](supabase/migrations/20261229000003_folio_del_dia.sql#L49). Lo hace la base, así que dos ventas al mismo tiempo nunca toman el mismo. |
 | Dice cómo se llama un pedido | `folio`, [`models.py:99`](backend/ventas/models.py#L99). Un pedido de antes, sin número, conserva su código. |
+| Distingue dos pedidos con el mismo número | En el tablero, el de otro día lleva su fecha: «#9 · 28 dic». La pone `with_labels`, [`comun.py:182`](backend/ventas/views/comun.py#L182), con la medianoche de la tienda. |
 | Lo enseña | Tablero, ticket, comanda, historial, detalle, «Mi cuenta», el pedido confirmado y el asistente («la cuenta del pedido #14», `DAILY`, [`asistente.py:269`](backend/panel/asistente.py#L269)). |
 
 **Cómo comprobarlo:** `bash supabase/tests/correr.sh` prueba la medianoche de San Luis Potosí, una venta que falla y devuelve su número, y dos ventas a la vez. `ventas.tests.test_folio` prueba las páginas.

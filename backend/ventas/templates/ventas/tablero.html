@@ -71,7 +71,7 @@
                   {% if order.is_late %}<span data-late class="chip chip--atrasado"><span>Atrasado</span> <time datetime="{{ order.created_at|date:'c' }}">{{ order.paid_short }}</time></span>
                   {% else %}<time class="chip" datetime="{{ order.created_at|date:'c' }}">hace {{ order.stage_short }}</time>{% endif %}
                   {% if order.second_batch %}<span class="chip chip--lote">Segundo lote</span>{% endif %}
-                  <span class="tp__numero tabular-nums">#{{ order.folio }}</span>
+                  <span class="tp__numero tabular-nums">#{{ order.folio }}{% if order.folio_day %} · <time datetime="{{ order.folio_day|date:'Y-m-d' }}">{{ order.folio_day|date:"j b" }}</time>{% endif %}</span>
                   {% if not order.moves %}<button type="button" class="tp__ticket" aria-label="Ver ticket" title="Ver ticket" commandfor="pedido-{{ order.pk }}" command="show-modal">{% include "panel/parciales/icono_ticket.html" %}</button>{% endif %}
                 </div>
                 {% if order.assignee %}<p data-assignee class="tp__despacha"><span class="avatar-iniciales avatar-iniciales--chico" aria-hidden="true">{{ order.assignee_initials }}</span><span>Despacha {{ order.assignee.staff_name|default:"alguien sin nombre registrado" }}</span></p>{% endif %}

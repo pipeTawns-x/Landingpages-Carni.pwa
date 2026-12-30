@@ -14,6 +14,8 @@ export interface Pedido {
   id: string;
   /** The number of the day (1, 2, 3…), or the code of an order from before the numbers. */
   folio: string;
+  /** The day of that number when it is not today, «28 dic»: two days can share a number. */
+  folioDay: string;
   customer: string;
   total: string;
   /** What to cut and pack: «1.5 kg Arrachera, 2 pz Chorizo y 1 más». */

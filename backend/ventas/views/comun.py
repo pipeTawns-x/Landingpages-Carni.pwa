@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import HttpResponsePermanentRedirect
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.timesince import timesince
 from django.views.decorators.http import require_safe
 
@@ -175,6 +176,10 @@ def with_labels(order):
     order.status_label = domain.status_label(order.status, order.delivery_type)
     order.delivery_label = domain.DELIVERY_LABELS.get(order.delivery_type, order.delivery_type)
     order.is_delivery = order.delivery_type == "delivery"
+    # The numbers start at 1 every day, so two open orders can share one: the order that is not of
+    # today says its day. None for today.
+    day = timezone.localtime(order.created_at).date()
+    order.folio_day = None if day == timezone.localdate() else day
     # Orders are born paid: the time since created_at, in its largest unit ("5 horas", "1 día").
     order.paid_ago = timesince(order.created_at, depth=1)
     # How long it has been in its stage, in one unit too ("1 día", not "1 día, 1 hora"): a ready

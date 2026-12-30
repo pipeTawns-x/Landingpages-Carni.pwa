@@ -10,6 +10,7 @@ function pedido(id: string, status: Pedido['status'], extra: Partial<Pedido> = {
   return {
     id,
     folio: id.slice(0, 8),
+    folioDay: '',
     customer: `Cliente ${id}`,
     total: '385.00',
     summary: 'Arrachera, Bistec',
@@ -97,6 +98,16 @@ describe('Tablero de pedidos', () => {
     await userEvent.click(etapas.getByRole('button', { name: /Preparando/ }));
     expect(enPreparacion).not.toHaveAttribute('data-oculta');
     window.matchMedia = original;
+  });
+
+  it('el pedido de otro día lleva su fecha junto al número, y el de hoy no', () => {
+    const orders = [pedido('aaaaaaaa', 'confirmed', { folio: '9' }), pedido('cccccccc', 'confirmed', { folio: '9', folioDay: '28 dic' })];
+    const columns = datos.columns.map((columna) => (columna.status === 'confirmed' ? { ...columna, orders } : columna));
+    render(<Tablero datos={{ ...datos, columns }} />);
+
+    const numero = (id: string) => document.querySelector(`[data-order-card="${id}"] .tp__numero`);
+    expect(numero('aaaaaaaa')).toHaveTextContent(/^#9$/);
+    expect(numero('cccccccc')).toHaveTextContent(/^#9 · 28 dic$/);
   });
 
   it('la tarjeta lleva cliente y total arriba, luego lo que lleva, cómo sale y hace cuánto', () => {

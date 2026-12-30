@@ -27,6 +27,7 @@ from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timesince import timesince
 from django.views.decorators.http import require_POST, require_safe
@@ -489,6 +490,7 @@ def _board_data(request, columns):
                 {
                     "id": str(order.pk),
                     "folio": order.folio,
+                    "folioDay": date_format(order.folio_day, "j b") if order.folio_day else "",
                     "customer": order.customer_name or "Sin nombre",
                     "total": str(order.total_mxn),
                     "summary": order.items_summary,
