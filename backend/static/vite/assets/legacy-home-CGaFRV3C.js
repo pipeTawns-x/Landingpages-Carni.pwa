@@ -1,4 +1,4 @@
-import{j as e,r as d}from"./client-qoJOnyWg.js";import{T as f}from"./Testimonios-pDOai83l.js";import{m as _,a as w}from"./montar-CqDSkPWt.js";import{a as m,f as x,c as j,m as p,b as v}from"./shared-CqOXKDrN.js";import{g as N}from"./Lupa-Dm8Ho143.js";import{f as y}from"./formatearPrecio-P298Zt-X.js";import"./search-Beuf7W4B.js";import"./index-BOhzYGQm.js";import"./solicitudLinea-CJKbVAv3.js";import"./index--2_MGzuq.js";import"./styles-XRn_ghKH.js";const C=N.article`
+import{j as e,r as d}from"./client-qoJOnyWg.js";import{T as f}from"./Testimonios-pDOai83l.js";import{m as _,a as w}from"./montar-DLXejlJV.js";import{a as m,f as x,c as j,m as p,b as v}from"./shared-CqOXKDrN.js";import{g as N}from"./Lupa-BQOMrdJD.js";import{f as y}from"./formatearPrecio-P298Zt-X.js";import"./search-Beuf7W4B.js";import"./index-BOhzYGQm.js";import"./solicitudLinea-CJKbVAv3.js";import"./index-BrfahQPH.js";import"./styles-XRn_ghKH.js";const C=N.article`
   /* El tile entero es un enlace al catalogo, asi que toda su superficie deberia
      decirlo. El markup anterior solo mostraba el cursor sobre el boton. */
   .category-img,

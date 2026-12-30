@@ -1300,7 +1300,7 @@ Dónde está fija cada versión. `backend/panel/test_preview_docker.py` falla si
 | Qué                                        | Versión                | Dónde se fija                                                               |
 | ------------------------------------------ | ---------------------- | --------------------------------------------------------------------------- |
 | Python                                     | 3.12.11                | `.devcontainer/tienda.Dockerfile`, `backend/.python-version`, `render.yaml` |
-| Django y lo demás de Python                | 5.2.19                 | `backend/uv.lock`                                                           |
+| Django y lo demás de Python                | 5.2.20                 | `backend/uv.lock`                                                           |
 | Node                                       | 20.19.2                | `.devcontainer/Dockerfile`                                                  |
 | React · Tailwind · Vite · TypeScript · Jest | 18.3 · 4.3 · 7.3 · 6.0 · 30.5 | `package-lock.json`                                                  |
 

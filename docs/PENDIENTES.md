@@ -8,7 +8,7 @@ Estados: `abierto` · `en curso` · `congelado`
 
 Última revisión: 2026-11-24 (T5, página de acceso; antes, auditoría de seguridad del rediseño, `docs/auditoria/rediseno-seguridad.md`)
 
-> **Aviso de techo.** El archivo queda en 32 pendientes abiertos (contadas las líneas de estado «abierto» y «en curso», 2026-11-23), por encima del techo de ~20. No es un problema del archivo: se acumulan decisiones sin tomar. Las que esperan a Eduardo son P-34, P-45, P-46, P-47 y P-49; las demás son trabajo que ya tiene dueño en `odd/tasks/rediseno-moderno.md`.
+> **Aviso de techo.** El archivo queda en 29 pendientes abiertos (contadas las líneas de estado «abierto» y «en curso», 2026-12-30), por encima del techo de ~20. No es un problema del archivo: se acumulan decisiones sin tomar. Las que esperan a Eduardo son P-34, P-47 y P-49; las demás son trabajo que ya tiene dueño en `odd/tasks/rediseno-moderno.md`.
 
 > **Estado operativo del 2026-09-02.** El trabajo ya está publicado en los dos destinos y ambos verificados en el navegador: nueve categorías con los nombres de la base, carrusel de seis, video reproduciéndose e imágenes en `image/webp`, a 375, 768 y 1440.
 
@@ -437,14 +437,14 @@ La política `chat_messages_insert_anon` es `WITH CHECK (true)` y `session_id`, 
 
 ---
 
-### P-45 · Django y las librerías tienen avisos de seguridad ya corregidos por sus autores
-**Estado:** abierto, espera el sí de Eduardo para descargar · **Evidencia:** `backend/uv.lock`, `package-lock.json`; avisos de PyPI y `npm audit --omit=dev` del 2026-12-30
+### P-45 · Django y las librerías tenían avisos de seguridad ya corregidos por sus autores
+**Estado:** cerrado (2026-12-30) · **Evidencia:** `backend/uv.lock`, `package-lock.json`; `npm audit --omit=dev` sin avisos
 
-- **Django 5.2.19:** siete avisos del 2026-12-02, uno crítico (búsquedas `in` y `range` con nombres que escribe una persona). Se corrigen en la 5.2.20. Hoy no alcanzan a la tienda: ninguna búsqueda usa nombres que lleguen de afuera, y no se usan `truncatechars_html`, GIS ni caché por página. Los dos del admin piden una cuenta del personal, y ahí solo entra quien desarrolla.
-- **sqlparse 0.6.0:** uno, de una función que aquí no se usa. Se corrige en la 0.6.1.
-- **npm:** 4 altos (body-parser, ip-address, react-router, ws) y 4 moderados (axios, express-rate-limit, qs, react-router-dom); ya no queda ninguno crítico. Los de `express` son de `server/app.ts`, que no se despliega; los de React Router, de su modo de servidor, que no se usa; `ws` solo corre en Node. axios sí llega al navegador, pero su aviso pide una dirección base de solo «/» y la nuestra es `/api/v1/` (`src/lib/api.ts:15`). Todos tienen arreglo sin cambiar de versión mayor.
+- **Django 5.2.19 → 5.2.20:** siete avisos del 2026-12-02, uno crítico (búsquedas `in` y `range` con nombres que escribe una persona). Ninguno alcanzaba a la tienda.
+- **sqlparse 0.6.0 → 0.6.1:** uno, de una función que aquí no se usa.
+- **npm:** 4 altos (body-parser, ip-address, react-router, ws) y 4 moderados (axios, express-rate-limit, qs, react-router-dom). Se subieron con `npm audit fix` dentro de Docker, solo a versiones con una semana o más de publicadas, y `package.json` no cambió.
 
-**Arreglo:** subir Django y sqlparse en `backend/uv.lock` y correr `npm audit fix` dentro de Docker, con todas las pruebas después. Queda por decidir si `server/` se congela con BuildAds (P-03).
+**Queda en las herramientas de pruebas, que no llegan a la tienda:** `parse5` (alto, lo trae jsdom), `glob` y `minimatch` (moderados, los trae Jest) y `esbuild` (bajo, su servidor de desarrollo). npm solo los arregla bajando Jest a la 30.4, así que se espera a que Jest publique el suyo. Para volver a mirar: `docker compose run --rm app npm audit`.
 
 ---
 
