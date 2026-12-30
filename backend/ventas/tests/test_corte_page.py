@@ -1,5 +1,6 @@
 """Tests of the page of the cash close: who opens it, what it shows and what it keeps."""
 
+import csv
 import uuid
 from decimal import Decimal
 
@@ -184,3 +185,64 @@ class ClosePageTests(SalesTestCase):
 
     def test_a_close_that_does_not_exist_is_not_found(self):
         self.assertEqual(self.client.get(reverse("ventas:corte_hecho", args=[7])).status_code, 404)
+
+    def sheet(self):
+        """The rows of the sheet, each as a dictionary by the name of its column."""
+        response = self.client.get(reverse("ventas:corte_excel"))
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        text = response.content.decode("utf-8")
+        self.assertTrue(text.startswith("\ufeff"), "without the mark Excel breaks the accents")
+        return list(csv.DictReader(text.removeprefix("\ufeff").splitlines()))
+
+    def test_the_sheet_for_excel_has_a_row_for_each_close(self):
+        self.sale("300.00")
+        self.sale("200.00", "tarjeta")
+        self.sale("800.00", None, channel="web")
+        self.send(
+            opening_cash="500",
+            cash_out="100",
+            cash_out_reason="Hielo",
+            counted_efectivo="650",
+            counted_tarjeta="200",
+        )
+        self.sale("50.00")
+        self.send(counted_efectivo="450")
+
+        first, second = self.sheet()
+        kept = CashClose.objects.get(number=1)
+        self.assertEqual(
+            first,
+            {
+                "Corte de caja": "1",
+                "Desde": f"{timezone.localtime(kept.since):%Y-%m-%d %H:%M}",
+                "Hasta": f"{timezone.localtime(kept.until):%Y-%m-%d %H:%M}",
+                "Cerró": kept.closed_by_name,
+                "Vendido en la tienda": "500.00",
+                "Efectivo": "300.00",
+                "Terminal": "200.00",
+                "Transferencias": "0.00",
+                "Dólares en efectivo (US$)": "0.00",
+                "Sin indicar": "0.00",
+                "Pagado en línea": "800.00",
+                "Abrió con": "500.00",
+                "Se sacó": "100.00",
+                "Para qué": "Hielo",
+                "Debía haber en la caja": "700.00",
+                "Se contó en la caja": "650.00",
+                "Diferencia": "-50.00",
+                "Nota": "",
+            },
+        )
+        self.assertEqual((second["Corte de caja"], second["Efectivo"]), ("2", "50.00"))
+
+    def test_what_someone_wrote_never_runs_as_a_formula(self):
+        self.send(note="=1+1", cash_out="10", cash_out_reason="+gas")
+
+        (row,) = self.sheet()
+        self.assertEqual((row["Nota"], row["Para qué"]), ("'=1+1", "'+gas"))
+
+    def test_the_sheet_is_offered_next_to_the_closes(self):
+        link = f'href="{reverse("ventas:corte_excel")}"'
+        self.assertNotContains(self.client.get(self.url), link)
+        self.send()
+        self.assertContains(self.client.get(self.url), link)

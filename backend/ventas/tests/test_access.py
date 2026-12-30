@@ -33,6 +33,7 @@ PANEL_ROUTES = {
     "panel/ventas/grafica/": ("ventas:grafica", {}, "get"),
     "panel/ventas/corte/": ("ventas:corte", {}, "get"),
     "panel/ventas/corte/cerrar/": ("ventas:corte_cerrar", {}, "post"),
+    "panel/ventas/corte/excel/": ("ventas:corte_excel", {}, "get"),
     "panel/ventas/corte/<int:number>/": ("ventas:corte_hecho", {"number": 1}, "get"),
 }
 ADD_LINE = {"mode": "weight", "amount": "1", "unit": "kg"}

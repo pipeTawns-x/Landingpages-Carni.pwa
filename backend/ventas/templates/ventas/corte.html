@@ -84,7 +84,10 @@
   </div>
   {% if history %}
   <section class="vidrio vidrio--denso bloque corte__anteriores" aria-labelledby="anteriores-titulo">
-    <h2 id="anteriores-titulo" class="bloque__titulo">Cortes de caja anteriores</h2>
+    <header class="bloque__cabeza">
+      <h2 id="anteriores-titulo" class="bloque__titulo">Cortes de caja anteriores</h2>
+      <a class="boton-vidrio" href="{% url 'ventas:corte_excel' %}" aria-label="Descargar todos para Excel" download>Excel</a>
+    </header>
     <table class="corte__tabla">
       <thead><tr><th scope="col">Día</th><th scope="col">Vendió</th><th scope="col">Comparado</th><th scope="col">Resultado</th></tr></thead>
       <tbody>

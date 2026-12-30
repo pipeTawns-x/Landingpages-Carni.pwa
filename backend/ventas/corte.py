@@ -23,6 +23,7 @@ from django.db.models import (
     Exists,
     F,
     OuterRef,
+    Q,
     RowRange,
     Subquery,
     Sum,
@@ -337,6 +338,21 @@ def history(limit=None):
     for one in rows:
         one.compared = compared(one.sold, one.usual)
     return rows
+
+
+def sold_by(method) -> str:
+    """The name of what a close sold by that way of paying, in `by_way_of_paying`."""
+    return f"sold_{method or 'unknown'}"
+
+
+def by_way_of_paying():
+    """Every close, the oldest first, with what it sold in all (`sold`, in pesos) and by each way of
+    paying (`sold_by`, dollars in dollars)."""
+    ways = {
+        sold_by(method): Sum("movements__amount", filter=Q(movements__method=method), default=ZERO)
+        for method in CashMethod
+    }
+    return _with_what_they_sold().annotate(**ways).prefetch_related("counts").order_by("number")
 
 
 def usual_of(moment, before=None) -> Decimal | None:

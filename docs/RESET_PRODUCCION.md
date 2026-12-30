@@ -168,25 +168,25 @@ que trae tu cuenta tiene otra longitud, el `INSERT` falla — cámbialo por uno 
 
 ---
 
-## Antes de tocar nada: no hay respaldos
+## Antes de tocar nada: haz un respaldo
 
-**No hay copias de seguridad configuradas en este proyecto.** Ni automáticas ni
-manuales. Lo que borres, se fue.
+**Los respaldos se hacen a mano; automáticos todavía no hay.** Lo que borres sin
+respaldo, se fue.
 
-Hoy eso importa poco porque `orders` y `order_items` están vacías y el único
-dato real es tu perfil, que se recupera en el paso 4. Pero en cuanto entre la
-primera venta real, esto deja de ser aceptable.
-
-Antes de correr el paso 1, una red de seguridad barata:
+Desde la raíz del proyecto:
 
 ```bash
-supabase db dump --linked -f respaldo-antes-del-reset.sql
+docker compose --env-file backend/.env run --rm respaldo
 ```
 
-Guarda ese archivo fuera del repo. Tarda segundos y te deja marcha atrás.
+Copia la base, la restaura en un PostgreSQL vacío y compara tabla por tabla. Si
+dice «Probado», la carpeta de `respaldos/` sirve; si dice «NO sirve», no sigas.
+Entra con el usuario `respaldo`, que solo lee; la primera vez hay que ponerle
+contraseña a mano en el editor de SQL (`ALTER ROLE respaldo LOGIN PASSWORD '…'`).
 
-Y ponlo en la lista de pendientes: **configurar respaldos automáticos** antes
-de que el negocio empiece a vender de verdad.
+La carpeta trae los datos de los clientes: guárdala fuera del repo y cifrada.
+
+**Falta, antes de vender de verdad:** que se haga solo cada noche.
 
 ---
 

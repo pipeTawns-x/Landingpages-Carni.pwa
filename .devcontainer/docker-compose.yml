@@ -4,6 +4,7 @@
 #   docker compose up                        prende la tienda con datos de ejemplo
 #   docker compose run --rm app npm test     usa las herramientas de las pantallas
 #   docker compose run --rm pruebas          corre las pruebas de Django
+#   docker compose --env-file backend/.env run --rm respaldo    respalda la base y prueba el respaldo
 services:
   # La tienda, el panel y la pantalla azul de Django. No necesita llaves ni internet.
   tienda:
@@ -74,6 +75,27 @@ services:
       - "127.0.0.1:4173:4173"
     stdin_open: true
     tty: true
+
+  # Un respaldo de la base que se prueba solo: lo restaura aquí mismo y lo compara. Se prende a
+  # pedido y lee de backend/.env nada más dónde está la base (backend/scripts/respaldo.sh).
+  respaldo:
+    profiles: [respaldo]
+    image: postgres:17.5-bookworm
+    entrypoint: ["bash", "/respaldo.sh"]
+    environment:
+      PGHOST: "${POSTGRES_HOST:-}"
+      PGPORT: "${POSTGRES_PORT:-5432}"
+      PGDATABASE: "${POSTGRES_DB:-postgres}"
+      PGUSER: respaldo
+      TZ: America/Mexico_City
+    volumes:
+      - ../backend/scripts/respaldo.sh:/respaldo.sh:ro
+      - ../respaldos:/respaldos
+    init: true
+    cap_drop: [ALL]
+    # Lo justo para prender el PostgreSQL de la prueba con su propio usuario.
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   datos:

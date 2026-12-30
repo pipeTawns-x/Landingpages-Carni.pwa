@@ -32,7 +32,7 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - [x] T4 M32. Totales por forma de pago y por persona, con su lugar y su parte. Por corte de carne ya existía «Ventas por corte». Etiqueta `ebac-m32`.
 - [x] T5 M33. Comparación con cortes anteriores e historial. Etiqueta `ebac-m33`.
 - [x] T6 M34. Búsqueda sin acentos: función en la base, usada por la lupa, el catálogo, la API, la caja y el inventario. Etiqueta `ebac-m34`.
-- [ ] T7 M35. Respaldo que se prueba solo, usuario de solo lectura para la contadora y archivo para Excel.
+- [x] T7 M35. Respaldo que se prueba solo, usuario de solo lectura para la contadora y archivo para Excel. Etiqueta `ebac-m35`.
 - [ ] T8 M36. Solicitud de requerimientos y diagrama entidad-relación.
 - [ ] T9 Suite completa, archivos de entrega, mensajes cortos y la tienda a la vista. Se envía cuando él lo diga.
 
@@ -47,3 +47,4 @@ Base: `practicas-ebac` 36b4fae6, HEAD suelto en `.claude/worktrees/rama-practica
 - L7 (06:05) T3: lo cancelado después de su corte entra al siguiente restando (`UNION ALL`), lo pagado en línea va aparte y cada venta de la lista abre su pedido. La consulta a mano y el código dan lo mismo en PostgreSQL: 10 movimientos, $3,789.75.
 - L8 (06:15) T4: `by_way` y `by_person` en `ventas/corte.py`. El nombre sale de Ajustes → Equipo o del que preparó pedidos; quien no está es «Administración».
 - L9 (06:25) T5: `history` y `usual_of` en `ventas/corte.py`; el archivo SQL y el código dan los mismos 14 cortes de caja en PostgreSQL. Las tablas del ejercicio quedan en el esquema `practica` de una base desechable.
+- L10 (06:40) T7: `respaldo.sh` copia, restaura aparte y compara (72 tablas, 44,151 renglones iguales en 4 s); su prueba, 11 bien. El usuario `respaldo` solo lee (pgTAP 2,074 en verde). Al quitarle a todos el permiso de `update_order_status`, a Django se le dio por nombre: lo pedía una prueba. Hoja para Excel en `ventas/hoja.py`. Paperclip corrió en un servidor desechable: la única base que se borró y restauró fue esa.

@@ -27,6 +27,9 @@ build/
 .env.*
 secrets/
 
+# Los respaldos de la base (backend/scripts/respaldo.sh) traen los datos de los clientes.
+respaldos/
+
 # Configuración local de agentes. Es donde las herramientas de IA escriben
 # solas, así que un `git add .` se las lleva sin que nadie lo note. El
 # gitignore global de esta máquina ya cubría settings.local.json, pero eso

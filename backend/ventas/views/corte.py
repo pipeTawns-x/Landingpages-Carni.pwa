@@ -4,13 +4,17 @@ Only the administration opens it, from «Nueva venta». What each sale is worth 
 store when the close is kept (`ventas.corte`); the page only sends what was counted by hand.
 """
 
+import csv
+
 from django.contrib import messages
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import corte as closes
+from ventas import hoja
 from ventas.forms import CloseForm
 from ventas.models import CashClose
 
@@ -70,6 +74,19 @@ def corte_cerrar(request):
         return redirect("ventas:corte")
     messages.success(request, f"Corte de caja {done.number} guardado.")
     return redirect("ventas:corte_hecho", done.number)
+
+
+@panel_admin_required
+@require_safe
+def corte_excel(request):
+    """Every close in one sheet, to send to whoever keeps the accounts."""
+    name = f"cortes-de-caja-{timezone.localdate():%Y-%m-%d}.csv"
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    # Excel reads the accents right only when the file starts by saying it is UTF-8.
+    response.write("\ufeff")
+    csv.writer(response).writerows(hoja.rows())
+    return response
 
 
 @panel_admin_required

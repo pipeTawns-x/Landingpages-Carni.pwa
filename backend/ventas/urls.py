@@ -51,6 +51,7 @@ urlpatterns = [
     # The cash close, only for the administration, and the page of one already made.
     path("panel/ventas/corte/", corte.corte, name="corte"),
     path("panel/ventas/corte/cerrar/", corte.corte_cerrar, name="corte_cerrar"),
+    path("panel/ventas/corte/excel/", corte.corte_excel, name="corte_excel"),
     path("panel/ventas/corte/<int:number>/", corte.corte_hecho, name="corte_hecho"),
     # The sales chart, «¿Qué cortes se venden más?»: the same address answers JSON to an Ajax GET
     # and the page (the React island and its fallback table) to any other GET.

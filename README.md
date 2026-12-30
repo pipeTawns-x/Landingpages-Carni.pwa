@@ -110,6 +110,7 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M32 · Agregación y funciones de ventana | [`ebac-m32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m32) | El corte de caja dice cómo pagaron y quién cobró, con su lugar y su parte del total. |
 | M33 · Subconsultas, CTE y tablas temporales | [`ebac-m33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m33) | Cada corte de caja se compara con los cuatro anteriores del mismo día de la semana. |
 | M34 · Vistas, funciones y procedimientos | [`ebac-m34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m34) | El buscador entiende sin acentos: «carbon» encuentra «Carbón de Mezquite». |
+| M35 · Respaldo, restauración y permisos | [`ebac-m35`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m35) | Un respaldo de la base que se restaura aparte y se compara solo, un usuario que solo lee y los cortes de caja en una hoja para Excel. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
 
@@ -1337,6 +1338,75 @@ bash supabase/tests/correr.sh
 ### Funciones futuras
 
 - Encontrar aunque la palabra venga mal escrita, por ejemplo «arachera».
+
+<a id="m35-sql"></a>
+## Práctica M35 · Respaldo, restauración y permisos — dónde se cumple cada punto
+
+El ejercicio crea la base `Paperclip` en un servidor vacío que se prende solo para eso: [`M35-respaldo-y-permisos.sql`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql).
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Base `Paperclip` en su carpeta y con su dueño | [`:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L32): en PostgreSQL la carpeta es un `TABLESPACE`. |
+| Esquemas `RH` y `Ventas` y sus cinco tablas | [`:51`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L51) |
+| Cinco CSV cargados | [`:64`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L64): 10, 100, 200, 500 y 1000 filas, de [`M35-csv/`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m35/docs/entregas/sql/M35-csv). |
+| `UsuarioVentas`, solo lectura en `Ventas` | [`:89`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L89), probado en [`:96`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L96): lee `Ventas`, no entra a `RH` y no escribe. |
+| Respaldar, borrar y restaurar | [`:107`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L107) y [`:116`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L116) |
+| Comprobar los conteos | [`:122`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/docs/entregas/sql/M35-respaldo-y-permisos.sql#L122): las mismas cinco cifras. |
+
+### En la tienda: un respaldo que se prueba solo
+
+```mermaid
+sequenceDiagram
+    participant D as Quien respalda
+    participant R as respaldo.sh
+    participant B as Base de la tienda
+    participant V as PostgreSQL vacío
+    D->>R: docker compose run respaldo
+    R->>B: Abre un instante, como el usuario respaldo
+    B-->>R: Copia (pg_dump) y huella de cada tabla
+    R->>V: Restaura la copia
+    V-->>R: Huella de cada tabla restaurada
+    alt Todo es igual
+        R-->>D: Probado: 72 tablas y 44151 renglones
+    else Algo cambió
+        R-->>D: El respaldo NO sirve, y en qué tablas
+    end
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Mínimo privilegio | [`usuario_de_respaldo.sql:28`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/supabase/migrations/20261230000002_usuario_de_respaldo.sql#L28) | El usuario del respaldo lee todo y no cambia nada, ni por medio de una función. |
+| Un solo instante | [`respaldo.sh:88`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/backend/scripts/respaldo.sh#L88) | La copia y la huella salen del mismo momento, aunque entre una venta a la mitad. |
+| Comparar por huella | [`respaldo.sh:46`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/backend/scripts/respaldo.sh#L46) | No basta con contar: un precio cambiado con los mismos renglones también se nota. |
+| Generador de filas | [`hoja.py:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/backend/ventas/hoja.py#L32) | La hoja para Excel sale renglón por renglón. La entrega [`corte.py:81`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m35/backend/ventas/views/corte.py#L81). |
+
+### Más allá del mínimo
+
+- Un respaldo que no pasa la prueba se queda con el nombre `-sin-probar`.
+- Uno guardado se puede volver a probar meses después, sin la base.
+- La contraseña se escribe al momento: no se guarda ni se enseña.
+- «Corte de caja» baja todos los cortes de caja en una hoja para Excel, y lo que alguien escribió en una nota nunca corre como fórmula.
+
+### Cómo comprobarlo
+
+```bash
+bash backend/scripts/respaldo_prueba.sh
+```
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_corte_page
+```
+
+Para respaldar la base de verdad, su dueño le pone contraseña al usuario `respaldo` una sola vez, a mano, y corre:
+
+```bash
+docker compose --env-file backend/.env run --rm respaldo
+```
+
+### Funciones futuras
+
+- Que se haga solo cada noche y avise si no sirvió.
+- Probar la restauración en un proyecto nuevo de Supabase: hasta hoy se probó en un PostgreSQL vacío.
 
 <a id="folio"></a>
 ## Función nueva, fuera de las entregas · El folio del día
