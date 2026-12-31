@@ -18,7 +18,7 @@
 --    SELECT p.FirstName, p.LastName, e.JobTitle
 --    FROM HumanResources.Employee AS e
 --    INNER JOIN Person.Person AS p ON p.BusinessEntityID = e.BusinessEntityID;
-SELECT p.full_name AS nombre, 'Mostrador' AS puesto, t.added_at::date AS desde
+SELECT p.full_name AS nombre, CASE p.role WHEN 'admin' THEN 'Administración' ELSE 'Mostrador' END AS puesto
 FROM django.cuentas_trabajador AS t
 INNER JOIN profiles AS p ON p.id = t.account_id
 ORDER BY nombre;

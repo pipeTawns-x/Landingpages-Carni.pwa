@@ -93,25 +93,25 @@ SELECT practica.fn_limpiar_texto('  Carbón de Mezquite  ') AS limpio;
 --    CREATE PROCEDURE dbo.uspObtenerProductosCostosos @PrecioMin MONEY AS
 --    SELECT ProductID, Name AS NombreProducto, ListPrice AS PrecioLista
 --    FROM Production.Product WHERE ListPrice > @PrecioMin;
---    En PostgreSQL un PROCEDURE no devuelve filas: eso lo hace una función que regresa una tabla.
-CREATE OR REPLACE FUNCTION practica.usp_obtener_productos_costosos(p_precio_min numeric)
-RETURNS TABLE (id integer, "NombreProducto" text, "PrecioLista" numeric)
+--    En PostgreSQL un PROCEDURE no devuelve filas: las deja en un cursor y de ahí se leen con FETCH.
+CREATE OR REPLACE PROCEDURE practica.usp_obtener_productos_costosos(p_precio_min numeric, INOUT p_filas refcursor)
 LANGUAGE plpgsql
-STABLE
 AS $$
 BEGIN
-    RETURN QUERY
-    SELECT p.id, p.name, p.price_per_kg
+    OPEN p_filas FOR
+    SELECT p.id, p.name AS "NombreProducto", p.price_per_kg AS "PrecioLista"
     FROM products AS p
     WHERE p.price_per_kg > p_precio_min
     ORDER BY p.price_per_kg DESC;
 END;
 $$;
 
-
--- 6. Ejecutarlo con 1000.
+-- 6. Ejecutarlo con 1000. El cursor vive dentro de la transacción.
 --    EXEC dbo.uspObtenerProductosCostosos @PrecioMin = 1000;
-SELECT * FROM practica.usp_obtener_productos_costosos(1000);
+BEGIN;
+CALL practica.usp_obtener_productos_costosos(1000, 'costosos');
+FETCH ALL FROM costosos;
+COMMIT;
 -- 7 filas, del Paquete Cinco (4845.00) al Paquete Uno (1225.00)
 
 

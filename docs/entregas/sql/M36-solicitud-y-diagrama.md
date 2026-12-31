@@ -52,12 +52,12 @@ Si todo se apuntara en un solo renglón, se vería así:
 | 30 dic, 1 | Lucía Ramírez | 444 123 0001 | Arrachera 1.5 kg, Carbón 1 pz | Carnes rojas, Complementos | Rastro Municipal |
 
 - **Primera forma: un solo dato en cada celda.** «Productos» trae dos. Cada producto pasa a su propio renglón en `detalle_pedido`.
-- **Segunda forma: todo depende de la llave completa.** La llave del detalle es el pedido con su renglón. El nombre del producto depende solo del producto, así que se va a `producto`.
-- **Tercera forma: nada depende de un dato que no es la llave.** El teléfono depende del cliente, el nombre de la categoría depende de la categoría y el del proveedor depende del proveedor. Cada uno pasa a su tabla y aquí queda solo su número.
+- **Segunda forma: todo depende de la llave completa.** La llave del detalle son dos datos juntos: el pedido y su renglón. El cliente y el día dependen solo del pedido, que es la mitad de la llave, así que se van a `pedido`.
+- **Tercera forma: nada depende de un dato que no es la llave.** El nombre y la categoría dependen del producto, el teléfono depende del cliente y el nombre del proveedor depende del proveedor. Cada uno pasa a su tabla y aquí queda solo su número.
 
 Hay un dato que parece repetido y no lo es: el precio del detalle. Es el de ese día, y cambiar el del producto no debe cambiar lo que ya se vendió.
 
-Y hay tres que no se guardan, porque se calculan: el total del pedido, el nivel del cliente y lo que debía haber en la caja.
+Y hay tres que no se guardan, porque se calculan: el total del pedido, el nivel del cliente y lo que debía haber en la caja. En la tienda este último sí se copia al cerrar el corte de caja, como una foto de ese momento que ya no debe cambiar.
 
 ## 5. El modelo en SQL
 

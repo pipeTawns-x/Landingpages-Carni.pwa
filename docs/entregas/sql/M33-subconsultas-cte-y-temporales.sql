@@ -49,8 +49,8 @@ SELECT t.id   AS "Id",
            WHEN 'confirmed' THEN 'Cobro'
            WHEN 'preparing' THEN 'Mesa de corte'
            WHEN 'ready' THEN 'Empaque'
+           WHEN 'out_for_delivery' THEN 'Reparto'
            WHEN 'delivered' THEN 'Entrega'
-           ELSE h.to_status
        END    AS "Nombre del Departamento",
        h.created_at AT TIME ZONE 'America/Mexico_City' AS "Desde"
 FROM django.cuentas_trabajador AS t
@@ -58,7 +58,7 @@ INNER JOIN order_status_log AS h ON h.actor = t.account_id::text
 WHERE h.id = (
     SELECT ultimo.id
     FROM order_status_log AS ultimo
-    WHERE ultimo.actor = t.account_id::text
+    WHERE ultimo.actor = t.account_id::text AND ultimo.to_status NOT IN ('pending', 'cancelled')
     ORDER BY ultimo.created_at DESC, ultimo.id DESC
     LIMIT 1
 )
@@ -77,8 +77,8 @@ ORDER BY t.name;
 --    INNER JOIN Person.Person AS p ON p.BusinessEntityID = e.BusinessEntityID
 --    INNER JOIN DepartamentoActual AS a ON a.BusinessEntityID = e.BusinessEntityID;
 WITH etapas (estado, nombre) AS (
-    VALUES ('confirmed', 'Cobro'), ('preparing', 'Mesa de corte'), ('ready', 'Empaque'), ('delivered', 'Entrega')
-),
+    VALUES ('confirmed', 'Cobro'), ('preparing', 'Mesa de corte'), ('ready', 'Empaque'),
+           ('out_for_delivery', 'Reparto'), ('delivered', 'Entrega')),
 departamento_actual AS (
     SELECT DISTINCT ON (h.actor) h.actor, e.nombre, h.created_at
     FROM order_status_log AS h

@@ -66,7 +66,7 @@ Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres
 
 Dos fallas que ya iban en etiquetas entregadas se corrigieron en la rama, y esas etiquetas se quedan como se entregaron:
 
-- **Alta de trabajadores** (M25, Proyecto 4 y M27): se buscaba a la persona por un teléfono que cualquiera puede escribir en su perfil. Ahora cuenta solo el teléfono comprobado con un código por SMS.
+- **Alta de trabajadores** (M25, Proyecto 4, M27 y de la M29 a la M36): se buscaba a la persona por un teléfono que cualquiera puede escribir en su perfil. Ahora cuenta solo el teléfono comprobado con un código por SMS.
 - **Bolsa** (desde la M16): al volver a abrir un pedido ya pagado se vaciaba la bolsa que la clienta había empezado después. Ahora cada pago vacía solo la suya.
 
 El mapa de estas entregas está en [la API de la tienda: quién pregunta y quién contesta](docs/diagramas/exportes/api-tienda.png), y el de todo el proyecto, en [la arquitectura de hoy](docs/diagramas/exportes/arquitectura.png). Los interactivos y sus fuentes viven en [`docs/diagramas/`](docs/diagramas/README.md).
@@ -1304,8 +1304,8 @@ Los seis puntos corren sobre la base de la tienda, en [`M34-vistas-funciones-y-p
 | Vista con el historial de costos | [`:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L37), `v_producto_con_costo`: el precio de hoy junto a lo que costó cada compra. |
 | Función de descuento | [`:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L53), `fn_calcular_descuento`. |
 | Función que limpia un texto | [`:80`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L80), `fn_limpiar_texto`. |
-| Procedimiento con un precio mínimo | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L97). En PostgreSQL un `PROCEDURE` no devuelve filas; lo hace una función que regresa una tabla. |
-| Ejecutarlo con 1000 | [`:114`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L114): siete productos. |
+| Procedimiento con un precio mínimo | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L97). En PostgreSQL un `PROCEDURE` no devuelve filas: las deja en un cursor. |
+| Ejecutarlo con 1000 | [`:112`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L112): siete productos. |
 
 ### La misma regla de los dos lados
 

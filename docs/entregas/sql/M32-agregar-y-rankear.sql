@@ -40,7 +40,7 @@ WHERE o.created_at >= now() - interval '1 month'
 GROUP BY p.name
 HAVING sum(i.quantity_kg) > 50
 ORDER BY kilos DESC;
--- Filas: 3
+-- Filas: 3 el 31 de diciembre de 2026; cambia con la fecha en que se corre
 
 
 -- 3. SUM con OVER: cada renglón junto al total de su pedido, sin perder el detalle.
@@ -57,7 +57,7 @@ INNER JOIN products AS p ON p.id = i.product_id
 INNER JOIN orders AS o ON o.id = i.order_id
 WHERE o.created_at >= now() - interval '7 days'
 ORDER BY o.created_at DESC, i.subtotal DESC;
--- Filas: 70
+-- Filas: 58 el 31 de diciembre de 2026; cambia con la fecha en que se corre
 
 
 -- 4. ROW_NUMBER, RANK y DENSE_RANK dentro de cada pedido, del renglón más caro al más barato. Se
