@@ -14,6 +14,7 @@ prepares it, dealt out or taken by hand, is `cuentas.turnos`.
 import re
 from typing import NamedTuple
 
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.formats import date_format
 
@@ -24,9 +25,9 @@ from ventas.historial import address_of
 from ventas.models import (
     DeliveryCode,
     OrderAssignment,
+    OrderPayment,
     OrderRoute,
     PanelOrder,
-    finish_route,
     release_route,
     take_order,
     take_route,
@@ -83,6 +84,23 @@ class Negado(Exception):
         self.status, self.text = status, text
 
 
+# A phone somebody wrote inside the note: ten digits or more, with the usual separators.
+PHONE_IN_NOTE = re.compile(r"\+?\d(?:[ ().-]*\d){9,}")
+
+
+def _note(worker, order, on_the_road):
+    """What the customer asked for, which may say where they live or their phone.
+
+    Who carries the order reads it whole; who prepares it, without the phone; and whoever is still
+    choosing which one to take to its door does not read it.
+    """
+    if on_the_road:
+        return order.customer_note
+    if worker.delivers and order.status not in ("confirmed", "preparing"):
+        return ""
+    return PHONE_IN_NOTE.sub("(teléfono)", order.customer_note)
+
+
 def masked(phone):
     """The last two digits of a ten-digit phone, or None."""
     digits = re.sub(r"\D", "", phone or "")
@@ -101,15 +119,22 @@ def _carried(worker):
     return OrderRoute.objects.filter(staff_ref=str(worker.account_id), released_at__isnull=True)
 
 
+def _without_courier():
+    """On the road in nobody's name: the panel sent it out, or who carried it left the team."""
+    taken = OrderRoute.objects.filter(released_at__isnull=True).values("order_id")
+    return PanelOrder.objects.filter(status="out_for_delivery").exclude(pk__in=taken)
+
+
 def _next_step(worker, order, *, free=False, carried=False):
     """The one move this person makes next with the order, or None."""
     if order.status == "confirmed":
         return TAKEN if free else "preparing"
     if order.status == "preparing":
         return "ready"
-    if order.status == "ready" and worker.delivers and order.delivery_type == "delivery":
-        return "out_for_delivery"
-    return "delivered" if carried and order.status == "out_for_delivery" else None
+    if carried and order.status == "out_for_delivery":
+        return "delivered"
+    leaves = order.status in ("ready", "out_for_delivery") and order.delivery_type == "delivery"
+    return "out_for_delivery" if leaves and worker.delivers else None
 
 
 def _card(worker, order, window, codes, *, free=False, carried=False):
@@ -123,7 +148,7 @@ def _card(worker, order, window, codes, *, free=False, carried=False):
         "dia": date_format(order.folio_day, "j b") if order.folio_day else "",
         "estado": domain.status_label(order.status, order.delivery_type),
         "articulos": [text for line in order.lines if (text := items_summary([line]))],
-        "nota": order.customer_note,
+        "nota": _note(worker, order, on_the_road),
         "entrega": timezone.localtime(window.promised_at(order.created_at)).isoformat(),
         "atrasado": order.status != "delivered" and window.is_late(order),
         "tipo": order.delivery_type,
@@ -155,7 +180,9 @@ def tablero_de(worker: Trabajador) -> dict:
         midnight = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
         today = _carried(worker).filter(delivered_at__gte=midnight).values("order_id")
         done = PanelOrder.objects.filter(pk__in=today, status="delivered")
-        ready = PanelOrder.objects.filter(status="ready", delivery_type="delivery")
+        ready = PanelOrder.objects.filter(
+            Q(status="ready", delivery_type="delivery") | Q(pk__in=_without_courier())
+        )
         orders = {
             "ready": cards(ready.order_by(*oldest)),
             "out_for_delivery": cards(on_the_road, carried=True),
@@ -206,7 +233,7 @@ def mover(worker: Trabajador, order_id, to: str, code: str = "") -> None:
         mine = assignment is not None and assignment.staff_ref == staff
         if not mine and not (worker.delivers and order.delivery_type == "delivery"):
             raise Negado(404, "No lo encontramos.")
-    elif not carried:
+    elif not carried and not (worker.delivers and _without_courier().filter(pk=order.pk).exists()):
         raise Negado(404, "No lo encontramos.")
 
     if free and turnos.automatico():
@@ -232,12 +259,12 @@ def mover(worker: Trabajador, order_id, to: str, code: str = "") -> None:
     try:
         if to == "out_for_delivery":
             _leave(worker, order)
-        elif to == "delivered" and DeliveryCode.objects.filter(pk=order.pk).exists():
+        elif to == "delivered":
             _hand_over(worker, order, code)
         else:
             avance.advance(order.pk, to, staff=staff, name=worker.name, order=order)
     except services.GatewayError as error:
-        moved = error.code == "invalid_transition"
+        moved = error.code in ("invalid_transition", "refund_under_way")
         raise Negado(409 if moved else 422, domain.message_for(error.code)) from None
     except services.GatewayUnavailable:
         raise Negado(503, domain.UNAVAILABLE_MESSAGE) from None
@@ -249,18 +276,28 @@ def _leave(worker, order) -> None:
     route = take_route(order.pk, staff, staff_name=worker.name)
     if route.staff_ref != staff:
         raise Negado(409, f"Ya salió con él {route.staff_name or 'otra persona'}.")
+    if order.status == "out_for_delivery":
+        # It was already on the road: only the name of who carries it was missing.
+        return
     try:
         avance.advance(order.pk, "out_for_delivery", staff=staff, name=worker.name, order=order)
     except (services.GatewayError, services.GatewayUnavailable):
-        release_route(order.pk)
+        # Pressed twice, or sent out from the panel at that moment: it did leave, and with them.
+        if not PanelOrder.objects.filter(pk=order.pk, status="out_for_delivery").exists():
+            release_route(order.pk)
         raise
 
 
 def _hand_over(worker, order, code) -> None:
-    """Deliver against the code of the customer: five wrong tries lock it, in the database."""
-    from ventas import loyalty
-
+    """Deliver. Paid online, only against the code of the customer: five wrong tries lock it, in
+    the database. One paid at the counter has no code."""
     staff = str(worker.account_id)
+    if not DeliveryCode.objects.filter(pk=order.pk).exists():
+        if OrderPayment.objects.filter(order_id=order.pk).exists():
+            # Its code could not be issued: the owner closes it from the panel.
+            raise Negado(422, CODE_RESULTS["not_found"])
+        avance.advance(order.pk, "delivered", staff=staff, name=worker.name, order=order)
+        return
     if delivery.read_code(code) is None:
         raise Negado(422, "Escribe los 6 números del código de la clienta.")
     outcome = delivery.redeem(order.pk, code, staff)
@@ -269,5 +306,4 @@ def _hand_over(worker, order, code) -> None:
         raise Negado(422, CODE_WRONG.format(left=outcome.get("attempts_left", 0)))
     if result != "ok":
         raise Negado(422, CODE_RESULTS.get(result, domain.GENERIC_REFUSAL))
-    finish_route(order.pk)
-    loyalty.award(order.pk, staff)
+    avance.settle(order.pk, "delivered", staff=staff)

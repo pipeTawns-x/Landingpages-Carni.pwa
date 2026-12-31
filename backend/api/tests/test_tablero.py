@@ -18,8 +18,15 @@ from api.tests.test_cuenta import (
     with_key,
 )
 from cuentas import equipo, turnos
-from ventas import delivery
-from ventas.models import DeliveryCode, OrderAssignment, OrderRefund, OrderRoute, PanelOrder
+from ventas import avance, delivery
+from ventas.models import (
+    DeliveryCode,
+    OrderAssignment,
+    OrderPayment,
+    OrderRefund,
+    OrderRoute,
+    PanelOrder,
+)
 from ventas.services import GatewayError
 from ventas.tests.support import FakeGateway, make_store
 
@@ -219,7 +226,9 @@ class CourierTests(BoardCase):
     def test_the_door_and_the_phone_show_only_on_the_road_and_only_to_who_goes(self):
         equipo.poner_reparto(self.luis.pk, True)
         equipo.poner_reparto(self.beto.pk, True)
-        order = make_order(status="ready", delivery="delivery", phone="+52 444 123 45 67")
+        order = make_order(
+            status="ready", delivery="delivery", phone="+52 444 123 45 67", total="987.65"
+        )
         models.Model.save(
             self._with_address(order, "Calle Falsa 123, Centro"), update_fields=["delivery_address"]
         )
@@ -234,12 +243,60 @@ class CourierTests(BoardCase):
         self.assertEqual(self.move(order, "delivered").status_code, 404)
         done = self.move(order, "delivered", LUIS).json()["pedidos"]["delivered"][0]
         self.assertEqual((done["direccion"], done["telefono"]), ("", "********67"))
-        self.assertNotIn("987", json.dumps(done))
+        # Whoever carries it never reads what it cost.
+        self.assertNotIn("987", json.dumps([board, self.board(LUIS)]))
 
     def _with_address(self, order_id, text):
         order = PanelOrder.objects.get(pk=order_id)
         order.delivery_address = {"text": text}
         return order
+
+    def test_the_note_does_not_give_the_phone_before_the_road(self):
+        equipo.poner_reparto(self.luis.pk, True)
+        note = "[Tienda en línea] Sin grasa. Llama al 444 123-4567, casa azul"
+        new = make_order(status="confirmed")
+        ready = make_order(status="ready", delivery="delivery")
+        for order in PanelOrder.objects.filter(pk__in=[new, ready]):
+            order.notes = note
+            models.Model.save(order, update_fields=["notes"])
+
+        self.assertEqual(
+            self.board()["nuevos"][0]["nota"], "Sin grasa. Llama al (teléfono), casa azul"
+        )
+        self.assertEqual(self.board(LUIS)["pedidos"]["ready"][0]["nota"], "")
+        board = self.move(ready, "out_for_delivery", LUIS).json()
+        self.assertEqual(
+            board["pedidos"]["out_for_delivery"][0]["nota"],
+            "Sin grasa. Llama al 444 123-4567, casa azul",
+        )
+
+    def test_a_repeated_departure_keeps_the_trip(self):
+        equipo.poner_reparto(self.luis.pk, True)
+        order = make_order(status="ready", delivery="delivery")
+        leave = self.gateway.set_order_status
+
+        def the_other_press_won(order_id, status, actor=None):
+            leave(order_id, status, actor)
+            raise GatewayError("invalid_transition")
+
+        with mock.patch.object(self.gateway, "set_order_status", the_other_press_won):
+            refused = self.move(order, "out_for_delivery", LUIS)
+
+        self.assertEqual(refused.status_code, 409)
+        self.assertIsNone(OrderRoute.objects.get(order_id=order).released_at)
+        self.assertEqual(self.ids_in(self.board(LUIS), "out_for_delivery"), [str(order)])
+
+    def test_an_order_paid_online_is_never_delivered_without_its_code(self):
+        order = self.on_the_road()
+        save_row(OrderPayment(order_id=order, amount_minor=25000, currency="mxn", status="paid"))
+
+        refused = self.move(order, "delivered", LUIS)
+
+        self.assertEqual(
+            (refused.status_code, refused.json()["detail"]),
+            (422, "Ese pedido no tiene código. Avisa a la tienda."),
+        )
+        self.assertEqual(self.status(order), "out_for_delivery")
 
     def test_the_first_one_to_leave_takes_it(self):
         equipo.poner_reparto(self.beto.pk, True)
@@ -253,6 +310,28 @@ class CourierTests(BoardCase):
             (response.status_code, response.json()["detail"]), (409, "Ya salió con él Luis.")
         )
         self.assertEqual(self.status(again), "ready")
+
+    def test_an_order_the_panel_sent_out_waits_for_one_of_the_two_who_deliver(self):
+        equipo.poner_reparto(self.beto.pk, True)
+        equipo.poner_reparto(self.luis.pk, True)
+        order = make_order(status="ready", delivery="delivery", phone="+52 444 123 45 67")
+
+        avance.advance(order, "out_for_delivery", staff="duena")
+
+        for account in (BETO, LUIS):
+            board = self.board(account)
+            self.assertEqual(self.ids_in(board, "ready"), [str(order)])
+            card = board["pedidos"]["ready"][0]
+            self.assertEqual(card["mueve"]["a"], "out_for_delivery")
+            # Nobody carries it yet, so nobody reads the phone.
+            self.assertEqual(card["telefono"], "********67")
+        taken = self.move(order, "out_for_delivery", LUIS)
+        self.assertEqual(taken.status_code, 200, taken.content)
+        self.assertEqual(self.ids_in(taken.json(), "out_for_delivery"), [str(order)])
+        self.assertEqual(self.ids_in(self.board(), "ready"), [])
+        self.assertEqual(self.move(order, "out_for_delivery").status_code, 404)
+        self.assertEqual(self.move(order, "delivered", LUIS).status_code, 200)
+        self.assertEqual(self.status(order), "delivered")
 
     def test_a_move_the_store_refuses_lets_the_order_go(self):
         equipo.poner_reparto(self.luis.pk, True)
@@ -335,6 +414,18 @@ class SwitchTests(BoardCase):
 
         self.assertIsNotNone(OrderAssignment.objects.get(order_id=order).released_at)
         self.assertEqual(with_key(BETO).get(BOARD).status_code, 403)
+
+    def test_what_was_on_the_road_of_who_leaves_the_team_waits_for_another(self):
+        order = self.on_the_road()
+        equipo.poner_reparto(self.beto.pk, True)
+
+        equipo.quitar(self.luis.pk)
+
+        self.assertIsNotNone(OrderRoute.objects.get(order_id=order).released_at)
+        self.assertEqual(self.ids_in(self.board(), "ready"), [str(order)])
+        self.assertEqual(self.move(order, "out_for_delivery").status_code, 200)
+        self.assertEqual(self.move(order, "delivered").status_code, 200)
+        self.assertEqual(OrderRoute.objects.get(order_id=order).staff_name, "Beto")
 
 
 class DoorTests(BoardCase):
