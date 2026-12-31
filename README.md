@@ -773,7 +773,7 @@ sequenceDiagram
 
 - «¿Olvidaste tu contraseña?» contesta lo mismo exista o no la cuenta; al guardar la nueva se cierran las sesiones de los otros aparatos, en Supabase y en la tienda ([`sesion.py:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/cuentas/sesion.py#L18)). Los correos van en español.
 - La compra en línea queda ligada a la cuenta que pagó; la de mostrador, cuando la caja abona sus puntos.
-- El administrador da de alta al equipo por teléfono en Ajustes → Equipo y elige quién prepara cada pedido desde su ticket.
+- El administrador da de alta al equipo por teléfono en Trabajadores y elige quién prepara cada pedido desde su ticket.
 - Los pedidos del equipo llegan sin dinero y con el teléfono tapado.
 - Un enlace de invitado solo mira: ni el panel ni la API le aceptan un cambio ([`access.py:131`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/panel/access.py#L131)). Una prueba recorre todas las rutas del panel.
 - Devolver todo el dinero de un pedido entregado quita los puntos que dio, una sola vez y sin dejar saldo negativo ([`loyalty.py:32`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m25/backend/ventas/loyalty.py#L32)).
@@ -831,7 +831,7 @@ flowchart TD
     modelo --> revision["revision.revisada<br/>quita precios, temperaturas y enlaces ajenos"]
     revision --> resp["Respuesta con sus productos"]
     datos -. "sin modelo" .-> resp
-    alerta --> panel["Ajustes → Seguridad<br/>y el admin de Django"]
+    alerta --> panel["Asistente → Mensajes de riesgo<br/>y el admin de Django"]
 ```
 
 | Patrón | Dónde | Para qué |
@@ -1015,7 +1015,7 @@ Para ver los modelos en la pantalla azul de Django, crea tu superusuario con `do
 |---|---|---|
 | Cuentas | `cuentas` | `cuenta/`, `cuenta/sesion/`, `trabajo/pedidos/` |
 | Direcciones | `address` | `cuenta/direcciones/`, `cuenta/direcciones/<id>/` |
-| Analítica | `cuentas/nivel.py`, `api/views/resumen.py` | `cuenta/resumen/`: lo gastado en la semana, el nivel, los favoritos y los últimos seis meses. Las ventas de la tienda se ven en Inicio y Productividad del panel. |
+| Analítica | `cuentas/nivel.py`, `api/views/resumen.py` | `cuenta/resumen/`: lo gastado en la semana, el nivel, los favoritos y los últimos seis meses. Las ventas de la tienda se ven en Inicio y Trabajadores del panel. |
 | Facturación y pagos | `billing_profile`, `ventas/payments` | `cuenta/facturacion/`: qué dirección va en las facturas. El cobro con tarjeta es de Stripe: [`pagos.py:67`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/ventas/views/pagos.py#L67) y su aviso en [`:108`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m27/backend/ventas/views/pagos.py#L108). |
 | Pedidos | `order_manager`, `cart` | `cuenta/compras/`, `cuenta/compras/<id>/` |
 | Productos | `inventory`, `product` | `productos/`, `productos/<id>/` |
@@ -1581,7 +1581,7 @@ El panel tenía una página para cada cosa y varias repetían lo mismo. Ahora so
 | Inventario | Productos y precios, entradas y conteo, paquetes, descuentos e historial. | [`panel/inventario.py`](backend/panel/inventario.py) |
 | Clientes | El plan de afiliados: niveles, puntos y descuentos. | [`clientes.html`](backend/templates/panel/clientes.html), [`panel/lealtad.py`](backend/panel/lealtad.py) |
 | Asistente | Un chat que contesta con los datos de la tienda, y la agenda. | [`panel/asistente.py`](backend/panel/asistente.py), [`panel/agenda.py`](backend/panel/agenda.py) |
-| Productividad | Qué despachó cada persona del equipo. | [`productividad.html`](backend/templates/panel/productividad.html) |
+| Trabajadores | Quién está conectado, cuántos pedidos y kilos sacó cada persona, quién reparte hoy, cómo llegan los pedidos y el alta del equipo, solo con un teléfono comprobado por SMS. | [`trabajadores.html`](backend/templates/panel/trabajadores.html), [`cuenta_con_telefono_verificado.sql`](supabase/migrations/20261231000001_cuenta_con_telefono_verificado.sql) |
 | BuildAds y ProductAds | Todavía nada: dicen «Página en desarrollo». | [`proximamente.html`](backend/templates/panel/proximamente.html) |
 | Ajustes | Tienda, pedidos, envío, dólares, apariencia y cuenta. | [`panel/ajustes.py`](backend/panel/ajustes.py) |
 
@@ -1598,6 +1598,46 @@ uv run python manage.py test panel ventas
 
 - El chat del asistente contesta con reglas escritas en el código, sin un modelo de IA.
 - Los porcentajes de los niveles de clientes son de ejemplo: los decide la dueña.
+
+## Función nueva, fuera de las entregas · Trabajadores y reparto de los pedidos
+
+Quien trabaja en la tienda entra con su misma cuenta de cliente y en «Mi cuenta → Trabajo» tiene su propio tablero, con solo sus pedidos. Los mueve con el botón, arrastrando o deslizando el dedo.
+
+| Quién | Sus etapas |
+|---|---|
+| Prepara | Tomado → En preparación → Listo, para recoger o para envío |
+| Reparte hoy | Listo para ruta → En ruta → Entregado, con el código de la clienta |
+
+La dueña decide en Trabajadores quién reparte hoy y cómo llegan los pedidos:
+
+- **Automático.** El pedido más antiguo le toca a quien lleva más tiempo libre, y el siguiente es para el primero que termine.
+- **Cada quien toma.** Todos ven los nuevos. El más rápido se lo queda y al otro se le recarga el tablero con los que quedan.
+
+```mermaid
+sequenceDiagram
+    participant B as Tablero de Beto
+    participant M as Tablero de Marta
+    participant T as Django (cuentas/turnos.py)
+    participant D as Base de datos
+    B->>T: ¿qué me toca?
+    T->>D: candado del reparto y pedidos sin dueño
+    D-->>T: 4 pedidos, 3 personas libres
+    T->>D: uno para cada quien, el más antiguo primero
+    M->>T: Listo (termina el suyo)
+    T->>D: el cuarto pedido es para Marta
+    T-->>M: su tablero con el pedido nuevo
+    Note over B,D: En «Cada quien toma», dos toques a la vez:<br/>la base acepta uno y al otro le responde 409 con lo que queda
+```
+
+| Patrón | Dónde está |
+|---|---|
+| Candado: un solo reparto a la vez | `repartir`, [`turnos.py`](backend/cuentas/turnos.py) |
+| Un dueño por pedido: la llave única decide quién llegó primero | `claim_order` y `take_order`, [`ventas/models.py`](backend/ventas/models.py) |
+| Máquina de estados: un pedido solo avanza a la etapa que sigue | `mover`, [`tablero.py`](backend/cuentas/tablero.py) |
+
+No es un modelo de IA: es una regla. Con los mismos pedidos y las mismas personas siempre da el mismo resultado, responde al momento y no cuesta. WhatsApp usará la misma.
+
+**Cómo comprobarlo:** `docker compose run --rm pruebas python manage.py test api.tests.test_turnos api.tests.test_tablero`. Tres de esas pruebas ponen a varias personas a tocar el mismo pedido en el mismo instante y solo corren en Postgres.
 
 ## Tienda pública: criterios visuales vigentes
 
@@ -1754,11 +1794,14 @@ docker compose up
 | `http://127.0.0.1:8000/`       | La tienda: portada, productos y bolsa                               | Sin cuenta                                                                                                   |
 | `http://127.0.0.1:8000/panel/` | El panel con el que se atiende la carnicería                        | Con el enlace de invitado que escribe el mismo comando; dura un día y cada arranque da uno nuevo             |
 | `http://127.0.0.1:8000/admin/` | El admin de Django, la pantalla azul de quien programa              | Con la clave que cada quien crea: `docker compose exec tienda python manage.py createsuperuser`               |
+| `http://127.0.0.1:8025/`       | El buzón de esta computadora: ahí caen los correos y los SMS        | Sin cuenta                                                                                                   |
 
 - Los productos y precios son los de `supabase/seed.sql`; las ventas y los clientes son inventados y el cobro con tarjeta es simulado. No necesita llaves.
+- Las cuentas nuevas se crean ahí mismo con Supabase Auth: el código de seis números llega por correo y por SMS al buzón, y nada sale de la computadora.
+- `sh backend/scripts/carni.sh prender` hace lo mismo y además usa, si están en el `.env` de la raíz, la llave de prueba de Stripe (`STRIPE_SECRET_KEY=sk_test_…`: se paga en su página sin mover dinero) y las de Twilio (`CARNI_SMS=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`: los códigos llegan a teléfonos reales). Con `apagar` se apaga todo y con `estado` se ve qué está prendido.
 - Solo la abre la misma computadora. Si el puerto 8000 está ocupado: `CARNI_PUERTO=8010 docker compose up`.
 - Lo que se cambia se conserva al apagar (`docker compose down`). Con `docker compose down -v` se borran los datos de ejemplo y el siguiente arranque los arma otra vez, con la fecha de ese día.
-- Las cuentas de clientes no entran aquí: viven en Supabase, que se prende aparte (más abajo).
+- Las cuentas de la tienda publicada viven en Supabase, que se prende aparte (más abajo).
 
 Dónde está fija cada versión. `backend/panel/test_preview_docker.py` falla si una imagen se queda sin fijar o si Python deja de ser el mismo en Docker, en Render y en la computadora.
 
@@ -1768,6 +1811,7 @@ Dónde está fija cada versión. `backend/panel/test_preview_docker.py` falla si
 | Django y lo demás de Python                | 5.2.20                 | `backend/uv.lock`                                                           |
 | Node                                       | 20.19.2                | `.devcontainer/Dockerfile`                                                  |
 | React · Tailwind · Vite · TypeScript · Jest | 18.3 · 4.3 · 7.3 · 6.0 · 30.5 | `package-lock.json`                                                  |
+| Supabase Auth · su base · Mailpit          | 2.189.0 · 17.6.1.095 · 1.22.3 | `.devcontainer/docker-compose.yml`                                    |
 
 ### Cambiar el código sin instalar nada
 
