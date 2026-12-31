@@ -1,55 +1,4 @@
-# Carn<a id="m29-sql"></a>
-## Práctica M29 · Introducción a SQL — dónde se cumple cada punto
-
-Las cuatro consultas corren sobre la base de la tienda. La última se quedó en el catálogo: precio desde, precio hasta y el orden.
-
-| Punto del enunciado | Dónde se cumple |
-|---|---|
-| Traer todo de una tabla | [`M29-introduccion-a-sql.sql:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L18), sobre `profiles`. |
-| Filtrar por un puesto | [`:25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L25), con `WHERE`. |
-| Ordenar de la fecha más reciente a la más antigua | [`:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L33), con `ORDER BY … DESC`. |
-| Productos entre dos precios | [`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L41), con `BETWEEN`. |
-
-La clase usa SQL Server con AdventureWorks2022; la tienda usa PostgreSQL. Cada consulta lleva arriba, comentada, la versión del enunciado.
-
-### De la dirección a la consulta
-
-```mermaid
-flowchart LR
-    F["Formulario del catálogo<br/>desde, hasta y orden"] --> D["/productos/?precio_desde=20<br/>&precio_hasta=100&orden=precio"]
-    A["API /api/v1/productos/"] --> P
-    D --> P["PriceFilter<br/>limpia lo que se escribió"]
-    P --> S["WHERE precio BETWEEN 2000 AND 10000<br/>ORDER BY precio, nombre"]
-    S --> C["Charolas de 12 con cursor"]
-```
-
-| Patrón | Dónde | Para qué |
-|---|---|---|
-| Objeto de valor | [`filtros.py:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L58) | Un solo lugar decide qué precio y qué orden pide una dirección, para la página y para la API. |
-| Una sola regla de precio | [`filtros.py:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L23) | Se compara lo que cuesta hoy, con su descuento, y no el precio de lista. |
-| Mejora progresiva | [`filtro.ts`](src/products/filtro.ts) | Sin JavaScript el formulario tiene su botón; con él se manda solo. |
-
-### Más allá del mínimo
-
-- Se puede escribir «1,200» o «$1,200», y los dos precios al revés dicen lo mismo.
-- El filtro viaja con la categoría, la búsqueda y el resto de las charolas.
-- Los precios se comparan en centavos enteros, para que el cursor no repita ni se salte productos.
-
-### Cómo comprobarlo
-
-```bash
-docker compose run --rm pruebas python manage.py test ventas.tests.test_filtro_precio
-```
-
-```bash
-docker exec -w /workspace carni-panel npm test -- src/products
-```
-
-### Funciones futuras
-
-- Enseñar cuántos productos hay en cada rango antes de elegirlo.
-
-i-mvp — MVP Frontend + Arquitectura Objetivo
+# Carni-mvp — MVP Frontend + Arquitectura Objetivo
 
 ![Banner Carni-mvp](public/img/recursos_web/banercarnimvp.png)
 
@@ -114,6 +63,11 @@ Cada práctica tiene su etiqueta, para que su revisión apunte siempre a la mism
 | M36 · Diseño de la base de datos | [`ebac-m36`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/tree/ebac-m36) | La solicitud del negocio, el diagrama entidad-relación en tercera forma normal y los proveedores en su propia tabla: el panel ya dice a quién se le compra. |
 
 Lo que la rama agrega después de una entrega no mueve su etiqueta. Hoy son tres funciones, cada una con sus propios commits: [los paquetes que se arman desde el administrador](#paquetes), hasta `paquetes-administrador`, [el panel en nueve vistas](#panel-nueve-vistas), hasta `panel-nueve-vistas`, y [el folio del día](#folio), en `64ac27b8`.
+
+Dos fallas que ya iban en etiquetas entregadas se corrigieron en la rama, y esas etiquetas se quedan como se entregaron:
+
+- **Alta de trabajadores** (M25, Proyecto 4 y M27): se buscaba a la persona por un teléfono que cualquiera puede escribir en su perfil. Ahora cuenta solo el teléfono comprobado con un código por SMS.
+- **Bolsa** (desde la M16): al volver a abrir un pedido ya pagado se vaciaba la bolsa que la clienta había empezado después. Ahora cada pago vacía solo la suya.
 
 El mapa de estas entregas está en [la API de la tienda: quién pregunta y quién contesta](docs/diagramas/exportes/api-tienda.png), y el de todo el proyecto, en [la arquitectura de hoy](docs/diagramas/exportes/arquitectura.png). Los interactivos y sus fuentes viven en [`docs/diagramas/`](docs/diagramas/README.md).
 
@@ -1069,6 +1023,57 @@ A mano: `docker compose up`, entra en `/acceso/` como Ana Montes o Beto Salas y 
 - La factura electrónica (CFDI): hoy solo se guarda qué dirección llevaría.
 - Cambiar el nombre o el teléfono desde la ventana.
 
+<a id="m29-sql"></a>
+## Práctica M29 · Introducción a SQL — dónde se cumple cada punto
+
+Las cuatro consultas corren sobre la base de la tienda. La última se quedó en el catálogo: precio desde, precio hasta y el orden.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Traer todo de una tabla | [`M29-introduccion-a-sql.sql:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L18), sobre `profiles`. |
+| Filtrar por un puesto | [`:25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L25), con `WHERE`. |
+| Ordenar de la fecha más reciente a la más antigua | [`:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L33), con `ORDER BY … DESC`. |
+| Productos entre dos precios | [`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L41), con `BETWEEN`. |
+
+La clase usa SQL Server con AdventureWorks2022; la tienda usa PostgreSQL. Cada consulta lleva arriba, comentada, la versión del enunciado.
+
+### De la dirección a la consulta
+
+```mermaid
+flowchart LR
+    F["Formulario del catálogo<br/>desde, hasta y orden"] --> D["/productos/?precio_desde=20<br/>&precio_hasta=100&orden=precio"]
+    A["API /api/v1/productos/"] --> P
+    D --> P["PriceFilter<br/>limpia lo que se escribió"]
+    P --> S["WHERE precio BETWEEN 2000 AND 10000<br/>ORDER BY precio, nombre"]
+    S --> C["Charolas de 12 con cursor"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Objeto de valor | [`filtros.py:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L58) | Un solo lugar decide qué precio y qué orden pide una dirección, para la página y para la API. |
+| Una sola regla de precio | [`filtros.py:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L23) | Se compara lo que cuesta hoy, con su descuento, y no el precio de lista. |
+| Mejora progresiva | [`filtro.ts`](src/products/filtro.ts) | Sin JavaScript el formulario tiene su botón; con él se manda solo. |
+
+### Más allá del mínimo
+
+- Se puede escribir «1,200» o «$1,200», y los dos precios al revés dicen lo mismo.
+- El filtro viaja con la categoría, la búsqueda y el resto de las charolas.
+- Los precios se comparan en centavos enteros, para que el cursor no repita ni se salte productos.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_filtro_precio
+```
+
+```bash
+docker exec -w /workspace carni-panel npm test -- src/products
+```
+
+### Funciones futuras
+
+- Enseñar cuántos productos hay en cada rango antes de elegirlo.
+
 <a id="m30-sql"></a>
 ## Práctica M30 · Creación y manipulación de tablas — dónde se cumple cada punto
 
@@ -1610,7 +1615,7 @@ Quien trabaja en la tienda entra con su misma cuenta de cliente y en «Mi cuenta
 
 La dueña decide en Trabajadores quién reparte hoy y cómo llegan los pedidos:
 
-- **Automático.** El pedido más antiguo le toca a quien lleva más tiempo libre, y el siguiente es para el primero que termine.
+- **Automático.** El pedido más antiguo le toca a quien lleva más tiempo libre, y el siguiente es para el primero que termine. Solo cuenta a quien tiene abierto su tablero: todavía no hay aviso con sonido ni notificación en el celular.
 - **Cada quien toma.** Todos ven los nuevos. El más rápido se lo queda y al otro se le recarga el tablero con los que quedan.
 
 ```mermaid
@@ -1635,7 +1640,7 @@ sequenceDiagram
 | Un dueño por pedido: la llave única decide quién llegó primero | `claim_order` y `take_order`, [`ventas/models.py`](backend/ventas/models.py) |
 | Máquina de estados: un pedido solo avanza a la etapa que sigue | `mover`, [`tablero.py`](backend/cuentas/tablero.py) |
 
-No es un modelo de IA: es una regla. Con los mismos pedidos y las mismas personas siempre da el mismo resultado, responde al momento y no cuesta. WhatsApp usará la misma.
+Hoy es una regla y no un modelo de IA: con los mismos pedidos y las mismas personas siempre da el mismo resultado, responde al momento y no cuesta. Para repartir por WhatsApp está pedido un modelo de IA, que todavía no existe.
 
 **Cómo comprobarlo:** `docker compose run --rm pruebas python manage.py test api.tests.test_turnos api.tests.test_tablero`. Tres de esas pruebas ponen a varias personas a tocar el mismo pedido en el mismo instante y solo corren en Postgres.
 

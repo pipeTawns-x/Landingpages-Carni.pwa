@@ -16,6 +16,8 @@ Pedido de Eduardo del 2026-12-30, textual en Engram #4405 (léelo completo antes
 6. **Entrar y registrarse con código** por correo (Mailpit) y por SMS (Twilio), con captcha.
 7. **Una sola aplicación en Docker**: tienda, correo y login se prenden y se apagan juntos.
 
+**Pedido y todavía sin construir** (no se dijo a tiempo; lo señaló la revisión del 31 de diciembre): los dos agentes de Artex, el que ataca y el que protege; mover los pedidos desde WhatsApp; y el estado «cerca de la ubicación» para quien reparte.
+
 ## Quién toca qué (superficies que no se cruzan)
 
 | Chat | Archivos suyos |
@@ -62,7 +64,7 @@ Next, in this order:
 
 ### 2026-12-31 04:42 · how the orders are handed out
 Eduardo, word for word in Engram #4427; the part that decides: «tenemos 4 pedidos y tenemos 3 carniceros […] va a asignar los primeros 3 a los 3 carniceros, y el primero que se desocupe le asigna el 4º pedido»; «2 carniceros nunca van a poder agarrar un mismo pedido […] que agarre el más rápido, y el segundo pues se le recargue la web y le aparezcan las otras opciones que están disponibles»; «todas esas métricas nos van a servir a los administradores para tomar decisiones, por ejemplo, en bonos».
-- A rule in Django (`cuentas/turnos.py`), not a model of AI: the same orders and people always give the same answer, and WhatsApp will use the same one. It runs when a board is read and when an order moves.
+- A rule in Django (`cuentas/turnos.py`), not a model of AI: the same orders and people always give the same answer. For WhatsApp he asked for a model of AI: that stays open. It runs when a board is read and when an order moves.
 - Two ways, chosen by the owner in Trabajadores: automatic (default) and each one takes theirs. In automatic nobody jumps the line; in the other one a refusal (409) brings the board with what is left.
 - Here means the board asked in the last 15 minutes. What the store dealt and was not started goes to another when its person leaves; what they started, took by hand or the owner gave them stays.
 - An order with its refund under way is neither dealt nor counted as something in hand: it would hold that person's turn.
@@ -130,3 +132,15 @@ Next: full tests again; commits when GGA can sign in (`claude auth login`, only 
   - Who works in the store is looked up once per request, so a person taken out in that instant gets a 403 and not a 500; one phone mask instead of two.
   - The tests of `carni.sh` could read the real `.env` and call the real Stripe if somebody ran them outside Docker (never in these runs: the container has neither). Now they only reach their temporary folder.
 - Checks on the final code: Django 3,568 in five parts, all OK but one test of `carni.sh` that depended on how busy the machine was (its fake tool started after its folder was gone); fixed and run 96 times under load without a failure. React 845 OK, sign-in script 36 OK, ruff and `E501` clean, `gitleaks` over the 621 commits with no finding. His store on 8000 refreshed and looked at (board on a computer and a phone, level card).
+
+### 2026-12-31 15:30 · four reviews of the whole round, and what they changed
+Eduardo asked for them («corre el code review y una revision de como trabajaron agentes y el resultado en general con el aboga del diablo […] e incluso con los agentes de seguridad»). Code review, sign-in, permissions and data, and the devil's advocate read `061f058b..6f28bc74`. Every finding was checked in the code and fixed with a failing test first.
+- **The hole of the sign-up was not closed.** `supabase/config.toml` still had `[auth.sms] enable_confirmations = false`, so a written phone counted as proved; only the example store was right. Now a test holds it, and «Confirm phone» has to be on in the published Supabase.
+- Sign-in: ten tries per code in the server, a minute between text messages, no start with a test captcha key or with SMS and no captcha, the page never says whether a mail or a phone has an account, one method for each door of the sign-in service and no redirect followed, images pinned by digest, the session key changes on the way into the panel, a new photo ten times a minute at most.
+- Orders: the trip, the books and the points close whichever door ends the order (`avance.settle`); an order on the road with nobody carrying it goes to who delivers; a paid order is not delivered without its code; an order with its refund under way does not advance, also in the database (`20261231000002`); a repeated departure keeps the trip.
+- Team: taking someone off frees their trips and says what they left half done; choosing the same person by hand fixes the choice; Trabajadores says when the SMS are missing.
+- Privacy: the customer's note goes whole only to who carries the order; a suspended account no longer writes in the chat; expired alerts are erased.
+- Screen: an old answer no longer undoes a fresh move, and «Trabajo» offers to try again when the account does not load.
+- Checks: Django 3,593 OK (3 skipped), React 847 OK, sign-in script 38 OK, SQL 2,150 OK with each change applied, reverted and applied again, ruff clean, types with only the 5 old errors.
+- Open, for Eduardo: with a guest link on (off in the real store) the order pages show name, phone and address; whether the codes go through Django in the published store, because Supabase itself still answers differently for a taken phone; a sound or a notification for a new order: today the board only tells who has it open.
+- GGA reads only `ts`, `tsx`, `js`, `jsx` and `py`: the settings, the SQL, the scripts and the templates had no reviewer until today.
