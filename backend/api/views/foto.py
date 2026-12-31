@@ -10,6 +10,9 @@ from api.views.cuenta import VistaDeLaCuenta
 from cuentas import foto
 from cuentas.identidad import cuenta_de
 from cuentas.models import FotoDeCuenta
+from ventas import domain, throttle
+
+CHANGES_PER_MINUTE = 10
 
 
 class FotoMuyGrande(APIException):
@@ -45,6 +48,11 @@ class FotoView(VistaDeLaCuenta):
         return response
 
     def put(self, request):
+        if throttle.count(f"foto:{cuenta_de(request)}", 60) > CHANGES_PER_MINUTE:
+            return Response(
+                {"detail": domain.TOO_MANY_REQUESTS_MESSAGE},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
         try:
             data = request.data
         except UnsupportedMediaType:

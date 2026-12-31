@@ -1,5 +1,6 @@
 """`/api/v1/cuenta/foto/`: a photo goes in by what its bytes are, and comes out to its owner."""
 
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -23,6 +24,8 @@ WEBP = b"RIFF\x40\x00\x00\x00WEBPVP8 " + b"w" * 60
 
 class FotoTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         make_account(ANA, "Ana Ruiz")
         make_account(CARLA, "Carla Villar")
 
@@ -43,6 +46,13 @@ class FotoTests(TestCase):
                 self.assertEqual(shown["Cache-Control"], "private, no-store")
                 self.assertIn("sandbox", shown["Content-Security-Policy"])
         self.assertEqual(FotoDeCuenta.objects.count(), 1)
+
+    def test_it_changes_ten_times_in_a_minute_and_no_more(self):
+        client = with_key(ANA)
+        for _ in range(10):
+            self.assertEqual(self.put(client, b"nothing").status_code, 400)
+
+        self.assertEqual(self.put(client, b"nothing").status_code, 429)
 
     def test_what_is_not_a_photo_is_refused_whatever_it_says_it_is(self):
         client = with_key(ANA)

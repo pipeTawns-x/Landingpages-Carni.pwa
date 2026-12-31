@@ -88,6 +88,9 @@ def open_panel_session(request, user, invite=None) -> None:
     the handoff to an invite it has nothing to do with.
     """
     login(request, user)
+    # `login()` keeps the key of a session this person already had in the store; the one that opens
+    # the panel is always new.
+    request.session.cycle_key()
     request.session[PANEL_SESSION_KEY] = user.get_username()
     if invite is None:
         request.session.pop(PANEL_INVITE_SESSION_KEY, None)

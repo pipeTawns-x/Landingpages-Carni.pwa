@@ -15,15 +15,16 @@ import secrets
 import time
 import uuid
 import warnings
+from importlib import import_module
 from unittest import mock
 
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.conf import settings
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, login
 from django.db import connection
-from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import URLResolver, get_resolver, reverse
 from jwt.algorithms import ECAlgorithm
 
@@ -34,6 +35,7 @@ from panel.access import (
     get_or_create_panel_user,
     get_or_create_panel_user_by_id,
     is_panel_admin,
+    open_panel_session,
 )
 from panel.models import Profile
 from panel.supabase_auth import TokenRejected, VerifiedToken
@@ -719,6 +721,20 @@ class HandoffTests(TestCase):
         response = self.post("garbage")
 
         self.assertEqual(response.wsgi_request.sensitive_post_parameters, ("access_token",))
+
+
+class RenewedSessionTests(TestCase):
+    def test_the_handoff_renews_a_store_session_of_the_same_account(self):
+        user = get_or_create_panel_user_by_id(uuid.uuid4(), "")
+        request = RequestFactory().post("/panel/sesion/")
+        request.session = import_module(settings.SESSION_ENGINE).SessionStore()
+        login(request, user)
+        of_the_store = request.session.session_key
+
+        open_panel_session(request, user)
+
+        self.assertNotEqual(request.session.session_key, of_the_store)
+        self.assertEqual(request.session["_auth_user_id"], str(user.pk))
 
 
 class AccessBridgeTests(TestCase):
