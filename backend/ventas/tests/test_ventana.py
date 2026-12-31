@@ -141,7 +141,7 @@ class SameCountEverywhereTests(SalesTestCase):
         self.assertIn("Atrasado", row)
 
     def test_productividad(self):
-        self.assertEqual(self.page("panel:productividad").context["late_count"], 4)
+        self.assertEqual(self.page("panel:trabajadores").context["late_count"], 4)
 
     def test_the_greeting_and_the_suggestions_of_the_asistente(self):
         text = self.text(self.page("panel:asistente"))

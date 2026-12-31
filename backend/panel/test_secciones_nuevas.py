@@ -1,4 +1,4 @@
-"""Asistente and Productividad answer with their own page, and the doors of the affiliate plan.
+"""Asistente and Trabajadores answer with their own page, and the doors of the affiliate plan.
 
 Lealtad and Agenda moved inside Clientes and Asistente: their old addresses stay as closed as they
 were (where each one goes is in test_marco).
@@ -14,9 +14,13 @@ from panel.tests import sign_in_as_panel_admin
 
 PAGES = {
     "panel:asistente": ("/panel/asistente/", "panel/asistente.html"),
-    "panel:productividad": ("/panel/productividad/", "panel/productividad.html"),
+    "panel:trabajadores": ("/panel/trabajadores/", "panel/trabajadores.html"),
 }
-MOVED = {"panel:lealtad": "/panel/lealtad/", "panel:agenda": "/panel/agenda/"}
+MOVED = {
+    "panel:lealtad": "/panel/lealtad/",
+    "panel:agenda": "/panel/agenda/",
+    "panel:productividad": "/panel/productividad/",
+}
 
 
 class NewSectionsTests(TestCase):

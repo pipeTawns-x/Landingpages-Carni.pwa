@@ -68,7 +68,12 @@ MENU = (
         "M4 5h16v11H9l-5 4ZM8 10h.01M12 10h.01M16 10h.01",
         on_phone_bar=True,
     ),
-    Entry("Productividad", "panel:productividad", "M4 20V10M10 20V4M16 20v-7M22 20H2"),
+    Entry(
+        "Trabajadores",
+        "panel:trabajadores",
+        "M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 19.5a5.5 5.5 0 0 1 11 0"
+        "M14.5 9.5h7M18 6v7M15.5 19.5h6",
+    ),
     Entry(
         "BuildAds",
         "panel:buildads",

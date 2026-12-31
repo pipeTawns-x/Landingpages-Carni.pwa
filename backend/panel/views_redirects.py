@@ -1,8 +1,9 @@
 """The pages the panel no longer has: they answer 301 to the section that holds them now.
 
 Eduardo, 2026-12-22: «¿para qué quiero más vistas?». Entregas is a section of Pedidos; Compras and
-Descuentos are sections of Inventario; Lealtad is Clientes; the Agenda is in the Asistente. The
-names and the addresses stay, so `{% url %}` and old bookmarks still resolve.
+Descuentos are sections of Inventario; Lealtad is Clientes; the Agenda is in the Asistente;
+Productividad is called Trabajadores since 2026-12-31. The names and the addresses stay, so
+`{% url %}` and old bookmarks still resolve.
 Compras and Descuentos keep their POST actions at the same address: only the page moves. The guard
 stays too: without a panel session a visitor goes to the login, never past it.
 """
@@ -41,3 +42,4 @@ compras = moved("panel:inventario", "?seccion=entradas", post=views_compras.comp
 descuentos = moved("panel:inventario", "?seccion=descuentos", post=views_descuentos.descuentos)
 lealtad = moved("panel:clientes")
 agenda = moved("panel:asistente", "#agenda")
+productividad = moved("panel:trabajadores")

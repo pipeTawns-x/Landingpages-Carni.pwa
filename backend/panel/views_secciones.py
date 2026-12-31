@@ -11,11 +11,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
+from asistente import resumen
 from inventory.models import Product
 from panel import agenda, metrics
 from panel import asistente as chat
 from panel import inventario as pages
 from panel.access import only_looks, panel_admin_required
+from panel.views_equipo import CANDIDATE_KEY
 from ventas import productividad as team
 from ventas.models import StockMovement
 from ventas.numeros import ungroup
@@ -103,6 +105,16 @@ def _greeting():
     return "Buenas tardes" if 12 <= hour < 19 else "Buenas noches"
 
 
+def _risk(request):
+    """The messages of risk; None for a guest, who does not see the accounts of the customers."""
+    if only_looks(request):
+        return None
+    try:
+        return resumen.riesgo()
+    except DatabaseError:
+        return {"no_se_pudo": True}
+
+
 def _asistente(request, **answered):
     try:
         open_orders, late = DeliveryWindow.current().count()
@@ -117,6 +129,7 @@ def _asistente(request, **answered):
         "question_max": chat.QUESTION_MAX,
         "suggestions": suggestions,
         "agenda": agenda.month(request.GET),
+        "riesgo": _risk(request),
         **answered,
     }
     return render(request, "panel/asistente.html", context)
@@ -125,7 +138,7 @@ def _asistente(request, **answered):
 @panel_admin_required
 @require_safe
 def asistente(request):
-    """Asistente: the chat, what the data suggests doing today, and the Agenda."""
+    """Asistente: the chat, what to do today, the messages of risk and the Agenda."""
     return _asistente(request)
 
 
@@ -146,9 +159,11 @@ def asistente_mensaje(request):
 
 @panel_admin_required
 @require_safe
-def productividad(request):
-    """Productividad: who dispatches, how long an order takes and what holds the rest back."""
-    return render(request, "panel/productividad.html", team.page_context(request.GET))
+def trabajadores(request):
+    """Trabajadores: the team, who delivers today, how each one is doing and what is stuck."""
+    context = team.page_context(request.GET)
+    context["candidato"] = request.session.get(CANDIDATE_KEY)
+    return render(request, "panel/trabajadores.html", context)
 
 
 # The forms of Lealtad: plain POST through the doors of 20261128000010, back with a message.

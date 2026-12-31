@@ -16,7 +16,9 @@ from inventory.search import clean_text
 from ventas import corte
 from ventas.models import CashClose, CashMethod, PurchaseLot, StockMovement, Supplier
 
-CASHIERS = ("preview-colab-ana", "preview-colab-luis", "preview-colab-marta")
+CASHIERS = tuple(
+    f"00000000-0000-4000-8000-{number:012d}" for number in (5, 4, 6)
+)  # Ana, Luis and Marta (cuentas.ejemplo)
 # Up to which number of a hundred a sale is paid in each way.
 WAYS = {
     "mostrador": ((58, "efectivo"), (89, "tarjeta"), (100, "transferencia")),

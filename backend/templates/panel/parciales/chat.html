@@ -15,8 +15,16 @@
         <button type="submit" form="chat-forma" formnovalidate name="sugerida" value="{{ ask }}" class="vidrio-chip" data-tono="{{ icon }}">{% include "panel/parciales/icono_vivo.html" with icono=icon chico=True %}{{ name }}</button>
         {% endfor %}
       </div>
-      {% if suggestions %}
+      {% if suggestions or riesgo.por_revisar %}
       <ul role="list" class="chat__avisos" aria-label="Sugerencias de hoy">
+        {% if riesgo.por_revisar %}
+        <li>
+          <a href="#riesgo" data-tono="escudo">
+            {% include "panel/parciales/icono_vivo.html" with icono="escudo" %}
+            <span><strong>{{ riesgo.por_revisar }} persona{{ riesgo.por_revisar|pluralize }} con mensajes de riesgo</strong><small>{{ riesgo.personas.0.quien }}: «{{ riesgo.personas.0.fragmento }}»</small></span>
+          </a>
+        </li>
+        {% endif %}
         {% for one in suggestions %}
         <li>
           <a href="{{ one.url }}" data-tono="{% if one.kind == 'low_stock' %}stock{% elif one.kind == 'late' %}reloj{% else %}etiqueta{% endif %}">

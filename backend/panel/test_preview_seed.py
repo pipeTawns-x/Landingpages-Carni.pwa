@@ -46,7 +46,15 @@ from ventas.models import (
 )
 from ventas.views.grafica import sales_by_cut, sales_in
 
-ORDER_STATUSES = {"pending", "confirmed", "preparing", "ready", "delivered", "cancelled"}
+ORDER_STATUSES = {
+    "pending",
+    "confirmed",
+    "preparing",
+    "ready",
+    "out_for_delivery",
+    "delivered",
+    "cancelled",
+}
 
 # Every page a person can open today with a GET, in the store and in the panel.
 PAGES = [
@@ -58,7 +66,7 @@ PAGES = [
     "/panel/mas/",
     "/panel/clientes/",
     "/panel/asistente/",
-    "/panel/productividad/",
+    "/panel/trabajadores/",
     "/panel/ajustes/",
     "/panel/pedidos/",
     "/panel/inventario/",
@@ -635,6 +643,53 @@ class PreviewGatewayTests(TestCase):
         self.assertEqual(gateway.rename_supplier(beto.pk, "Carnes Don Beto"), beto.pk)
         self.assertEqual(Supplier.objects.get(pk=beto.pk).name, "Carnes Don Beto")
         self.assertEqual(Supplier.objects.count(), 4)
+
+    def test_a_new_order_takes_the_next_number_of_its_day(self):
+        gateway, product = PreviewGateway(), Product.objects.filter(price_unit="kg").first()
+        who = {"customer_name": "Carla Villar", "customer_phone": "4440000102", "notes": ""}
+        where = {"delivery_type": "pickup", "delivery_address": None, "currency": "MXN"}
+        at_the_counter = [
+            gateway.create_order_staff(
+                items=[{"product_id": product.pk, "mode": "weight", "amount": "1", "unit": "kg"}],
+                channel="mostrador",
+                payment_method="efectivo",
+                staff_ref="panel",
+                **who,
+                **where,
+            )
+            for _ in range(2)
+        ]
+        attempt = gateway.open_checkout_attempt(
+            provider="stripe",
+            lines=[
+                {
+                    "product_id": product.pk,
+                    "sale_mode": "weight",
+                    "quantity_kg": "1.000",
+                    "pieces": None,
+                    "unit_price": "100.00",
+                    "line_total_mxn": "100.00",
+                    "discount_mxn": "0.00",
+                }
+            ],
+            shipping_mxn="0",
+            fx_rate=None,
+            user_id=None,
+            channel="web",
+            **who,
+            **where,
+        )
+        name = attempt["attempt_id"]
+        gateway.attach_checkout_attempt_session(name, "cs_1", timezone.now() + timedelta(hours=1))
+        by_card = gateway.complete_checkout_attempt(
+            "evt_1", "cs_1", name, attempt["amount_minor"], attempt["currency"], "pi_1"
+        )
+
+        first, second, third = (
+            PanelOrder.objects.get(pk=pk).daily_number
+            for pk in [*at_the_counter, by_card["order_id"]]
+        )
+        self.assertEqual((second, third), (first + 1, first + 2))
 
     def test_no_lot_is_invented_seed_sql_has_no_lots_nor_piece_weights(self):
         self.assertTrue(Product.objects.exclude(price_unit="kg").exists())

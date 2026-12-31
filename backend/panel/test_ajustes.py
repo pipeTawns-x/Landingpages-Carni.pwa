@@ -62,7 +62,7 @@ class AjustesTestCase(TestCase):
 
 
 class SectionsTests(AjustesTestCase):
-    KEYS = ["tienda", "pedidos", "envio", "dolares", "apariencia", "equipo", "cuenta", "seguridad"]
+    KEYS = ["tienda", "pedidos", "envio", "dolares", "apariencia", "cuenta", "seguridad"]
 
     def test_the_index_links_every_section_with_what_each_one_has_now(self):
         html = self.client.get(self.url).content.decode()
@@ -90,7 +90,6 @@ class SectionsTests(AjustesTestCase):
                 "envio": "Envío",
                 "dolares": "Dólares",
                 "apariencia": "Apariencia",
-                "equipo": "Equipo",
                 "cuenta": "Cuenta",
                 "seguridad": "Seguridad",
             },

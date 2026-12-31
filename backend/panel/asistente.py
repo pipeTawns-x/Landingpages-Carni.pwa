@@ -400,7 +400,7 @@ def _team(ask):
     return Reply(
         f"{when}, quien más despacha es {people[0]['name']}.",
         rows,
-        [("Ver la productividad", reverse("panel:productividad"))],
+        [("Ver a los trabajadores", reverse("panel:trabajadores"))],
     )
 
 

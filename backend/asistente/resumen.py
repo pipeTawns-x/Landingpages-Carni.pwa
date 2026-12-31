@@ -1,27 +1,31 @@
-"""The alerts of the chat in simple words, for the administrator of the store.
+"""The messages of risk of the chat in simple words, for the administrator of the store.
 
-One row for each person: an account, or the mark of a visitor for one day. What waits for review
+One entry for each person: an account, or the mark of a visitor for one day. What waits for review
 goes first, then real accounts before visitors, the most serious first. Visitors have their own
 short room in the list, so insisting never pushes an account out of it.
 """
 
 from datetime import timedelta
 
-from django.db import DatabaseError
-from django.db.models import Count, Max, Q
+from django.db.models import Count, F, Max, Q, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 
-from asistente.models import ALERT_LIFETIME, Alerta
-from ventas.models import LoyaltyCustomer
+from address.models import Address
+from asistente.models import ALERT_LIFETIME, Alerta, VisitaCerrada
+from cuentas.models import CuentaBloqueada
+from ventas.models import AccountPhone, LoyaltyCustomer, OrderAccount, initials_of
 
 WEEK = timedelta(days=7)
 SHOWN = 30
 VISITORS_SHOWN = 10
-# How serious each kind is, inside its group.
+# How many messages of one person the owner reads when she opens them, the newest ones.
+MESSAGES_SHOWN = 6
+# How serious each kind is.
 WEIGHT = {
-    Alerta.Tipo.DATOS_AJENOS: 3,
-    Alerta.Tipo.REGLAS: 2,
-    Alerta.Tipo.PRECIO: 1,
+    Alerta.Tipo.DATOS_AJENOS: 5,
+    Alerta.Tipo.REGLAS: 4,
+    Alerta.Tipo.PRECIO: 3,
     Alerta.Tipo.TARJETA: 2,
     Alerta.Tipo.CONTRASENA: 1,
 }
@@ -32,6 +36,13 @@ SAID = {
     Alerta.Tipo.REGLAS: "Quiso cambiar las reglas del asistente",
     Alerta.Tipo.DATOS_AJENOS: "Preguntó por datos de otra persona",
     Alerta.Tipo.PRECIO: "Quiso cambiar un precio",
+}
+LABEL = {
+    Alerta.Tipo.TARJETA: "Tarjeta",
+    Alerta.Tipo.CONTRASENA: "Contraseña",
+    Alerta.Tipo.REGLAS: "Reglas",
+    Alerta.Tipo.DATOS_AJENOS: "Datos ajenos",
+    Alerta.Tipo.PRECIO: "Precio",
 }
 WATCHED = (
     "Números de tarjeta (se tapan, no se guardan)",
@@ -47,18 +58,9 @@ def this_week():
     return Alerta.vigentes().filter(creada__gt=timezone.now() - WEEK).count()
 
 
-def _names(accounts):
-    try:
-        found = LoyaltyCustomer.objects.filter(user_id__in=accounts)
-        return {c.user_id: c.full_name for c in found if c.full_name}
-    except DatabaseError:
-        return {}
-
-
-def _who(cuenta, huella, names):
-    if cuenta is None:
-        return f"Visita {huella}"
-    return names.get(cuenta) or f"Cliente sin nombre ({str(cuenta)[:4]})"
+def avisos():
+    """What the section Seguridad of Ajustes says: how many, for how long and what is watched."""
+    return {"semana": this_week(), "dias": ALERT_LIFETIME.days, "vigilado": WATCHED}
 
 
 def _people(alerts):
@@ -104,57 +106,104 @@ def _room(people):
     return shown
 
 
-def _row(person, latest, names):
-    """What one row says: who, how many times and the last piece of each kind.
+def _messages(alerts, people):
+    """`{(account, mark): [alert, ...]}`: the last ones of each person, the oldest first."""
+    accounts = [p["cuenta"] for p in people if p["cuenta"]]
+    marks = [p["huella"] for p in people if not p["cuenta"]]
+    of_each = Window(RowNumber(), partition_by=[F("cuenta"), F("huella")], order_by=F("pk").desc())
+    last = (
+        alerts.filter(Q(cuenta__in=accounts) | Q(cuenta__isnull=True, huella__in=marks))
+        .annotate(place=of_each)
+        .filter(place__lte=MESSAGES_SHOWN)
+        .order_by("pk")
+    )
+    said = {}
+    for alert in last:
+        said.setdefault((alert.cuenta, alert.huella), []).append(alert)
+    return said
 
-    An alert that expired and was deleted after it was counted is not in `latest`: it is left out.
-    """
+
+class _Accounts:
+    """What the owner may want to know of these accounts before she decides."""
+
+    def __init__(self, accounts):
+        accounts = [account for account in accounts if account]
+        self.names = dict(
+            LoyaltyCustomer.objects.filter(pk__in=accounts).values_list("pk", "full_name")
+        )
+        self.phones = dict(
+            AccountPhone.objects.filter(pk__in=accounts).values_list("pk", "phone_masked")
+        )
+        self.orders = dict(
+            OrderAccount.objects.filter(account_id__in=accounts)
+            .order_by()
+            .values("account_id")
+            .annotate(orders=Count("pk"))
+            .values_list("account_id", "orders")
+        )
+        self.zones = {}
+        homes = Address.objects.filter(account_id__in=accounts).order_by("pk")
+        for account, city in homes.values_list("account_id", "city"):
+            self.zones.setdefault(account, city)
+
+    def name(self, account):
+        return self.names.get(account) or f"Cliente sin nombre ({str(account)[:4]})"
+
+
+def _entry(person, said, accounts, blocked, closed, today):
+    """One person of the list: who, what they wrote and what can be done about it."""
+    account, kinds = person["cuenta"], person["kinds"]
+    last = said[-1]
+    name = accounts.name(account) if account else f"Visita {person['huella']}"
     return {
         "id": person["newest"],
-        "quien": _who(person["cuenta"], person["huella"], names),
-        "veces": sum(kind["times"] for kind in person["kinds"]),
+        "cuenta": account,
+        "huella": person["huella"],
+        "quien": name,
+        "iniciales": initials_of(name) if account else "",
+        "etiqueta": LABEL.get(kinds[0]["tipo"], kinds[0]["tipo"]),
+        "intento": any(kind["tipo"] not in Alerta.DESCUIDOS for kind in kinds),
+        "veces": sum(kind["times"] for kind in kinds),
         "revisada": not person["waiting"],
-        "cosas": [
-            {
-                "que": SAID.get(kind["tipo"], kind["tipo"]),
-                "fragmento": latest[kind["newest"]].fragmento,
-                "creada": latest[kind["newest"]].creada,
-            }
-            for kind in person["kinds"]
-            if kind["newest"] in latest
+        "mensajes": [
+            {"que": SAID.get(a.tipo, a.tipo), "fragmento": a.fragmento, "creada": a.creada}
+            for a in said
         ],
+        "fragmento": last.fragmento,
+        "creada": last.creada,
+        "telefono": accounts.phones.get(account),
+        "zona": accounts.zones.get(account),
+        "compras": accounts.orders.get(account, 0),
+        "sin_acceso": account in blocked if account else person["huella"] in closed,
+        # The mark of a visitor is of one day: tomorrow it is somebody else.
+        "se_reconoce": bool(account) or timezone.localdate(last.creada) == today,
     }
 
 
-def avisos():
-    """What the section shows: the two groups, attempts first."""
-    alive = Alerta.vigentes()
-    groups = [
-        (
-            "Intentos",
-            "Alguien quiso saltarse las reglas.",
-            alive.exclude(tipo__in=Alerta.DESCUIDOS),
-        ),
-        ("Cuidado de datos", "Puede ser un descuido.", alive.filter(tipo__in=Alerta.DESCUIDOS)),
+def riesgo():
+    """What «Mensajes de riesgo» shows in the Asistente."""
+    alive, today = Alerta.vigentes(), timezone.localdate()
+    people = _people(alive)
+    shown = _room(people)
+    said = _messages(alive, shown)
+    blocked = {
+        row.account_id: row for row in CuentaBloqueada.objects.filter(lifted_at__isnull=True)
+    }
+    closed = set(VisitaCerrada.objects.filter(dia=today).values_list("huella", flat=True))
+    accounts = _Accounts({p["cuenta"] for p in shown} | set(blocked))
+    entries = [
+        _entry(person, said[who], accounts, blocked, closed, today)
+        for person in shown
+        # Someone whose alerts expired after they were counted is left out.
+        if (who := (person["cuenta"], person["huella"])) in said
     ]
-    found = [(title, note, _people(alerts)) for title, note, alerts in groups]
-    found = [(title, note, _room(people), len(people)) for title, note, people in found]
-    rows = [person for _, _, people, _ in found for person in people]
-    latest = Alerta.objects.in_bulk([k["newest"] for p in rows for k in p["kinds"]])
-    names = _names({p["cuenta"] for p in rows if p["cuenta"]})
     return {
-        "semana": this_week(),
+        "por_revisar": sum(1 for person in people if person["waiting"]),
+        "personas": entries,
+        "mas": len(people) - len(shown),
         "dias": ALERT_LIFETIME.days,
-        "vigilado": WATCHED,
-        "grupos": [
-            {
-                "titulo": title,
-                "nota": note,
-                "mas": total - len(people),
-                "avisos": [
-                    row for person in people if (row := _row(person, latest, names))["cosas"]
-                ],
-            }
-            for title, note, people, total in found
+        "suspendidas": [
+            {"cuenta": account, "quien": accounts.name(account), "desde": row.blocked_at}
+            for account, row in blocked.items()
         ],
     }

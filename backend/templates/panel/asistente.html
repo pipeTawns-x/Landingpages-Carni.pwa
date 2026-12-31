@@ -2,13 +2,15 @@
 {% load static %}
 {% comment %}
   Asistente (/panel/asistente/, panel:asistente): the chat, which answers with the data of the store
-  and opens with what it suggests doing today (rules, no AI model), and the Agenda. The context is
-  that of parciales/chat.html and parciales/agenda.html.
+  and opens with what it suggests doing today (rules, no AI model), the messages of risk of the chat
+  of the store and the Agenda. The context is that of parciales/chat.html, parciales/riesgo.html and
+  parciales/agenda.html.
 {% endcomment %}
 {% block title %}<title>Asistente · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
 {% block head_extra %}
 <link rel="stylesheet" href="{% static 'panel/calendario.css' %}" />
 <link rel="stylesheet" href="{% static 'panel/chat.css' %}" />
+<link rel="stylesheet" href="{% static 'panel/riesgo.css' %}" />
 <script src="{% static 'panel/asistente.js' %}" defer></script>
 {% endblock %}
 {% block lienzo %} lienzo-abierto{% endblock %}
@@ -16,6 +18,7 @@
 {% block contenido %}
 <div class="asistente">
   {% include "panel/parciales/chat.html" %}
+  {% if riesgo %}{% include "panel/parciales/riesgo.html" %}{% endif %}
   {% include "panel/parciales/agenda.html" %}
 </div>
 {% endblock %}

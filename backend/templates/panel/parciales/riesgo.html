@@ -1,0 +1,94 @@
+{% comment %}
+  «Mensajes de riesgo» of the Asistente: what the chat of the store stopped, one entry for each
+  person. A list like the one of a messaging app on a phone, cards on a desktop; pressing one opens
+  its sheet (a native popover, no script) with every message, when, where from, and the way to close
+  the door to that person. Context: `riesgo` (asistente.resumen.riesgo).
+{% endcomment %}
+<section id="riesgo" class="riesgo bloque vidrio" aria-labelledby="riesgo-titulo">
+  <header class="bloque__cabeza">
+    <div>
+      <h2 id="riesgo-titulo" class="font-display text-titulo">Mensajes de riesgo</h2>
+      <p class="text-meta text-text-muted">Lo que detuvo el chat de la tienda. Se borra solo a los {{ riesgo.dias|default:30 }} días.</p>
+    </div>
+    {% if riesgo.por_revisar %}<span class="riesgo__cuenta tabular-nums">{{ riesgo.por_revisar }} por revisar</span>{% endif %}
+  </header>
+  {% if riesgo.no_se_pudo %}
+  <p role="status">No se pudieron leer los mensajes de riesgo. Vuelve a cargar la página.</p>
+  {% elif riesgo.personas %}
+  <ul role="list" class="riesgo__lista">
+    {% for persona in riesgo.personas %}
+    <li>
+      <button type="button" class="riesgo__fila" popovertarget="riesgo-{{ persona.id }}"{% if not persona.revisada %} data-nuevo{% endif %}>
+        <span class="riesgo__cara" aria-hidden="true">{% if persona.iniciales %}{{ persona.iniciales }}{% else %}{% include "panel/parciales/icono_vivo.html" with icono="persona" %}{% endif %}</span>
+        <span class="riesgo__quien">{{ persona.quien }}</span>
+        <time class="riesgo__hora tabular-nums" datetime="{{ persona.creada|date:'c' }}">{{ persona.creada|date:"j M, H:i"|lower }}</time>
+        <span class="riesgo__texto">{{ persona.fragmento }}</span>
+        <span class="riesgo__pie">
+          <span class="riesgo__etiqueta"{% if persona.intento %} data-intento{% endif %}>{{ persona.etiqueta }}</span>
+          {% if persona.sin_acceso %}<span class="riesgo__etiqueta">Sin acceso</span>{% elif persona.revisada %}<span class="riesgo__visto">Revisado</span>{% else %}<span class="riesgo__visto">Por revisar</span>{% endif %}
+        </span>
+      </button>
+      <div popover id="riesgo-{{ persona.id }}" class="riesgo__hoja" role="dialog" aria-labelledby="riesgo-{{ persona.id }}-quien">
+        <header class="riesgo__cabeza">
+          <span class="riesgo__cara" aria-hidden="true">{% if persona.iniciales %}{{ persona.iniciales }}{% else %}{% include "panel/parciales/icono_vivo.html" with icono="persona" %}{% endif %}</span>
+          <div>
+            <h3 id="riesgo-{{ persona.id }}-quien">{{ persona.quien }}</h3>
+            <p>{% if persona.cuenta %}Cliente con cuenta{% else %}Visita sin cuenta{% endif %} · {{ persona.veces }} mensaje{{ persona.veces|pluralize }} de riesgo</p>
+          </div>
+          <button type="button" class="riesgo__cerrar" popovertarget="riesgo-{{ persona.id }}" popovertargetaction="hide" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+        </header>
+        <ol role="list" class="riesgo__dicho">
+          {% for mensaje in persona.mensajes %}
+          <li>
+            <p class="riesgo__globo">{{ mensaje.fragmento }}</p>
+            <p class="riesgo__porque">{{ mensaje.que }} · <time datetime="{{ mensaje.creada|date:'c' }}">{{ mensaje.creada|date:"l j \\d\\e F, H:i"|lower }}</time></p>
+          </li>
+          {% endfor %}
+        </ol>
+        <dl class="riesgo__datos">
+          {% if persona.cuenta %}
+          <div><dt>Zona</dt><dd>{{ persona.zona|default:"Sin domicilio" }}</dd></div>
+          <div><dt>Teléfono</dt><dd class="tabular-nums">{{ persona.telefono|default:"Sin teléfono" }}</dd></div>
+          <div><dt>Compras</dt><dd class="tabular-nums">{{ persona.compras }}</dd></div>
+          {% else %}
+          <div><dt>Zona</dt><dd>No la sabemos: de quien entra sin cuenta no guardamos desde dónde escribe.</dd></div>
+          {% endif %}
+        </dl>
+        <div class="riesgo__acciones">
+          {% if persona.sin_acceso %}
+          <form method="post" action="{% url 'api:asistente:acceso_devolver' %}">{% csrf_token %}{% if persona.cuenta %}<input type="hidden" name="cuenta" value="{{ persona.cuenta }}" />{% else %}<input type="hidden" name="huella" value="{{ persona.huella }}" />{% endif %}<button type="submit" class="boton-vidrio">Devolver el acceso</button></form>
+          {% else %}
+          {% if not persona.revisada %}<form method="post" action="{% url 'api:asistente:alerta_revisada' persona.id %}">{% csrf_token %}<button type="submit" class="boton-vidrio">Marcar revisado</button></form>{% endif %}
+          {% if persona.se_reconoce %}
+          <details class="riesgo__negar">
+            <summary>Negar el acceso</summary>
+            <p>{% if persona.cuenta %}No podrá entrar con su cuenta ni usar el chat. Le puedes devolver el acceso cuando quieras.{% else %}No podrá usar el chat el resto del día. Sin cuenta solo la reconocemos hoy.{% endif %}</p>
+            <form method="post" action="{% url 'api:asistente:acceso_negar' persona.id %}">{% csrf_token %}<button type="submit" class="riesgo__si">Sí, negar el acceso</button></form>
+          </details>
+          {% else %}
+          <p class="riesgo__porque">Fue otro día: a quien entra sin cuenta solo se le reconoce el mismo día.</p>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if riesgo.mas %}<p class="text-meta text-text-muted">Y {{ riesgo.mas }} más que no caben en la lista.</p>{% endif %}
+  {% else %}
+  <p>Nadie ha escrito nada de riesgo.</p>
+  {% endif %}
+  {% if riesgo.suspendidas %}
+  <div class="riesgo__fuera">
+    <h3>Cuentas sin acceso</h3>
+    <ul role="list">
+      {% for una in riesgo.suspendidas %}
+      <li>
+        <span><strong>{{ una.quien }}</strong> <small>desde el {{ una.desde|date:"j M, H:i"|lower }}</small></span>
+        <form method="post" action="{% url 'api:asistente:acceso_devolver' %}">{% csrf_token %}<input type="hidden" name="cuenta" value="{{ una.cuenta }}" /><button type="submit" class="boton-vidrio" aria-label="Devolver el acceso a {{ una.quien }}">Devolver el acceso</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</section>

@@ -1,0 +1,114 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% comment %}
+  Trabajadores (/panel/trabajadores/, panel:trabajadores): the team. One line for each person with
+  what they do today, the switch «Reparte hoy», their share of the orders of the period and their
+  day; beside it, how to add someone and what is holding orders back. Every change is a plain POST
+  to `panel:equipo` (panel/views_equipo.py). Context: `ventas.productividad.page_context` and
+  `candidato`, the account found by phone, with its name masked.
+{% endcomment %}
+{% block title %}<title>Trabajadores · Panel · Carnicería El Señor de La Misericordia</title>{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'panel/operaciones.css' %}">{% endblock %}
+{% block lienzo %} lienzo-abierto{% endblock %}
+{% block titulo %}Trabajadores{% endblock %}
+{% block contenido %}
+<div class="pedidos">
+  <section class="vidrio franja-numeros" aria-label="El equipo en números">
+    <dl class="numeros numeros--pares" data-team-summary>
+      <div class="numero"><dt class="numero__nombre">Entregados hoy</dt><dd class="numero__valor tabular-nums">{{ team_delivered_today }}</dd></div>
+      <div class="numero"><dt class="numero__nombre">En preparación</dt><dd class="numero__valor tabular-nums">{{ in_progress }}</dd></div>
+      <div class="numero"><dt class="numero__nombre">Atrasados</dt><dd class="numero__valor tabular-nums{% if late_count %} numero__valor--alerta{% endif %}">{{ late_count }}</dd></div>
+      <div class="numero"><dt class="numero__nombre" title="Tiempo medio de preparación, 30 días">Preparación, 30 días</dt><dd class="numero__valor tabular-nums">{{ team_avg_prep }}</dd></div>
+    </dl>
+  </section>
+  <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+    <section id="colaboradores" aria-labelledby="colaboradores-titulo" data-collaborators class="vidrio bloque lg:col-span-2">
+      <header class="bloque__cabeza">
+        <div>
+          <h2 id="colaboradores-titulo" class="font-display text-titulo">El equipo</h2>
+          <p class="text-meta text-text-muted">{% if delivering %}Hoy reparte{{ delivering|pluralize:",n" }} {{ delivering|join:" y " }}. Los demás preparan.{% else %}Todos preparan. Prende el switch de quien reparte hoy.{% endif %}</p>
+        </div>
+        <nav aria-label="Periodo" class="segmentos vidrio-suave">{% for window in ventanas %}<a href="?ventana={{ window.key }}"{% if window.active %} aria-current="true"{% endif %}>{{ window.label }}</a>{% endfor %}</nav>
+      </header>
+      <form method="post" action="{% url 'panel:equipo' %}" class="modo">{% csrf_token %}<input type="hidden" name="accion" value="modo">
+        <span id="modo-titulo" class="font-semibold">Cómo llegan los pedidos</span>
+        <span role="group" aria-labelledby="modo-titulo" class="segmentos vidrio-suave">
+          <button type="submit" name="automatico" value="1" aria-pressed="{% if automatic %}true{% else %}false{% endif %}">Automático</button>
+          <button type="submit" name="automatico" value="0" aria-pressed="{% if automatic %}false{% else %}true{% endif %}">Cada quien toma</button>
+        </span>
+        <span class="text-meta text-text-muted">{% if automatic %}El más antiguo le llega solo al primero que se desocupa.{% else %}Todos ven los nuevos y el más rápido se lo queda.{% endif %}</span>
+      </form>
+      {% if people %}
+      <ol role="list" class="rank-list">
+        {% for person in people %}
+        <li class="rank-row persona" data-rank-row>
+          <span class="avatar-iniciales" aria-hidden="true">{{ person.initials }}</span>
+          <span class="rank-name">
+            <span class="truncate font-semibold">{{ person.name }}</span>
+            <span class="persona__hoy text-meta text-text-muted tabular-nums">{% if person.here %}<span class="persona__aqui">Conectado</span> · {% endif %}{{ person.orders }} pedido{{ person.orders|pluralize }} · {{ person.kilos|floatformat:"-1" }} kg · {{ person.lines }} producto{{ person.lines|pluralize }}</span>
+          </span>
+          {% if person.worker %}
+          <form method="post" action="{% url 'panel:equipo' %}" class="reparto">{% csrf_token %}<input type="hidden" name="accion" value="reparto"><input type="hidden" name="id" value="{{ person.worker.pk }}">
+            <button type="submit" role="switch" name="activo" value="{% if person.worker.delivers %}0{% else %}1{% endif %}" aria-checked="{% if person.worker.delivers %}true{% else %}false{% endif %}" aria-label="{{ person.name }} reparte hoy" class="reparto__boton">
+              <span class="reparto__texto">Reparte hoy</span>
+              <span class="reparto__pista" aria-hidden="true"><span class="reparto__perilla"></span></span>
+            </button>
+          </form>
+          {% else %}<span class="persona__fuera text-meta text-text-muted">No está en el equipo</span>{% endif %}
+          <span class="persona__parte"><span class="rank-track" aria-hidden="true"><span class="rank-bar" data-rank-bar data-step="{{ person.step }}"></span></span><span class="rank-pct tabular-nums font-semibold">{{ person.percent }} %</span></span>
+          <ul role="list" class="colab-cifras" data-activos="{{ person.figures.active }}" data-atrasados="{{ person.figures.late }}" data-entregados-hoy="{{ person.figures.delivered_today }}">
+            {% if person.worker.delivers %}
+            <li>En ruta <span class="val tabular-nums">{{ person.carried.road }}</span></li>
+            <li>Entregó hoy <span class="val tabular-nums">{{ person.carried.done }}</span></li>
+            {% if person.figures.active %}<li>Le falta preparar <span class="val tabular-nums">{{ person.figures.active }}</span></li>{% endif %}
+            {% else %}
+            <li>En curso <span class="val tabular-nums">{{ person.figures.active }}</span></li>
+            <li>Entregados hoy <span class="val tabular-nums">{{ person.figures.delivered_today }}</span></li>
+            <li>{% if person.figures.late %}<span class="chip chip--atrasado tabular-nums">{{ person.figures.late }} atrasado{{ person.figures.late|pluralize }}</span>{% else %}Atrasados <span class="val tabular-nums">0</span>{% endif %}</li>
+            <li>Preparación <span class="val tabular-nums">{{ person.avg_label }}</span></li>
+            {% endif %}
+          </ul>
+          {% if person.worker %}<form method="post" action="{% url 'panel:equipo' %}" class="persona__baja">{% csrf_token %}<input type="hidden" name="id" value="{{ person.worker.pk }}"><button type="submit" name="accion" value="quitar" class="vidrio-chip" aria-label="Dar de baja a {{ person.name }}">Dar de baja</button></form>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="text-ui text-text-muted">Aún nadie ha despachado pedidos en este periodo. Da de alta a tu equipo con su teléfono.</p>
+      {% endif %}
+    </section>
+    <div class="grid gap-4">
+    <section id="alta" aria-labelledby="alta-titulo" class="vidrio bloque">
+      <header class="bloque__cabeza"><div><h2 id="alta-titulo" class="font-display text-titulo">Dar de alta</h2>
+      <p class="text-meta text-text-muted">Con el teléfono de su cuenta en la tienda.</p></div></header>
+      {% if candidato %}
+      <form class="alta" method="post" action="{% url 'panel:equipo' %}">{% csrf_token %}
+        <p>Encontramos a <strong>{{ candidato.name }}</strong>. Confirma con esa persona antes de agregarla.</p>
+        <label class="alta__campo" for="equipo-nombre">Cómo le dicen <span class="vidrio-campo"><input id="equipo-nombre" name="name" maxlength="60" autocomplete="off" required></span></label>
+        <button type="submit" name="accion" value="agregar" class="boton-vidrio">Agregar al equipo</button>
+      </form>
+      {% endif %}
+      <form class="alta" method="post" action="{% url 'panel:equipo' %}">{% csrf_token %}
+        <label class="alta__campo" for="equipo-telefono">Teléfono <span class="vidrio-campo"><input id="equipo-telefono" name="phone" type="tel" inputmode="tel" autocomplete="off" required></span></label>
+        <button type="submit" name="accion" value="buscar" class="boton-vidrio">Buscar</button>
+      </form>
+    </section>
+    <section aria-labelledby="atorados-titulo" data-stuck-reasons class="vidrio bloque">
+      <header class="bloque__cabeza"><h2 id="atorados-titulo" class="font-display text-titulo">Por qué se atoran</h2></header>
+      {% if stuck_reasons %}
+      <ul role="list" class="colab-razones__lista">
+        {% for reason in stuck_reasons %}
+        <li data-reason="{{ reason.key }}">
+          <p class="text-ui font-semibold">{{ reason.text }}</p>
+          <p class="text-meta text-text-muted">{{ reason.detail }}{% if reason.orders %} Pedidos: {% for id in reason.orders|slice:":4" %}<span class="tabular-nums">#{{ id }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}{% if reason.orders|length > 4 %} y {{ reason.orders|length|add:"-4" }} más{% endif %}.{% endif %}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      <a class="vidrio-chip w-fit" href="{% url 'orders:board' %}">Ir al tablero</a>
+      {% else %}
+      <p class="text-ui text-text-muted">Ningún pedido está detenido: todos avanzan dentro del tiempo que promete la tienda.</p>
+      {% endif %}
+    </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

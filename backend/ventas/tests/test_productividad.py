@@ -1,12 +1,14 @@
-"""Productividad: who dispatches, how long an order takes and why the rest are stuck."""
+"""Trabajadores: who dispatches, how long an order takes and why the rest are stuck."""
 
 import datetime
 import re
+import uuid
 from types import SimpleNamespace
 
 from django.urls import reverse
 from django.utils import timezone
 
+from cuentas import equipo, turnos
 from ventas import productividad
 from ventas.models import claim_order
 from ventas.tests.support import SalesTestCase, take
@@ -15,7 +17,7 @@ from ventas.tests.test_dashboard import make_order
 
 class ProductivityTests(SalesTestCase):
     def html(self, **params):
-        response = self.client.get(reverse("panel:productividad"), params)
+        response = self.client.get(reverse("panel:trabajadores"), params)
         self.assertEqual(response.status_code, 200)
         return response.content.decode()
 
@@ -85,6 +87,17 @@ class ProductivityTests(SalesTestCase):
             ],
         )
 
+    def test_a_paid_order_without_hands_says_what_it_waits_for(self):
+        make_order("confirmed")
+
+        self.assertIn("1 pedido pagado espera su turno", self.html())
+        self.assertIn("Nadie de los que preparan está conectado.", self.html())
+        beto = equipo.agregar(uuid.uuid4(), "Beto")
+        turnos.anotar_llegada(beto)
+        self.assertIn("Le toca al primero que se desocupe.", self.html())
+        turnos.poner_modo(False, "duena")
+        self.assertIn("Nadie ha tomado 1 pedido pagado", self.html())
+
     def test_when_every_order_moves_it_says_so(self):
         make_order("delivered")
 
@@ -94,7 +107,7 @@ class ProductivityTests(SalesTestCase):
         self.client.logout()
 
         self.assertRedirects(
-            self.client.get(reverse("panel:productividad")),
+            self.client.get(reverse("panel:trabajadores")),
             reverse("panel:acceso"),
             fetch_redirect_response=False,
         )

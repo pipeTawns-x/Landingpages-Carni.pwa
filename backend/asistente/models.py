@@ -163,3 +163,25 @@ class Alerta(models.Model):
             creada=created,
             caduca=created + ALERT_LIFETIME,
         )
+
+
+class VisitaCerrada(models.Model):
+    """A visitor who may not use the chat today, by their mark of the day (`asistente.visita`).
+
+    The mark changes every day, so it never lasts more than the day it was written for.
+    """
+
+    huella = models.CharField("huella de visita", max_length=8)
+    dia = models.DateField("día")
+    cerrada = models.DateTimeField(default=timezone.now)
+    cerrada_por = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        verbose_name = "visita sin chat"
+        verbose_name_plural = "visitas sin chat"
+        constraints = [
+            models.UniqueConstraint(fields=["huella", "dia"], name="asistente_visita_y_dia")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.huella} ({self.dia:%d/%m/%Y})"

@@ -38,7 +38,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, models, transaction
 from django.utils import timezone
 
-from cuentas.ejemplo import sembrar_cuentas
+from asistente.ejemplo import sembrar_avisos
+from cuentas.ejemplo import CUENTAS, EQUIPO, sembrar_cuentas
 from inventory import packages
 from inventory.models import Category, Product
 from panel.ajustes import DEFAULT_MAX_KILOS, DEFAULT_MAX_ORDER
@@ -52,6 +53,7 @@ from ventas.models import (
     LoyaltySettings,
     LoyaltyTier,
     OrderRefund,
+    OrderRoute,
     PanelOrder,
     ShopSettings,
     claim_order,
@@ -92,6 +94,14 @@ ORDERS = [
      [("Bistec de Res", "0.500"), ("Costilla de Cerdo", "1.000")]),
     ("o8", "cancelled", 6, "Chuy Villanueva", "+52 444 000 0102", "pickup",
      [("Chuleta de Cerdo", "1.000")]),
+    ("o9", "out_for_delivery", 0, "Nora Galván", "+52 444 000 0107", "delivery",
+     [("Arrachera", "1.000")]),
+    ("o10", "delivered", 0, "Raúl Pineda", "+52 444 000 0108", "delivery",
+     [("Bistec de Res", "1.500")]),
+    ("o11", "preparing", 0, "Elena Ríos", "+52 444 000 0109", "delivery",
+     [("Chorizo Rojo", "1.000"), ("Bistec de Res", "0.500")]),
+    ("o12", "ready", 0, "Memo Cárdenas", "+52 444 000 0110", "pickup",
+     [("Rib Eye", "1.200")]),
 ]  # fmt: skip
 
 # The invented sales of `--sales`: how many days back they go (seventeen weeks: the board compares
@@ -469,26 +479,41 @@ def retire_legacy_names():
         )
         named = [(_name_of(phone), order_id) for order_id, phone in cursor.fetchall()]
         cursor.executemany("UPDATE panel_orders SET customer_name = %s WHERE order_id = %s", named)
+        cursor.executemany(
+            "UPDATE panel_orders SET staff_ref = %s WHERE staff_ref = %s",
+            [(new, old) for old, new in LEGACY_STAFF.items()],
+        )
     for old, new in LEGACY_COLLABORATORS.items():
         OrderAssignment.objects.filter(staff_name=old).update(staff_name=new)
+    for old, new in LEGACY_STAFF.items():
+        OrderAssignment.objects.filter(staff_ref=old).update(staff_ref=new)
 
 
 # Synthetic collaborators for the ranking of the board (T5). Names are invented, never real staff.
+(ANA,) = map(str, EQUIPO)
+BETO, LUIS, MARTA = (str(CUENTAS[who].account_id) for who in ("beto", "luis", "marta"))
 COLLABORATORS = {
-    "preview-colab-ana": "Ana Ruiz",
-    "preview-colab-luis": "Luis Mora",
-    "preview-colab-marta": "Marta Salinas",
+    ANA: "Ana Ruiz",
+    BETO: "Beto Salas",
+    LUIS: "Luis Mora",
+    MARTA: "Marta Salinas",
+}
+# The names they had before they were accounts of the store.
+LEGACY_STAFF = {
+    "preview-colab-ana": ANA,
+    "preview-colab-luis": LUIS,
+    "preview-colab-marta": MARTA,
 }
 # (key, collaborator, lines, kilos, hours ago it finished, minutes it took)
 DISPATCHES = [
-    ("d1", "preview-colab-ana", 4, "3.500", 2, 22),
-    ("d2", "preview-colab-ana", 2, "1.250", 5, 18),
-    ("d3", "preview-colab-ana", 6, "4.800", 30, 35),
-    ("d4", "preview-colab-luis", 3, "2.000", 3, 41),
-    ("d5", "preview-colab-luis", 5, "3.200", 28, 38),
-    ("d6", "preview-colab-marta", 1, "0.750", 4, 12),
-    ("d7", "preview-colab-marta", 2, "1.500", 76, 25),
-    ("d8", "preview-colab-luis", 4, "2.900", 120, 44),
+    ("d1", ANA, 4, "3.500", 2, 22),
+    ("d2", ANA, 2, "1.250", 5, 18),
+    ("d3", ANA, 6, "4.800", 30, 35),
+    ("d4", LUIS, 3, "2.000", 3, 41),
+    ("d5", LUIS, 5, "3.200", 28, 38),
+    ("d6", MARTA, 1, "0.750", 4, 12),
+    ("d7", MARTA, 2, "1.500", 76, 25),
+    ("d8", LUIS, 4, "2.900", 120, 44),
 ]
 
 
@@ -506,14 +531,36 @@ def seed_dispatches(now):
             now=finished - timedelta(minutes=minutes),
         )
         finish_order(order_id, now=finished)
-    claim_order(
-        uuid.uuid5(ORDER_NAMESPACE, "o4"),
-        "preview-colab-ana",
-        staff_name=COLLABORATORS["preview-colab-ana"],
-        lines_count=1,
-        kilos=Decimal("0.600"),
-        now=now - timedelta(minutes=15),
-    )
+    for key, staff, kilos, minutes in (
+        ("o4", ANA, "0.600", 15),
+        ("o11", BETO, "1.500", 20),
+        ("o12", BETO, "1.200", 45),
+    ):
+        order_id = uuid.uuid5(ORDER_NAMESPACE, key)
+        claim_order(
+            order_id,
+            staff,
+            staff_name=COLLABORATORS[staff],
+            lines_count=1,
+            kilos=Decimal(kilos),
+            now=now - timedelta(minutes=minutes),
+        )
+        if key == "o12":
+            finish_order(order_id, now=now - timedelta(minutes=25))
+
+
+def seed_routes(now):
+    """Luis delivers today: an order on the road and another one already handed over."""
+    for key, left, arrived in (("o9", 25, None), ("o10", 50, 30)):
+        OrderRoute.objects.get_or_create(
+            order_id=uuid.uuid5(ORDER_NAMESPACE, key),
+            defaults={
+                "staff_ref": LUIS,
+                "staff_name": COLLABORATORS[LUIS],
+                "left_at": now - timedelta(minutes=left),
+                "delivered_at": now - timedelta(minutes=arrived) if arrived else None,
+            },
+        )
 
 
 # Rule 2 in the preview: paid orders short of stock, with real-sounding customers (Eduardo,
@@ -817,12 +864,14 @@ class Command(BaseCommand):
             if options["sales"]:
                 sembrar_cortes(now)
             seed_dispatches(now)
+            seed_routes(now)
             seed_ledger()
             sembrar_compras()
             seed_shop_rules()
             seed_affiliate_plan()
             seed_admin()
             sembrar_cuentas(lambda name, kilos: _line(products[name], kilos))
+            sembrar_avisos(now)
             number_orders()
         if options["verbosity"]:
             self.stdout.write(

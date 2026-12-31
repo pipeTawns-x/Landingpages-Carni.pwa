@@ -22,7 +22,7 @@ NINE = [
     "Inventario",
     "Clientes",
     "Asistente",
-    "Productividad",
+    "Trabajadores",
     "BuildAds",
     "ProductAds",
     "Ajustes",

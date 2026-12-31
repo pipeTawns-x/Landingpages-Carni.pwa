@@ -134,7 +134,7 @@
   /* ---------- History ---------- */
 
   .hist-filtros {display: flex; flex-wrap: wrap; gap: .5rem}
-  /* ---------- Productividad: one line for each person, with their share of the orders ---------- */
+  /* ---------- Trabajadores: a line for each person, their share, their day and the switch ---------- */
 
   .rank-list {display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none}
   .rank-row {display: grid; grid-template-columns: 2.25rem minmax(7rem, 14rem) minmax(0, 1fr) 3rem; align-items: center; gap: .5rem .75rem; padding: .875rem 0}
@@ -151,7 +151,33 @@
   .colab-razones__lista li::before {content: ""; width: .5625rem; height: .5625rem; margin-top: .4375rem; border-radius: 9999px; background: var(--color-red)}
   .colab-razones__lista p {grid-column: 2; margin: 0}
   @media (min-width: 40rem) {.rank-detalle {display: block}}
-  @media (max-width: 39.99rem) {.colab-cifras {grid-column: 1 / -1}}
+  .persona {grid-template-columns: 2.25rem minmax(0, 1fr) auto; padding: 1rem 0}
+  .persona .colab-cifras {grid-column: 2; align-items: center}
+  .persona__parte {display: grid; grid-column: 2 / -1; grid-template-columns: minmax(0, 1fr) 3rem; align-items: center; gap: .75rem}
+  .persona__baja {justify-self: end; margin: 0}
+  .persona__fuera {justify-self: end; text-align: right}
+  .reparto {justify-self: end; margin: 0}
+  .reparto__boton {display: inline-flex; align-items: center; gap: .625rem; min-height: 2.75rem; padding: 0; border: 0; border-radius: 9999px; font: inherit; font-size: .875rem; font-weight: 600; color: var(--color-text); background: none; cursor: pointer}
+  .reparto__pista {display: block; width: 3.25rem; height: 1.875rem; border-radius: 9999px; background: rgb(38 16 6 / .35); box-shadow: inset 0 1px 3px rgb(38 16 6 / .35)}
+  .reparto__perilla {display: block; width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #fff; box-shadow: 0 2px 5px rgb(38 16 6 / .45); transform: translate(.1875rem, .1875rem)}
+  .reparto__boton[aria-checked="true"] .reparto__pista {background: var(--vidrio-rojo)}
+  .reparto__boton[aria-checked="true"] .reparto__perilla {transform: translate(1.5625rem, .1875rem)}
+  .reparto__boton:focus-visible {outline: 2px solid var(--vidrio-foco); outline-offset: 2px}
+  .modo {display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; padding-bottom: .875rem; border-bottom: 1px solid var(--color-border)}
+  .modo .segmentos button {min-height: 2.75rem; padding: 0 .875rem; border: 0; border-radius: 9999px; font: inherit; font-size: .875rem; white-space: nowrap; color: var(--color-text); background: none; cursor: pointer}
+  .modo .segmentos button[aria-pressed="true"] {font-weight: 600; color: #fff; background: var(--color-red)}
+  .modo .segmentos button:focus-visible {outline: 2px solid var(--vidrio-foco); outline-offset: 2px}
+  .persona__aqui {font-weight: 600; color: var(--color-success)}
+  .alta {display: grid; gap: .75rem; margin: 0}
+  .alta + .alta {margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-border)}
+  .alta p {margin: 0; font-size: .875rem}
+  .alta__campo {display: grid; gap: .375rem; font-size: .875rem; font-weight: 600}
+  .alta__campo input {width: 100%; min-height: 2.75rem; border: 0; font: inherit; font-size: 1rem; color: inherit; background: none}
+  .alta > .boton-vidrio {justify-self: start}
+  @media (max-width: 39.99rem) {
+    .colab-cifras, .persona .colab-cifras, .persona__parte {grid-column: 1 / -1}
+    .persona__baja {grid-column: 1 / -1}
+  }
 }
 
 [data-board-fallback][hidden] {display: none}

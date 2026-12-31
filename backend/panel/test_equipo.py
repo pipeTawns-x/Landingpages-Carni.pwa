@@ -1,4 +1,7 @@
-"""Ajustes → Equipo: who works in the store. Added by phone, taken off without deleting."""
+"""Trabajadores: who works in the store and who delivers today.
+
+Someone is added by phone and taken off without deleting their row.
+"""
 
 import re
 import uuid
@@ -12,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from api.tests.test_cuenta import invite_session, make_order
-from cuentas import equipo
+from cuentas import equipo, turnos
 from cuentas.models import Trabajador
 from panel.test_secciones import FxGateway
 from panel.tests import sign_in_as_panel_admin
@@ -31,16 +34,16 @@ class TeamTestCase(TestCase):
         sign_in_as_panel_admin(self.client)
         self.enterContext(mock.patch("ventas.services.get_gateway", return_value=FxGateway()))
         self.lookup = self.enterContext(
-            mock.patch("cuentas.equipo.find_account_by_phone", return_value=FOUND)
+            mock.patch("cuentas.equipo.find_verified_account_by_phone", return_value=FOUND)
         )
-        self.section = f"{reverse('panel:ajustes')}?seccion=equipo"
+        self.section = reverse("panel:trabajadores")
 
     def send(self, **data):
         return self.client.post(reverse("panel:equipo"), data)
 
     def page(self):
         html = self.client.get(self.section).content.decode()
-        return re.search(r'<section id="aj-equipo".*?</section>', html, re.S).group(0)
+        return re.search(r'<section id="colaboradores".*?<section aria', html, re.S).group(0)
 
     def said(self, response):
         return [str(message) for message in get_messages(response.wsgi_request)]
@@ -65,25 +68,29 @@ class SearchAndAddTests(TeamTestCase):
         worker = Trabajador.objects.get()
         self.assertEqual((worker.account_id, worker.name, worker.is_active), (BETO, "Beto", True))
         self.assertEqual(self.said(response)[-1], "Listo: Beto ya está en el equipo.")
-        self.assertIn("<strong>Beto</strong>", self.page())
+        self.assertIn(">Beto</span>", self.page())
         self.assertNotIn("B*** S***", self.page())
 
-    def test_the_index_says_how_many_work_here(self):
-        def index():
-            html = self.client.get(reverse("panel:ajustes")).content.decode()
-            return re.search(r'data-aj-valor="equipo">([^<]*)<', html).group(1)
+    def test_the_old_address_in_ajustes_leads_here(self):
+        response = self.client.get(f"{reverse('panel:ajustes')}?seccion=equipo")
 
-        self.assertEqual(index(), "Nadie todavía")
-        self.add()
-
-        self.assertEqual(index(), "1 persona")
+        self.assertRedirects(response, self.section)
+        self.assertNotIn(
+            'data-aj-valor="equipo"', self.client.get("/panel/ajustes/").content.decode()
+        )
 
     def test_a_phone_with_no_account_says_so(self):
         self.lookup.return_value = None
 
         response = self.send(accion="buscar", phone=PHONE)
 
-        self.assertEqual(self.said(response), ["No hay una cuenta con ese teléfono."])
+        self.assertEqual(
+            self.said(response),
+            [
+                "No hay una cuenta con ese teléfono comprobado. Pídele que se registre en la "
+                "tienda y escriba el código que le llega por SMS."
+            ],
+        )
         self.assertNotIn('value="agregar"', self.page())
 
     def test_a_short_phone_is_not_looked_up(self):
@@ -120,7 +127,7 @@ class RemoveTests(TeamTestCase):
         self.worker.refresh_from_db()
         self.assertFalse(self.worker.is_active)
         self.assertEqual(self.said(response)[-1], "Listo: Beto ya no está en el equipo.")
-        self.assertNotIn("<strong>Beto</strong>", self.page())
+        self.assertNotIn(">Beto</span>", self.page())
         self.assertEqual(equipo.activos().count(), 0)
 
     def test_adding_them_again_brings_the_same_row_back(self):
@@ -140,6 +147,82 @@ class RemoveTests(TeamTestCase):
         self.assertTrue(self.worker.is_active)
 
 
+class SwitchTests(TeamTestCase):
+    def setUp(self):
+        super().setUp()
+        self.add()
+        self.worker = Trabajador.objects.get()
+
+    def turn(self, on):
+        return self.said(self.send(accion="reparto", id=self.worker.pk, activo="1" if on else "0"))
+
+    def test_it_says_who_delivers_today_until_it_is_turned_again(self):
+        self.assertIn('aria-checked="false"', self.page())
+        self.assertIn("Todos preparan", self.page())
+
+        self.assertEqual(self.turn(True)[-1], "Listo: Beto reparte desde ahora.")
+
+        self.worker.refresh_from_db()
+        self.assertTrue(self.worker.delivers)
+        self.assertIsNotNone(self.worker.delivers_since)
+        self.assertIn('aria-checked="true"', self.page())
+        self.assertIn("Hoy reparte Beto", self.page())
+        self.assertEqual(self.turn(False)[-1], "Listo: Beto vuelve a preparar pedidos.")
+        self.worker.refresh_from_db()
+        self.assertFalse(self.worker.delivers)
+
+    def test_it_warns_about_what_they_have_half_done(self):
+        order = make_order(status="preparing")
+        OrderAssignment.objects.create(order_id=order, staff_ref=str(BETO), staff_name="Beto")
+
+        said = self.turn(True)[-1]
+
+        self.assertIn("Beto reparte desde ahora. Todavía prepara un pedido; lo termina", said)
+
+    def test_someone_who_left_the_team_has_no_switch(self):
+        self.send(accion="quitar", id=self.worker.pk)
+
+        self.assertEqual(self.turn(True)[-1], "Esa persona ya no está en el equipo.")
+        self.worker.refresh_from_db()
+        self.assertFalse(self.worker.delivers)
+
+
+class HowOrdersArriveTests(TeamTestCase):
+    def test_the_owner_chooses_between_the_two_ways(self):
+        self.assertTrue(turnos.automatico())
+        self.assertIn('value="1" aria-pressed="true"', self.page())
+
+        said = self.said(self.send(accion="modo", automatico="0"))
+
+        self.assertEqual(
+            said[-1], "Listo: cada quien toma sus pedidos, y el más rápido se lo queda."
+        )
+        self.assertFalse(turnos.automatico())
+        self.assertIn('value="0" aria-pressed="true"', self.page())
+        self.send(accion="modo", automatico="1")
+        self.assertTrue(turnos.automatico())
+
+    def test_each_person_shows_if_they_are_here_and_what_they_prepared(self):
+        self.add()
+        self.assertNotIn("Conectado", self.page())
+        turnos.anotar_llegada(Trabajador.objects.get())
+        for kilos in ("2.500", "1.000"):
+            OrderAssignment.objects.create(
+                order_id=uuid.uuid4(),
+                staff_ref=str(BETO),
+                staff_name="Beto",
+                lines_count=2,
+                kilos=kilos,
+                started_at=timezone.now() - timedelta(minutes=5),
+                finished_at=timezone.now(),
+            )
+
+        page = self.page()
+
+        self.assertIn("Conectado", page)
+        self.assertIn("2 pedidos · 3.5 kg · 4 productos", page)
+
+
 class WhoMayChangeTheTeamTests(TeamTestCase):
     def test_without_the_panel_open_nothing_happens(self):
         self.client.logout()
@@ -153,11 +236,16 @@ class WhoMayChangeTheTeamTests(TeamTestCase):
         self.client.logout()
         invite_session(self.client, self)
 
-        for data in ({"accion": "buscar", "phone": PHONE}, {"accion": "agregar", "name": "X"}):
+        for data in (
+            {"accion": "buscar", "phone": PHONE},
+            {"accion": "agregar", "name": "X"},
+            {"accion": "modo", "automatico": "0"},
+        ):
             self.assertEqual(self.send(**data).status_code, 403, data)
 
         self.lookup.assert_not_called()
         self.assertFalse(Trabajador.objects.exists())
+        self.assertTrue(turnos.automatico())
 
     def test_it_only_takes_a_post(self):
         self.assertEqual(self.client.get(reverse("panel:equipo")).status_code, 405)
@@ -175,6 +263,18 @@ class ExampleStoreLookupTests(TestCase):
 
         self.assertEqual(str(found.id), "00000000-0000-4000-8000-000000000001")
         self.assertEqual(found.masked_name, "A*** M***")
+
+    @override_settings(
+        ACCOUNT_BY_PHONE="cuentas.ejemplo.por_telefono", CARNI_LOGIN_SERVICE="http://login.test"
+    )
+    def test_who_signed_up_in_this_computer_is_found_by_the_phone_they_proved(self):
+        with mock.patch(
+            "config.login_de_ejemplo.cuenta_verificada", return_value=(BETO, "Felipe Mora")
+        ) as asked:
+            found = equipo.buscar("4441234567")
+
+        asked.assert_called_once_with("4441234567")
+        self.assertEqual((found.id, found.masked_name), (BETO, "F*** M***"))
 
     def test_outside_the_example_store_the_sample_phone_finds_nobody(self):
         self.assertIsNone(equipo.buscar("4440000001"))

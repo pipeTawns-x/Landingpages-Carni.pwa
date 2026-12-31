@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from asistente.models import Alerta, Lectura, ProductoLeido
+from asistente.models import Alerta, Lectura, ProductoLeido, VisitaCerrada
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -21,6 +21,12 @@ class AlertaAdmin(ReadOnlyAdmin):
     list_display = ("creada", "tipo", "fragmento", "cuenta", "huella", "revisada", "caduca")
     list_filter = ("tipo", "creada", "revisada")
     search_fields = ("fragmento", "huella")
+
+
+@admin.register(VisitaCerrada)
+class VisitaCerradaAdmin(ReadOnlyAdmin):
+    list_display = ("huella", "dia", "cerrada", "cerrada_por")
+    list_filter = ("dia",)
 
 
 @admin.register(Lectura)

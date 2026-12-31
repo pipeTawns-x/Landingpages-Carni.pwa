@@ -1,38 +1,12 @@
 {% load asistente_seguridad %}
 {% comment %}
-  Section «Seguridad» of Ajustes: what the chat of the store saw. It reads its own data with
-  `avisos_del_chat` and reuses the rows of Ajustes, so it needs no style of its own.
+  Section «Seguridad» of Ajustes: how many messages of risk the chat of the store stopped and what
+  it watches. The messages themselves are read and answered in the Asistente.
 {% endcomment %}
 {% avisos_del_chat as chat %}
 <p><strong>{{ chat.semana }} aviso{{ chat.semana|pluralize }} en los últimos 7 días</strong></p>
-<p class="nota">El chat revisa cada mensaje. Si ve algo de riesgo, no se lo pasa a la inteligencia artificial y lo anota aquí. Los avisos se borran solos a los {{ chat.dias }} días.</p>
-{% for grupo in chat.grupos %}
-<h3 class="aj-grupo">{{ grupo.titulo }}</h3>
-<p class="nota">{{ grupo.nota }}</p>
-{% if grupo.avisos %}
-<ul class="aj-filas" role="list">
-  {% for aviso in grupo.avisos %}
-  <li class="aj-fila aj-fila--corta">
-    <span class="aj-fila__texto break-words">
-      <strong>{{ aviso.quien }} · {{ aviso.veces }} aviso{{ aviso.veces|pluralize }}</strong>
-      {% for cosa in aviso.cosas %}
-      <span>{{ cosa.que }}</span>
-      <small>«{{ cosa.fragmento }}» · <time class="aj-fecha">{{ cosa.creada|date:"d/m H:i" }}</time></small>
-      {% endfor %}
-    </span>
-    {% if aviso.revisada %}
-    <small>Revisada</small>
-    {% else %}
-    <form method="post" action="{% url 'api:asistente:alerta_revisada' aviso.id %}">{% csrf_token %}<button type="submit" class="boton-vidrio">Marcar revisada</button></form>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
-{% if grupo.mas %}<p class="nota">Y {{ grupo.mas }} más que no caben en la lista.</p>{% endif %}
-{% else %}
-<p>No hay avisos.</p>
-{% endif %}
-{% endfor %}
+<p class="nota">El chat revisa cada mensaje. Si ve algo de riesgo, no se lo pasa a la inteligencia artificial y te lo deja en el Asistente. Los avisos se borran solos a los {{ chat.dias }} días.</p>
+<p><a class="boton-vidrio" href="{% url 'panel:asistente' %}#riesgo">Ver los mensajes de riesgo</a></p>
 <h3 class="aj-grupo">Qué se vigila</h3>
 <ul class="aj-pasa">
   {% for cosa in chat.vigilado %}<li>{{ cosa }}</li>{% endfor %}

@@ -1,4 +1,4 @@
-"""What the administrator needs to know about the team: the page Productividad.
+"""What the administrator needs to know about the team: the page Trabajadores.
 
 Per collaborator, their share of the orders of the window, the active orders, the ones delivered
 today, the late ones and the average preparation time (`collaborator_ranking`); and why orders are
@@ -11,12 +11,20 @@ import datetime
 import logging
 
 from django.db import DatabaseError
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.timesince import timesince
 
+from cuentas import equipo, turnos
 from ventas import domain, segundo_lote
-from ventas.models import OrderAssignment, PanelOrder, assignees_for, collaborator_ranking
+from ventas.models import (
+    OrderAssignment,
+    OrderRoute,
+    PanelOrder,
+    assignees_for,
+    collaborator_ranking,
+    initials_of,
+)
 from ventas.ventana import DeliveryWindow
 from ventas.views.comun import with_labels
 from ventas.views.tablero import minutes_label, today_start
@@ -87,10 +95,11 @@ def figures(orders, delivered_today):
     return by_ref
 
 
-def stuck_reasons(orders, waiting_lot):
+def stuck_reasons(orders, waiting_lot, *, automatic=False, somebody=True):
     """The reasons orders are not moving, most useful first. Empty when nothing is stuck.
 
     Each reason is `{"key", "text", "detail", "orders"}`; `orders` are the short ids involved.
+    `automatic` says the store deals the orders out, and `somebody` that there is who to deal to.
     """
     now = timezone.now()
     open_orders = [order for order in orders if order.status != "delivered"]
@@ -104,11 +113,19 @@ def stuck_reasons(orders, waiting_lot):
         detail = f"El más antiguo espera hace {timesince(oldest.created_at, now, depth=1)}."
         if late:
             detail += f" {_count(late, 'está atrasado', 'están atrasados')}."
+        text = "Nadie ha tomado " + _count(len(unclaimed), "pedido pagado", "pedidos pagados")
+        if automatic:
+            text = _count(len(unclaimed), "pedido pagado espera", "pedidos pagados esperan")
+            text += " su turno"
+            detail += (
+                " Le toca al primero que se desocupe."
+                if somebody
+                else " Nadie de los que preparan está conectado."
+            )
         reasons.append(
             {
                 "key": "sin-tomar",
-                "text": "Nadie ha tomado "
-                + _count(len(unclaimed), "pedido pagado", "pedidos pagados"),
+                "text": text,
                 "detail": detail,
                 "orders": [o.folio for o in unclaimed],
             }
@@ -196,6 +213,50 @@ def ranking(window):
     ]
 
 
+def carried_by_person(since):
+    """`{staff_ref: {"road": n, "done": n}}`: on the way to a door now, and delivered since then."""
+    live = OrderRoute.objects.filter(released_at__isnull=True)
+    rows = (
+        live.filter(Q(delivered_at__isnull=True) | Q(delivered_at__gte=since))
+        .order_by()
+        .values("staff_ref")
+        .annotate(
+            road=Count("id", filter=Q(delivered_at__isnull=True)),
+            done=Count("id", filter=Q(delivered_at__isnull=False)),
+        )
+    )
+    return {row["staff_ref"]: {"road": row["road"], "done": row["done"]} for row in rows}
+
+
+def people(rows, team, carried):
+    """One line for each person: the whole team, with orders or not, and whoever dispatched some
+    without being in it (the owner herself, or someone who left). The most orders go first."""
+    nothing = {"active": 0, "late": 0, "delivered_today": 0}
+    workers = {str(worker.account_id): worker for worker in equipo.activos()}
+    ranked = {row["rank"].staff_ref: row for row in rows}
+    lines = []
+    for ref in (*ranked, *(ref for ref in workers if ref not in ranked)):
+        row, worker = ranked.get(ref), workers.get(ref)
+        name = (worker.name if worker else row["name"]) or "Sin nombre"
+        lines.append(
+            {
+                "name": name,
+                "initials": initials_of(name),
+                "worker": worker,
+                "here": bool(worker) and turnos.esta_aqui(worker),
+                "orders": row["rank"].orders if row else 0,
+                "lines": row["rank"].lines if row else 0,
+                "kilos": row["rank"].kilos if row else 0,
+                "percent": row["percent"] if row else 0,
+                "step": row["step"] if row else 0,
+                "avg_label": row["avg_label"] if row else "—",
+                "figures": team.get(ref, nothing),
+                "carried": carried.get(ref, {"road": 0, "done": 0}),
+            }
+        )
+    return lines
+
+
 def _open_orders():
     """Every open order, the ones that wait for stock included, as the board reads them."""
     window = DeliveryWindow.current()
@@ -215,7 +276,7 @@ def _or(default, read, *args):
     try:
         return read(*args)
     except DatabaseError:
-        logger.exception("Productividad could not read %s", read.__name__)
+        logger.exception("Trabajadores could not read %s", read.__name__)
         return default
 
 
@@ -236,12 +297,15 @@ def page_context(query):
     )
     rows = _or([], ranking, window)
     team = figures(orders, delivered_today)
-    for row in rows:
-        row["figures"] = team.get(
-            row["rank"].staff_ref, {"active": 0, "late": 0, "delivered_today": 0}
-        )
+    lines = _or([], people, rows, team, _or({}, carried_by_person, today))
+    automatic = _or(True, turnos.automatico)
+    preparing = [line for line in lines if line["here"] and not line["worker"].delivers]
     return {
-        "ranking_rows": rows,
+        "people": lines,
+        "automatic": automatic,
+        "delivering": [
+            line["name"] for line in lines if line["worker"] and line["worker"].delivers
+        ],
         "ventanas": [
             {"key": key, "label": label, "active": key == window}
             for key, (label, _) in WINDOWS.items()
@@ -250,5 +314,7 @@ def page_context(query):
         "team_delivered_today": sum(delivered_today.values()),
         "in_progress": sum(1 for order in orders if order.status == "preparing"),
         "late_count": sum(order.is_late for order in orders),
-        "stuck_reasons": stuck_reasons(ready_to_work, len(lot.waiting)),
+        "stuck_reasons": stuck_reasons(
+            ready_to_work, len(lot.waiting), automatic=automatic, somebody=bool(preparing)
+        ),
     }

@@ -45,9 +45,14 @@ ADDRESSES = {
     "direcciones": "cuenta/direcciones/",
     "direccion": "cuenta/direcciones/{address}/",
     "facturacion": "cuenta/facturacion/",
+    "foto": "cuenta/foto/",
     "trabajo_pedidos": "trabajo/pedidos/",
+    "trabajo_tablero": "trabajo/tablero/",
+    "trabajo_mover": "trabajo/pedidos/{purchase}/mover/",
     "mensajes": "asistente/mensajes/",
     "alerta_revisada": "asistente/alertas/{alert}/revisada/",
+    "acceso_negar": "asistente/alertas/{alert}/negar/",
+    "acceso_devolver": "asistente/accesos/devolver/",
     "producto-list": "productos/",
     "producto-detail": "productos/{product}/",
     "api-root": "",
@@ -62,6 +67,7 @@ OF_CARLA = (401, 404, 404, 404, 404, 403)
 ANYONE = (200,) * 6
 ONLY_THE_PANEL = (403, 403, 403, 403, 200, 403)
 DOOR = "/panel/acceso/"
+TO_THE_ASISTENTE = (DOOR, DOOR, DOOR, DOOR, "/panel/asistente/#riesgo", 403)
 
 # (address, method) -> what each one gets: a status, or where it is sent.
 TABLE = {
@@ -79,10 +85,18 @@ TABLE = {
     ("facturacion", "put"): OF_CARLA,  # it asks for the address of Carla
     ("facturacion", "delete"): (401, 204, 204, 204, 204, 403),
     ("trabajo_pedidos", "get"): (401, 403, 200, 403, 403, 403),
+    ("trabajo_tablero", "get"): (401, 403, 200, 403, 403, 403),
+    # Another worker has that order: whoever works here is told so, and nobody else gets that far.
+    ("trabajo_mover", "post"): (401, 403, 409, 403, 403, 403),
+    ("foto", "get"): OF_CARLA,  # nobody here has one, and hers has no address of its own
+    ("foto", "put"): (401, 400, 400, 400, 400, 403),
+    ("foto", "delete"): (401, 204, 204, 204, 204, 403),
     ("mensajes", "get"): ANYONE,
     ("mensajes", "post"): ANYONE,
     ("mensajes", "delete"): (204,) * 6,
-    ("alerta_revisada", "post"): (DOOR, DOOR, DOOR, DOOR, "/panel/ajustes/", 403),
+    ("alerta_revisada", "post"): TO_THE_ASISTENTE,
+    ("acceso_negar", "post"): TO_THE_ASISTENTE,
+    ("acceso_devolver", "post"): TO_THE_ASISTENTE,
     ("producto-list", "get"): ANYONE,
     ("producto-list", "post"): (403, 403, 403, 403, 201, 403),
     ("producto-detail", "get"): ANYONE,
@@ -95,7 +109,15 @@ TABLE = {
     ("sesion", "delete"): (204,) * 6,
 }
 # These only listen to the session of the browser: a key alone is a visitor to them.
-SESSION_ONLY = {"mensajes", "alerta_revisada", "producto-list", "producto-detail", "api-root"}
+SESSION_ONLY = {
+    "mensajes",
+    "alerta_revisada",
+    "acceso_negar",
+    "acceso_devolver",
+    "producto-list",
+    "producto-detail",
+    "api-root",
+}
 # And this one only to the key.
 KEY_ONLY = {"sesion"}
 
@@ -178,6 +200,7 @@ class PermissionTableTests(TestCase):
             ("direccion", "patch"): {"calle": "Carranza 400"},
             ("facturacion", "put"): {"direccion": self.ids["address"]},
             ("mensajes", "post"): {"mensaje": "hola"},
+            ("trabajo_mover", "post"): {"a": "ready"},
             ("producto-list", "post"): self.product("Corte nuevo"),
             ("producto-detail", "put"): self.product("Corte cambiado"),
             ("producto-detail", "patch"): {"descripcion": "Otra descripción."},
