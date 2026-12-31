@@ -111,7 +111,8 @@ class AccessPageTests(TestCase):
         # The search of the header is the one GET form of every page, and it has no password.
         forms = [attrs for attrs in tags.named("form") if attrs.get("role") != "search"]
 
-        self.assertEqual(len(forms), 4)
+        # Password, sign-up, recovery, new password, and the three of the six-digit codes.
+        self.assertEqual(len(forms), 7)
         for attrs in forms:
             self.assertEqual(attrs["method"], "post")
         self.assertEqual(
@@ -266,7 +267,12 @@ class AccessAssetsTests(SimpleTestCase):
     def test_the_script_reaches_no_other_site_and_keeps_no_secret(self):
         source = read(finders.find("tienda/acceso.js"))
 
-        self.assertNotRegex(source, r"https?://")
+        # The captcha of Supabase Auth is Cloudflare's: its script is the one address outside the
+        # project, and the policy of the page lets it run only with a site key.
+        self.assertEqual(
+            re.findall(r"""https?://[^\s"'`]+""", source),
+            ["https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"],
+        )
         self.assertNotIn("service_role", source.lower())
         self.assertNotIn("innerHTML", source)
 

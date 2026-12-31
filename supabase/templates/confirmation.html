@@ -2,17 +2,15 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>Confirma tu correo</title>
+  <title>Tu código para crear tu cuenta</title>
 </head>
 <body style="margin:0;padding:24px;background:#f4ede4;color:#21130b;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;">
   <div style="max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border-radius:16px;">
     <p style="margin:0 0 8px;font-weight:bold;color:#7a1a12;">Carnicería El Señor de La Misericordia</p>
-    <h1 style="margin:0 0 16px;font-size:22px;">Confirma tu correo</h1>
-    <p>Gracias por crear tu cuenta. Confirma que este correo es tuyo para poder entrar.</p>
-    <p style="margin:24px 0;">
-      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 24px;border-radius:999px;background:#7a1a12;color:#ffffff;font-weight:bold;text-decoration:none;">Confirmar mi correo</a>
-    </p>
-    <p style="margin:0;color:#5b4636;font-size:14px;">Si no creaste una cuenta, ignora este mensaje.</p>
+    <h1 style="margin:0 0 16px;font-size:22px;">Tu código para crear tu cuenta</h1>
+    <p>Escribe estos seis números en la página para confirmar que este correo es tuyo.</p>
+    <p style="margin:24px 0;padding:16px;border-radius:12px;background:#f4ede4;font-size:32px;font-weight:bold;letter-spacing:8px;text-align:center;">{{ .Token }}</p>
+    <p style="margin:0;color:#5b4636;font-size:14px;">El código vence en 10 minutos y sirve una sola vez. Nadie de la carnicería te lo va a pedir. Si no creaste una cuenta, ignora este mensaje.</p>
   </div>
 </body>
 </html>

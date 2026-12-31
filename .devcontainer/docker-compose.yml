@@ -1,7 +1,8 @@
 # Todo Carni-mvp en Docker. Las versiones están fijas: las imágenes en los Dockerfile de esta
 # carpeta, Django y lo de Python en backend/uv.lock, y React, Tailwind y Vite en package-lock.json.
 #
-#   docker compose up                        prende la tienda con datos de ejemplo
+#   sh backend/scripts/carni.sh prender      prende la tienda, el correo y el login; `apagar` los apaga
+#   docker compose up                        lo mismo, a mano y sin las llaves del .env
 #   docker compose run --rm app npm test     usa las herramientas de las pantallas
 #   docker compose run --rm pruebas          corre las pruebas de Django
 #   docker compose --env-file backend/.env run --rm respaldo    respalda la base y prueba el respaldo
@@ -19,12 +20,28 @@ services:
       # asistente contesta con reglas.
       CARNI_PREVIEW_MODEL_PORT: "${CARNI_MODELO_PUERTO:-11436}"
       ASSISTANT_MODEL_NAME: "${CARNI_MODELO:-qwen3.5:4b}"
+      # Las cuentas con código: el servicio `login` de abajo. La tienda le pasa /auth/v1/ (no hay
+      # otra puerta) y deja los SMS en el buzón de `correo`.
+      CARNI_LOGIN_SERVICE: http://login:9999
+      CARNI_LLAVES: /llaves
+      CARNI_BUZON_PUERTO: "${CARNI_CORREO_PUERTO:-8025}"
+      CARNI_SMS: "${CARNI_SMS:-buzon}"
+      # El cobro con tarjeta: simulado y sin internet, o la página de Stripe en modo de prueba si
+      # backend/scripts/carni.sh entrega una llave de prueba. Una llave real no la acepta.
+      CARNI_STRIPE_KEY: "${CARNI_STRIPE_KEY:-}"
+      CARNI_STRIPE_WEBHOOK_SECRET: "${CARNI_STRIPE_WEBHOOK_SECRET:-}"
     ports:
       # Solo esta computadora la puede abrir: al panel de ejemplo se entra con un enlace.
       # Adentro y afuera es el mismo puerto: el asistente lee la tienda por su propia dirección.
       - "127.0.0.1:${CARNI_PUERTO:-8000}:${CARNI_PUERTO:-8000}"
     volumes:
       - datos:/datos
+      - llaves:/llaves:ro
+      - ../supabase/templates:/workspace/supabase/templates:ro
+    depends_on:
+      llaves:
+        condition: service_completed_successfully
+    mem_limit: 768m
     init: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -43,6 +60,132 @@ services:
           path: ../backend
           target: /workspace/backend
           ignore: [.env, .venv/, staticfiles/]
+
+  # Las contraseñas y firmas de este equipo: se inventan la primera vez y viven en un volumen que
+  # solo leen la base, el login y la tienda. Nada de esto está en el repositorio. Corre y termina.
+  llaves:
+    image: alpine:3.22
+    command: ["sh", "/llaves.sh"]
+    volumes:
+      - llaves:/llaves
+      - ./llaves.sh:/llaves.sh:ro
+    network_mode: none
+    mem_limit: 32m
+    security_opt: ["no-new-privileges:true"]
+
+  # La base del login: solo cuentas, códigos y sesiones. Los datos de la tienda no están aquí y no
+  # publica ningún puerto.
+  base:
+    image: public.ecr.aws/supabase/postgres:17.6.1.095
+    command: ["postgres", "-D", "/etc/postgresql", "-c", "log_min_messages=fatal"]
+    environment:
+      POSTGRES_PASSWORD_FILE: /llaves/base
+      POSTGRES_HOST: /var/run/postgresql
+    volumes:
+      - llaves:/llaves:ro
+      - base_datos:/var/lib/postgresql/data
+    depends_on:
+      llaves:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+    shm_size: 128mb
+    security_opt: ["no-new-privileges:true"]
+
+  # Supabase Auth, la misma pieza que usa la tienda publicada: cuentas, contraseñas y códigos de
+  # seis números por correo y por SMS. Prende después de la tienda, que le sirve las plantillas de
+  # correo: sin ellas manda los correos en inglés. No publica ningún puerto.
+  login:
+    image: public.ecr.aws/supabase/gotrue:v2.189.0
+    entrypoint: ["sh", "/login.sh"]
+    environment:
+      CARNI_PUERTO: "${CARNI_PUERTO:-8000}"
+      CARNI_SMS: "${CARNI_SMS:-buzon}"
+      # Solo se usan con CARNI_SMS=twilio; sus valores llegan del .env, que no se versiona.
+      TWILIO_ACCOUNT_SID: "${TWILIO_ACCOUNT_SID:-}"
+      TWILIO_AUTH_TOKEN: "${TWILIO_AUTH_TOKEN:-}"
+      TWILIO_VERIFY_SERVICE_SID: "${TWILIO_VERIFY_SERVICE_SID:-}"
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+      # Correo: se confirma con un código de seis números que vive diez minutos y sirve una vez.
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_OTP_EXP: "600"
+      GOTRUE_MAILER_OTP_LENGTH: "6"
+      GOTRUE_SMTP_HOST: correo
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: tienda@carni.test
+      GOTRUE_SMTP_SENDER_NAME: Carnicería El Señor de La Misericordia
+      GOTRUE_SMTP_MAX_FREQUENCY: 30s
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Tu código para crear tu cuenta
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Tu código para entrar
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Cambia tu contraseña
+      # Teléfono: igual, seis números por diez minutos.
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "true"
+      GOTRUE_SMS_AUTOCONFIRM: "false"
+      GOTRUE_SMS_OTP_EXP: "600"
+      GOTRUE_SMS_OTP_LENGTH: "6"
+      GOTRUE_SMS_MAX_FREQUENCY: 30s
+      # Límites por dirección de quien pide (la tienda la pone en X-Carni-Client).
+      GOTRUE_RATE_LIMIT_HEADER: X-Carni-Client
+      GOTRUE_RATE_LIMIT_VERIFY: "30"
+      GOTRUE_RATE_LIMIT_OTP: "30"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
+      GOTRUE_RATE_LIMIT_SMS_SENT: "100"
+      # Captcha de Cloudflare Turnstile. Este secreto es el de prueba que publica Cloudflare
+      # (developers.cloudflare.com/turnstile/troubleshooting/testing/): no protege nada real.
+      GOTRUE_SECURITY_CAPTCHA_ENABLED: "true"
+      GOTRUE_SECURITY_CAPTCHA_PROVIDER: turnstile
+      GOTRUE_SECURITY_CAPTCHA_SECRET: "1x0000000000000000000000000000000AA" # gitleaks:allow
+    volumes:
+      - llaves:/llaves:ro
+      - ./login.sh:/login.sh:ro
+    extra_hosts:
+      # El login pide las plantillas y entrega los SMS a la tienda por la puerta de esta computadora:
+      # Supabase Auth solo acepta http hacia localhost o host.docker.internal.
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      base:
+        condition: service_healthy
+      tienda:
+        condition: service_healthy
+      correo:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 192m
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # El buzón de esta computadora (Mailpit): aquí caen los correos y los SMS de ejemplo. Nada sale.
+  correo:
+    image: public.ecr.aws/supabase/mailpit:v1.22.3
+    environment:
+      MP_DATABASE: /buzon/correo.db
+      MP_MAX_MESSAGES: "300"
+    ports:
+      - "127.0.0.1:${CARNI_CORREO_PUERTO:-8025}:8025"
+    volumes:
+      - buzon:/buzon
+    mem_limit: 128m
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
   # Las pruebas de Django, con las mismas versiones que la tienda. Se prende a pedido.
   pruebas:
@@ -100,3 +243,6 @@ services:
 volumes:
   datos:
   node_modules:
+  llaves:
+  base_datos:
+  buzon:

@@ -15,7 +15,8 @@ from django.urls import Resolver404, resolve
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from cuentas.ejemplo import sembrar_cuentas
+from cuentas import bloqueo
+from cuentas.ejemplo import CUENTAS, sembrar_cuentas
 from ventas.models import PanelOrder
 
 
@@ -39,14 +40,23 @@ class SampleAccountTests(TestCase):
         sembrar_cuentas(line)  # the seed runs on every start: once is enough
 
         seen = {}
-        for name in ("ana", "carla", "beto"):
+        for name in CUENTAS:
             client = APIClient()
             client.credentials(HTTP_AUTHORIZATION=f"Bearer {printed_key(name)}")
             account = client.get("/api/v1/cuenta/").json()
             purchases = client.get("/api/v1/cuenta/compras/").json()
-            seen[name] = (account["trabaja_en_la_tienda"], purchases["total"])
+            seen[name] = (account["papel"], purchases["total"])
 
-        self.assertEqual(seen, {"ana": (False, 1), "carla": (False, 1), "beto": (True, 1)})
+        self.assertEqual(
+            seen,
+            {
+                "ana": (None, 1),
+                "carla": (None, 1),
+                "beto": ("carnicero", 1),
+                "luis": ("repartidor", 1),
+                "marta": ("carnicero", 1),
+            },
+        )
 
     @override_settings(CARNI_PREVIEW=True)
     def test_the_one_who_works_there_has_an_order_to_prepare(self):
@@ -65,9 +75,9 @@ class SampleAccountTests(TestCase):
 
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {printed_key('beto')}")
-        orders = client.get("/api/v1/trabajo/pedidos/").json()["pedidos"]
+        board = client.get("/api/v1/trabajo/tablero/").json()
 
-        self.assertEqual([order["id"] for order in orders], [str(paid.pk)])
+        self.assertEqual([order["id"] for order in board["pedidos"]["taken"]], [str(paid.pk)])
 
     def test_outside_the_example_store_no_key_is_made(self):
         with self.assertRaisesMessage(CommandError, "tienda de ejemplo"):
@@ -96,12 +106,21 @@ class SampleEntryTests(TestCase):
         self.assertRedirects(response, "/productos/", fetch_redirect_response=False)
         self.assertEqual(self.client.get("/api/v1/cuenta/").json()["nombre"], "Beto Salas")
 
-    def test_the_page_offers_the_three_accounts_only_there(self):
+    def test_an_account_the_owner_blocked_stays_at_the_door(self):
+        bloqueo.bloquear(CUENTAS["ana"].account_id, "Precio", "duena")
+
+        response = self.client.post(self.ENTRY, {"cuenta": "ana"}, follow=True)
+
+        self.assertRedirects(response, "/acceso/?suspendida=1")
+        self.assertContains(response, bloqueo.SUSPENDED)
+        self.assertEqual(self.client.get("/api/v1/cuenta/").status_code, 401)
+
+    def test_the_page_offers_every_account_only_there(self):
         self.assertNotContains(self.client.get("/acceso/"), self.ENTRY)
         with override_settings(TEMPLATES=templates_of_the_example_store()):
             page = self.client.get("/acceso/")
 
-        for account in ("ana", "carla", "beto"):
+        for account in CUENTAS:
             self.assertContains(page, f'name="cuenta" value="{account}"', count=1)
 
     def test_the_buttons_sit_on_a_light_surface_at_every_width(self):

@@ -11,6 +11,12 @@
 // closing its session) the Supabase session of this browser and the one of the store are closed
 // before the forms are usable.
 //
+// Six-digit codes (#form-verificar): a new account confirms its mail and then, when SMS is on
+// (data-sms="si"), its phone with updateUser; #form-codigo signs in with a code instead of the
+// password and answers the same whether there is an account or not. Supabase Auth makes, sends,
+// expires and checks every code; this page only asks and shows the answer. Every call that sends
+// something carries a Turnstile token (data-captcha-key), which Supabase Auth verifies.
+//
 // A forgotten password: the mail Supabase sends links back here with a one-use key in the fragment
 // (#type=recovery&token_hash=…, supabase/templates/recovery.html); the page trades it for a session,
 // asks for the new password twice, closes the other sessions and opens the store.
@@ -21,7 +27,16 @@ const formIngresar = document.getElementById("form-ingresar");
 const formRegistro = document.getElementById("form-registro");
 const formRecuperar = document.getElementById("form-recuperar");
 const formNueva = document.getElementById("form-nueva");
-const FORMULARIOS = [formIngresar, formRegistro, formRecuperar, formNueva];
+const formCodigo = document.getElementById("form-codigo");
+const formVerificar = document.getElementById("form-verificar");
+const formTelefono = document.getElementById("form-telefono");
+const FORMULARIOS = [formIngresar, formRegistro, formRecuperar, formNueva, formCodigo, formVerificar, formTelefono];
+
+// Whether this store sends SMS. Without it the phone is only written down, never verified.
+const SMS = raiz.dataset.sms === "si";
+const TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const MAX_INTENTOS = 5; // Wrong codes before asking for a new one; Supabase Auth has its own limit.
+const ESPERA_REENVIO = 60; // Seconds.
 
 const ERROR_SALIDA = "No se pudo cerrar tu sesión en este navegador. Borra los datos del sitio y recarga la página antes de entrar o registrarte.";
 const ERROR_CUENTA = "Tus datos están bien, pero la tienda no pudo abrir tu cuenta. Inicia sesión otra vez.";
@@ -31,6 +46,11 @@ const SIN_CONEXION = "No hay conexión con el servidor. Revisa tu internet e int
 const SIN_CIERRE = "Tu contraseña quedó guardada, pero no pudimos cerrar tus otras sesiones. Guárdala otra vez.";
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TELEFONO = /^\d{10}$/;
+const SIN_CAPTCHA = "No pudimos cargar la verificación contra robots. Revisa tu internet o tu bloqueador de anuncios y recarga la página.";
+const DEMASIADOS = "Demasiados intentos con este código. Pide uno nuevo.";
+const ESPERA_CODIGO = "Espera un minuto antes de pedir otro código.";
+const TELEFONO_RECHAZADO = "No pudimos mandar un código a ese número. Revisa que sea tuyo o escribe otro.";
+const SMS_CAIDO = "No pudimos mandar el SMS en este momento. Inténtalo en un rato o entra sin verificar tu teléfono.";
 
 const MENSAJES = {
   invalid_credentials: "Correo o contraseña incorrectos.",
@@ -39,7 +59,11 @@ const MENSAJES = {
   email_exists: "Ese correo ya tiene una cuenta. Inicia sesión.",
   weak_password: "La contraseña es muy débil. Usa al menos 8 caracteres, con letras y números.",
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
-  over_email_send_rate_limit: "Demasiados correos enviados. Espera unos minutos e inténtalo de nuevo.",
+  over_email_send_rate_limit: ESPERA_CODIGO,
+  over_sms_send_rate_limit: ESPERA_CODIGO,
+  otp_expired: "Ese código no es o ya venció. Revisa el último que te llegó o pide uno nuevo.",
+  captcha_missing: SIN_CAPTCHA,
+  captcha_failed: "La verificación contra robots no pasó. Inténtalo otra vez.",
   signup_disabled: "El registro de cuentas está desactivado por ahora.",
   same_password: "Usa una contraseña distinta a la que tenías.",
   session_not_found: ENLACE_VENCIDO,
@@ -67,6 +91,80 @@ function mostrarError(formulario, texto) {
 
 function limpiarErrores() {
   for (const lugar of raiz.querySelectorAll("[data-error]")) lugar.textContent = "";
+}
+
+// Errors that say nothing about whether an account exists, so the page can show them.
+function errorVisible(error) {
+  return Boolean(error) && (sinConexion(error)
+    || ["captcha_missing", "captcha_failed", "over_request_rate_limit"].includes(error.code));
+}
+
+// --- Cloudflare Turnstile ----------------------------------------------------------------------
+
+// One widget per form, run when the form is sent: each token works once.
+function crearCaptcha(llave) {
+  let guion = null;
+  const cajas = new Map();
+
+  function cargar() {
+    if (!guion) {
+      guion = new Promise((listo, falla) => {
+        const script = document.createElement("script");
+        script.src = TURNSTILE;
+        script.async = true;
+        script.onload = () => listo(window.turnstile);
+        script.onerror = () => {
+          guion = null;
+          falla(new Error("captcha"));
+        };
+        document.head.append(script);
+      });
+    }
+    return guion;
+  }
+
+  async function ficha(formulario) {
+    const turnstile = await cargar();
+    const lugar = formulario.querySelector("[data-captcha]");
+    return new Promise((listo, falla) => {
+      let caja = cajas.get(lugar);
+      if (caja) {
+        turnstile.reset(caja.id);
+      } else {
+        caja = {};
+        cajas.set(lugar, caja);
+        const fallar = () => caja.falla(new Error("captcha"));
+        caja.id = turnstile.render(lugar, {
+          sitekey: llave,
+          language: "es",
+          execution: "execute",
+          appearance: "interaction-only",
+          callback: (valor) => caja.listo(valor),
+          "error-callback": fallar,
+          "timeout-callback": fallar,
+        });
+      }
+      caja.listo = listo;
+      caja.falla = falla;
+      turnstile.execute(lugar);
+    });
+  }
+
+  return { cargar, ficha };
+}
+
+const captcha = raiz.dataset.captchaKey ? crearCaptcha(raiz.dataset.captchaKey) : null;
+
+// Calls Supabase Auth with a fresh captcha token, or answers with the reason there is none.
+async function conFicha(formulario, llamada) {
+  if (!captcha) return llamada({});
+  let captchaToken;
+  try {
+    captchaToken = await captcha.ficha(formulario);
+  } catch {
+    return { data: {}, error: { code: "captcha_missing" } };
+  }
+  return llamada({ captchaToken });
 }
 
 // --- The switch between the forms ----------------------------------------------------------------
@@ -169,7 +267,8 @@ async function entregarAlPanel(supabase) {
 }
 
 // The session of the store, which says whose purchase it is: opened (POST) with the key Supabase
-// has just given, closed (DELETE) without one. The key travels only in the header.
+// has just given, closed (DELETE) without one. The key travels only in the header. When the
+// store refuses the account (403) its reason comes back in `detail`.
 async function cuentaEnLaTienda(metodo, llave, datos) {
   const headers = { "X-CSRFToken": raiz.querySelector('[name="csrfmiddlewaretoken"]').value };
   if (llave) headers.Authorization = `Bearer ${llave}`;
@@ -177,15 +276,246 @@ async function cuentaEnLaTienda(metodo, llave, datos) {
   const body = datos && JSON.stringify(datos);
   try {
     const respuesta = await fetch(raiz.dataset.cuentaUrl, { method: metodo, headers, body, credentials: "same-origin" });
-    return respuesta.ok;
+    if (respuesta.ok) return { ok: true, detail: "" };
+    const cuerpo = respuesta.status === 403 ? await respuesta.json().catch(() => ({})) : {};
+    return { ok: false, detail: typeof cuerpo.detail === "string" ? cuerpo.detail : "" };
   } catch {
-    return false;
+    return { ok: false, detail: "" };
   }
 }
 
-function iniciarIngreso(supabase, esperarSalida) {
-  const soloAdmin = new URLSearchParams(window.location.search).get("admin") === "true";
+// --- Signed in ----------------------------------------------------------------------------------
 
+// The panel for the owner, the account of the store for everyone else.
+async function entrar(supabase, formulario, sesion, admin) {
+  if (admin === undefined) admin = await esAdmin(supabase, sesion.user);
+  if (!admin && new URLSearchParams(window.location.search).get("admin") === "true") {
+    await cerrarSesion(supabase);
+    return mostrarError(formulario, "Acceso denegado. Solo personal autorizado.");
+  }
+  if (admin) {
+    if (!(await entregarAlPanel(supabase))) {
+      return mostrarError(formulario, "No se pudo abrir el panel. Inténtalo de nuevo.");
+    }
+    window.location.replace(raiz.dataset.panelUrl);
+    return;
+  }
+  const cuenta = await cuentaEnLaTienda("POST", sesion.access_token);
+  if (!cuenta.ok) {
+    if (cuenta.detail) await cerrarSesion(supabase);
+    return mostrarError(formulario, cuenta.detail || ERROR_CUENTA);
+  }
+  window.location.replace(raiz.dataset.tiendaUrl);
+}
+
+// After a password or a mail code: a customer with an unverified phone goes through that step
+// first. `telefonoNuevo` is the one of an account that is being created right now.
+async function seguir(supabase, formulario, sesion, telefonoNuevo) {
+  const admin = await esAdmin(supabase, sesion.user);
+  const soloPersonal = new URLSearchParams(window.location.search).get("admin") === "true";
+  if (SMS && !admin && !soloPersonal) {
+    if (telefonoNuevo) return confirmarTelefono(supabase, sesion, telefonoNuevo, "alta");
+    const usuario = sesion.user || {};
+    const escrito = (usuario.user_metadata && usuario.user_metadata.phone) || "";
+    if (!usuario.phone_confirmed_at && TELEFONO.test(escrito)) {
+      return confirmarTelefono(supabase, sesion, `+52${escrito}`, "reanudar");
+    }
+  }
+  return entrar(supabase, formulario, sesion, admin);
+}
+
+// --- Six-digit codes ----------------------------------------------------------------------------
+
+// The code on screen: what it is for (`alta-correo`, `alta-telefono` or `entrada`), by which
+// channel it went and, for a phone, the session that is confirming it.
+let pendiente = null;
+let intentos = 0;
+let reloj = null;
+
+function marcarCodigo(estado) {
+  formVerificar.querySelector("[data-codigo]").dataset.estado = estado;
+}
+
+function contarReenvio() {
+  const boton = formVerificar.querySelector("[data-reenviar]");
+  let quedan = ESPERA_REENVIO;
+  const pintar = () => {
+    boton.disabled = quedan > 0;
+    boton.textContent = quedan > 0 ? `Reenviar código en ${quedan} s` : "Reenviar código";
+  };
+  clearInterval(reloj);
+  pintar();
+  reloj = setInterval(() => {
+    quedan -= 1;
+    pintar();
+    if (quedan <= 0) clearInterval(reloj);
+  }, 1000);
+}
+
+function telefonoLegible(telefono) {
+  return telefono.slice(-10).replace(/(\d{3})(\d{3})(\d{4})/, "$1 $2 $3");
+}
+
+function textoDestino({ para, canal, correo, telefono }) {
+  const destino = canal === "sms" ? telefonoLegible(telefono) : correo;
+  if (para === "alta-correo") {
+    return `Mandamos un código de 6 números a ${destino}. ¿Ya tenías cuenta con ese correo? Entonces inicia sesión.`;
+  }
+  if (para === "alta-telefono") return `Mandamos un SMS con 6 números al ${destino}.`;
+  return `Si ${destino} tiene una cuenta, te llega un código de 6 números en un momento.`;
+}
+
+function mostrarCodigo(estado) {
+  pendiente = estado;
+  intentos = 0;
+  formVerificar.elements.code.value = "";
+  marcarCodigo("");
+  const titulo = estado.canal === "sms" ? "Revisa tus mensajes" : "Revisa tu correo";
+  formVerificar.querySelector("[data-titulo]").textContent = titulo;
+  formVerificar.querySelector("[data-destino]").textContent = textoDestino(estado);
+  const pasos = formVerificar.querySelector("[data-pasos]");
+  pasos.hidden = estado.para === "entrada";
+  pasos.dataset.paso = estado.para === "alta-telefono" ? "3" : "2";
+  formVerificar.querySelector("[data-cambiar-numero]").hidden = estado.para !== "alta-telefono";
+  formVerificar.querySelector("[data-volver]").hidden = estado.para === "alta-telefono";
+  formVerificar.querySelector("[data-nota-buzon]").hidden = !raiz.dataset.buzon;
+  mostrarAviso("");
+  cambiarModo("verificar");
+  // Already on this screen (mail step to SMS step): the focus still goes back to the boxes.
+  limpiarErrores();
+  formVerificar.querySelector("input").focus({ preventScroll: true });
+  contarReenvio();
+}
+
+// The phone form: to write another number, or when the SMS could not be sent. Leaving the phone
+// for later is offered to whoever already had the account, and to anyone when sending failed.
+function mostrarTelefono(estado, error) {
+  pendiente = estado;
+  cambiarModo("telefono");
+  const rechazado = Boolean(error) && ["phone_exists", "validation_failed"].includes(error.code);
+  formTelefono.querySelector("[data-sin-verificar]").hidden = !(estado.motivo === "reanudar" || (error && !rechazado));
+  const texto = !error ? "" : rechazado ? TELEFONO_RECHAZADO : mensajeDe(error, SMS_CAIDO);
+  mostrarError(formTelefono, texto);
+}
+
+async function confirmarTelefono(supabase, sesion, telefono, motivo) {
+  const estado = { para: "alta-telefono", canal: "sms", telefono, sesion, motivo };
+  const { error } = await supabase.auth.updateUser({ phone: telefono });
+  if (error) return mostrarTelefono(estado, error);
+  return mostrarCodigo(estado);
+}
+
+// Asks Supabase Auth for the code of a step: the first one of a sign-in, or a new one of any.
+function pedirCodigo(supabase, formulario, { para, canal, correo, telefono }) {
+  if (para === "alta-correo") {
+    return conFicha(formulario, (ficha) => supabase.auth.resend({ type: "signup", email: correo, options: ficha }));
+  }
+  if (para === "alta-telefono") {
+    return conFicha(formulario, (ficha) => supabase.auth.resend({ type: "phone_change", phone: telefono, options: ficha }));
+  }
+  return conFicha(formulario, (ficha) => supabase.auth.signInWithOtp(canal === "sms"
+    ? { phone: telefono, options: { shouldCreateUser: false, channel: "sms", ...ficha } }
+    : { email: correo, options: { shouldCreateUser: false, ...ficha } }));
+}
+
+function iniciarCodigos(supabase, esperarSalida) {
+  formCodigo.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    limpiarErrores();
+    const destino = formCodigo.elements.destino.value.trim();
+    const digitos = destino.replace(/[\s()-]/g, "");
+    let estado;
+    if (CORREO.test(destino)) estado = { para: "entrada", canal: "correo", correo: destino };
+    else if (SMS && TELEFONO.test(digitos)) estado = { para: "entrada", canal: "sms", telefono: `+52${digitos}` };
+    else {
+      return mostrarError(formCodigo, SMS ? "Escribe tu correo o tu teléfono de 10 dígitos." : "Escribe un correo válido.");
+    }
+
+    await ocupado(formCodigo, "Enviando…", async () => {
+      if (!(await esperarSalida())) return mostrarError(formCodigo, ERROR_SALIDA);
+      const { error } = await pedirCodigo(supabase, formCodigo, estado);
+      // Anything else (no such account, one asked a moment ago) reads like a sent code.
+      if (errorVisible(error)) return mostrarError(formCodigo, mensajeDe(error, SIN_CONEXION));
+      mostrarCodigo(estado);
+    });
+  });
+
+  formVerificar.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!pendiente) return;
+    limpiarErrores();
+    const campo = formVerificar.elements.code;
+    const codigo = campo.value.replace(/\D/g, "");
+    if (codigo.length !== 6) return mostrarError(formVerificar, "Escribe los 6 números del código.");
+    if (intentos >= MAX_INTENTOS) return mostrarError(formVerificar, DEMASIADOS);
+
+    await ocupado(formVerificar, "Comprobando…", async () => {
+      if (!(await esperarSalida())) return mostrarError(formVerificar, ERROR_SALIDA);
+      const { para, canal, correo, telefono } = pendiente;
+      const prueba = para === "alta-telefono"
+        ? { type: "phone_change", phone: telefono, token: codigo }
+        : canal === "sms"
+          ? { type: "sms", phone: telefono, token: codigo }
+          : { type: "email", email: correo, token: codigo };
+      const { data, error } = await supabase.auth.verifyOtp(prueba);
+      if (error) {
+        if (error.code === "otp_expired") intentos += 1;
+        marcarCodigo("mal");
+        campo.value = "";
+        return mostrarError(formVerificar, intentos >= MAX_INTENTOS
+          ? DEMASIADOS
+          : mensajeDe(error, "No se pudo comprobar el código. Inténtalo de nuevo."));
+      }
+      marcarCodigo("bien");
+      if (para === "alta-telefono") return entrar(supabase, formVerificar, data.session);
+      return seguir(supabase, formVerificar, data.session, para === "alta-correo" ? telefono : null);
+    });
+  });
+
+  const reenviar = formVerificar.querySelector("[data-reenviar]");
+  reenviar.addEventListener("click", async () => {
+    if (!pendiente || reenviar.disabled) return;
+    limpiarErrores();
+    await ocupado(formVerificar, "Enviando…", async () => {
+      const { error } = await pedirCodigo(supabase, formVerificar, pendiente);
+      const decir = pendiente.para === "alta-telefono" ? Boolean(error) : errorVisible(error);
+      if (decir) return mostrarError(formVerificar, mensajeDe(error, SMS_CAIDO));
+      intentos = 0;
+      formVerificar.elements.code.value = "";
+      marcarCodigo("");
+      mostrarAviso("Listo, va en camino un código nuevo. El anterior ya no sirve.");
+      contarReenvio();
+    });
+  });
+
+  formVerificar.querySelector("[data-volver]").addEventListener("click", () => {
+    cambiarModo(pendiente && pendiente.para === "alta-correo" ? "registro" : "codigo");
+  });
+  formVerificar.querySelector("[data-cambiar-numero]").addEventListener("click", () => {
+    if (pendiente) mostrarTelefono(pendiente);
+  });
+
+  formTelefono.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (!pendiente) return;
+    limpiarErrores();
+    const telefono = formTelefono.elements.phone.value.trim();
+    if (!TELEFONO.test(telefono)) return mostrarError(formTelefono, "Escribe un teléfono de 10 dígitos.");
+
+    await ocupado(formTelefono, "Enviando…", async () => {
+      await confirmarTelefono(supabase, pendiente.sesion, `+52${telefono}`, pendiente.motivo);
+    });
+  });
+
+  formTelefono.querySelector("[data-sin-verificar]").addEventListener("click", async () => {
+    if (!pendiente) return;
+    await ocupado(formTelefono, "Entrando…", async () => entrar(supabase, formTelefono, pendiente.sesion));
+  });
+}
+
+// --- With the password --------------------------------------------------------------------------
+
+function iniciarIngreso(supabase, esperarSalida) {
   formIngresar.addEventListener("submit", async (evento) => {
     evento.preventDefault();
     limpiarErrores();
@@ -196,28 +526,22 @@ function iniciarIngreso(supabase, esperarSalida) {
 
     await ocupado(formIngresar, "Procesando…", async () => {
       if (!(await esperarSalida())) return mostrarError(formIngresar, ERROR_SALIDA);
-      const { data, error } = await supabase.auth.signInWithPassword({ email: correo, password: clave });
+      const { data, error } = await conFicha(formIngresar, (ficha) => supabase.auth.signInWithPassword(
+        { email: correo, password: clave, options: ficha },
+      ));
+      if (error && error.code === "email_not_confirmed") {
+        // The password was right and the mail was never confirmed: a new code, and finish here.
+        const estado = { para: "alta-correo", canal: "correo", correo, telefono: null };
+        const envio = await pedirCodigo(supabase, formIngresar, estado);
+        if (errorVisible(envio.error)) return mostrarError(formIngresar, mensajeDe(envio.error, SIN_CONEXION));
+        formIngresar.elements.password.value = "";
+        return mostrarCodigo(estado);
+      }
       if (error) {
         return mostrarError(formIngresar, mensajeDe(error, "No se pudo iniciar sesión. Inténtalo de nuevo."));
       }
       formIngresar.elements.password.value = "";
-
-      const admin = await esAdmin(supabase, data.user);
-      if (soloAdmin && !admin) {
-        await cerrarSesion(supabase);
-        return mostrarError(formIngresar, "Acceso denegado. Solo personal autorizado.");
-      }
-      if (admin) {
-        if (!(await entregarAlPanel(supabase))) {
-          return mostrarError(formIngresar, "No se pudo abrir el panel. Inténtalo de nuevo.");
-        }
-        window.location.replace(raiz.dataset.panelUrl);
-        return;
-      }
-      if (!(await cuentaEnLaTienda("POST", data.session.access_token))) {
-        return mostrarError(formIngresar, ERROR_CUENTA);
-      }
-      window.location.replace(raiz.dataset.tiendaUrl);
+      return seguir(supabase, formIngresar, data.session, null);
     });
   });
 }
@@ -249,38 +573,27 @@ function iniciarRegistro(supabase, esperarSalida) {
 
     await ocupado(formRegistro, "Registrando…", async () => {
       if (!(await esperarSalida())) return mostrarError(formRegistro, ERROR_SALIDA);
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await conFicha(formRegistro, (ficha) => supabase.auth.signUp({
         email: correo,
         password: clave,
-        options: { data: { full_name: nombre, phone: telefono, newsletter: campos.newsletter.checked } },
-      });
+        options: { data: { full_name: nombre, phone: telefono, newsletter: campos.newsletter.checked }, ...ficha },
+      }));
       if (error) {
         return mostrarError(formRegistro, mensajeDe(error, "No se pudo crear la cuenta. Inténtalo de nuevo."));
       }
-      // With email confirmation on, an address that already has an account comes back without
-      // identities instead of an error.
-      if (!data.user || (data.user.identities && data.user.identities.length === 0)) {
-        return mostrarError(formRegistro, MENSAJES.user_already_exists);
-      }
       campos.password.value = "";
       campos.password_confirm.value = "";
-      if (data.session) {
-        if (!(await cuentaEnLaTienda("POST", data.session.access_token))) {
-          return mostrarError(formRegistro, ERROR_CUENTA);
-        }
-        window.location.replace(raiz.dataset.tiendaUrl);
-        return;
-      }
-      cambiarModo("ingresar");
-      mostrarAviso("Cuenta creada. Te enviamos un correo: confírmalo y luego inicia sesión.");
+      if (data.session) return seguir(supabase, formRegistro, data.session, `+52${telefono}`);
+      // An address that already has an account gets this same screen: Supabase Auth answers both
+      // alike, so that nobody can find out who buys here.
+      mostrarCodigo({ para: "alta-correo", canal: "correo", correo, telefono: `+52${telefono}` });
     });
   });
 }
 
 // --- A forgotten password ----------------------------------------------------------------------
 
-// The answer is the same whether the address has an account or not: only a lost connection reads
-// differently.
+// The answer is the same whether the address has an account or not.
 function iniciarRecuperacion(supabase) {
   formRecuperar.addEventListener("submit", async (evento) => {
     evento.preventDefault();
@@ -290,10 +603,11 @@ function iniciarRecuperacion(supabase) {
     if (!CORREO.test(correo)) return mostrarError(formRecuperar, "Escribe un correo válido.");
 
     await ocupado(formRecuperar, "Enviando…", async () => {
-      const { error } = await supabase.auth.resetPasswordForEmail(correo, {
+      const { error } = await conFicha(formRecuperar, (ficha) => supabase.auth.resetPasswordForEmail(correo, {
         redirectTo: `${window.location.origin}${window.location.pathname}`,
-      });
-      if (error && sinConexion(error)) return mostrarError(formRecuperar, SIN_CONEXION);
+        ...ficha,
+      }));
+      if (errorVisible(error)) return mostrarError(formRecuperar, mensajeDe(error, SIN_CONEXION));
       mostrarAviso(AVISO_ENLACE);
     });
   });
@@ -323,7 +637,7 @@ function iniciarClaveNueva(supabase) {
       if (cierre.error) return mostrarError(formNueva, SIN_CIERRE);
       // A new key: the store takes this one and refuses the ones given before it.
       const { data } = await supabase.auth.refreshSession();
-      if (!data.session || !(await cuentaEnLaTienda("POST", data.session.access_token, { cerrar_las_demas: true }))) {
+      if (!data.session || !(await cuentaEnLaTienda("POST", data.session.access_token, { cerrar_las_demas: true })).ok) {
         cambiarModo("ingresar");
         return mostrarAviso("Tu contraseña quedó guardada. Inicia sesión con ella.");
       }
@@ -365,7 +679,7 @@ async function iniciar() {
   // a newly created session. Keep the URL signal until cleanup actually succeeds.
   const salida = parametros.get("salir") === "1"
     ? Promise.all([cerrarSesion(supabase), cuentaEnLaTienda("DELETE")]).then((cerradas) => {
-      if (cerradas.includes(false)) {
+      if (!cerradas[0] || !cerradas[1].ok) {
         mostrarAviso(ERROR_SALIDA);
         return false;
       }
@@ -380,10 +694,13 @@ async function iniciar() {
   iniciarIngreso(supabase, esperarSalida);
   iniciarRegistro(supabase, esperarSalida);
   iniciarRecuperacion(supabase);
+  iniciarCodigos(supabase, esperarSalida);
   iniciarClaveNueva(supabase);
   await abrirEnlace(supabase);
   // The forms show only once they have their handlers: a submit before that would post a password.
   raiz.hidden = false;
+  // Loaded ahead, so a blocked script is told before the person fills anything in.
+  if (captcha) captcha.cargar().catch(() => mostrarAviso(SIN_CAPTCHA));
 }
 
 iniciar();

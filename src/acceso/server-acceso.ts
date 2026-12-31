@@ -1,9 +1,11 @@
 // What the Django sign-in page (backend/ventas/templates/ventas/acceso.html) needs from the browser
 // besides static/tienda/acceso.js, which owns every bit of the sign-in logic. Nothing here reads a
 // password or stores anything: it is the shared header (site-shell.ts), the ember background, the
-// show-password buttons and the live checks of the fields, so the page can be checked on its own.
+// show-password buttons, the boxes of the six-digit code and the live checks of the fields, so the
+// page can be checked on its own.
 import { initEmbers } from '../ui/embers';
 import { initSiteShell } from '../ui/site-shell';
+import { wireCodeBoxes } from './codigo';
 import { wireStrengthMeter } from './medidor-clave';
 
 const SHOW = 'Mostrar contraseña';
@@ -40,7 +42,8 @@ const PROBLEMS: Record<string, Partial<Record<keyof ValidityState, string>>> = {
   password: { valueMissing: 'Escribe tu contraseña.', tooShort: 'Usa al menos 8 caracteres.' },
   password_confirm: { valueMissing: 'Repite tu contraseña.', tooShort: 'Usa al menos 8 caracteres.' },
   full_name: { valueMissing: 'Escribe tu nombre completo.', tooShort: 'Escribe tu nombre completo.' },
-  phone: { valueMissing: 'Escribe tu teléfono.', patternMismatch: 'Son 10 dígitos, sin lada internacional.' }
+  phone: { valueMissing: 'Escribe tu teléfono.', patternMismatch: 'Son 10 dígitos, sin lada internacional.' },
+  destino: { valueMissing: 'Escríbelo para mandarte el código.', typeMismatch: 'Escribe un correo como tucorreo@ejemplo.com.' }
 };
 
 const OK_TEXT: Record<string, string> = {
@@ -48,7 +51,8 @@ const OK_TEXT: Record<string, string> = {
   password: 'Contraseña lista.',
   password_confirm: 'Listo. Comprobamos que coincidan al enviar.',
   full_name: 'Listo.',
-  phone: 'Teléfono válido.'
+  phone: 'Teléfono válido.',
+  destino: 'Listo.'
 };
 
 function problemOf(field: HTMLInputElement): string {
@@ -157,6 +161,7 @@ export function initServerAcceso(): void {
   initEmbers();
   wirePasswordToggles();
   wireModeSwitch();
+  wireCodeBoxes();
   wireLiveChecks();
   wireStrengthMeter();
   wireSubmitState();

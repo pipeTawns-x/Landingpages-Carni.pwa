@@ -24,6 +24,10 @@ const MARKUP = `
     ${form('form-registro', '<input name="email">')}
     ${form('form-recuperar', '<input name="email">')}
     ${form('form-nueva', '<input name="password" type="password"><input name="password_confirm" type="password">')}
+    ${form('form-codigo', '<input name="destino">')}
+    ${form('form-verificar', `<div data-codigo><input name="code"></div><button type="button" data-reenviar></button>
+      <button type="button" data-volver></button><button type="button" data-cambiar-numero></button>`)}
+    ${form('form-telefono', '<input name="phone"><button type="button" data-sin-verificar></button>')}
   </div>`;
 
 const ok = { data: {}, error: null };

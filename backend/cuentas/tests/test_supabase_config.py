@@ -50,12 +50,22 @@ class MailTests(SimpleTestCase):
     def test_the_confirmation_mail_is_in_spanish(self):
         subject, body = self.template("confirmation")
 
-        self.assertIn("Confirma", subject)
+        self.assertIn("código para crear tu cuenta", subject)
         self.assertIn('<html lang="es">', body)
-        self.assertIn('href="{{ .ConfirmationURL }}"', body)
+        # A code to type on the page, not a link to press.
+        self.assertIn("{{ .Token }}", body)
+        self.assertNotIn("{{ .ConfirmationURL }}", body)
+
+    def test_the_sign_in_mail_carries_a_code_in_spanish(self):
+        subject, body = self.template("magic_link")
+
+        self.assertIn("código para entrar", subject)
+        self.assertIn('<html lang="es">', body)
+        self.assertIn("{{ .Token }}", body)
+        self.assertNotIn("{{ .ConfirmationURL }}", body)
 
     def test_the_mails_bring_nothing_from_outside(self):
-        for name in ("recovery", "confirmation"):
+        for name in ("recovery", "confirmation", "magic_link"):
             body = self.template(name)[1]
             for outside in ("<img", "<link", "<script", "http://", "https://", "url("):
                 self.assertNotIn(outside, body, name)

@@ -70,6 +70,15 @@ except Exception as error:
     provider = f"error: {type(error).__name__}"
 print(json.dumps({
     "debug": settings.DEBUG,
+    "login": settings.CARNI_LOGIN_SERVICE,
+    "sms": settings.SMS_CODES,
+    "captcha_key": settings.TURNSTILE_SITE_KEY,
+    "buzon": settings.CARNI_BUZON,
+    "jwt_secret": settings.SUPABASE_JWT_SECRET,
+    "login_routes": sum(
+        str(entry.pattern).startswith(("auth/v1/", "_login/"))
+        for entry in __import__("config.urls_preview").urls_preview.urlpatterns
+    ),
     "allowed_hosts": settings.ALLOWED_HOSTS,
     "engine": settings.DATABASES["default"]["ENGINE"],
     "name": str(settings.DATABASES["default"]["NAME"]),
@@ -161,7 +170,9 @@ class PreviewSettingsTests(SimpleTestCase):
         code, output = load_preview_settings(DJANGO_ALLOWED_HOSTS="carni.example.com")
 
         self.assertEqual(code, 0, output)
-        self.assertEqual(json.loads(output)["allowed_hosts"], ["127.0.0.1", "localhost"])
+        self.assertEqual(
+            json.loads(output)["allowed_hosts"], ["127.0.0.1", "localhost", ".localhost"]
+        )
 
     def test_settings_turn_on_debug_the_preview_flag_and_their_own_routes(self):
         code, output = load_preview_settings(DJANGO_DEBUG="False")
@@ -259,6 +270,28 @@ class PreviewSettingsTests(SimpleTestCase):
         self.assertEqual(loaded["webhook_secret_mode"], "0o600")
         self.assertTrue(loaded["webhook_secret_matches_file"])
 
+    def test_with_a_test_key_the_payment_goes_through_stripe(self):
+        code, output = load_preview_settings(
+            CARNI_STRIPE_KEY="sk_test_invented", CARNI_STRIPE_WEBHOOK_SECRET="whsec_invented"
+        )
+
+        self.assertEqual(code, 0, output)
+        loaded = json.loads(output)
+        self.assertEqual(loaded["provider"], "StripeGateway")
+        self.assertEqual(loaded["stripe_secret_key"], "sk_test_invented")
+
+    def test_a_live_key_or_a_key_without_its_webhook_stops_the_start_and_is_not_printed(self):
+        for env in (
+            {"CARNI_STRIPE_KEY": "sk_live_invented", "CARNI_STRIPE_WEBHOOK_SECRET": "whsec_x"},
+            {"CARNI_STRIPE_KEY": "sk_test_invented"},
+        ):
+            with self.subTest(env=sorted(env)):
+                code, output = load_preview_settings(**env)
+
+                self.assertNotEqual(code, 0)
+                self.assertIn("CARNI_STRIPE", output)
+                self.assertNotIn("_invented", output)
+
     def test_a_preview_port_that_is_not_a_number_is_refused(self):
         code, output = load_preview_settings(CARNI_PREVIEW_PORT="8010/evil")
 
@@ -272,6 +305,47 @@ class PreviewSettingsTests(SimpleTestCase):
         self.assertEqual(
             json.loads(output)["first_middleware"], "config.urls_preview.LoopbackOnlyMiddleware"
         )
+
+
+class SignInServiceSettingsTests(SimpleTestCase):
+    """What changes when .devcontainer/docker-compose.yml gives the store its sign-in service."""
+
+    def load(self, **env):
+        with tempfile.TemporaryDirectory(prefix="carni-llaves-test-") as keys:
+            (Path(keys) / "jwt").write_text("a-shared-secret-only-for-this-test-0123456789")
+            (Path(keys) / "sms").write_text("v1,whsec_b25seS1mb3ItdGhpcy10ZXN0LTAxMjM0NTY3ODk=")
+            code, output = load_preview_settings(
+                CARNI_LOGIN_SERVICE="http://login:9999", CARNI_LLAVES=keys, **env
+            )
+        self.assertEqual(code, 0, output)
+        return json.loads(output)
+
+    def test_it_takes_the_keys_of_this_computer_and_opens_its_doors(self):
+        loaded = self.load(CARNI_PREVIEW_PORT="8051", CARNI_BUZON_PUERTO="8026")
+
+        self.assertEqual(loaded["login"], "http://login:9999")
+        self.assertEqual(loaded["supabase_url"], "http://127.0.0.1:8051")
+        self.assertEqual(loaded["jwt_secret"], "a-shared-secret-only-for-this-test-0123456789")
+        self.assertEqual(loaded["login_routes"], 3)
+        self.assertTrue(loaded["sms"])
+        self.assertEqual(loaded["buzon"], "http://127.0.0.1:8026")
+        self.assertEqual(loaded["captcha_key"], "1x00000000000000000000AA")
+        self.assertIn("host.docker.internal", loaded["allowed_hosts"])
+
+    def test_with_twilio_no_mailbox_is_named_for_the_text_messages(self):
+        self.assertEqual(self.load(CARNI_SMS="twilio")["buzon"], "")
+
+    def test_without_the_service_nothing_of_it_is_on(self):
+        for env in ({}, {"CARNI_LOGIN_SERVICE": "http://login:9999", "CARNI_LLAVES": "/no/keys"}):
+            with self.subTest(env=sorted(env)):
+                code, output = load_preview_settings(**env)
+
+                self.assertEqual(code, 0, output)
+                loaded = json.loads(output)
+                self.assertEqual(
+                    (loaded["login"], loaded["sms"], loaded["login_routes"]), ("", False, 0)
+                )
+                self.assertNotIn("host.docker.internal", loaded["allowed_hosts"])
 
 
 class RealRoutesTests(SimpleTestCase):

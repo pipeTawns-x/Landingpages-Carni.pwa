@@ -84,7 +84,9 @@ CARNI_PREVIEW = True
 DEBUG = True
 # Where Ajustes, Equipo finds an account by its phone here (cuentas/equipo.py).
 ACCOUNT_BY_PHONE = "cuentas.ejemplo.por_telefono"
-ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+# ".localhost" always means this computer: clienta.localhost, carnicero.localhost and
+# duena.localhost keep their own cookies, so several people can be signed in side by side.
+ALLOWED_HOSTS = ["127.0.0.1", "localhost", ".localhost"]
 ROOT_URLCONF = "config.urls_preview"
 # The barrier is runserver bound to 127.0.0.1 plus this middleware, which answers 404 to any
 # request that does not come from loopback; ALLOWED_HOSTS only checks a header the client writes.
@@ -156,9 +158,47 @@ from ventas.payments.preview_secret import preview_webhook_secret  # noqa: E402
 STRIPE_SECRET_KEY = f"preview-{secrets.token_hex(8)}"
 STRIPE_WEBHOOK_SECRET = preview_webhook_secret(PREVIEW_DB.parent / "webhook-secret")
 
+# With a test key of Stripe the payment goes through Stripe's own page, in test mode: no money
+# moves. scripts/carni.sh hands over the key and the webhook secret of `stripe listen`. A live key
+# stops the start, and so does a key alone: a payment would be taken and no order would be born.
+CARNI_STRIPE_TEST = bool(os.environ.get("CARNI_STRIPE_KEY", "").strip())
+if CARNI_STRIPE_TEST:
+    STRIPE_SECRET_KEY = os.environ["CARNI_STRIPE_KEY"].strip()
+    STRIPE_WEBHOOK_SECRET = os.environ.get("CARNI_STRIPE_WEBHOOK_SECRET", "").strip()
+    if not STRIPE_SECRET_KEY.startswith(("sk_test_", "rk_test_")):
+        raise ImproperlyConfigured("CARNI_STRIPE_KEY must be a test key of Stripe.")
+    if not STRIPE_WEBHOOK_SECRET.startswith("whsec_"):
+        raise ImproperlyConfigured("CARNI_STRIPE_WEBHOOK_SECRET is missing: see scripts/carni.sh.")
+
 # The sample accounts sign their own keys (`manage.py llave_de_ejemplo`). The secret is kept next
 # to the sample database, so the server and the command agree.
 SUPABASE_JWKS_URL = ""
 SUPABASE_JWT_SECRET = preview_webhook_secret(PREVIEW_DB.parent / "key-secret")
 # `/acceso/` offers those accounts here and in no other place.
 base.TEMPLATES[0]["OPTIONS"]["context_processors"].append("cuentas.ejemplo.cuentas_de_ejemplo")
+
+# The sign-in service of this computer (.devcontainer/docker-compose.yml): accounts with a password
+# and with codes by mail and SMS. Without it (scripts/preview.sh, the tests) only the sample
+# buttons open a session. Its keys are invented on this computer and read from their volume.
+CARNI_LOGIN_SERVICE = os.environ.get("CARNI_LOGIN_SERVICE", "")
+_keys = Path(os.environ.get("CARNI_LLAVES") or "/nonexistent")
+if CARNI_LOGIN_SERVICE and (_keys / "jwt").is_file():
+    SUPABASE_JWT_SECRET = (_keys / "jwt").read_text().strip()
+    CARNI_SMS_SECRET = (_keys / "sms").read_text().strip()
+    # The browser reaches Supabase Auth through the store itself (config/login_de_ejemplo.py).
+    SUPABASE_URL = STORE_ORIGIN
+    # Supabase Auth asks for the mails and hands the SMS over by this name.
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, "host.docker.internal"]
+    # The test site key Cloudflare publishes; the service holds the matching test secret.
+    TURNSTILE_SITE_KEY = "1x00000000000000000000AA"
+    SMS_CODES = True
+    _mailbox_port = os.environ.get("CARNI_BUZON_PUERTO", "8025")
+    if not _mailbox_port.isdigit():
+        raise ImproperlyConfigured("CARNI_BUZON_PUERTO must be a port number.")
+    # With Twilio the text messages go to the phone, not to the mailbox.
+    CARNI_BUZON = (
+        "" if os.environ.get("CARNI_SMS") == "twilio" else f"http://127.0.0.1:{_mailbox_port}"
+    )
+    EMAIL_HOST, EMAIL_PORT = "correo", 1025
+else:
+    CARNI_LOGIN_SERVICE = ""

@@ -1,6 +1,6 @@
 """The sample accounts of the example store (`config.settings_preview`): Ana and Carla buy, and
-Beto buys and also works there. They exist in no other database, and only `config.urls_preview`
-and the settings of the example store use what is written here."""
+Beto, Marta and Luis buy and also work there. They exist in no other database, and only
+`config.urls_preview` and the settings of the example store use what is written here."""
 
 import uuid
 from datetime import timedelta
@@ -11,10 +11,12 @@ from django.conf import settings
 from django.db import connection, models
 from django.http import Http404
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from cuentas import equipo
+from config import login_de_ejemplo
+from cuentas import bloqueo
 from cuentas.models import Trabajador
 from cuentas.sesion import abrir_sesion
 from panel.access import get_or_create_panel_user_by_id
@@ -31,28 +33,49 @@ class Cuenta(NamedTuple):
     product: str
     kilos: str
     works: bool = False
+    delivers: bool = False
 
 
-def _cuenta(number, name, phone_masked, product, kilos, works=False):
+def _cuenta(number, name, phone_masked, product, kilos, **does):
     account_id = uuid.UUID(f"00000000-0000-4000-8000-{number:012d}")
     email = f"{name.split()[0].lower()}@ejemplo.test"
-    return Cuenta(account_id, name, email, phone_masked, product, kilos, works)
+    return Cuenta(account_id, name, email, phone_masked, product, kilos, **does)
 
 
 CUENTAS = {
     "ana": _cuenta(1, "Ana Montes", "********01", "Arrachera", "0.750"),
     "carla": _cuenta(2, "Carla Villar", "********02", "Rib Eye", "1.000"),
     "beto": _cuenta(3, "Beto Salas", "********03", "New York Strip", "0.500", works=True),
+    "luis": _cuenta(
+        4, "Luis Mora", "********04", "Chuleta de Cerdo", "0.800", works=True, delivers=True
+    ),
+    "marta": _cuenta(
+        6, "Marta Salinas", "********06", "Molida de Res Especial", "0.500", works=True
+    ),
 }
+# The rest of the team: the panel shows them, and they have no button to sign in.
+EQUIPO = {uuid.UUID("00000000-0000-4000-8000-000000000005"): "Ana Ruiz"}
 
 
 def por_telefono(phone) -> AccountMatch | None:
-    """The sample account with this invented phone, as `find_account_by_phone` answers it."""
-    for number, cuenta in enumerate(CUENTAS.values(), start=1):
-        if phone == f"44400000{number:02d}":
-            masked = " ".join(f"{word[0]}***" for word in cuenta.name.split())
-            return AccountMatch(cuenta.account_id, masked)
-    return None
+    """The account with this phone, as `find_verified_account_by_phone` answers it.
+
+    A sample one by its invented phone, or one that signed up in this computer and typed the code.
+    """
+    found = next(
+        (
+            (cuenta.account_id, cuenta.name)
+            for cuenta in CUENTAS.values()
+            if phone == f"44400000{cuenta.phone_masked[-2:]}"
+        ),
+        None,
+    )
+    if found is None and getattr(settings, "CARNI_LOGIN_SERVICE", ""):
+        found = login_de_ejemplo.cuenta_verificada(phone)
+    if found is None or not found[1].strip():
+        return None
+    account_id, name = found
+    return AccountMatch(account_id, " ".join(f"{word[0]}***" for word in name.split()))
 
 
 def _save(row):
@@ -61,7 +84,7 @@ def _save(row):
 
 
 def sembrar_cuentas(line):
-    """Write the sample accounts and one purchase of each, once. Who works there gets an order.
+    """Write the sample accounts and one purchase of each, once, and put who works there to work.
 
     `line(name, kilos)` makes the line of a product of the catalogue at its real price.
     """
@@ -84,7 +107,7 @@ def sembrar_cuentas(line):
                 status="delivered",
                 channel="web",
                 customer_name=cuenta.name,
-                customer_phone=f"+52 444 000 00{number:02d}",
+                customer_phone=f"+52 444 000 00{cuenta.phone_masked[-2:]}",
                 delivery_type="pickup",
                 delivery_address={},
                 notes="",
@@ -98,12 +121,14 @@ def sembrar_cuentas(line):
         )
         _save(OrderAccount(order_id=order_id, account_id=cuenta.account_id))
         if cuenta.works:
-            worker = Trabajador.objects.create(
-                account_id=cuenta.account_id, name=cuenta.name.split()[0]
+            Trabajador.objects.create(
+                account_id=cuenta.account_id,
+                name=cuenta.name,
+                delivers=cuenta.delivers,
+                delivers_since=timezone.now() if cuenta.delivers else None,
             )
-            paid = PanelOrder.objects.filter(status="confirmed").order_by("created_at").first()
-            if paid is not None:
-                equipo.asignar(paid, worker)
+    for account_id, name in EQUIPO.items():
+        Trabajador.objects.get_or_create(account_id=account_id, defaults={"name": name})
 
 
 def cuentas_de_ejemplo(request):
@@ -117,5 +142,7 @@ def entrar(request):
     cuenta = CUENTAS.get(request.POST.get("cuenta", ""))
     if cuenta is None or not getattr(settings, "CARNI_PREVIEW", False):
         raise Http404
+    if bloqueo.esta_bloqueada(cuenta.account_id):
+        return redirect(f"{reverse('ventas:acceso')}?suspendida=1")
     abrir_sesion(request, get_or_create_panel_user_by_id(cuenta.account_id, cuenta.email))
     return redirect("ventas:catalogo")

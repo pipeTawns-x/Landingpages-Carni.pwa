@@ -1,12 +1,12 @@
 #!/bin/sh
-# Prende la tienda de ejemplo. Los datos se arman la primera vez y otra vez cuando cambian las
+# Prende la tienda de ejemplo. Los datos se arman cuando no hay y otra vez cuando cambian las
 # tablas o el propio ejemplo; los anteriores no se borran, quedan a un lado con su fecha.
 set -eu
 cd /workspace/backend
 
 version="$(cat */models.py */migrations/*.py panel/management/commands/preview_seed.py \
   ../supabase/seed.sql | sha256sum | cut -c1-16)"
-if [ "$(cat /datos/version 2>/dev/null || true)" != "$version" ]; then
+if [ ! -s "$CARNI_PREVIEW_DB" ] || [ "$(cat /datos/version 2>/dev/null || true)" != "$version" ]; then
   if [ -f "$CARNI_PREVIEW_DB" ]; then
     mv "$CARNI_PREVIEW_DB" "$CARNI_PREVIEW_DB.$(date +%Y%m%d%H%M%S)"
   fi

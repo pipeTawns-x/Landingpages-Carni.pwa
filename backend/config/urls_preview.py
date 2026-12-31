@@ -19,6 +19,7 @@ from django.http import Http404
 from django.urls import path
 from django.utils import timezone
 
+from config import login_de_ejemplo
 from config.urls import urlpatterns as real_urlpatterns
 from cuentas.ejemplo import entrar
 from inventory.models import Product, StoreCutSpec
@@ -75,6 +76,20 @@ class PreviewGateway(FakeGateway):
         models.Model.save(lot)
         self._move(product_id, qty, "purchase", note, staff_ref, lot.pk)
         return lot.pk
+
+    def complete_checkout_attempt(self, *event):
+        return self._numbered(super().complete_checkout_attempt(*event))
+
+    def create_order_staff(self, **order):
+        return self._numbered(super().create_order_staff(**order))
+
+    @staticmethod
+    def _numbered(result):
+        """Give the new order the number of its day; in the store the database does it."""
+        from panel.management.commands.preview_seed import number_orders
+
+        number_orders()
+        return result
 
     @transaction.atomic
     def rename_supplier(self, supplier_id, name):
@@ -263,15 +278,23 @@ def install_preview_gateway():
     """Put the double in place of the Postgres gateway, only under config.settings_preview."""
     if settings.SETTINGS_MODULE == "config.settings_preview":
         services._gateway = PreviewGateway()  # noqa: SLF001
-        from ventas.payments import preview as preview_payment
+        if not getattr(settings, "CARNI_STRIPE_TEST", False):
+            from ventas.payments import preview as preview_payment
 
-        preview_payment.install()
+            preview_payment.install()
 
 
 install_preview_gateway()
 
-# There is no Supabase here: the sample accounts (cuentas/ejemplo.py) enter with one click.
+# The sample accounts (cuentas/ejemplo.py) enter with one click, with or without the sign-in
+# service.
 urlpatterns = [
     path("acceso/ejemplo/", entrar, name="acceso_de_ejemplo"),
     *real_urlpatterns,
 ]
+if settings.CARNI_LOGIN_SERVICE:
+    urlpatterns += [
+        path("auth/v1/<path:resto>", login_de_ejemplo.auth_v1),
+        path("_login/plantillas/<str:nombre>", login_de_ejemplo.plantilla),
+        path("_login/sms/", login_de_ejemplo.sms),
+    ]

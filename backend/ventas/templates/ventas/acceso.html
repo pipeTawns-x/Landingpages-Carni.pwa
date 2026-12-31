@@ -8,8 +8,8 @@
   static/tienda/acceso.js, which reads the ids, the data-* attributes and the field names below
   (#acceso, #acceso-aviso, #form-ingresar, #form-registro, [data-error], [data-accion], the
   `name` of every input). Change one of those and the script stops working; the look is free.
-  The script flips `data-modo` on #acceso ("ingresar" or "registro") and the styles do the rest
-  (css/pages/acceso-page.css). #acceso stays `hidden` until the script has its handlers: a
+  The script flips `data-modo` on #acceso ("ingresar", "registro", "codigo", "verificar",
+  "telefono", "recuperar" or "nueva") and the styles do the rest (css/pages/acceso-page.css). #acceso stays `hidden` until the script has its handlers: a
   submit before that would post a password. Don Carlos and the card are outside it, so the first
   paint does not wait for Supabase.
 
@@ -67,7 +67,10 @@
              data-sesion-url="{{ sesion_url }}"
              data-cuenta-url="{{ cuenta_url }}"
              data-panel-url="{{ panel_url }}"
-             data-tienda-url="{{ tienda_url }}">
+             data-tienda-url="{{ tienda_url }}"
+             data-sms="{% if sms %}si{% endif %}"
+             data-captcha-key="{{ captcha_key }}"
+             data-buzon="{{ buzon }}">
           {# For the script: it opens and closes the session of the store. The forms never post. #}
           {% csrf_token %}
 
@@ -77,7 +80,7 @@
             <button type="button" class="acceso__switch-opcion" data-accion="ver-registro" data-switch="registro">Registrarse</button>
           </div>
 
-          <p id="acceso-aviso" class="acceso__aviso" role="status" aria-live="polite"{% if admin %} data-admin="true"{% endif %}>{% if salir %}Cerraste tu sesión.{% elif admin %}Acceso solo para personal autorizado.{% endif %}</p>
+          <p id="acceso-aviso" class="acceso__aviso" role="status" aria-live="polite"{% if admin %} data-admin="true"{% endif %}>{% if salir %}Cerraste tu sesión.{% elif suspendida %}{{ suspendida }}{% elif admin %}Acceso solo para personal autorizado.{% endif %}</p>
 
           <form id="form-ingresar" class="acceso__forma" method="post" action="{% url 'ventas:acceso' %}" novalidate aria-labelledby="titulo-ingresar">
             <h2 id="titulo-ingresar" class="acceso__titulo">¡Bienvenido de vuelta!</h2>
@@ -90,8 +93,10 @@
               <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-lock"></use></svg><input placeholder=" " id="ingresar-clave" aria-describedby="ingresar-error ingresar-clave-ayuda" name="password" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="go" required><button type="button" class="acceso-campo__ojo" data-ver-clave aria-controls="ingresar-clave" aria-label="Mostrar contraseña"><svg class="site-icon" aria-hidden="true"><use href="#i-eye"></use></svg></button></span><span class="acceso-campo__ayuda" id="ingresar-clave-ayuda" data-ayuda aria-live="polite"></span>
             </div>
             <p class="acceso__olvido"><button type="button" data-accion="ver-recuperar">¿Olvidaste tu contraseña?</button></p>
+            <div class="acceso__captcha" data-captcha></div>
             <p class="acceso__error" id="ingresar-error" data-error role="alert"></p>
             <button type="submit" class="acceso__enviar">Entrar a la carnicería</button>
+            <p class="acceso__otra"><button type="button" data-accion="ver-codigo">Entrar con un código</button></p>
             <p class="acceso__cambio">¿No tienes cuenta? <button type="button" data-accion="ver-registro">Regístrate aquí</button></p>
           </form>
 
@@ -123,6 +128,7 @@
             </div>
             <label class="acceso__marca"><input id="registro-terminos" aria-describedby="registro-error" name="terms" type="checkbox" required><span>Acepto los términos y condiciones</span></label>
             <label class="acceso__marca"><input id="registro-ofertas" aria-describedby="registro-error" name="newsletter" type="checkbox"><span>Quiero recibir ofertas por correo</span></label>
+            <div class="acceso__captcha" data-captcha></div>
             <p class="acceso__error" id="registro-error" data-error role="alert"></p>
             <button type="submit" class="acceso__enviar">Crear mi cuenta</button>
             <p class="acceso__cambio">¿Ya tienes cuenta? <button type="button" data-accion="ver-ingresar">Inicia sesión</button></p>
@@ -135,6 +141,7 @@
               <label class="acceso-campo__etiqueta" for="recuperar-correo">Correo electrónico</label>
               <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg><input placeholder=" " id="recuperar-correo" aria-describedby="recuperar-error recuperar-correo-ayuda" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="send" required></span><span class="acceso-campo__ayuda" id="recuperar-correo-ayuda" data-ayuda aria-live="polite"></span>
             </div>
+            <div class="acceso__captcha" data-captcha></div>
             <p class="acceso__error" id="recuperar-error" data-error role="alert"></p>
             <button type="submit" class="acceso__enviar">Enviar enlace</button>
             <p class="acceso__olvido"><button type="button" data-accion="ver-ingresar">Volver a iniciar sesión</button></p>
@@ -156,6 +163,54 @@
             <button type="submit" class="acceso__enviar">Guardar contraseña</button>
           </form>
 
+          <form id="form-codigo" class="acceso__forma" method="post" action="{% url 'ventas:acceso' %}" novalidate aria-labelledby="titulo-codigo">
+            <h2 id="titulo-codigo" class="acceso__titulo">Entra con un código</h2>
+            <p class="acceso__sub">Sin contraseña: te mandamos 6 números a tu {% if sms %}correo o teléfono{% else %}correo{% endif %}.</p>
+            <div class="acceso-campo">
+              <label class="acceso-campo__etiqueta" for="codigo-destino">{% if sms %}Correo o teléfono{% else %}Correo electrónico{% endif %}</label>
+              <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-mail"></use></svg><input placeholder=" " id="codigo-destino" aria-describedby="codigo-error codigo-destino-ayuda" name="destino" type="{% if sms %}text{% else %}email{% endif %}" inputmode="email" autocomplete="username" spellcheck="false" autocapitalize="none" enterkeyhint="send" required></span><span class="acceso-campo__ayuda" id="codigo-destino-ayuda" data-ayuda aria-live="polite"></span>
+            </div>
+            <div class="acceso__captcha" data-captcha></div>
+            <p class="acceso__error" id="codigo-error" data-error role="alert"></p>
+            <button type="submit" class="acceso__enviar">Mandarme el código</button>
+            <p class="acceso__olvido"><button type="button" data-accion="ver-ingresar">Entrar con contraseña</button></p>
+          </form>
+
+          <form id="form-verificar" class="acceso__forma" method="post" action="{% url 'ventas:acceso' %}" novalidate aria-labelledby="titulo-verificar">
+            <ol class="acceso-pasos" data-pasos data-paso="2" aria-label="Pasos para crear tu cuenta">
+              <li>Datos</li>
+              <li>Correo</li>
+              <li data-paso-telefono>Teléfono</li>
+            </ol>
+            <h2 id="titulo-verificar" class="acceso__titulo" data-titulo>Revisa tu correo</h2>
+            <p class="acceso__sub" data-destino></p>
+            <div class="acceso-codigo" data-codigo data-estado="">
+              <label class="acceso-codigo__etiqueta" for="verificar-codigo">Código de 6 números</label>
+              <div class="acceso-codigo__campo">
+                <input id="verificar-codigo" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="\d{6}" aria-describedby="verificar-error" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="done" required>
+                <span class="acceso-codigo__cajas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+            </div>
+            <p class="acceso__nota" data-nota-buzon hidden>{% if buzon %}Tienda de ejemplo: los correos y los SMS llegan a <a href="{{ buzon }}" target="_blank" rel="noopener">este buzón</a>.{% endif %}</p>
+            <div class="acceso__captcha" data-captcha></div>
+            <p class="acceso__error" id="verificar-error" data-error role="alert"></p>
+            <button type="submit" class="acceso__enviar">Confirmar código</button>
+            <p class="acceso__olvido"><button type="button" data-reenviar>Reenviar código</button></p>
+            <p class="acceso__olvido"><button type="button" data-volver>Volver</button><button type="button" data-cambiar-numero hidden>Cambiar mi número</button></p>
+          </form>
+
+          <form id="form-telefono" class="acceso__forma" method="post" action="{% url 'ventas:acceso' %}" novalidate aria-labelledby="titulo-telefono">
+            <h2 id="titulo-telefono" class="acceso__titulo">Confirma tu teléfono</h2>
+            <p class="acceso__sub">Te mandamos un SMS con 6 números para saber que es tuyo.</p>
+            <div class="acceso-campo">
+              <label class="acceso-campo__etiqueta" for="telefono-numero">Teléfono (10 dígitos)</label>
+              <span class="acceso-campo__caja"><svg class="site-icon" aria-hidden="true"><use href="#i-phone"></use></svg><input placeholder=" " id="telefono-numero" pattern="\d{10}" maxlength="10" aria-describedby="telefono-error telefono-numero-ayuda" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" enterkeyhint="send" required></span><span class="acceso-campo__ayuda" id="telefono-numero-ayuda" data-ayuda aria-live="polite"></span>
+            </div>
+            <p class="acceso__error" id="telefono-error" data-error role="alert"></p>
+            <button type="submit" class="acceso__enviar">Mandarme el SMS</button>
+            <p class="acceso__olvido"><button type="button" data-sin-verificar hidden>Entrar sin verificar por ahora</button></p>
+          </form>
+
           <div class="acceso__panel">
             <div data-panel="ingresar">
               <h2>¿Primera vez por aquí?</h2>
@@ -166,6 +221,10 @@
               <h2>¿Ya compras con nosotros?</h2>
               <p>Entra, revisa tus favoritos y vuelve a pedir tus cortes de siempre.</p>
               <button type="button" data-accion="ver-ingresar">Iniciar sesión</button>
+            </div>
+            <div data-panel="codigo">
+              <h2>Tu código va en camino</h2>
+              <p>Sirve una sola vez y vence en 10 minutos. No lo compartas: nadie de la carnicería te lo va a pedir.</p>
             </div>
           </div>
         </div>

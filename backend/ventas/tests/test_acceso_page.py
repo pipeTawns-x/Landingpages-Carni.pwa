@@ -26,7 +26,15 @@ ROOT = Path(settings.BASE_DIR).parent
 BUILT = Path(settings.BASE_DIR) / "static" / "vite"
 STYLES = ROOT / "css" / "pages" / "acceso-page.css"
 TEMPLATE = "ventas/acceso.html"
-FORMS = {"form-ingresar", "form-registro", "form-recuperar", "form-nueva"}
+FORMS = {
+    "form-ingresar",
+    "form-registro",
+    "form-recuperar",
+    "form-nueva",
+    "form-codigo",
+    "form-verificar",
+    "form-telefono",
+}
 
 
 class Tags(HTMLParser):
@@ -100,8 +108,8 @@ class AccesoPageTests(TestCase):
         # for them there.
         inside = html[html.index('id="acceso"') :]
         self.assertEqual(len(re.findall(r'data-accion="ver-registro"', inside)), 3)
-        self.assertEqual(len(re.findall(r'data-accion="ver-ingresar"', inside)), 4)
-        self.assertEqual(len(re.findall(r"data-error", inside)), 4)
+        self.assertEqual(len(re.findall(r'data-accion="ver-ingresar"', inside)), 5)
+        self.assertEqual(len(re.findall(r"data-error", inside)), 7)
 
         fields = {
             "form-ingresar": {"email", "password"},
@@ -125,11 +133,87 @@ class AccesoPageTests(TestCase):
     def test_the_forms_never_send_a_password_by_themselves(self):
         # The search dialog of the shared header has its own form (a GET): not these two.
         forms = [f for f in parse(self.html()).named("form") if f.get("id") in FORMS]
-        self.assertEqual(len(forms), 4)
+        self.assertEqual(len(forms), 7)
         for form in forms:
             self.assertEqual(form.get("method"), "post")
             self.assertIn("novalidate", form)
             self.assertEqual(form.get("action"), reverse("ventas:acceso"))
+
+    # --- Six-digit codes, SMS and captcha -----------------------------------------------------
+
+    def form(self, html, form_id):
+        return re.search(rf'<form id="{form_id}".*?</form>', html, flags=re.DOTALL).group(0)
+
+    def root(self, html):
+        return next(a for a in parse(html).named("div") if a.get("id") == "acceso")
+
+    def test_signing_in_with_a_code_is_one_press_away_from_the_password(self):
+        html = self.html()
+
+        self.assertIn('data-accion="ver-codigo"', self.form(html, "form-ingresar"))
+        self.assertIn('name="destino"', self.form(html, "form-codigo"))
+
+    def test_the_code_is_one_field_the_phone_can_fill_by_itself(self):
+        block = self.form(self.html(), "form-verificar")
+        (field,) = parse(block).named("input")
+
+        self.assertEqual(field.get("name"), "code")
+        self.assertEqual(field.get("autocomplete"), "one-time-code")
+        self.assertEqual(field.get("inputmode"), "numeric")
+        # No maxlength: it would cut a code pasted with spaces before the script cleans it.
+        self.assertNotIn("maxlength", field)
+        self.assertEqual(block.count("<i></i>"), 6)
+        for part in ("data-reenviar", "data-volver", "data-cambiar-numero", "data-pasos"):
+            self.assertIn(part, block)
+
+    def test_every_new_form_has_its_error_line_and_its_fields_point_to_it(self):
+        html = self.html()
+        for name in ("codigo", "verificar", "telefono"):
+            block = self.form(html, f"form-{name}")
+            (line,) = [a for a in parse(block).named("p") if "data-error" in a]
+            self.assertEqual((line.get("id"), line.get("role")), (f"{name}-error", "alert"))
+            for field in parse(block).named("input"):
+                self.assertEqual(field["aria-describedby"].split()[0], f"{name}-error")
+
+    def test_every_form_that_sends_something_has_a_place_for_the_captcha(self):
+        html = self.html()
+        for name in ("ingresar", "registro", "recuperar", "codigo", "verificar"):
+            self.assertIn("data-captcha", self.form(html, f"form-{name}"), name)
+
+    def test_without_keys_there_is_no_sms_no_captcha_and_no_sample_mailbox(self):
+        html = self.html()
+        root = self.root(html)
+
+        self.assertEqual(root.get("data-sms"), "")
+        self.assertEqual(root.get("data-captcha-key"), "")
+        self.assertEqual(root.get("data-buzon"), "")
+        codigo = self.form(html, "form-codigo")
+        self.assertIn("Correo electrónico", codigo)
+        self.assertNotIn("teléfono", codigo)
+        self.assertEqual(parse(codigo).named("input")[0].get("type"), "email")
+
+    @override_settings(
+        SMS_CODES=True,
+        TURNSTILE_SITE_KEY="1x00000000000000000000AA",
+        CARNI_BUZON="http://127.0.0.1:8025",
+    )
+    def test_with_the_keys_the_page_offers_sms_and_runs_the_captcha(self):
+        html = self.html()
+        root = self.root(html)
+
+        self.assertEqual(root.get("data-sms"), "si")
+        self.assertEqual(root.get("data-captcha-key"), "1x00000000000000000000AA")
+        self.assertEqual(root.get("data-buzon"), "http://127.0.0.1:8025")
+        self.assertIn("Correo o teléfono", self.form(html, "form-codigo"))
+        self.assertIn('href="http://127.0.0.1:8025"', self.form(html, "form-verificar"))
+
+    @override_settings(CARNI_LOGIN_SERVICE="http://login:9999", ALLOWED_HOSTS=["localhost"])
+    def test_the_local_sign_in_service_is_reached_on_the_address_being_visited(self):
+        response = self.client.get(reverse("ventas:acceso"), HTTP_HOST="localhost:8051")
+
+        self.assertEqual(
+            self.root(response.content.decode())["data-supabase-url"], "http://localhost:8051"
+        )
 
     # --- Don Carlos and the first paint -------------------------------------------------------
 

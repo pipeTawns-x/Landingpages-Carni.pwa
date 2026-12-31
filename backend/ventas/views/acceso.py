@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
+from cuentas.bloqueo import SUSPENDED
 from ventas.views.comun import moved_to
 
 logger = logging.getLogger("ventas.acceso")
@@ -52,21 +53,33 @@ def acceso(request):
     """One page to sign in and to create an account.
 
     Supabase Auth does the signing in, from the browser (static/tienda/acceso.js). The page only
-    receives the public values it needs: the project URL and the publishable key. Whoever loads
+    receives the public values it needs: the project URL, the publishable key and, when codes are
+    on, the Turnstile site key and whether SMS can be sent. Whoever loads
     `?salir=1` (the panel sends people there after closing its session) is signed out of Supabase
     too. Without the publishable key the page cannot work, so it says so with a 503.
     """
     key = publishable_key()
+    # The sample store passes /auth/v1/ to its own sign-in service, so the browser asks the very
+    # address it is visiting (127.0.0.1, localhost or a tunnel name), as the CSP 'self' requires.
+    supabase_url = (
+        f"{request.scheme}://{request.get_host()}"
+        if settings.CARNI_LOGIN_SERVICE
+        else settings.SUPABASE_URL
+    )
     context = {
         "configurado": bool(key),
-        "supabase_url": settings.SUPABASE_URL,
+        "supabase_url": supabase_url,
         "supabase_key": key,
+        "captcha_key": settings.TURNSTILE_SITE_KEY,
+        "sms": settings.SMS_CODES,
+        "buzon": settings.CARNI_BUZON,
         "supabase_js": static("tienda/vendor/supabase-js.mjs"),
         "sesion_url": reverse("panel:sesion"),
         "cuenta_url": reverse("api:sesion"),
         "panel_url": reverse("panel:inicio"),
         "tienda_url": reverse("ventas:catalogo"),
         "salir": request.GET.get("salir") == "1",
+        "suspendida": SUSPENDED if request.GET.get("suspendida") == "1" else "",
         "admin": request.GET.get("admin") == "true",
     }
     return render(request, "ventas/acceso.html", context, status=200 if key else 503)
