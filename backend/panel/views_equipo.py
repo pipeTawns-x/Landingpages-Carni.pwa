@@ -13,12 +13,16 @@ from django.shortcuts import get_object_or_404, redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from cuentas import equipo, turnos
+from cuentas import bloqueo, equipo, turnos
 from panel import ajustes as data
 from panel.access import panel_admin_required
 from ventas.models import PanelOrder
 
 CANDIDATE_KEY = "equipo_candidato"
+SUSPENDED = (
+    "Esa cuenta no tiene acceso a la tienda. Devuélveselo en Asistente, Mensajes de riesgo, y "
+    "búscala otra vez."
+)
 
 
 def _search(request):
@@ -37,6 +41,9 @@ def _search(request):
             "y escriba el código que le llega por SMS.",
         )
         return
+    if bloqueo.esta_bloqueada(found.id):
+        messages.error(request, SUSPENDED)
+        return
     request.session[CANDIDATE_KEY] = {"account": str(found.id), "name": found.masked_name}
 
 
@@ -49,21 +56,34 @@ def _add(request):
     if not name:
         messages.error(request, "Escribe cómo le dices.")
         return
-    equipo.agregar(candidate["account"], name)
     del request.session[CANDIDATE_KEY]
+    # The owner may have closed the account after the search, from another tab.
+    if bloqueo.esta_bloqueada(candidate["account"]):
+        messages.error(request, SUSPENDED)
+        return
+    equipo.agregar(candidate["account"], name)
     messages.success(request, f"Listo: {name} ya está en el equipo.")
 
 
 def _row(request):
     """The row the form names, or None when it is not a number."""
     row = request.POST.get("id", "")
-    return int(row) if row.isdigit() and len(row) < 12 else None
+    return int(row) if row.isdecimal() and len(row) < 12 else None
 
 
 def _remove(request):
-    worker = equipo.quitar(_row(request))
-    if worker is not None:
-        messages.success(request, f"Listo: {worker.name} ya no está en el equipo.")
+    done = equipo.quitar(_row(request))
+    if done is None:
+        return
+    worker, half_done = done
+    text = f"Listo: {worker.name} ya no está en el equipo."
+    if half_done:
+        text += (
+            " Dejó un pedido en preparación: dáselo a otra persona desde Pedidos."
+            if half_done == 1
+            else f" Dejó {half_done} pedidos en preparación: dáselos a otra persona desde Pedidos."
+        )
+    messages.success(request, text)
 
 
 def _switch(request):
@@ -92,7 +112,7 @@ def _mode(request):
     turnos.poner_modo(automatic, request.user.get_username())
     messages.success(
         request,
-        "Listo: cada pedido le llega solo al primero que se desocupa."
+        "Listo: cada pedido es para el primero que se desocupa y tiene abierto su tablero."
         if automatic
         else "Listo: cada quien toma sus pedidos, y el más rápido se lo queda.",
     )
@@ -134,7 +154,7 @@ def asignar(request, pk):
     order = get_object_or_404(PanelOrder, pk=pk)
     row = request.POST.get("trabajador", "")
     worker = (
-        equipo.activos().filter(pk=int(row)).first() if row.isdigit() and len(row) < 12 else None
+        equipo.activos().filter(pk=int(row)).first() if row.isdecimal() and len(row) < 12 else None
     )
     if worker is None:
         messages.error(request, "Elige a alguien del equipo.")

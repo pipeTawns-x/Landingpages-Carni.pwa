@@ -36,7 +36,7 @@
           <button type="submit" name="automatico" value="1" aria-pressed="{% if automatic %}true{% else %}false{% endif %}">Automático</button>
           <button type="submit" name="automatico" value="0" aria-pressed="{% if automatic %}false{% else %}true{% endif %}">Cada quien toma</button>
         </span>
-        <span class="text-meta text-text-muted">{% if automatic %}El más antiguo le llega solo al primero que se desocupa.{% else %}Todos ven los nuevos y el más rápido se lo queda.{% endif %}</span>
+        <span class="text-meta text-text-muted">{% if automatic %}El más antiguo es para el primero que se desocupa y tiene abierto su tablero.{% else %}Todos ven los nuevos y el más rápido se lo queda.{% endif %}</span>
       </form>
       {% if people %}
       <ol role="list" class="rank-list">
@@ -80,6 +80,7 @@
     <section id="alta" aria-labelledby="alta-titulo" class="vidrio bloque">
       <header class="bloque__cabeza"><div><h2 id="alta-titulo" class="font-display text-titulo">Dar de alta</h2>
       <p class="text-meta text-text-muted">Con el teléfono de su cuenta en la tienda.</p></div></header>
+      {% if sin_sms %}<p class="text-ui">Falta conectar los SMS de la tienda. Solo se agrega a quien comprobó su teléfono, y sin SMS nadie puede comprobarlo.</p>{% endif %}
       {% if candidato %}
       <form class="alta" method="post" action="{% url 'panel:equipo' %}">{% csrf_token %}
         <p>Encontramos a <strong>{{ candidato.name }}</strong>. Confirma con esa persona antes de agregarla.</p>

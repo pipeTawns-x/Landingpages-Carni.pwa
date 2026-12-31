@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
 from asistente import resumen
+from cuentas import equipo
 from inventory.models import Product
 from panel import agenda, metrics
 from panel import asistente as chat
@@ -163,6 +164,7 @@ def trabajadores(request):
     """Trabajadores: the team, who delivers today, how each one is doing and what is stuck."""
     context = team.page_context(request.GET)
     context["candidato"] = request.session.get(CANDIDATE_KEY)
+    context["sin_sms"] = not equipo.hay_como_comprobar()
     return render(request, "panel/trabajadores.html", context)
 
 

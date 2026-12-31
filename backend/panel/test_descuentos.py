@@ -157,6 +157,7 @@ class SwitchOffTests(DiscountsTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_a_discount_id_that_is_not_a_number_is_a_404(self):
+        self.client.post(self.url, {"action": "off", "promotion": "²"})
         response = self.client.post(self.url, {"action": "off", "promotion": "abc"})
 
         self.assertEqual(response.status_code, 404)

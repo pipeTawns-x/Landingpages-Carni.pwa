@@ -129,6 +129,16 @@ class DealtOutTests(TurnCase):
         self.assertEqual(self.in_hand(BETO), [started])
         self.assertEqual(self.in_hand(MARTA), [given])
 
+    def test_the_one_the_owner_chose_keeps_it_even_if_it_was_already_theirs(self):
+        order = paid()[0]
+        self.assertEqual(self.in_hand(BETO), [order])
+
+        equipo.asignar(PanelOrder.objects.get(pk=order), self.beto)
+        self.leave(self.beto)
+
+        self.assertEqual(self.in_hand(LUIS), [])
+        self.assertEqual(self.in_hand(BETO), [order])
+
     def test_an_order_that_cannot_be_prepared_waits_aside(self):
         second_lot, being_refunded, good = paid(3)
         refund(being_refunded)

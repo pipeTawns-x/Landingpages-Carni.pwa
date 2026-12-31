@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from cuentas.models import Trabajador
-from ventas.models import OrderAssignment, PanelOrder
+from ventas.models import OrderAssignment, OrderRoute, PanelOrder, release_route
 from ventas.puntos_telefono import AccountMatch, find_verified_account_by_phone
 
 
@@ -19,6 +19,11 @@ def buscar(phone: str) -> AccountMatch | None:
     # The example store has no Postgres door: its settings name the one of its sample accounts.
     door = getattr(settings, "ACCOUNT_BY_PHONE", None)
     return import_string(door)(phone) if door else find_verified_account_by_phone(phone)
+
+
+def hay_como_comprobar() -> bool:
+    """Whether somebody new can prove their phone here, which is what adding them asks for."""
+    return settings.SMS_CODES or bool(getattr(settings, "ACCOUNT_BY_PHONE", None))
 
 
 def activos():
@@ -50,7 +55,13 @@ def asignar(order, worker: Trabajador) -> None:
             "kilos": kilos,
         },
     )
-    if not created and (row.staff_ref != staff_ref or row.released_at):
+    if created:
+        return
+    if row.staff_ref == staff_ref and not row.released_at:
+        # It was theirs already: chosen by hand, the store no longer gives it to somebody else.
+        row.automatic = False
+        row.save(update_fields=["automatic"])
+    else:
         row.staff_ref, row.staff_name, row.automatic = staff_ref, worker.name, False
         row.started_at, row.finished_at, row.released_at = timezone.now(), None, None
         row.save(
@@ -65,15 +76,25 @@ def asignar(order, worker: Trabajador) -> None:
         )
 
 
-def quitar(pk) -> Trabajador | None:
-    """Take someone off the team. Their row stays: orders they prepared still name them."""
+def quitar(pk) -> tuple[Trabajador, int] | None:
+    """Take someone off the team. Their row stays: orders they prepared still name them.
+
+    Also answers how many orders they leave half prepared: the owner gives those to somebody else.
+    """
     worker = activos().filter(pk=pk).first()
-    if worker is not None:
-        worker.is_active = worker.delivers = False
-        worker.delivers_since = None
-        worker.save(update_fields=["is_active", "delivers", "delivers_since"])
-        _let_go(worker)
-    return worker
+    if worker is None:
+        return None
+    worker.is_active = worker.delivers = False
+    worker.delivers_since = None
+    worker.save(update_fields=["is_active", "delivers", "delivers_since"])
+    _let_go(worker)
+    # Without a board they cannot close a trip: whoever delivers takes it from here.
+    on_the_road = OrderRoute.objects.filter(
+        staff_ref=str(worker.account_id), delivered_at__isnull=True, released_at__isnull=True
+    )
+    for order_id in on_the_road.values_list("order_id", flat=True):
+        release_route(order_id)
+    return worker, _orders_of(worker, "preparing").count()
 
 
 def _orders_of(worker, status):

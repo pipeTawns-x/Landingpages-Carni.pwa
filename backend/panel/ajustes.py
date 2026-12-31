@@ -313,7 +313,7 @@ class ShippingForm(forms.Form):
         super().__init__(data, **kwargs)
         self.kept = []
         if data is not None:
-            numbers = [number for number in data.getlist("zona") if number.isdigit()]
+            numbers = [number for number in data.getlist("zona") if number.isdecimal()]
             self.zones = [
                 ZoneForm(
                     data,

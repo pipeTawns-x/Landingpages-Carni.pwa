@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from api.tests.test_cuenta import invite_session, make_order
-from cuentas import equipo, turnos
+from cuentas import bloqueo, equipo, turnos
 from cuentas.models import Trabajador
 from panel.test_secciones import FxGateway
 from panel.tests import sign_in_as_panel_admin
@@ -93,6 +93,32 @@ class SearchAndAddTests(TeamTestCase):
         )
         self.assertNotIn('value="agregar"', self.page())
 
+    def test_without_text_messages_it_says_what_is_missing_to_add_someone(self):
+        missing = "Falta conectar los SMS"
+
+        with override_settings(SMS_CODES=False):
+            self.assertContains(self.client.get(self.section), missing)
+        with override_settings(SMS_CODES=True):
+            self.assertNotContains(self.client.get(self.section), missing)
+
+    def test_a_suspended_account_is_not_offered(self):
+        bloqueo.bloquear(BETO, "Mensajes de riesgo", "duena")
+
+        said = self.said(self.send(accion="buscar", phone=PHONE))[-1]
+
+        self.assertIn("no tiene acceso", said)
+        self.send(accion="agregar", name="Beto")
+        self.assertEqual(equipo.activos().count(), 0)
+
+    def test_an_account_suspended_after_the_search_is_not_added(self):
+        self.send(accion="buscar", phone=PHONE)
+        bloqueo.bloquear(BETO, "Mensajes de riesgo", "duena")
+
+        said = self.said(self.send(accion="agregar", name="Beto"))[-1]
+
+        self.assertIn("no tiene acceso", said)
+        self.assertFalse(Trabajador.objects.exists())
+
     def test_a_short_phone_is_not_looked_up(self):
         response = self.send(accion="buscar", phone="444")
 
@@ -129,6 +155,18 @@ class RemoveTests(TeamTestCase):
         self.assertEqual(self.said(response)[-1], "Listo: Beto ya no está en el equipo.")
         self.assertNotIn(">Beto</span>", self.page())
         self.assertEqual(equipo.activos().count(), 0)
+
+    def test_it_says_what_they_left_half_done_and_where_to_give_it(self):
+        order = make_order(status="preparing")
+        OrderAssignment.objects.create(order_id=order, staff_ref=str(BETO), staff_name="Beto")
+
+        said = self.said(self.send(accion="quitar", id=self.worker.pk))[-1]
+
+        self.assertEqual(
+            said,
+            "Listo: Beto ya no está en el equipo. Dejó un pedido en preparación: dáselo a otra "
+            "persona desde Pedidos.",
+        )
 
     def test_adding_them_again_brings_the_same_row_back(self):
         self.send(accion="quitar", id=self.worker.pk)
@@ -352,6 +390,15 @@ class WhoPreparesTests(TeamTestCase):
 
         self.assertFalse(OrderAssignment.objects.exists())
         self.assertEqual(self.said(response)[-1], "Elige a alguien del equipo.")
+
+    def test_a_number_that_is_not_a_plain_one_is_nobody(self):
+        # «²».isdigit() is true and int("²") breaks: the page has to answer, not fall.
+        url = reverse("panel:asignar", args=[self.order])
+        response = self.client.post(url, {"trabajador": "²"})
+
+        self.assertEqual(self.said(response)[-1], "Elige a alguien del equipo.")
+        response = self.send(accion="reparto", id="²", activo="1")
+        self.assertEqual(self.said(response)[-1], "Esa persona ya no está en el equipo.")
 
     def test_an_order_already_prepared_keeps_who_prepared_it(self):
         ready = make_order(status="ready")
