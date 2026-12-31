@@ -66,7 +66,7 @@ Eduardo, word for word in Engram #4427; the part that decides: «tenemos 4 pedid
 - Two ways, chosen by the owner in Trabajadores: automatic (default) and each one takes theirs. In automatic nobody jumps the line; in the other one a refusal (409) brings the board with what is left.
 - Here means the board asked in the last 15 minutes. What the store dealt and was not started goes to another when its person leaves; what they started, took by hand or the owner gave them stays.
 - An order with its refund under way is neither dealt nor counted as something in hand: it would hold that person's turn.
-- Evidence: `api.tests.test_turnos` and `test_tablero`, 36 OK on SQLite and on Postgres 17 (three of them with eight and six threads at the same moment, which only Postgres can show). Jest `src/trabajo` 13 OK.
+- Evidence: `api.tests.test_turnos` and `test_tablero`, 36 OK on SQLite and on Postgres 17 (three of them with eight and six threads at the same moment, which only Postgres can show). Jest `src/components/TableroDeTrabajo` 13 OK.
 
 ### 2026-12-31 05:10 · seen on the screen, nothing committed yet
 - Race with two real browsers (Beto and Marta press order 2 at once): Marta keeps it, Beto reads «Ya lo tomó Marta.» and gets 3 and 9. In automatic, Beto finishes 4 and reads «Te tocó el 3.».
@@ -122,10 +122,11 @@ Next: full tests again; commits when GGA can sign in (`claude auth login`, only 
 - Why a second sign-in: the app and the `claude` of the terminal keep separate sign-ins, and GGA (`.gga:52`) uses the second one.
 
 ### 2026-12-31 10:58 · saved in git
-- He opened the reviewer's sign-in, and every group went through GGA: `d454be53` (the bag), `24a4dda3` (board, server), `1b6e6749` (outside readers), `24fea293` (Trabajadores and risk messages), `6fc6e2fa` (sign-in with a code), `2bf83767` (board, screen), `b6a50438` (the customer's window), `a920995d` (the dot of the number), `56a83809` (built screens).
+- He opened the reviewer's sign-in, and every group went through GGA: `d454be53` (the bag), `24a4dda3` (board, server), `1b6e6749` (outside readers), `24fea293` (Trabajadores and risk messages), `6fc6e2fa` (sign-in with a code), `2bf83767` (board, screen), `b6a50438` (the customer's window), `a920995d` (the dot of the number), `56a83809` (built screens), `590a96c0` (README and rules), `777908df` (tests of `carni.sh`).
 - What the review made better:
   - **A bag was lost.** Opening the paid order again emptied the bag the customer had started afterwards. Now each paid attempt empties its own bag once (`ventas/views/carrito.py`, `confirmado`); the test failed first.
   - The board and the level card moved to `src/components/TableroDeTrabajo/` and `src/components/TarjetaNivel/`, each with its `styles.scss`, as AGENTS.md asks of a React component. The compiled sheets say the same as before, compared rule by rule.
   - The worker's board writes «#9 · 28 dic», as the panel does.
   - Who works in the store is looked up once per request, so a person taken out in that instant gets a 403 and not a 500; one phone mask instead of two.
-- Checks: Django `api`, `cuentas`, `panel.test_equipo` 236 OK and the payment and cart ones 175 OK; React 845 (844 and the new one); ruff and `E501` clean; his store on 8000 refreshed and looked at (board on a computer and a phone, level card).
+  - The tests of `carni.sh` could read the real `.env` and call the real Stripe if somebody ran them outside Docker (never in these runs: the container has neither). Now they only reach their temporary folder.
+- Checks on the final code: Django 3,568 in five parts, all OK but one test of `carni.sh` that depended on how busy the machine was (its fake tool started after its folder was gone); fixed and run 96 times under load without a failure. React 845 OK, sign-in script 36 OK, ruff and `E501` clean, `gitleaks` over the 621 commits with no finding. His store on 8000 refreshed and looked at (board on a computer and a phone, level card).
