@@ -19,6 +19,9 @@ const CUENTA = {
   telefono: '*** *** 1234',
   puntos: 120,
   nivel: 'Bronce',
+  lugar_del_nivel: 1,
+  foto: null,
+  ubicacion: 'San Luis Potosí',
   trabaja_en_la_tienda: true
 };
 const compra = (id: string, total: string, articulos = '1 kg Rib Eye') => ({
@@ -27,6 +30,8 @@ const compra = (id: string, total: string, articulos = '1 kg Rib Eye') => ({
   fecha: '2026-12-28T13:05:00-06:00',
   canal: 'en línea',
   estado: 'Entregado',
+  cancelada: false,
+  avance: null,
   articulos,
   total
 });
@@ -56,19 +61,6 @@ const RESUMEN = {
 };
 const CASA = { id: 1, calle: 'Damián Carmona 100', ciudad: 'San Luis Potosí', estado: 'SLP', pais: 'México', codigo_postal: '78000', en_facturas: true };
 const OFICINA = { ...CASA, id: 2, calle: 'Carranza 200', en_facturas: false };
-const TRABAJO = {
-  pedidos: [
-    {
-      id: 'cccccccc-0000',
-      folio: 'cccccccc',
-      estado: 'Preparando',
-      entrega: '2026-12-29T17:30:00-06:00',
-      tipo: 'Envío a domicilio',
-      articulos: ['2 kg Arrachera', '1 kg Chorizo'],
-      telefono: '*** *** 9876'
-    }
-  ]
-};
 
 let datos: Record<string, unknown>;
 
@@ -83,7 +75,6 @@ beforeEach(() => {
     'cuenta/resumen/': RESUMEN,
     'cuenta/direcciones/': { direcciones: [CASA, OFICINA] },
     'cuenta/facturacion/': { direccion: 1 },
-    'trabajo/pedidos/': TRABAJO,
     'asistente/mensajes/': { mensajes: [] }
   };
   get.mockImplementation((ruta: unknown, config: unknown) => {
@@ -121,10 +112,10 @@ describe('Compras', () => {
         ? new Promise((resolver) => {
             llega = resolver;
           })
-        : Promise.resolve({ data: CUENTA })
+        : Promise.resolve({ data: datos[ruta as string] })
     );
     await abre();
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando');
+    expect(screen.getByText('Cargando…')).toHaveAttribute('role', 'status');
 
     await act(async () => llega({ data: PRIMERAS }));
 
@@ -198,13 +189,37 @@ describe('Compras', () => {
   });
 });
 
+describe('El camino de un pedido', () => {
+  const PASOS = ['Recibido', 'Pagado', 'Preparando', 'Listo', 'Entregado'];
+  const enCasa = (cambio: object) => {
+    datos['cuenta/compras/'] = { ...PRIMERAS, total: 1, siguiente: null, compras: [{ ...compra('aaaaaaaa-0000', '395.00'), ...cambio }] };
+  };
+
+  it('shows the steps of an order on its way, and says which one it is in', async () => {
+    enCasa({ estado: 'Preparando', avance: { pasos: PASOS, va_en: 2 } });
+    await abre();
+
+    const pasos = within(screen.getByRole('list', { name: 'Pasos de tu pedido' })).getAllByRole('listitem');
+    expect(pasos.map((p) => p.textContent)).toEqual(PASOS);
+    expect(pasos.findIndex((p) => p.getAttribute('aria-current') === 'step')).toBe(2);
+  });
+
+  it('shows no steps once it was handed over, or when it was cancelled', async () => {
+    enCasa({ estado: 'Cancelado', cancelada: true });
+    await abre();
+
+    expect(screen.getByText(/^Cancelado/)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Pasos de tu pedido' })).not.toBeInTheDocument();
+  });
+});
+
 describe('Puntos', () => {
   it('shows the points, this week’s level, what is left and what is bought the most', async () => {
     await abre('Puntos');
 
-    expect(screen.getByText('120')).toBeInTheDocument();
-    expect(screen.getByText('Bronce')).toBeInTheDocument();
-    expect(screen.getByText('Te faltan $3,750.00 para Plata')).toBeInTheDocument();
+    const seccion = document.querySelector('.mi-cuenta__contenido') as HTMLElement;
+    expect(seccion).toHaveTextContent('Bronce');
+    expect(seccion).toHaveTextContent('Te faltan $3,750.00 para Plata');
     const barra = screen.getByRole('progressbar');
     expect(barra).toHaveAttribute('value', '1250');
     expect(barra).toHaveAttribute('max', '5000');
@@ -320,26 +335,5 @@ describe('Datos', () => {
     await abre('Datos');
     expect(screen.queryByRole('button', { name: 'Agregar dirección' })).not.toBeInTheDocument();
     expect(screen.getByText('Ya tienes 5 direcciones, el máximo.')).toBeInTheDocument();
-  });
-});
-
-describe('Trabajo', () => {
-  it('lists my orders with their delivery time and no money', async () => {
-    const ventana = await abre('Trabajo');
-
-    const [pedido] = within(ventana).getAllByRole('article');
-    expect(pedido).toHaveTextContent('cccccccc');
-    expect(pedido).toHaveTextContent('Preparando');
-    expect(pedido).toHaveTextContent('Envío a domicilio');
-    expect(pedido).toHaveTextContent('5:30');
-    expect(pedido).toHaveTextContent('2 kg Arrachera');
-    expect(pedido).toHaveTextContent('*** *** 9876');
-    expect(pedido).not.toHaveTextContent('$');
-  });
-
-  it('says so when there is nothing for me', async () => {
-    datos['trabajo/pedidos/'] = { pedidos: [] };
-    await abre('Trabajo');
-    expect(screen.getByText('No tienes pedidos asignados.')).toBeInTheDocument();
   });
 });

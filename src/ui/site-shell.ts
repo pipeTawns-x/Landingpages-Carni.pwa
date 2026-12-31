@@ -8,11 +8,13 @@
  * - links inside a panel that point to this same page close the panel, so the section they
  *   scroll to is not hidden behind it;
  * - with an account open, the account link opens «Mi cuenta» over the page (src/cuenta, loaded at
- *   the first click); without one, or without this, it goes to /acceso/.
+ *   the first click); without one, or without this, it goes to /acceso/. The link shows the photo
+ *   and the first name of the person (retrato.ts), and `#trabajo` in the address opens the work board.
  * No inline style and no inline handler: CSP 'self'.
  */
 
 import { activarMenuAnimado } from '../components/MenuAnimado/activar';
+import { traerRetrato } from './retrato';
 
 const SCROLL_SOLID = 8;
 const SEARCH_MIN_LENGTH = 2;
@@ -167,20 +169,36 @@ export function wireSearchSuggestions(root: Document = document): void {
   });
 }
 
+const TRABAJO = '#trabajo';
+
+function abrirVentana(link: HTMLAnchorElement, root: Document, seccion?: 'Trabajo'): void {
+  import('../cuenta/montar')
+    .then(({ abrirMiCuenta }) => abrirMiCuenta(link, root, seccion))
+    .catch(() => window.location.assign(link.href));
+}
+
 /** The account link Django marked with `data-mi-cuenta` opens the window instead of leaving. */
 export function wireMiCuenta(root: Document = document): void {
-  root.querySelectorAll<HTMLAnchorElement>('a[data-mi-cuenta]').forEach((link) => {
+  const links = root.querySelectorAll<HTMLAnchorElement>('a[data-mi-cuenta]');
+  links.forEach((link) => {
     link.addEventListener('click', (event) => {
       // A new tab or window is still a new tab or window.
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         return;
       }
       event.preventDefault();
-      import('../cuenta/montar')
-        .then(({ abrirMiCuenta }) => abrirMiCuenta(link, root))
-        .catch(() => window.location.assign(link.href));
+      abrirVentana(link, root);
     });
   });
+  if (!links.length) {
+    return;
+  }
+  // Who works in the store keeps `…/#trabajo` as a bookmark, or arrives from a message.
+  const porDireccion = (): void => {
+    if (window.location.hash === TRABAJO) abrirVentana(links[0], root, 'Trabajo');
+  };
+  window.addEventListener('hashchange', porDireccion);
+  porDireccion();
 }
 
 export function initSiteShell(root: Document = document): void {
@@ -189,4 +207,5 @@ export function initSiteShell(root: Document = document): void {
   closePanelsOnSamePageLinks(root);
   wireSearchSuggestions(root);
   wireMiCuenta(root);
+  void traerRetrato(root);
 }

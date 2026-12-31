@@ -11,7 +11,6 @@ import type {
   Direccion,
   Facturacion,
   PaginaDeCompras,
-  Pedido,
   Resumen
 } from './tipos';
 
@@ -44,7 +43,6 @@ function useRecurso<T>(ruta: string): Recurso<T> {
 export const useCuenta = () => useRecurso<Cuenta>('cuenta/');
 export const useResumen = () => useRecurso<Resumen>('cuenta/resumen/');
 export const useCompra = (id: string) => useRecurso<CompraDetalle>(`cuenta/compras/${id}/`);
-export const useTrabajo = () => useRecurso<{ pedidos: Pedido[] }>('trabajo/pedidos/');
 export const useFacturacion = () => useRecurso<Facturacion>('cuenta/facturacion/');
 
 export function useDirecciones() {

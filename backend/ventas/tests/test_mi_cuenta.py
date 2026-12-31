@@ -44,8 +44,8 @@ class AccountDoorTests(TestCase):
         for name in PAGES:
             with self.subTest(page=name):
                 marked = [a for a in account_links(self.page(name)) if "data-mi-cuenta" in a]
-                # The button of the bar and the entry of the menu, which is the one on a phone.
-                self.assertEqual(len(marked), 2)
+                # The button of the bar, the card of the menu and its entry, the ones on a phone.
+                self.assertEqual(len(marked), 3)
                 for link in marked:
                     self.assertIn('aria-haspopup="dialog"', link)
                     self.assertIn("data-whatsapp=", link)

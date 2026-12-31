@@ -5,6 +5,8 @@ import { api } from '@src/lib/api';
 import { wireMiCuenta } from '@src/ui/site-shell';
 import { abrirMiCuenta } from '../montar';
 
+// The board loads apart and has its own tests; here only the window around it matters.
+jest.mock('@src/components/TableroDeTrabajo/Trabajo', () => ({ Trabajo: () => null }));
 jest.mock('@src/lib/api', () => ({ api: { get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() } }));
 
 type Llamada = jest.Mock<(...args: unknown[]) => Promise<unknown>>;
@@ -16,6 +18,9 @@ const CUENTA = {
   telefono: '*** *** 1234',
   puntos: 120,
   nivel: 'Bronce',
+  lugar_del_nivel: 1,
+  foto: null,
+  ubicacion: 'San Luis Potosí',
   trabaja_en_la_tienda: false
 };
 const SIN_COMPRAS = { total: 0, siguiente: null, anterior: null, compras: [] };
@@ -62,7 +67,7 @@ describe('the window of «Mi cuenta»', () => {
     expect(modal).toHaveBeenCalledTimes(1);
     expect(ventana()).toHaveAttribute('closedby', 'any');
     expect(screen.getByRole('button', { name: 'Cerrar' })).toHaveFocus();
-    expect(await screen.findByText('Hola, Ana López')).toBeInTheDocument();
+    expect(await screen.findByText('Ana López')).toBeInTheDocument();
     modal.mockRestore();
   });
 
@@ -75,13 +80,13 @@ describe('the window of «Mi cuenta»', () => {
 
   it('has four one-word sections, and «Trabajo» only for who works in the store', async () => {
     await abre(pagina());
-    await screen.findByText('Hola, Ana López');
+    await screen.findByText('Ana López');
     expect(nombres()).toEqual(['Compras', 'Puntos', 'Asistente', 'Datos']);
 
     await act(async () => ventana().close());
     responde({ ...CUENTA, trabaja_en_la_tienda: true });
     await abre(pagina());
-    await screen.findByText('Hola, Ana López');
+    await screen.findByText('Ana López');
     expect(nombres()).toEqual(['Compras', 'Puntos', 'Asistente', 'Datos', 'Trabajo']);
   });
 
@@ -168,5 +173,32 @@ describe('the way in from the header', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(get).not.toHaveBeenCalled();
+  });
+
+  describe('with «#trabajo» in the address', () => {
+    const marco = () => ventana().querySelector('[data-seccion]');
+    const llega = async () => {
+      window.history.replaceState(null, '', '/#trabajo');
+      pagina();
+      await act(async () => wireMiCuenta(document));
+      await screen.findByText('Ana López');
+    };
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('opens the work board, which takes the whole width, and closing cleans the address', async () => {
+      responde({ ...CUENTA, trabaja_en_la_tienda: true });
+      await llega();
+      expect(marco()).toHaveAttribute('data-seccion', 'Trabajo');
+      expect(marco()).toHaveAttribute('data-ancho', 'tablero');
+
+      await act(async () => ventana().close());
+      expect(window.location.hash).toBe('');
+    });
+
+    it('shows the purchases to who does not work in the store', async () => {
+      await llega();
+      expect(marco()).toHaveAttribute('data-seccion', 'Compras');
+      expect(marco()).not.toHaveAttribute('data-ancho');
+    });
   });
 });

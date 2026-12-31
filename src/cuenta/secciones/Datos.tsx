@@ -19,7 +19,7 @@ export function Datos({ cuenta }: { cuenta: Recurso<Cuenta> }): JSX.Element {
   return (
     <>
       <Quien cuenta={cuenta} />
-      <Direcciones />
+      <Direcciones alCambiar={cuenta.recargar} />
       <a className="mi-cuenta__boton mi-cuenta__boton--ancho" href="/acceso/?salir=1">
         Cerrar sesión
       </a>
@@ -43,7 +43,8 @@ function Quien({ cuenta }: { cuenta: Recurso<Cuenta> }): JSX.Element {
   );
 }
 
-function Direcciones(): JSX.Element {
+/** `alCambiar`: the zone under the name of the person comes from these addresses. */
+function Direcciones({ alCambiar }: { alCambiar: () => void }): JSX.Element {
   const direcciones = useDirecciones();
   const facturacion = useFacturacion();
   /** The id being edited, 'nueva' for a new one, or none. */
@@ -66,6 +67,7 @@ function Direcciones(): JSX.Element {
       await accion();
       direcciones.recargar();
       facturacion.recargar();
+      alCambiar();
     } catch (error) {
       setFalla(fallaDe(error));
     } finally {
@@ -76,6 +78,7 @@ function Direcciones(): JSX.Element {
   const terminar = (): void => {
     setEditando(null);
     direcciones.recargar();
+    alCambiar();
   };
 
   return (

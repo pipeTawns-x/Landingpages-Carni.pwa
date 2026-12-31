@@ -5,17 +5,20 @@
  */
 .mi-cuenta {
   --mc-fondo: #fff4e4;
-  --mc-tarjeta: #fffaf2;
+  --mc-vidrio: rgb(255 244 228 / 0.9);
+  --mc-tarjeta: rgb(255 250 242 / 0.82);
   --mc-tinta: #231911;
   --mc-tenue: #4f3c2f;
   --mc-linea: rgb(84 52 30 / 0.22);
   --mc-borde: #7d6450;
-  --mc-rojo: #840f0f;
+  --mc-rojo: #dc2626;
+  --mc-rojo-letra: #a81616; /* the same red, dark enough for small letters on cream */
+  --mc-suave: cubic-bezier(0.23, 1, 0.32, 1);
 
   box-sizing: border-box;
-  width: min(44rem, 100% - 2rem);
+  width: min(66rem, 100% - 3rem);
   max-width: none;
-  height: min(46rem, 100dvh - 2rem);
+  height: min(46rem, 100dvh - 3rem);
   max-height: none;
   /* The store's own reset takes away the browser's centering of a modal dialog. */
   margin: auto;
@@ -23,7 +26,8 @@
   overflow: hidden;
   border: 1px solid var(--mc-linea);
   border-radius: 1.25rem;
-  background: var(--mc-fondo);
+  background: var(--mc-vidrio);
+  backdrop-filter: blur(22px) saturate(1.2);
   box-shadow: 0 24px 60px -20px rgb(60 34 16 / 0.45);
   color: var(--mc-tinta);
   color-scheme: light;
@@ -54,7 +58,7 @@
 
 .mi-cuenta ::selection {
   background: var(--mc-tinta);
-  color: var(--mc-tarjeta);
+  color: var(--mc-fondo);
 }
 
 .mi-cuenta :focus-visible {
@@ -63,7 +67,7 @@
 }
 
 /* :where keeps this below the classes, so a card keeps its own padding. */
-.mi-cuenta :where(h2, h3, p, ul, dl, dd) {
+.mi-cuenta :where(h2, h3, p, ul, ol, dl, dd) {
   margin: 0;
   padding: 0;
   color: inherit;
@@ -79,68 +83,181 @@
   font: 600 1.125rem/1.25 var(--shell-display, Georgia, serif);
 }
 
-.mi-cuenta ul {
+.mi-cuenta :is(ul, ol) {
   list-style: none;
 }
 
 .mi-cuenta a {
-  color: var(--mc-rojo);
+  color: var(--mc-rojo-letra);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-/* --- Frame: header, sections, body ------------------------------------------------------- */
+/* --- Frame: who it is on one side, the sections on the other ------------------------------ */
 .mi-cuenta__marco {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 21.5rem minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
 
-.mi-cuenta__cabeza {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.25rem 0.75rem;
+.mi-cuenta__cerrar {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mc-tinta);
+  cursor: pointer;
 }
 
-.mi-cuenta__cabeza > div {
+.mi-cuenta__icono {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.mi-cuenta__lado {
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / 3;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 0;
+  padding: 2rem 1.5rem 1.75rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-right: 1px solid var(--mc-linea);
+  background: rgb(214 176 130 / 0.16);
+}
+
+.mi-cuenta__lado > * {
+  flex: none;
+}
+
+.mi-cuenta__perfil {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+/* The ring of the header, large. While the photo travels it turns faster: that is the wait. */
+.mi-cuenta__foto.boton-cobre {
+  --cobre-superficie: #fffaf2;
+
+  display: grid;
+  width: 7rem;
+  height: 7rem;
+  min-height: 0;
+  padding: 6px;
+  border-radius: 50%;
+  box-shadow: 0 12px 24px -14px rgb(60 34 16 / 0.6);
+  color: #6f2a0c;
+  font: 600 2.25rem/1 var(--shell-display, Georgia, serif);
+  cursor: default;
+}
+
+.mi-cuenta__foto.boton-cobre::before {
+  padding: 3px;
+}
+
+.mi-cuenta__foto[data-ocupado] {
+  --cobre-duracion: 0.7s;
+}
+
+.mi-cuenta__foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.mi-cuenta__quien {
+  display: grid;
+  gap: 0.25rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.mi-cuenta__cabeza p {
+.mi-cuenta .mi-cuenta__nombre {
+  min-height: 1.15em;
+  font: 600 1.875rem/1.15 var(--shell-display, Georgia, serif);
+  letter-spacing: -0.015em;
+}
+
+.mi-cuenta__zona {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   color: var(--mc-tenue);
+  font-size: 0.9375rem;
+}
+
+.mi-cuenta__cambiar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.mi-cuenta__aviso {
   font-size: 0.875rem;
 }
 
+.mi-cuenta__aviso:empty {
+  display: none;
+}
+
+.nivel--espera {
+  border-radius: 1rem;
+  background: rgb(84 52 30 / 0.1);
+}
+
 .mi-cuenta__secciones {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  padding: 0 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 3.75rem 0 1.25rem;
   border-bottom: 1px solid var(--mc-linea);
 }
 
 .mi-cuenta__secciones button {
-  min-height: 44px;
-  margin: 0 0 -1px;
-  padding: 0.5rem 0.125rem;
+  position: relative;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
   background: none;
   color: var(--mc-tenue);
   font: inherit;
-  font-size: clamp(0.8125rem, 3.4vw, 0.9375rem);
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 
+.mi-cuenta__secciones button::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.75rem -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--mc-rojo);
+  transform: scaleX(0);
+}
+
 .mi-cuenta__secciones button[aria-current] {
-  border-bottom-color: var(--mc-rojo);
   color: var(--mc-tinta);
   font-weight: 600;
+}
+
+.mi-cuenta__secciones button[aria-current]::after {
+  transform: none;
 }
 
 .mi-cuenta__cuerpo {
@@ -156,9 +273,9 @@
 .mi-cuenta__contenido {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
   min-height: calc(100% + 1px);
-  padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  padding: 1.25rem 2rem calc(1.5rem + env(safe-area-inset-bottom));
 }
 
 .mi-cuenta__contenido > * {
@@ -178,6 +295,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   min-height: 44px;
   padding: 0.5rem 1rem;
   border: 1px solid var(--mc-borde);
@@ -199,11 +317,19 @@
   background: rgb(84 52 30 / 0.08);
 }
 
-.mi-cuenta__boton--fuerte,
-.mi-cuenta__boton--fuerte:hover {
+.mi-cuenta__boton:active {
+  transform: scale(0.97);
+}
+
+.mi-cuenta__boton--quieto {
+  border-color: transparent;
+}
+
+.mi-cuenta .mi-cuenta__boton--fuerte,
+.mi-cuenta .mi-cuenta__boton--fuerte:hover {
   border-color: var(--mc-tinta);
   background: var(--mc-tinta);
-  color: var(--mc-tarjeta);
+  color: #fffaf2;
 }
 
 .mi-cuenta__boton:disabled {
@@ -233,17 +359,124 @@
   list-style: disc;
 }
 
-/* A whole purchase is one button. */
+/* --- The purchases as a line of time: one mark for each, red while it is on its way -------- */
+.mi-cuenta__linea > li {
+  position: relative;
+  padding: 0 0 0.5rem 2rem;
+}
+
+.mi-cuenta__linea > li::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0.4375rem;
+  width: 1px;
+  background: rgb(84 52 30 / 0.34);
+}
+
+.mi-cuenta__linea > li:last-child::before {
+  bottom: auto;
+  height: 1.5rem;
+}
+
+.mi-cuenta__linea > li:last-child:has(> h3)::before {
+  height: 3.75rem;
+}
+
+/* The line joins one purchase to the next: over the first there is nothing to join. */
+.mi-cuenta__linea > li:first-child::before {
+  top: 3.75rem;
+}
+
+.mi-cuenta__linea > li:only-child::before {
+  content: none;
+}
+
+.mi-cuenta__linea h3 {
+  padding: 0.5rem 0;
+}
+
 .mi-cuenta__compra {
-  width: 100%;
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  width: calc(100% + 0.75rem);
+  margin-left: -0.75rem;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.mi-cuenta__compra:hover {
-  border-color: var(--mc-borde);
+/* The mark is of the button, so it stays beside the date with or without a month above. */
+.mi-cuenta__compra::before {
+  content: '';
+  position: absolute;
+  top: 1rem;
+  left: -1.25rem;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border: 3px solid #fdf0dd;
+  border-radius: 50%;
+  outline: 1px solid var(--mc-tinta);
+  outline-offset: -1px;
+  background: var(--mc-tinta);
+}
+
+.mi-cuenta__linea > [data-estado='en-camino'] .mi-cuenta__compra::before {
+  outline-color: var(--mc-rojo);
+  background: var(--mc-rojo);
+}
+
+.mi-cuenta__linea > [data-estado='cancelada'] .mi-cuenta__compra::before {
+  outline-color: var(--mc-borde);
+  background: transparent;
+}
+
+.mi-cuenta__compra .mi-cuenta__icono {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.mi-cuenta__avance {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.25rem 0 0.75rem;
+}
+
+.mi-cuenta__avance ol {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
+.mi-cuenta__avance li {
+  height: 6px;
+  border-radius: 999px;
+  background: #e3cfb0;
+}
+
+.mi-cuenta__avance li[data-hecho] {
+  background: var(--mc-rojo);
+}
+
+.mi-cuenta__avance strong {
+  color: var(--mc-tinta);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mi-cuenta__compra:hover {
+    background: rgb(84 52 30 / 0.07);
+  }
+
+  .mi-cuenta__cerrar:hover {
+    background: rgb(84 52 30 / 0.1);
+  }
 }
 
 .mi-cuenta__renglon {
@@ -284,8 +517,11 @@
 }
 
 .mi-cuenta__vacio {
-  padding: 2rem 0;
-  text-align: center;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: 26rem;
+  padding: 1.5rem 0;
 }
 
 .mi-cuenta__error {
@@ -311,21 +547,28 @@
 }
 
 /* --- Points ------------------------------------------------------------------------------ */
-.mi-cuenta__cifras {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2rem;
-}
-
-.mi-cuenta__cifras dt {
-  color: var(--mc-tenue);
-  font-size: 0.875rem;
-  font-weight: 400;
-}
-
-.mi-cuenta__cifras dd {
-  font: 600 1.5rem/1.3 var(--shell-display, Georgia, serif);
+.mi-cuenta__cifra strong {
+  font: 600 2.75rem/1.05 var(--shell-display, Georgia, serif);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.mi-cuenta__contenido > section + section {
+  margin-top: 1rem;
+}
+
+.mi-cuenta__meses li {
+  position: relative;
+}
+
+/* Each month against the best one: the hairline of the row, in ink as far as it got. */
+.mi-cuenta__raya {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--mc-tinta);
 }
 
 .mi-cuenta progress {
@@ -409,16 +652,16 @@
 }
 
 .mi-cuenta__mal {
-  color: var(--mc-rojo);
+  color: var(--mc-rojo-letra);
   font-size: 0.8125rem;
 }
 
 /* --- The assistant: the same component as the store's drawer, on the light surface -------- */
-.mi-cuenta__cuerpo--chat {
+[data-seccion='Asistente'] .mi-cuenta__cuerpo {
   overflow: hidden;
 }
 
-.mi-cuenta__cuerpo--chat .mi-cuenta__contenido {
+[data-seccion='Asistente'] .mi-cuenta__contenido {
   height: 100%;
   min-height: 0;
   gap: 0.5rem;
@@ -464,7 +707,7 @@
   align-self: flex-end;
   border-color: var(--mc-tinta);
   background: var(--mc-tinta);
-  color: var(--mc-tarjeta);
+  color: #fffaf2;
 }
 
 .mi-cuenta .chat-turno {
@@ -582,7 +825,7 @@
   border: 0;
   border-radius: 50%;
   background: var(--mc-tinta);
-  color: var(--mc-tarjeta);
+  color: #fffaf2;
   cursor: pointer;
 }
 
@@ -604,32 +847,199 @@
   white-space: nowrap;
 }
 
-/* --- Phone: the whole screen -------------------------------------------------------------- */
-@media (max-width: 40rem) {
-  .mi-cuenta {
+/* --- The work board: the whole screen, and the person in one line ------------------------- */
+.mi-cuenta:has([data-ancho='tablero']) {
+  width: calc(100% - 1.5rem);
+  height: calc(100dvh - 1.5rem);
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] {
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] .mi-cuenta__contenido {
+  padding-inline: 1.25rem;
+}
+
+/* --- Phone: the whole screen, one scroll, and the sections stay on top -------------------- */
+@media (max-width: 52rem) {
+  .mi-cuenta,
+  .mi-cuenta:has([data-ancho='tablero']) {
     width: 100%;
     height: 100dvh;
     border: 0;
     border-radius: 0;
   }
 
-  .mi-cuenta__cabeza,
-  .mi-cuenta__contenido {
-    padding-inline: 1rem;
+  .mi-cuenta__marco {
+    display: block;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
   }
+
+  .mi-cuenta__marco:is([data-ancho='tablero'], [data-seccion='Asistente']) {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .mi-cuenta__cerrar {
+    position: fixed;
+    top: 0.25rem;
+    right: 0.25rem;
+  }
+
+  .mi-cuenta__lado {
+    gap: 1rem;
+    padding: 1rem 1rem 1.25rem;
+    border: 0;
+    overflow: visible;
+  }
+
+  .mi-cuenta__lado .nivel {
+    align-self: center;
+  }
+
+  .mi-cuenta__secciones {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    justify-content: space-between;
+    gap: 0;
+    padding: 0.25rem 3.25rem 0 0.5rem;
+    background: #fdf1df;
+  }
+
+  .mi-cuenta__secciones button {
+    padding-inline: 0.375rem;
+    font-size: clamp(0.8125rem, 3.7vw, 0.9375rem);
+  }
+
+  .mi-cuenta__secciones button::after {
+    inset-inline: 0.375rem;
+  }
+
+  .mi-cuenta__cuerpo {
+    overflow: visible;
+  }
+
+  .mi-cuenta__contenido {
+    min-height: 0;
+    padding: 1rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  [data-ancho='tablero'] .mi-cuenta__cuerpo {
+    overflow-y: auto;
+  }
+}
+
+/* The person beside the photo: on a phone, and over the board and the chat. */
+@media (max-width: 52rem) {
+  .mi-cuenta__perfil {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    padding-right: 2.5rem;
+    align-items: center;
+  }
+
+  .mi-cuenta__foto.boton-cobre {
+    grid-row: 1 / 3;
+    width: 5.5rem;
+    height: 5.5rem;
+    font-size: 1.75rem;
+  }
+
+  .mi-cuenta .mi-cuenta__nombre {
+    font-size: 1.5rem;
+  }
+
+  .mi-cuenta__cambiar .mi-cuenta__boton {
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .mi-cuenta__aviso {
+    grid-column: 1 / 3;
+  }
+
+  .mi-cuenta__marco[data-seccion='Asistente'] .mi-cuenta__lado {
+    display: none;
+  }
+
+  /* Without the person there are two rows: the sections and the chat, down to its field. */
+  .mi-cuenta__marco[data-seccion='Asistente'] {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] .mi-cuenta__lado {
+  grid-row: auto;
+  padding: 0.75rem 1.25rem;
+  border: 0;
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] :is(.nivel, .mi-cuenta__cambiar) {
+  display: none;
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] .mi-cuenta__perfil {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] .mi-cuenta__foto.boton-cobre {
+  grid-row: auto;
+  width: 3rem;
+  height: 3rem;
+  padding: 4px;
+  font-size: 1rem;
+}
+
+.mi-cuenta__marco[data-ancho='tablero'] .mi-cuenta__nombre {
+  font-size: 1.25rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .mi-cuenta[open] {
     transition:
       opacity 0.2s ease-out,
-      transform 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+      transform 0.24s var(--mc-suave);
+  }
+
+  .mi-cuenta__boton {
+    transition: transform 0.15s var(--mc-suave), background-color 0.15s ease;
+  }
+
+  .mi-cuenta__secciones button::after {
+    transition: transform 0.22s var(--mc-suave);
+  }
+
+  .mi-cuenta__contenido,
+  .mi-cuenta__foto img {
+    transition:
+      opacity 0.2s ease-out,
+      transform 0.22s var(--mc-suave);
+  }
+
+  .mi-cuenta progress::-webkit-progress-value {
+    transition: inline-size 0.4s var(--mc-suave);
   }
 
   @starting-style {
     .mi-cuenta[open] {
       opacity: 0;
       transform: translateY(0.75rem);
+    }
+
+    .mi-cuenta__contenido {
+      opacity: 0;
+      transform: translateY(0.375rem);
+    }
+
+    .mi-cuenta__foto img {
+      opacity: 0;
+      transform: scale(0.95);
     }
   }
 }

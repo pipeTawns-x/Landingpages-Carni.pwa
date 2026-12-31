@@ -1,15 +1,16 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import '../../css/components/mi-cuenta.css';
-import { MiCuenta } from './MiCuenta';
+import { MiCuenta, type Seccion } from './MiCuenta';
 
 let abierta: HTMLDialogElement | null = null;
 
 /**
  * Open «Mi cuenta» over the page. A native modal dialog: the page behind is inert, the focus stays
  * inside and Escape closes it. `origen` is the link that was pressed, and gets the focus back.
+ * `seccion` is where it opens; the address keeps no trace of it once the window closes.
  */
-export function abrirMiCuenta(origen: HTMLElement, documento: Document = document): void {
+export function abrirMiCuenta(origen: HTMLElement, documento: Document = document, seccion?: Seccion): void {
   if (abierta) return;
   // From the menu, the menu closes and the focus returns to its button.
   const menu = origen.closest<HTMLElement>('[popover]');
@@ -29,6 +30,9 @@ export function abrirMiCuenta(origen: HTMLElement, documento: Document = documen
     // Unmounting stops what each section was still asking for.
     raiz.unmount();
     dialogo.remove();
+    if (seccion && window.location.hash) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
     volver?.focus();
   });
   if (!('closedBy' in HTMLDialogElement.prototype)) cerrarAlTocarAfuera(dialogo);
@@ -37,7 +41,9 @@ export function abrirMiCuenta(origen: HTMLElement, documento: Document = documen
     if (evento.key === 'Escape') evento.stopPropagation();
   });
 
-  flushSync(() => raiz.render(<MiCuenta whatsapp={origen.dataset.whatsapp} cerrar={() => dialogo.close()} />));
+  flushSync(() =>
+    raiz.render(<MiCuenta whatsapp={origen.dataset.whatsapp} inicial={seccion} cerrar={() => dialogo.close()} />)
+  );
   dialogo.showModal();
   dialogo.querySelector<HTMLButtonElement>('[data-cerrar]')?.focus();
 }

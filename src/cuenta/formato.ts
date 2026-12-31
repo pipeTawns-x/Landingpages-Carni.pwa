@@ -13,6 +13,7 @@ const DIA_Y_HORA = new Intl.DateTimeFormat('es-MX', {
   hour: 'numeric',
   minute: '2-digit'
 });
+const MES_DE_COMPRA = new Intl.DateTimeFormat('es-MX', { timeZone: ZONA, month: 'long', year: 'numeric' });
 const MES = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric' });
 
 /** With its cents: these are amounts that were charged. */
@@ -36,6 +37,14 @@ export function diaYHora(valor: string): string {
 export function mes(valor: string): string {
   const [anio, numero] = valor.split('-').map(Number);
   return anio && numero ? MES.format(new Date(anio, numero - 1, 1)).replace(' de ', ' ') : valor;
+}
+
+/** The month of a purchase, to head its group: «Diciembre 2026». */
+export function mesDe(valor: string | undefined): string {
+  const d = fechaDe(valor ?? '');
+  if (Number.isNaN(d.getTime())) return '';
+  const texto = MES_DE_COMPRA.format(d).replace(' de ', ' ');
+  return texto.charAt(0).toLocaleUpperCase('es-MX') + texto.slice(1);
 }
 
 /** «1.000» as «1», «4.500» as «4.5». */

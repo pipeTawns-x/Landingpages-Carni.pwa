@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { governSiteHeader, initSiteShell, wireSearchSuggestions } from '../site-shell';
 import { initEmbers } from '../embers';
+import { iniciales, pintarRetrato, traerRetrato } from '../retrato';
 
 const SEARCH = `
   <div id="site-search" popover data-search-endpoint="/buscar/">
@@ -138,5 +139,79 @@ describe('initEmbers', () => {
     initEmbers();
 
     expect(document.querySelectorAll('canvas')).toHaveLength(0);
+  });
+});
+
+describe('the person in the header and in the menu', () => {
+  const realFetch = global.fetch;
+  const CABECERA = `
+    <a href="/acceso/" aria-label="Mi cuenta" data-mi-cuenta data-retrato id="barra">
+      <span data-retrato-foto><svg></svg></span><span data-retrato-corto>Mi cuenta</span></a>
+    <a href="/acceso/" data-mi-cuenta data-retrato id="tarjeta">
+      <span data-retrato-foto><svg></svg></span><strong data-retrato-nombre>Mi cuenta</strong>
+      <span data-retrato-zona>Tus compras y tus puntos</span></a>`;
+  const barra = () => document.getElementById('barra')!;
+  const tarjeta = () => document.getElementById('tarjeta')!;
+  const contesta = (ok: boolean, cuerpo: unknown = {}) => {
+    const fetchMock = jest.fn(async () => ({ ok, json: async () => cuerpo }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = CABECERA;
+  });
+
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  test('a visitor asks nothing', async () => {
+    document.body.innerHTML = '<a href="/acceso/" aria-label="Mi cuenta: entrar o registrarse"></a>';
+    const fetchMock = contesta(true);
+    await traerRetrato();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('without a photo it shows the initials, the first name and the zone', async () => {
+    contesta(true, { nombre: 'Carla Villar', foto: null, ubicacion: 'San Luis Potosí' });
+    await traerRetrato();
+    expect(barra().textContent).toContain('CV');
+    expect(barra().querySelector('[data-retrato-corto]')!.textContent).toBe('Carla');
+    expect(barra().getAttribute('aria-label')).toBe('Mi cuenta, Carla');
+    expect(tarjeta().querySelector('strong')!.textContent).toBe('Carla Villar');
+    expect(tarjeta().querySelector('[data-retrato-zona]')!.textContent).toBe('San Luis Potosí');
+  });
+
+  test('a name is written as text, never as HTML', () => {
+    pintarRetrato({ nombre: '<img src=x> Villar', foto: null, ubicacion: '<b>x</b>' });
+    expect(document.querySelectorAll('img, b')).toHaveLength(0);
+  });
+
+  test('with no zone the card keeps saying what is inside', () => {
+    pintarRetrato({ nombre: 'Carla', foto: null, ubicacion: null });
+    expect(tarjeta().textContent).toContain('Tus compras y tus puntos');
+  });
+
+  test('when the store does not answer the links stay as Django wrote them', async () => {
+    contesta(false);
+    await traerRetrato();
+    expect(barra().querySelector('svg')).not.toBeNull();
+    expect(barra().getAttribute('aria-label')).toBe('Mi cuenta');
+  });
+
+  test('who gave no name keeps the icon', () => {
+    pintarRetrato({ nombre: '', foto: null, ubicacion: null });
+    expect(barra().querySelector('svg')).not.toBeNull();
+    expect(barra().textContent).toContain('Mi cuenta');
+  });
+
+  test.each([
+    ['Carla Villar', 'CV'],
+    ['  ángela   de la Rosa ', 'ÁD'],
+    ['Ana', 'A'],
+    ['', '']
+  ])('the initials of «%s» are «%s»', (nombre, letras) => {
+    expect(iniciales(nombre)).toBe(letras);
   });
 });

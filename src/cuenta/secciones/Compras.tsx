@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Cargando, Fallo } from '../Estados';
-import { cantidad, dia, dinero } from '../formato';
+import { cantidad, dia, dinero, mesDe } from '../formato';
 import { useCompra, useCompras } from '../hooks';
+import { Adelante } from '../Iconos';
+import type { Compra } from '../tipos';
 
 export function Compras(): JSX.Element {
   const lista = useCompras();
@@ -43,9 +45,13 @@ export function Compras(): JSX.Element {
   if (lista.estado === 'error' && lista.falla) return <Fallo falla={lista.falla} reintentar={lista.reintentar} />;
   if (!lista.compras.length) {
     return (
-      <p className="mi-cuenta__vacio">
-        Todavía no tienes compras con esta cuenta. <a href="/productos/">Ver productos</a>
-      </p>
+      <div className="mi-cuenta__vacio">
+        <h3>Aquí verás tus compras</h3>
+        <p>Cada pedido queda con su fecha, lo que llevaste y en qué va.</p>
+        <a className="mi-cuenta__boton mi-cuenta__boton--fuerte" href="/productos/">
+          Ver productos
+        </a>
+      </div>
     );
   }
 
@@ -54,12 +60,13 @@ export function Compras(): JSX.Element {
       <p className="mi-cuenta__cuenta" aria-live="polite">
         {lista.compras.length} de {lista.total} {lista.total === 1 ? 'compra' : 'compras'}
       </p>
-      <ul className="mi-cuenta__tarjetas">
-        {lista.compras.map((compra) => (
-          <li key={compra.id}>
+      <ol className="mi-cuenta__linea">
+        {lista.compras.map((compra, n) => (
+          <li key={compra.id} data-estado={estadoDe(compra)}>
+            {mesDe(compra.fecha) !== mesDe(lista.compras[n - 1]?.fecha) ? <h3>{mesDe(compra.fecha)}</h3> : null}
             <button
               type="button"
-              className="mi-cuenta__tarjeta mi-cuenta__compra"
+              className="mi-cuenta__compra"
               ref={compra.id === volviendoDe ? tarjetaDejada : undefined}
               onClick={() => {
                 setVolviendoDe(null);
@@ -71,13 +78,17 @@ export function Compras(): JSX.Element {
                 <strong>{dinero(compra.total)}</strong>
               </span>
               <span>{compra.articulos}</span>
-              <span className="mi-cuenta__nota">
-                {compra.estado} · {compra.canal}
+              <span className="mi-cuenta__renglon mi-cuenta__nota">
+                <span>
+                  {compra.estado} · {compra.canal}
+                </span>
+                <Adelante />
               </span>
             </button>
+            <Avance compra={compra} />
           </li>
         ))}
-      </ul>
+      </ol>
       {lista.falla ? <Fallo falla={lista.falla} reintentar={lista.mas} /> : null}
       {lista.trayendo ? <Cargando /> : null}
       {lista.hayMas && !lista.trayendo && !lista.falla ? (
@@ -88,6 +99,29 @@ export function Compras(): JSX.Element {
         </div>
       ) : null}
     </>
+  );
+}
+
+const estadoDe = (compra: Compra): string => (compra.cancelada ? 'cancelada' : compra.avance ? 'en-camino' : 'terminada');
+
+/** How far an order that has not arrived is: one mark for each step, and in words where it goes. */
+function Avance({ compra }: { compra: Compra }): JSX.Element | null {
+  if (!compra.avance) return null;
+  const { pasos, va_en } = compra.avance;
+  return (
+    <div className="mi-cuenta__avance">
+      <ol aria-label="Pasos de tu pedido">
+        {pasos.map((paso, n) => (
+          <li key={paso} data-hecho={n <= va_en || undefined} aria-current={n === va_en ? 'step' : undefined}>
+            <span className="visually-hidden">{paso}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mi-cuenta__renglon mi-cuenta__nota" aria-hidden="true">
+        <strong>{pasos[va_en]}</strong>
+        <span>Sigue: {pasos[va_en + 1]}</span>
+      </p>
+    </div>
   );
 }
 
@@ -109,6 +143,7 @@ function Detalle({ id, volver }: { id: string; volver: () => void }): JSX.Elemen
           <p className="mi-cuenta__nota">
             {dia(compra.datos.fecha)} · {compra.datos.estado} · {compra.datos.canal}
           </p>
+          <Avance compra={compra.datos} />
           <ul className="mi-cuenta__filas">
             {compra.datos.renglones.map((r, n) => (
               // A line has no id of its own, and this list never changes on screen.

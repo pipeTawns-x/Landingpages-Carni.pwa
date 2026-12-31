@@ -1,4 +1,4 @@
-/** The answers of `/api/v1/cuenta/` and `/api/v1/trabajo/`, as the contract of «Mi cuenta» states them. */
+/** The answers of `/api/v1/cuenta/`, as the contract of «Mi cuenta» states them. */
 
 export interface Cuenta {
   nombre: string;
@@ -6,6 +6,12 @@ export interface Cuenta {
   telefono: string | null;
   puntos: number;
   nivel: string | null;
+  /** 1 for the lowest level. */
+  lugar_del_nivel: number | null;
+  foto: string | null;
+  /** The city of the address they use, never the street. */
+  ubicacion: string | null;
+  papel?: 'carnicero' | 'repartidor' | null;
   trabaja_en_la_tienda: boolean;
 }
 
@@ -15,6 +21,9 @@ export interface Compra {
   fecha: string;
   canal: string;
   estado: string;
+  cancelada: boolean;
+  /** The road of an order that is still on its way; null once it ended. */
+  avance: { pasos: string[]; va_en: number } | null;
   articulos: string;
   total: string;
 }
@@ -75,12 +84,3 @@ export interface Facturacion {
   direccion: number | null;
 }
 
-export interface Pedido {
-  id: string;
-  folio: string;
-  estado: string;
-  entrega: string | null;
-  tipo: string;
-  articulos: string[];
-  telefono: string | null;
-}

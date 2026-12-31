@@ -9,7 +9,8 @@
   With an account open (the username of an account is its 36-character Supabase id; a visitor has
   none and the users of the blue admin have another kind of name), the account link and the menu
   entry carry `data-mi-cuenta`, and site-shell.ts opens «Mi cuenta» over the page. Only that goes
-  into the HTML, nothing about the person. The hidden token is what the islands write with
+  into the HTML, nothing about the person: the photo and the name are painted by src/ui/retrato.ts
+  into the `data-retrato` links, because the service worker keeps these pages. The hidden token is what the islands write with
   (src/lib/api.ts), also on the pages without the cart drawer.
   Parameters:
   - `activo` ("inicio", "productos", "acceso") marks the page in the menu;
@@ -43,9 +44,12 @@
         <svg class="site-icon" aria-hidden="true"><use href="#i-contact"></use></svg>
         <span class="site-header__text">Contacto</span>
       </button>
-      <a class="site-header__button site-header__wide boton-cobre" href="{% url 'ventas:acceso' %}"{% if user.username|length == 36 %} aria-label="Mi cuenta" aria-haspopup="dialog" data-mi-cuenta data-whatsapp="{{ negocio.whatsapp_href }}"{% else %} aria-label="Mi cuenta: entrar o registrarse"{% endif %}>
+      {% if user.username|length == 36 %}<a class="site-header__button site-header__wide site-header__persona boton-cobre" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta" aria-haspopup="dialog" data-mi-cuenta data-retrato data-whatsapp="{{ negocio.whatsapp_href }}">
+        <span class="retrato" data-retrato-foto><svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg></span>
+        <span class="site-header__text site-header__nombre" data-retrato-corto>Mi cuenta</span>
+      </a>{% else %}<a class="site-header__button site-header__wide boton-cobre" href="{% url 'ventas:acceso' %}" aria-label="Mi cuenta: entrar o registrarse">
         <svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg>
-      </a>
+      </a>{% endif %}
       <a class="site-header__button site-header__cart boton-cobre boton-cobre--bolsa" href="{% url 'ventas:carrito' %}" id="cartBtn" aria-label="Carrito"{% if not sin_bolsa %} aria-controls="bolsa"{% endif %}>
         <svg class="site-icon" aria-hidden="true"><use href="#i-cart"></use></svg>
         {% with cantidad=bolsa|length %}{% if cantidad %}<span data-cart-count class="site-header__count main-header__cart-count">{{ cantidad }}</span>{% endif %}{% endwith %}
@@ -61,6 +65,14 @@
     <span class="site-header__text">Cerrar</span>
   </button>
   <div class="site-menu__inner">
+    {% if user.username|length == 36 %}
+    {# First on a phone; over the categories on a wide screen. #}
+    <a class="site-menu__persona" href="{% url 'ventas:acceso' %}" aria-haspopup="dialog" data-mi-cuenta data-retrato data-whatsapp="{{ negocio.whatsapp_href }}">
+      <span class="retrato retrato--anillo boton-cobre" data-retrato-foto><svg class="site-icon" aria-hidden="true"><use href="#i-user"></use></svg></span>
+      <span class="site-menu__quien"><strong data-retrato-nombre>Mi cuenta</strong><span data-retrato-zona>Tus compras y tus puntos</span></span>
+      <svg class="site-icon site-menu__ir" aria-hidden="true"><use href="#i-arrow"></use></svg>
+    </a>
+    {% endif %}
     <nav class="site-menu__nav" aria-label="Secciones">
       <a href="{% url 'ventas:landing' %}" class="site-menu__link"{% if activo == 'inicio' %} aria-current="page"{% endif %}>Inicio</a>
       <a href="{% url 'ventas:catalogo' %}" class="site-menu__link"{% if activo == 'productos' %} aria-current="page"{% endif %}>Productos</a>
