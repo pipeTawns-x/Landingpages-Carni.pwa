@@ -94,6 +94,7 @@ class ErrorCodesTests(SimpleTestCase):
                     "product_not_found",
                     "insufficient_stock",
                     "invalid_transition",
+                    "refund_under_way",
                     "too_many_lines",
                     "too_many_pending",
                     "not_authenticated",

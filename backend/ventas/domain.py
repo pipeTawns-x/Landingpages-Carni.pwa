@@ -109,6 +109,8 @@ ERROR_MESSAGES = {
     "insufficient_stock": "No hay existencias suficientes para confirmar este pedido.",
     "lot_not_found": "Ese lote ya no tiene piezas o no es un lote por pieza.",
     "invalid_transition": "Ese cambio de estado no está permitido.",
+    "refund_under_way": "El reembolso de este pedido sigue en proceso: no se puede avanzar hasta "
+    "que se resuelva.",
     "too_many_lines": "El pedido tiene demasiadas líneas (el máximo es 50).",
     "too_many_pending": "Hay demasiados pedidos pendientes.",
     "not_authenticated": "La sesión terminó: entra de nuevo al panel.",
