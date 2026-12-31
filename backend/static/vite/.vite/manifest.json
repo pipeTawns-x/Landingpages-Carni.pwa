@@ -118,12 +118,9 @@
     "file": "assets/formatearPrecio-P298Zt-X.js",
     "name": "formatearPrecio"
   },
-  "_formato-ChkKQdIJ.js": {
-    "file": "assets/formato-ChkKQdIJ.js",
-    "name": "formato",
-    "imports": [
-      "_client-qoJOnyWg.js"
-    ]
+  "_formato-CQGuLTii.js": {
+    "file": "assets/formato-CQGuLTii.js",
+    "name": "formato"
   },
   "_index-BOhzYGQm.js": {
     "file": "assets/index-BOhzYGQm.js",
@@ -136,6 +133,34 @@
     "file": "assets/index-BrfahQPH.js",
     "name": "index"
   },
+  "_index-eyINyVFr.js": {
+    "file": "assets/index-eyINyVFr.js",
+    "name": "index",
+    "imports": [
+      "_as-number-CGtex2t5.js"
+    ]
+  },
+  "_montar-D3l23giI.js": {
+    "file": "assets/montar-D3l23giI.js",
+    "name": "montar",
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_index-BOhzYGQm.js",
+      "_Asistente-Nr1keXKW.js",
+      "_search-discovery-DOAhzg2m.js",
+      "_formatearPrecio-P298Zt-X.js",
+      "_as-number-CGtex2t5.js",
+      "_index-eyINyVFr.js",
+      "_site-shell-DM9gmdQD.js"
+    ],
+    "css": [
+      "assets/montar-CnlPm__r.css"
+    ],
+    "isDynamicEntry": true,
+    "dynamicImports": [
+      "src/components/TableroDeTrabajo/TableroDeTrabajo.tsx"
+    ]
+  },
   "_montar-DLXejlJV.js": {
     "file": "assets/montar-DLXejlJV.js",
     "name": "montar",
@@ -147,6 +172,10 @@
     "css": [
       "assets/montar-nQXlS-pN.css"
     ]
+  },
+  "_montar-CnlPm__r.css": {
+    "file": "assets/montar-CnlPm__r.css",
+    "src": "_montar-CnlPm__r.css"
   },
   "_montar-nQXlS-pN.css": {
     "file": "assets/montar-nQXlS-pN.css",
@@ -208,14 +237,14 @@
       "_client-qoJOnyWg.js"
     ]
   },
-  "_site-shell-u0HvKgCX.js": {
-    "file": "assets/site-shell-u0HvKgCX.js",
+  "_site-shell-DM9gmdQD.js": {
+    "file": "assets/site-shell-DM9gmdQD.js",
     "name": "site-shell",
     "imports": [
       "_search-discovery-DOAhzg2m.js"
     ],
     "dynamicImports": [
-      "src/cuenta/montar.tsx"
+      "_montar-D3l23giI.js"
     ]
   },
   "_solicitudLinea-CJKbVAv3.js": {
@@ -265,12 +294,12 @@
     ]
   },
   "src/acceso/server-acceso.ts": {
-    "file": "assets/server-acceso-rDEJ843F.js",
+    "file": "assets/server-acceso-B06s5jfL.js",
     "name": "server-acceso",
     "src": "src/acceso/server-acceso.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_site-shell-u0HvKgCX.js",
+      "_site-shell-DM9gmdQD.js",
       "_search-discovery-DOAhzg2m.js"
     ]
   },
@@ -345,22 +374,6 @@
       "_search-discovery-DOAhzg2m.js"
     ]
   },
-  "src/cuenta/montar.tsx": {
-    "file": "assets/montar-taygo473.js",
-    "name": "montar",
-    "src": "src/cuenta/montar.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_client-qoJOnyWg.js",
-      "_index-BOhzYGQm.js",
-      "_Asistente-Nr1keXKW.js",
-      "_formatearPrecio-P298Zt-X.js",
-      "_index-BrfahQPH.js"
-    ],
-    "css": [
-      "assets/montar-BNK69ztp.css"
-    ]
-  },
   "src/entry/armar-paquete.tsx": {
     "file": "assets/paquetes-C9uXoEdg.js",
     "name": "paquetes",
@@ -372,7 +385,7 @@
     ]
   },
   "src/entry/auth.tsx": {
-    "file": "assets/auth-yJ7fZLq0.js",
+    "file": "assets/auth-CBTOCHc6.js",
     "name": "auth",
     "src": "src/entry/auth.tsx",
     "isEntry": true,
@@ -387,7 +400,7 @@
       "src/acceso/legacy-acceso.tsx"
     ],
     "css": [
-      "assets/auth-CxhZEdBy.css",
+      "assets/auth-2nbEYM6y.css",
       "assets/boutique-scene-7PYzTTg0.css"
     ],
     "assets": [
@@ -411,17 +424,20 @@
     ]
   },
   "src/entry/grafica-ventas.tsx": {
-    "file": "assets/grafica-3mO23NyT.js",
+    "file": "assets/grafica-DdumKlVv.js",
     "name": "grafica",
     "src": "src/entry/grafica-ventas.tsx",
     "isEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
-      "_formato-ChkKQdIJ.js"
+      "_formato-CQGuLTii.js",
+      "_react-psT49Lhw.js",
+      "_as-number-CGtex2t5.js",
+      "_index-eyINyVFr.js"
     ]
   },
   "src/entry/home.tsx": {
-    "file": "assets/home-C3cU45b3.js",
+    "file": "assets/home-DXm-vt0X.js",
     "name": "home",
     "src": "src/entry/home.tsx",
     "isEntry": true,
@@ -437,7 +453,7 @@
       "src/landing/legacy-home.tsx"
     ],
     "css": [
-      "assets/home-bWZ2lZ58.css",
+      "assets/home-E3_Co0z2.css",
       "assets/redesign-CtazN7YW.css",
       "assets/boutique-scene-7PYzTTg0.css"
     ],
@@ -450,16 +466,18 @@
     ]
   },
   "src/entry/panel-caja.tsx": {
-    "file": "assets/panelCaja-Q8SoZKcR.js",
+    "file": "assets/panelCaja-BU7s4_4m.js",
     "name": "panelCaja",
     "src": "src/entry/panel-caja.tsx",
     "isEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
       "_solicitudLinea-CJKbVAv3.js",
-      "_formato-ChkKQdIJ.js",
+      "_formato-CQGuLTii.js",
       "_cn-2dOUpm6k.js",
-      "_search-Beuf7W4B.js"
+      "_react-psT49Lhw.js",
+      "_search-Beuf7W4B.js",
+      "_as-number-CGtex2t5.js"
     ]
   },
   "src/entry/panel-fondo.ts": {
@@ -479,18 +497,19 @@
     ]
   },
   "src/entry/panel-pedidos.tsx": {
-    "file": "assets/panelPedidos-Dw5WeZx9.js",
+    "file": "assets/panelPedidos-Dz8D9i1a.js",
     "name": "panelPedidos",
     "src": "src/entry/panel-pedidos.tsx",
     "isEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
       "_cn-2dOUpm6k.js",
+      "_Kanban-TOSTsBWa.js",
       "_index-BOhzYGQm.js"
     ]
   },
   "src/entry/products.tsx": {
-    "file": "assets/products-BSYgYmKY.js",
+    "file": "assets/products-CDqHhHkI.js",
     "name": "products",
     "src": "src/entry/products.tsx",
     "isEntry": true,
@@ -505,7 +524,7 @@
       "src/products/legacy-products.tsx"
     ],
     "css": [
-      "assets/products-BMH53yJA.css",
+      "assets/products-D2p7u5s-.css",
       "assets/boutique-scene-7PYzTTg0.css"
     ],
     "assets": [
@@ -517,19 +536,19 @@
     ]
   },
   "src/entry/shell.ts": {
-    "file": "assets/shell-CR4qiFQo.js",
+    "file": "assets/shell-Ck6cw7Xw.js",
     "name": "shell",
     "src": "src/entry/shell.ts",
     "isEntry": true,
     "imports": [
       "_search-discovery-DOAhzg2m.js",
-      "_site-shell-u0HvKgCX.js"
+      "_site-shell-DM9gmdQD.js"
     ],
     "dynamicImports": [
       "src/boutique/scene.js"
     ],
     "css": [
-      "assets/shell-DY7K-yr6.css"
+      "assets/shell-CMFiX7yC.css"
     ],
     "assets": [
       "assets/1-1440-DdMGUmB_.webp",
@@ -562,7 +581,7 @@
     ]
   },
   "src/landing/server-store.tsx": {
-    "file": "assets/server-store-CHmz2W5-.js",
+    "file": "assets/server-store-Ba02eBwC.js",
     "name": "server-store",
     "src": "src/landing/server-store.tsx",
     "isDynamicEntry": true,
@@ -570,7 +589,7 @@
       "_search-discovery-DOAhzg2m.js",
       "_client-qoJOnyWg.js",
       "_Testimonios-pDOai83l.js",
-      "_site-shell-u0HvKgCX.js"
+      "_site-shell-DM9gmdQD.js"
     ],
     "dynamicImports": [
       "js/modules/ui/hero-video.js",
@@ -603,13 +622,13 @@
     ]
   },
   "src/products/server-products.ts": {
-    "file": "assets/server-products-cWn0hd9M.js",
+    "file": "assets/server-products-Bj5dOSa7.js",
     "name": "server-products",
     "src": "src/products/server-products.ts",
     "isDynamicEntry": true,
     "imports": [
       "_search-discovery-DOAhzg2m.js",
-      "_site-shell-u0HvKgCX.js"
+      "_site-shell-DM9gmdQD.js"
     ],
     "dynamicImports": [
       "src/asistente/montar.tsx"
@@ -622,6 +641,51 @@
     "isEntry": true,
     "imports": [
       "_solicitudLinea-CJKbVAv3.js"
+    ]
+  },
+  "_Kanban-TOSTsBWa.js": {
+    "file": "assets/Kanban-TOSTsBWa.js",
+    "name": "Kanban",
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_index-BOhzYGQm.js",
+      "_cn-2dOUpm6k.js"
+    ]
+  },
+  "_as-number-CGtex2t5.js": {
+    "file": "assets/as-number-CGtex2t5.js",
+    "name": "as-number"
+  },
+  "_react-psT49Lhw.js": {
+    "file": "assets/react-psT49Lhw.js",
+    "name": "react",
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_as-number-CGtex2t5.js"
+    ]
+  },
+  "src/components/TableroDeTrabajo/TableroDeTrabajo.tsx": {
+    "file": "assets/TableroDeTrabajo-BN4Yb1wB.js",
+    "name": "TableroDeTrabajo",
+    "src": "src/components/TableroDeTrabajo/TableroDeTrabajo.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_client-qoJOnyWg.js",
+      "_montar-D3l23giI.js",
+      "_Kanban-TOSTsBWa.js",
+      "_react-psT49Lhw.js",
+      "_Asistente-Nr1keXKW.js",
+      "_index-BOhzYGQm.js",
+      "_search-discovery-DOAhzg2m.js",
+      "_formatearPrecio-P298Zt-X.js",
+      "_as-number-CGtex2t5.js",
+      "_index-eyINyVFr.js",
+      "_site-shell-DM9gmdQD.js",
+      "_cn-2dOUpm6k.js",
+      "_index-BrfahQPH.js"
+    ],
+    "css": [
+      "assets/TableroDeTrabajo-DrPucrrN.css"
     ]
   }
 }
