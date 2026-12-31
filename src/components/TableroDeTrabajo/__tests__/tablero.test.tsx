@@ -81,6 +81,14 @@ afterEach(() => {
 });
 
 describe('el tablero de quien prepara', () => {
+  it('writes the day beside the number as the panel does, for an order of another day', async () => {
+    const pedidos = { taken: [pedido('9', { dia: '28 dic' }), pedido('4')], preparing: [], ready: [] };
+    await abre(carnicero({ pedidos }));
+
+    expect(screen.getByRole('heading', { name: 'Pedido #9 · 28 dic' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pedido #4' })).toBeInTheDocument();
+  });
+
   it('muestra lo nuevo y sus tres etapas, y tomar un pedido lo pasa a sus manos', async () => {
     await abre(carnicero({ nuevos: [pedido('7', { mueve: TOMAR, nota: 'Sin grasa' })] }));
     expect(screen.getAllByRole('region').map((una) => una.dataset.kanbanCol)).toEqual(['new', 'taken', 'preparing', 'ready']);

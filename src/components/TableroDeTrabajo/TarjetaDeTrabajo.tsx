@@ -54,7 +54,7 @@ export function TarjetaDeTrabajo({ pedido, desliza, ocupada, pidiendo, alMover, 
           <h4 className="labor__folio">
             <span className="visually-hidden">Pedido </span>
             #{pedido.folio}
-            {pedido.dia ? <small>{pedido.dia}</small> : null}
+            {pedido.dia ? <small>· {pedido.dia}</small> : null}
           </h4>
           {cuando ? (
             <time className="labor__hora" dateTime={pedido.entrega}>
@@ -64,6 +64,9 @@ export function TarjetaDeTrabajo({ pedido, desliza, ocupada, pidiendo, alMover, 
         </header>
         <Articulos pedido={pedido} palomear={pedido.mueve?.a === 'ready'} />
         {pedido.nota ? <p className="labor__nota">{pedido.nota}</p> : null}
+        {/* The door and the phone are the server's to give: `_card` in cuentas/tablero.py sends them only to
+            who carries the order and only while it is on the road. On every other stage `direccion` is empty
+            and the phone comes masked, so there is nothing to draw nor to call. */}
         {pedido.direccion ? <p className="labor__direccion">{pedido.direccion}</p> : null}
         <p className="labor__sale">
           <Trazo d={pedido.tipo === 'delivery' ? MOTO : BOLSA} />
