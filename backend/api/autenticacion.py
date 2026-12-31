@@ -6,9 +6,11 @@ for the panel and for here. It names an account and nothing else: it does not op
 it does not write products (those views only listen to the session of the panel).
 """
 
+from rest_framework.exceptions import PermissionDenied
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken
 
+from cuentas.bloqueo import SUSPENDED, esta_bloqueada
 from cuentas.sesion import llave_cerrada
 from panel.access import get_or_create_panel_user_by_id
 from panel.supabase_auth import TokenRejected, VerifiedToken, verify_signed_token
@@ -26,6 +28,8 @@ class LlaveSupabase(JWTAuthentication):
             raise InvalidToken(REFUSED) from None
 
     def get_user(self, validated_token: VerifiedToken):
+        if esta_bloqueada(validated_token.user_id):
+            raise PermissionDenied(SUSPENDED)
         user = get_or_create_panel_user_by_id(validated_token.user_id, validated_token.email)
         if not user.is_active or llave_cerrada(validated_token):
             raise AuthenticationFailed(REFUSED)

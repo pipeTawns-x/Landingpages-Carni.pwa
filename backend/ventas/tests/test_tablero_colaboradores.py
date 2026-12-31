@@ -79,7 +79,7 @@ class MoveRecordsTheDispatchTests(WithViteManifest, SalesTestCase):
         # The double has no way back, so the store's answer is not what this test is about:
         # a release is asked for whenever an accepted move lands on confirmed, cancelled or pending.
         with (
-            mock.patch("ventas.views.tablero.release_order") as release,
+            mock.patch("ventas.avance.release_order") as release,
             mock.patch.object(self.gateway, "set_order_status", return_value="confirmed"),
             mock.patch("ventas.views.tablero.domain.allowed_moves", return_value=("confirmed",)),
         ):
@@ -90,8 +90,8 @@ class MoveRecordsTheDispatchTests(WithViteManifest, SalesTestCase):
         order = make_order("confirmed")
 
         with (
-            mock.patch("ventas.views.tablero.claim_order", side_effect=RuntimeError("boom")),
-            self.assertLogs("ventas.views.tablero", level="ERROR"),
+            mock.patch("ventas.avance.claim_order", side_effect=RuntimeError("boom")),
+            self.assertLogs("ventas.avance", level="ERROR"),
         ):
             response = self.move(order, "preparing")
 

@@ -18,12 +18,20 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from address.models import Address
 from cuentas.models import LlavesCerradas, Trabajador
 from panel.access import PANEL_INVITE_SESSION_KEY
 from panel.test_invites import csrf_token_of, invite_url, issue
 from panel.tests import OTHER_SECRET, insert_profile, make_token, sign_in_as_panel_admin
 from panel.views import TOKEN_FIELD
-from ventas.models import AccountPhone, LoyaltyCustomer, OrderAccount, PanelOrder, PhonePoints
+from ventas.models import (
+    AccountPhone,
+    LoyaltyCustomer,
+    LoyaltyTier,
+    OrderAccount,
+    PanelOrder,
+    PhonePoints,
+)
 from ventas.tests.support import make_store
 
 ACCOUNT_URL = "/api/v1/cuenta/"
@@ -57,6 +65,7 @@ def make_order(
     product="Arrachera",
     kilos="1.5",
     phone="",
+    delivery="pickup",
 ):
     order_id = uuid.uuid4()
     created = timezone.now() - timedelta(days=days_ago)
@@ -66,7 +75,7 @@ def make_order(
             status=status,
             channel=channel,
             customer_phone=phone,
-            delivery_type="pickup",
+            delivery_type=delivery,
             currency="MXN",
             total_mxn=Decimal(total),
             created_at=created,
@@ -138,6 +147,10 @@ class KeyTests(TestCase):
                 "telefono": "********67",
                 "puntos": 40,
                 "nivel": None,
+                "lugar_del_nivel": None,
+                "foto": None,
+                "ubicacion": None,
+                "papel": None,
                 "trabaja_en_la_tienda": False,
             },
         )
@@ -426,3 +439,77 @@ class PurchaseTests(TestCase):
         data = with_key(ANA).get(PURCHASES_URL, {"cuenta": str(CARLA)}).json()
 
         self.assertEqual(data["total"], 2)
+
+
+class ProfileTests(TestCase):
+    """What the header, the card of the menu and the window paint of a person."""
+
+    def setUp(self):
+        make_account(ANA, "Ana Ruiz")
+        self.client = with_key(ANA)
+
+    def _address(self, account, city):
+        return Address.objects.create(
+            account_id=account,
+            street="Damián Carmona 100",
+            city=city,
+            state="SLP",
+            country="México",
+            postal_code="78000",
+        )
+
+    def test_the_zone_is_the_city_and_never_the_street(self):
+        self._address(CARLA, "Matehuala")
+        self.assertIsNone(self.client.get(ACCOUNT_URL).json()["ubicacion"])
+        self._address(ANA, "San Luis Potosí")
+        response = self.client.get(ACCOUNT_URL)
+        self.assertEqual(response.json()["ubicacion"], "San Luis Potosí")
+        self.assertNotContains(response, "Carmona")
+
+    def test_the_address_on_the_invoices_goes_first(self):
+        self._address(ANA, "San Luis Potosí")
+        home = self._address(ANA, "Soledad de Graciano Sánchez")
+        self.client.put("/api/v1/cuenta/facturacion/", {"direccion": home.pk})
+        self.assertEqual(self.client.get(ACCOUNT_URL).json()["ubicacion"], home.city)
+
+    def test_the_level_says_its_place_from_the_bottom(self):
+        for pk, name, spend in ((1, "Bronce", "0"), (2, "Plata", "200"), (3, "Oro", "900")):
+            save_row(LoyaltyTier(id=pk, name=name, min_spend_mxn=Decimal(spend), earn_pct=1))
+        self.assertEqual(self.client.get(ACCOUNT_URL).json()["lugar_del_nivel"], 1)
+        online_purchase(ANA, total="250.00")
+        # Monday to Sunday: an order of right now is always of this week.
+        answer = self.client.get(ACCOUNT_URL).json()
+        self.assertEqual((answer["nivel"], answer["lugar_del_nivel"]), ("Plata", 2))
+
+    def test_it_says_what_they_do_in_the_store_today(self):
+        worker = Trabajador.objects.create(account_id=ANA)
+        self.assertEqual(self.client.get(ACCOUNT_URL).json()["papel"], "carnicero")
+        for change, role in (({"delivers": True}, "repartidor"), ({"is_active": False}, None)):
+            Trabajador.objects.filter(pk=worker.pk).update(**change)
+            self.assertEqual(self.client.get(ACCOUNT_URL).json()["papel"], role)
+
+    def test_an_order_on_its_way_says_its_steps(self):
+        cases = {
+            ("preparing", "pickup"): (
+                ["Pagado", "En preparación", "Listo para recoger", "Entregado"],
+                1,
+            ),
+            ("out_for_delivery", "delivery"): (
+                ["Pagado", "En preparación", "Listo para envío", "En camino", "Entregado"],
+                3,
+            ),
+        }
+        for (status, delivery), (steps, at) in cases.items():
+            with self.subTest(status=status):
+                order_id = online_purchase(ANA, status=status, delivery=delivery)
+                bought = self.client.get(f"{PURCHASES_URL}{order_id}/").json()
+                self.assertEqual(bought["avance"], {"pasos": steps, "va_en": at})
+                self.assertFalse(bought["cancelada"])
+
+    def test_an_order_that_ended_has_no_steps(self):
+        for status, cancelled in (("delivered", False), ("cancelled", True), ("pending", False)):
+            with self.subTest(status=status):
+                order_id = online_purchase(ANA, status=status)
+                bought = self.client.get(f"{PURCHASES_URL}{order_id}/").json()
+                self.assertIsNone(bought["avance"])
+                self.assertEqual(bought["cancelada"], cancelled)

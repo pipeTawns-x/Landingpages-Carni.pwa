@@ -19,6 +19,7 @@ from ventas.puntos_telefono import (
     AccountMatch,
     confirmed_account,
     find_account_by_phone,
+    find_verified_account_by_phone,
     sign_account_match,
 )
 
@@ -37,6 +38,28 @@ def fake_connection(vendor="postgresql", row=None, error=None):
     if error:
         cursor.execute.side_effect = error
     return connection, cursor
+
+
+class FindVerifiedAccountTests(SimpleTestCase):
+    """The door of the team: only a phone proved with the code of its SMS is a match."""
+
+    def test_it_asks_its_own_door_and_not_the_one_of_the_cashier(self):
+        connection, cursor = fake_connection(row=(ACCOUNT, "Ma*** C."))
+        with mock.patch(CONNECTION, connection):
+            match = find_verified_account_by_phone(PHONE)
+        self.assertEqual(match, AccountMatch(ACCOUNT, "Ma*** C."))
+        sql, params = cursor.execute.call_args.args
+        self.assertIn("public.find_verified_account_by_phone(%s)", sql)
+        self.assertEqual(params, [PHONE])
+
+    def test_nobody_when_there_is_no_row_no_postgres_or_the_door_fails(self):
+        for connection, _ in (
+            fake_connection(row=None),
+            fake_connection(vendor="sqlite", row=(ACCOUNT, "Ma*** C.")),
+            fake_connection(error=RuntimeError("the function does not exist")),
+        ):
+            with self.subTest(vendor=connection.vendor), mock.patch(CONNECTION, connection):
+                self.assertIsNone(find_verified_account_by_phone(PHONE))
 
 
 class FindAccountTests(SimpleTestCase):

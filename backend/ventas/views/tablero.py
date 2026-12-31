@@ -21,7 +21,7 @@ from collections import Counter
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError
 from django.http import HttpResponseBadRequest
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
@@ -36,6 +36,7 @@ from cuentas import equipo
 from panel import metrics as panel_metrics
 from panel.access import PANEL_SESSION_KEY, panel_admin_required
 from ventas import (
+    avance,
     domain,
     historial,
     puntos_telefono,
@@ -44,16 +45,13 @@ from ventas import (
     temporalidades,
 )
 from ventas.models import (
-    OrderAssignment,
     OrderPayment,
     OrderRefund,
+    OrderRoute,
     PanelOrder,
     PaymentAlert,
     assignees_for,
-    claim_order,
-    finish_order,
     initials_of,
-    release_order,
 )
 from ventas.ventana import DeliveryWindow
 from ventas.views import grafica
@@ -528,6 +526,15 @@ def _board_data(request, columns):
     }
 
 
+def _holders(status, ids):
+    """Who has each order, by its id: who prepares it, or on the road who delivers it."""
+    holders = assignees_for(ids)
+    if status in ("out_for_delivery", "delivered") and ids:
+        for route in OrderRoute.objects.filter(order_id__in=ids, released_at__isnull=True):
+            holders[route.order_id] = route
+    return holders
+
+
 def _render_board(request, status_code=200):
     """The page of the orders; a refused move draws it again with the reason and a 409 or 422."""
     from panel import entregas  # it reads the rules of this module
@@ -551,13 +558,13 @@ def _render_board(request, status_code=200):
             orders = orders[:CLOSED_ON_BOARD]
         orders = list(orders)
         try:
-            assignees = assignees_for(order.pk for order in orders)
+            assignees = _holders(status, [order.pk for order in orders])
         except DatabaseError:
             assignees = {}
         cards = []
         for order in orders:
             order = with_labels(order)
-            # Who is dispatching it (T5): None until someone moves it to "En preparación".
+            # Who has it now (T5): None until someone takes it.
             order.assignee = assignees.get(order.pk)
             order.assignee_initials = (
                 initials_of(order.assignee.staff_name) if order.assignee else ""
@@ -660,13 +667,17 @@ def pedido_mover(request, pk):
                 pk, status, staff_ref=request.session.get(PANEL_SESSION_KEY)
             )
             return _back(request)
-        if status != "cancelled" and _refund_under_way(pk):
-            messages.error(request, REFUND_UNDER_WAY)
+        if status != "cancelled" and avance.refund_under_way(pk):
+            messages.error(request, avance.REFUND_UNDER_WAY)
             return _render_board(request, 409)
         if status not in domain.allowed_moves(order.status, order.delivery_type):
             return _refused_move(request, order, status)
+    # The session holds the Supabase user id only: a name only if the user has one.
+    name = request.user.get_full_name().strip() if request.user.is_authenticated else ""
     try:
-        services.get_gateway().set_order_status(pk, status, request.session.get(PANEL_SESSION_KEY))
+        avance.advance(
+            pk, status, staff=request.session.get(PANEL_SESSION_KEY), name=name, order=order
+        )
     except services.GatewayError as error:
         messages.error(request, domain.message_for(error.code))
         if error.code == "invalid_transition":
@@ -675,64 +686,9 @@ def pedido_mover(request, pk):
     except services.GatewayUnavailable:
         messages.error(request, domain.UNAVAILABLE_MESSAGE)
     else:
-        _track_dispatch(request, pk, status, order)
-        puntos_telefono.settle_phone_points(
-            pk, status, staff_ref=request.session.get(PANEL_SESSION_KEY)
-        )
-        if status == "delivered":
-            from ventas import loyalty
-
-            loyalty.award(pk, request.session.get(PANEL_SESSION_KEY))
         said = domain.status_label(status, order.delivery_type if order else "").lower()
         messages.success(request, f"Pedido {order.folio if order else str(pk)[:8]}: {said}.")
     return _back(request)
-
-
-REFUND_UNDER_WAY = (
-    "El reembolso de este pedido sigue en proceso: no se puede avanzar hasta que se resuelva."
-)
-
-
-def _refund_under_way(order_id):
-    """Money going back to the customer: the meat does not leave meanwhile."""
-    return OrderRefund.objects.filter(order_id=order_id, status="requested").exists()
-
-
-def _track_dispatch(request, pk, status, order):
-    """Record who dispatches the order, after the store accepted the move (T5 contract).
-
-    "En preparación" claims it for the signed-in staff, "Listo" or "Entregado" finishes it, and a
-    move back to before preparation or a cancel releases it. A failure here is logged and never
-    hides or undoes the move, which is already done in the store.
-    """
-    staff = request.session.get(PANEL_SESSION_KEY)
-    try:
-        with transaction.atomic():
-            if status == "preparing":
-                if staff and order is not None:
-                    kilos = sum(
-                        (Decimal(line.get("quantity_kg") or 0) for line in order.lines), Decimal(0)
-                    )
-                    # The session holds the Supabase user id only: a name only if the user has one.
-                    name = (
-                        request.user.get_full_name().strip()
-                        if request.user.is_authenticated
-                        else ""
-                    )
-                    claim_order(
-                        pk, staff, staff_name=name, lines_count=len(order.lines), kilos=kilos
-                    )
-                    # Chosen beforehand from the ticket: the dispatch counts from this move.
-                    if order.status == "confirmed":
-                        OrderAssignment.objects.filter(
-                            order_id=pk, finished_at__isnull=True
-                        ).update(started_at=timezone.now())
-            elif status in ("ready", "delivered"):
-                finish_order(pk)
-            elif status in ("cancelled", "pending", "confirmed"):
-                release_order(pk)
-    except Exception:
-        logger.exception("Could not record the dispatch of order %s (move to %s)", pk, status)
 
 
 CARD_ORDER_CANCEL = (
@@ -814,8 +770,8 @@ def validar_codigo(request):
     except ValueError:
         messages.error(request, domain.ERROR_MESSAGES["order_not_found"], extra_tags=TAG)
         return redirect("orders:board")
-    if _refund_under_way(order_id):
-        messages.error(request, REFUND_UNDER_WAY, extra_tags=TAG)
+    if avance.refund_under_way(order_id):
+        messages.error(request, avance.REFUND_UNDER_WAY, extra_tags=TAG)
         return redirect("orders:board")
     try:
         outcome = delivery.redeem(

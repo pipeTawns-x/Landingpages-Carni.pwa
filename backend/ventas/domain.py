@@ -7,6 +7,8 @@ worded once.
 
 MODE_LABELS = {"money": "Por dinero", "weight": "Por peso", "pieces": "Por piezas"}
 UNITS = ("kg", "g", "lb")
+# The store writes this before the note of an order paid online.
+STORE_NOTE = "[Tienda en línea]"
 
 STATUSES = (
     "pending",

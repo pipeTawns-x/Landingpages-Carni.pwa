@@ -92,18 +92,33 @@ def find_account_by_phone(phone) -> AccountMatch | None:
     tests), or on any database error: the lookup never fails a sale, and the log never carries the
     phone.
     """
+    return _account_from(
+        "SELECT account_id, masked_name FROM public.find_account_by_phone(%s)", phone
+    )
+
+
+def find_verified_account_by_phone(phone) -> AccountMatch | None:
+    """The web account that proved `phone` with the code of its SMS, through the Postgres door
+    `public.find_verified_account_by_phone` (migration 20261231000001).
+
+    The door for giving an account a place in the team: a phone somebody only wrote in their
+    profile is no match here. None means the same as in `find_account_by_phone`.
+    """
+    return _account_from(
+        "SELECT account_id, masked_name FROM public.find_verified_account_by_phone(%s)", phone
+    )
+
+
+def _account_from(query, phone) -> AccountMatch | None:
+    """What one of the two doors answers for `phone`."""
     if connection.vendor != "postgresql":
         return None
     try:
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT account_id, masked_name FROM public.find_account_by_phone(%s)", [phone]
-            )
+            cursor.execute(query, [phone])
             row = cursor.fetchone()
     except Exception:  # noqa: BLE001 - a failed lookup must not undo a paid sale
-        logger.warning(
-            "Account lookup by phone failed; the points wait on the phone", exc_info=False
-        )
+        logger.warning("Account lookup by phone failed; no account was matched", exc_info=False)
         return None
     if not row or row[0] is None or not row[1]:
         return None

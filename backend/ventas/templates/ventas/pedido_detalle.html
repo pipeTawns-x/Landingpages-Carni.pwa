@@ -20,7 +20,7 @@
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Canal</dt><dd class="min-w-0 break-words text-ui text-text">{{ channel_label }}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Pago</dt><dd class="min-w-0 break-words text-ui text-text">{{ payment_label }}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Entrega</dt><dd class="min-w-0 break-words text-ui text-text">{{ delivery_label }}{% if address %} · {{ address }}{% endif %}</dd></div>
-      <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Notas</dt><dd class="min-w-0 break-words text-ui text-text">{{ order.notes|default:"Sin notas" }}</dd></div>
+      <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Notas</dt><dd class="min-w-0 break-words text-ui text-text">{{ order.customer_note|default:"Sin notas" }}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Pedido</dt><dd class="min-w-0 break-words text-ui text-text tabular-nums">#{{ order.folio }}{% if order.daily_number %} <span class="text-meta text-text-muted">Código {{ order.short_id }}</span>{% endif %}</dd></div>
       <div class="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-4"><dt class="text-meta text-text-muted sm:w-32 sm:shrink-0">Registrado</dt><dd class="min-w-0 break-words text-ui text-text">{{ order.created_at|date:"d/m/Y H:i" }}</dd></div>
     </dl>

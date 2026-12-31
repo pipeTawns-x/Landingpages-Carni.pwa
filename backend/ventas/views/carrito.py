@@ -65,8 +65,7 @@ THROTTLED_MESSAGE = (
 # Writes to the cart (add, update, remove) per client address and minute. Each one asks the
 # store for a quote, so a script must not be able to hammer the database through them.
 CART_WRITES_PER_MINUTE = 60
-STORE_NOTE = "[Tienda en línea]"
-NOTES_MAX = 450  # a margin under the 500 of the database once the marker above is prepended
+NOTES_MAX = 450  # a margin under the 500 of the database once `domain.STORE_NOTE` is added
 
 
 def _slot(request):
@@ -386,7 +385,7 @@ def _open_payment(request, lines, form):
             name=data["customer_name"],
             phone=data["customer_phone"],
             address=data["delivery_address"] if delivery else "",
-            notes=f"{STORE_NOTE} {data['notes']}".strip(),
+            notes=f"{domain.STORE_NOTE} {data['notes']}".strip(),
         )
         started = payments.start_checkout(
             quote, customer, channel=STORE_CHANNEL, account=cuenta_de(request)

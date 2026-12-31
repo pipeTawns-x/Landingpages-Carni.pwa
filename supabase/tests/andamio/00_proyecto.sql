@@ -25,7 +25,9 @@ CREATE TABLE auth.users (
     id                 uuid PRIMARY KEY,
     email              text,
     raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
-    created_at         timestamptz NOT NULL DEFAULT now()
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    phone              text UNIQUE,
+    phone_confirmed_at timestamptz
 );
 ALTER TABLE auth.users OWNER TO supabase_auth_admin;
 -- In a real project postgres owns nothing in auth but holds every privilege on it.

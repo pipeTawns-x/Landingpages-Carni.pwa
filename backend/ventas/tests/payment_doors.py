@@ -525,7 +525,9 @@ class PaymentDoors:
             return answer("locked")
         if row.expires_at <= timezone.now():
             return answer("expired")
-        if order is None or order.status != "ready":
+        # A pickup is handed over when it is ready; a delivery, when it is on its way.
+        door = {"pickup": "ready", "delivery": "out_for_delivery"}
+        if order is None or order.status != door.get(order.delivery_type):
             return answer("not_ready")
         if not constant_time_compare(bytes(row.code_hmac), code_hmac):
             row.attempts += 1

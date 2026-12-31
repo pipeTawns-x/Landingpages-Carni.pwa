@@ -44,6 +44,7 @@ from inventory.pricing import (
     ROUNDING_STEPS,
     sells_pieces_by_kg,
 )
+from ventas import domain
 
 
 class PanelOrder(ReadOnlyModel):
@@ -99,6 +100,11 @@ class PanelOrder(ReadOnlyModel):
     def folio(self) -> str:
         """What people say out loud: the number of the day, or the code of an older order."""
         return str(self.daily_number or self.short_id)
+
+    @property
+    def customer_note(self) -> str:
+        """Only what the customer wrote, without the mark of the store (`domain.STORE_NOTE`)."""
+        return (self.notes or "").removeprefix(domain.STORE_NOTE).strip()
 
 
 ROUNDING_STEP_LABELS = {
@@ -731,6 +737,8 @@ class OrderAssignment(models.Model):
     kilos = models.DecimalField(
         max_digits=10, decimal_places=3, default=Decimal("0"), verbose_name="kilos"
     )
+    # Dealt out by the store (`cuentas.turnos`); taken by hand or given by the owner otherwise.
+    automatic = models.BooleanField(default=False, verbose_name="lo asignó la tienda")
     started_at = models.DateTimeField(default=timezone.now, verbose_name="tomado el")
     finished_at = models.DateTimeField(null=True, blank=True, verbose_name="terminado el")
     released_at = models.DateTimeField(null=True, blank=True, verbose_name="liberado el")
@@ -767,6 +775,43 @@ class OrderAssignment(models.Model):
         if self.finished_at is None:
             return None
         return self.finished_at - self.started_at
+
+
+class OrderRoute(models.Model):
+    """Who takes an order to its door, and since when. The one who prepares it is `OrderAssignment`.
+
+    A managed table of the `django` schema, one row per order. Leaving with the order creates it
+    (`take_route`), and whoever leaves first keeps it; the delivery closes it (`finish_route`). A
+    cancel, or a move the store refused, lets it go (`release_route`) for another person to take.
+    """
+
+    order_id = models.UUIDField(unique=True, verbose_name="pedido")
+    staff_ref = models.CharField(max_length=100, verbose_name="quien reparte (id de Supabase)")
+    staff_name = models.CharField(max_length=100, blank=True, default="", verbose_name="nombre")
+    left_at = models.DateTimeField(default=timezone.now, verbose_name="salió el")
+    delivered_at = models.DateTimeField(null=True, blank=True, verbose_name="entregado el")
+    released_at = models.DateTimeField(null=True, blank=True, verbose_name="liberado el")
+
+    class Meta:
+        ordering = ["-left_at"]
+        verbose_name = "ruta de un pedido"
+        verbose_name_plural = "rutas de los pedidos"
+        indexes = [
+            models.Index(fields=["staff_ref", "delivered_at"], name="ventas_route_staff_idx"),
+        ]
+        constraints = [
+            CheckConstraint(
+                condition=GreaterThanOrEqual(Length(Trim("staff_ref")), 1),
+                name="ventas_route_staff_not_empty",
+            ),
+            CheckConstraint(
+                condition=Q(delivered_at__isnull=True) | Q(released_at__isnull=True),
+                name="ventas_route_not_delivered_and_released",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"order {self.order_id} -> {self.staff_name or self.staff_ref}"
 
 
 class PhonePoints(models.Model):
@@ -848,6 +893,7 @@ def claim_order(
     staff_name: str = "",
     lines_count: int = 0,
     kilos: Decimal = Decimal("0"),
+    automatic: bool = False,
     now=None,
 ) -> OrderAssignment:
     """Record that `staff_ref` took the order; the first claim wins and a repeat changes nothing."""
@@ -858,6 +904,7 @@ def claim_order(
             "staff_name": staff_name[:100],
             "lines_count": lines_count,
             "kilos": kilos,
+            "automatic": automatic,
             "started_at": now or timezone.now(),
         },
     )
@@ -883,6 +930,56 @@ def release_order(order_id, *, now=None) -> OrderAssignment | None:
         row.released_at = now or timezone.now()
         row.save(update_fields=["released_at"])
     return row
+
+
+def take_order(order_id, staff_ref: str, **snapshot) -> OrderAssignment:
+    """Take an order nobody has. Read `staff_ref` in the answer: the first one keeps it.
+
+    Two people can press at once: the unique `order_id` decides between two new rows, and the
+    condition of the update between two who go for one that was let go.
+    """
+    row = claim_order(order_id, staff_ref, **snapshot)
+    if row.released_at is not None:
+        OrderAssignment.objects.filter(pk=row.pk, released_at__isnull=False).update(
+            staff_ref=staff_ref,
+            staff_name=snapshot.get("staff_name", "")[:100],
+            automatic=snapshot.get("automatic", False),
+            started_at=timezone.now(),
+            finished_at=None,
+            released_at=None,
+        )
+        row.refresh_from_db()
+    return row
+
+
+def take_route(order_id, staff_ref: str, *, staff_name: str = "") -> OrderRoute:
+    """Leave with an order. Read `staff_ref` in the answer: whoever left first keeps it."""
+    row, _created = OrderRoute.objects.get_or_create(
+        order_id=order_id, defaults={"staff_ref": staff_ref, "staff_name": staff_name[:100]}
+    )
+    if row.released_at is not None:
+        OrderRoute.objects.filter(pk=row.pk, released_at__isnull=False).update(
+            staff_ref=staff_ref,
+            staff_name=staff_name[:100],
+            left_at=timezone.now(),
+            released_at=None,
+        )
+        row.refresh_from_db()
+    return row
+
+
+def finish_route(order_id) -> None:
+    """Close the route of a delivered order. The first moment is kept."""
+    OrderRoute.objects.filter(
+        order_id=order_id, delivered_at__isnull=True, released_at__isnull=True
+    ).update(delivered_at=timezone.now())
+
+
+def release_route(order_id) -> None:
+    """Let go of an order that did not leave after all, or that was cancelled on the road."""
+    OrderRoute.objects.filter(
+        order_id=order_id, delivered_at__isnull=True, released_at__isnull=True
+    ).update(released_at=timezone.now())
 
 
 def assignees_for(order_ids) -> dict:

@@ -27,7 +27,7 @@
       <div><dt>Fecha</dt><dd>{{ order.created_at|date:"d/m/Y H:i" }}</dd></div>
       <div><dt>Entrega</dt><dd>{{ order.delivery_label }}</dd></div>
       <div><dt>Cliente</dt><dd>{{ order.customer_name|default:"Sin nombre" }}</dd></div>
-      <div class="datos-notas"><dt>Notas</dt><dd>{{ order.notes|default:"Sin notas" }}</dd></div>
+      <div class="datos-notas"><dt>Notas</dt><dd>{{ order.customer_note|default:"Sin notas" }}</dd></div>
     </dl>
 {% endblock %}
 

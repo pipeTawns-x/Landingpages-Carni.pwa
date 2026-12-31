@@ -18,15 +18,18 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from address.models import Address
 from api.autenticacion import LlaveSupabase
 from api.renglones import renglones
+from billing_profile.models import BillingProfile
 from cuentas.compras import compras_de
+from cuentas.foto import direccion_de
 from cuentas.identidad import cuenta_de
 from cuentas.models import Trabajador
 from cuentas.nivel import gastado_en_la_semana, nivel_de, niveles
 from cuentas.sesion import abrir_sesion, cerrar_las_demas
 from panel.models import Profile
-from ventas.domain import status_label
+from ventas.domain import OPEN_STATUSES, SALE_STATUSES, status_label
 from ventas.models import AccountPhone, LoyaltyCustomer
 from ventas.views.comun import items_summary
 
@@ -50,16 +53,22 @@ class VistaDeLaCuenta(APIView):
         return response
 
 
+def _zone(request, account):
+    """The city of the address they use, the one on the invoices first. Never the street."""
+    billed = BillingProfile.objects.filter(user=request.user).values("address_id")
+    mine = Address.objects.filter(account_id=account).order_by("pk").values_list("city", flat=True)
+    return mine.filter(pk__in=billed).first() or mine.first()
+
+
 class CuentaView(VistaDeLaCuenta):
     def get(self, request):
         account = cuenta_de(request)
         customer = LoyaltyCustomer.objects.filter(pk=account).first()
         phone = AccountPhone.objects.filter(pk=account).values_list("phone_masked", flat=True)
-        works = (
-            Trabajador.objects.filter(account_id=account, is_active=True).exists()
-            or Profile.objects.filter(pk=account, role=Profile.ADMIN).exists()
-        )
-        level, _ = nivel_de(gastado_en_la_semana(account), niveles())
+        worker = Trabajador.objects.filter(account_id=account, is_active=True).first()
+        works = bool(worker) or Profile.objects.filter(pk=account, role=Profile.ADMIN).exists()
+        levels = niveles()
+        level, _ = nivel_de(gastado_en_la_semana(account), levels)
         return Response(
             {
                 "nombre": (customer and customer.full_name) or "",
@@ -67,9 +76,29 @@ class CuentaView(VistaDeLaCuenta):
                 "telefono": phone.first(),
                 "puntos": customer.points if customer else 0,
                 "nivel": level.name if level else None,
+                # The owner names the levels, so the card is told which one it is, from the bottom.
+                "lugar_del_nivel": levels.index(level) + 1 if level else None,
+                "foto": direccion_de(account),
+                "ubicacion": _zone(request, account),
+                "papel": worker.role if worker else None,
                 "trabaja_en_la_tienda": works,
             }
         )
+
+
+def _progress(order):
+    """The road of an order that is still on its way and how far it is, or None."""
+    if order.status not in OPEN_STATUSES:
+        return None
+    road = [
+        s for s in SALE_STATUSES if s != "out_for_delivery" or order.delivery_type == "delivery"
+    ]
+    if order.status not in road:
+        return None
+    return {
+        "pasos": [status_label(step, order.delivery_type) for step in road],
+        "va_en": road.index(order.status),
+    }
 
 
 def _purchase(order):
@@ -79,6 +108,8 @@ def _purchase(order):
         "fecha": timezone.localtime(order.created_at).isoformat(),
         "canal": "mostrador" if order.channel == "mostrador" else "en línea",
         "estado": status_label(order.status, order.delivery_type),
+        "cancelada": order.status == "cancelled",
+        "avance": _progress(order),
         "articulos": items_summary(order.lines),
         "total": f"{order.total_mxn:.2f}",
     }
