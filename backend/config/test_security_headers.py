@@ -144,6 +144,19 @@ class HttpsSettingsTests(SimpleTestCase):
         )
         return result
 
+    def test_text_messages_without_a_real_captcha_stop_the_start(self):
+        real, test = "0x4AAAAAAAreal", "1x00000000000000000000AA"
+        for refused in (
+            {"SMS_CODES": "true"},
+            {"SMS_CODES": "true", "TURNSTILE_SITE_KEY": test},
+            {"TURNSTILE_SITE_KEY": test},
+        ):
+            with self.subTest(**refused):
+                result = self.run_settings(DJANGO_DEBUG="false", **refused)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("TURNSTILE_SITE_KEY", result.stderr)
+        self.loaded(DJANGO_DEBUG="false", SMS_CODES="true", TURNSTILE_SITE_KEY=real)
+
     def test_with_secure_cookies_behind_the_proxy_hsts_and_the_redirect_are_on(self):
         loaded = self.loaded(DJANGO_COOKIE_SECURE="true", DJANGO_BEHIND_PROXY="true")
 

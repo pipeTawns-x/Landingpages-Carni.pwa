@@ -9,6 +9,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import re
 from pathlib import Path
 
 import django
@@ -265,6 +266,14 @@ SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip(
 # Supabase can send them (SMS_CODES=true once its provider is set).
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 SMS_CODES = os.environ.get("SMS_CODES", "").strip().lower() == "true"
+# The keys Cloudflare publishes for tests (1x0000…, 2x0000…, 3x0000…) let everybody through, and
+# each text message costs money: a published store does not start with either mistake.
+_CAPTCHA_IS_A_TEST = re.match(r"[123]x0{10}", TURNSTILE_SITE_KEY) is not None
+if not DEBUG and (_CAPTCHA_IS_A_TEST or (SMS_CODES and not TURNSTILE_SITE_KEY)):
+    raise ImproperlyConfigured(
+        "TURNSTILE_SITE_KEY has to be the real key of this site: SMS_CODES=true needs one, and a "
+        "test key of Cloudflare protects nothing."
+    )
 # Only the example store sets these three (config/settings_preview.py): its own sign-in service,
 # the mailbox where its text messages land and the secret that signs them.
 CARNI_LOGIN_SERVICE = ""

@@ -64,7 +64,7 @@ services:
   # Las contraseñas y firmas de este equipo: se inventan la primera vez y viven en un volumen que
   # solo leen la base, el login y la tienda. Nada de esto está en el repositorio. Corre y termina.
   llaves:
-    image: alpine:3.22
+    image: alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f
     command: ["sh", "/llaves.sh"]
     volumes:
       - llaves:/llaves
@@ -76,7 +76,7 @@ services:
   # La base del login: solo cuentas, códigos y sesiones. Los datos de la tienda no están aquí y no
   # publica ningún puerto.
   base:
-    image: public.ecr.aws/supabase/postgres:17.6.1.095
+    image: public.ecr.aws/supabase/postgres:17.6.1.095@sha256:965e2dfb5a23a0d6541b6106541e777b303656ebabd4e878746b189d550c0a66
     command: ["postgres", "-D", "/etc/postgresql", "-c", "log_min_messages=fatal"]
     environment:
       POSTGRES_PASSWORD_FILE: /llaves/base
@@ -100,7 +100,7 @@ services:
   # seis números por correo y por SMS. Prende después de la tienda, que le sirve las plantillas de
   # correo: sin ellas manda los correos en inglés. No publica ningún puerto.
   login:
-    image: public.ecr.aws/supabase/gotrue:v2.189.0
+    image: public.ecr.aws/supabase/gotrue:v2.189.0@sha256:385184459f57569c54c25209f51f3b2be99ddd7c4ce9e3555b5d3eea8447b7cf
     entrypoint: ["sh", "/login.sh"]
     environment:
       CARNI_PUERTO: "${CARNI_PUERTO:-8000}"
@@ -136,10 +136,10 @@ services:
       GOTRUE_SMS_AUTOCONFIRM: "false"
       GOTRUE_SMS_OTP_EXP: "600"
       GOTRUE_SMS_OTP_LENGTH: "6"
-      GOTRUE_SMS_MAX_FREQUENCY: 30s
+      GOTRUE_SMS_MAX_FREQUENCY: 60s
       # Límites por dirección de quien pide (la tienda la pone en X-Carni-Client).
       GOTRUE_RATE_LIMIT_HEADER: X-Carni-Client
-      GOTRUE_RATE_LIMIT_VERIFY: "30"
+      GOTRUE_RATE_LIMIT_VERIFY: "10"
       GOTRUE_RATE_LIMIT_OTP: "30"
       GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
       GOTRUE_RATE_LIMIT_SMS_SENT: "100"
@@ -174,7 +174,7 @@ services:
 
   # El buzón de esta computadora (Mailpit): aquí caen los correos y los SMS de ejemplo. Nada sale.
   correo:
-    image: public.ecr.aws/supabase/mailpit:v1.22.3
+    image: public.ecr.aws/supabase/mailpit:v1.22.3@sha256:f7f7c31de4de59540ad6515a0ca057a77525bca2069b6e747d873ca66c10fe08
     environment:
       MP_DATABASE: /buzon/correo.db
       MP_MAX_MESSAGES: "300"
@@ -223,7 +223,7 @@ services:
   # pedido y lee de backend/.env nada más dónde está la base (backend/scripts/respaldo.sh).
   respaldo:
     profiles: [respaldo]
-    image: postgres:17.5-bookworm
+    image: postgres:17.5-bookworm@sha256:fbcea1bd13b6a882cd6caa6b58db3ae5c102efe50ec625b3e2a5cbc50db5bfe4
     entrypoint: ["bash", "/respaldo.sh"]
     environment:
       PGHOST: "${POSTGRES_HOST:-}"

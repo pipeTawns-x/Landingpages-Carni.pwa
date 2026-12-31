@@ -1,5 +1,6 @@
 """What supabase/config.toml says about signing in: the mails in Spanish and no fixed codes."""
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from django.test import SimpleTestCase
 
 ROOT = Path(settings.BASE_DIR).parent
 CONFIG = ROOT / "supabase" / "config.toml"
+COMPOSE = ROOT / ".devcontainer" / "docker-compose.yml"
 
 
 def config():
@@ -27,6 +29,32 @@ class FixedCodeTests(SimpleTestCase):
         turned_on = '[auth.sms.test_otp]\n4440000000 = "123456"\n'
 
         self.assertEqual(fixed_codes(turned_on), {"4440000000": "123456"})
+
+
+class PhoneTests(SimpleTestCase):
+    def test_a_phone_counts_as_proved_only_after_its_code(self):
+        # Off, Supabase marks any written phone as proved, and a worker is added by that phone.
+        self.assertIs(config()["auth"]["sms"]["enable_confirmations"], True)
+
+    def test_an_account_waits_a_minute_between_text_messages(self):
+        # The page counts the same minute (ESPERA_REENVIO in static/tienda/acceso.js).
+        self.assertEqual(config()["auth"]["sms"]["max_frequency"], "60s")
+        self.assertIn("GOTRUE_SMS_MAX_FREQUENCY: 60s", COMPOSE.read_text(encoding="utf-8"))
+
+    def test_few_tries_per_code(self):
+        # The page stops at five, and starts over when it is reloaded: this is the limit that holds.
+        self.assertLessEqual(config()["auth"]["rate_limit"]["token_verifications"], 10)
+        self.assertIn('GOTRUE_RATE_LIMIT_VERIFY: "10"', COMPOSE.read_text(encoding="utf-8"))
+
+
+class ImageTests(SimpleTestCase):
+    def test_every_image_is_pinned_by_its_digest(self):
+        # A name such as «v1.22.3» can be published again with something else inside.
+        images = re.findall(r"^\s+image:\s*(\S+)", COMPOSE.read_text(encoding="utf-8"), re.M)
+        self.assertGreater(len(images), 3)
+        for image in images:
+            with self.subTest(image=image):
+                self.assertRegex(image, r"@sha256:[0-9a-f]{64}$")
 
 
 class PasswordTests(SimpleTestCase):
