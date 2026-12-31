@@ -413,14 +413,34 @@ test('a customer whose phone was never confirmed finishes that step, and may lea
   await staff.login.submit();
   assert.deepEqual(staff.calls, ['login', 'refresh', 'handoff']);
 });
-test('a number that cannot receive the SMS is asked again, without saying why', async () => {
-  const app = await setup({ search: '', sms: true, updateError: { code: 'phone_exists' } });
+test('the number of another account reads the same as a free one', async () => {
+  const screens = [];
+  for (const updateError of [undefined, { code: 'phone_exists' }]) {
+    const app = await setup({ search: '', sms: true, updateError });
+    await app.register.submit();
+    await type(app);
+    assert.equal(app.root.dataset.modo, 'verificar');
+    assert.equal(app.verificar.part('[data-cambiar-numero]').hidden, false);
+    screens.push(app.verificar.part('[data-destino]').textContent);
+  }
+  assert.equal(screens[0], screens[1]);
+  assert.match(screens[0], /Si .* se puede usar, te llega un SMS/);
+});
+test('a number that is not one is asked again', async () => {
+  const app = await setup({ search: '', sms: true, updateError: { code: 'validation_failed' } });
   await app.register.submit();
   await type(app);
   assert.equal(app.root.dataset.modo, 'telefono');
   assert.match(app.telefono.error.textContent, /No pudimos mandar un código a ese número/);
-  assert.doesNotMatch(app.telefono.error.textContent, /cuenta/);
   assert.equal(app.telefono.part('[data-sin-verificar]').hidden, true);
+});
+test('a taken address reads the same when Supabase says so', async () => {
+  for (const code of ['user_already_exists', 'email_exists']) {
+    const app = await setup({ search: '', signupError: { code } });
+    await app.register.submit();
+    assert.equal(app.root.dataset.modo, 'verificar');
+    assert.equal(app.register.error.textContent, '');
+  }
 });
 test('when the SMS service fails the person can still get in', async () => {
   const app = await setup({ search: '', sms: true, updateError: { code: 'sms_send_failed' } });

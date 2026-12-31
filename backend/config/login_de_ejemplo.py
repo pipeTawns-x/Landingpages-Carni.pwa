@@ -25,9 +25,9 @@ import jwt
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import connection, models, transaction
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from panel.models import Profile
 from ventas.models import AccountPhone, LoyaltyCustomer
@@ -36,15 +36,28 @@ logger = logging.getLogger("config.login_de_ejemplo")
 
 TEMPLATES = ("confirmation.html", "magic_link.html", "recovery.html")
 # Only what a person signing in needs: the doors of the administrator stay closed.
-OPEN_PATHS = {"signup", "token", "verify", "otp", "resend", "recover", "user", "logout", "health"}
+OPEN_PATHS = {
+    **dict.fromkeys(("signup", "token", "verify", "otp", "resend", "recover", "logout"), ("POST",)),
+    "user": ("GET", "PUT"),
+    "health": ("GET",),
+}
 SENT_ON = ("Content-Type", "Authorization", "apikey", "x-client-info", "x-supabase-api-version")
 TIMEOUT_SECONDS = 15
 # Standard Webhooks: a call older than this is not taken again.
 SMS_TOLERANCE_SECONDS = 300
 
 
+class _NoJumps(urllib.request.HTTPRedirectHandler):
+    """An answer that sends elsewhere goes back to the browser: this server does not follow it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_service = urllib.request.build_opener(_NoJumps)
+
+
 @csrf_exempt
-@require_http_methods(["GET", "POST", "PUT"])
 def auth_v1(request, resto):
     """Pass the request on to Supabase Auth and hand its answer back.
 
@@ -53,6 +66,8 @@ def auth_v1(request, resto):
     """
     if resto not in OPEN_PATHS:
         raise Http404
+    if request.method not in OPEN_PATHS[resto]:
+        return HttpResponseNotAllowed(OPEN_PATHS[resto])
     query = request.META.get("QUERY_STRING", "")
     url = f"{settings.CARNI_LOGIN_SERVICE}/{urllib.parse.quote(resto)}"
     headers = {name: request.headers[name] for name in SENT_ON if name in request.headers}
@@ -64,7 +79,7 @@ def auth_v1(request, resto):
         method=request.method,
     )
     try:
-        with urllib.request.urlopen(call, timeout=TIMEOUT_SECONDS) as answer:  # noqa: S310
+        with _service.open(call, timeout=TIMEOUT_SECONDS) as answer:
             status, body, sent = answer.status, answer.read(), answer.headers
     except urllib.error.HTTPError as refusal:
         status, body, sent = refusal.code, refusal.read(), refusal.headers
@@ -127,7 +142,7 @@ def cuenta_verificada(phone: str) -> tuple[uuid.UUID, str] | None:
         headers={"Authorization": f"Bearer {key}"},
     )
     try:
-        with urllib.request.urlopen(call, timeout=TIMEOUT_SECONDS) as answer:  # noqa: S310
+        with _service.open(call, timeout=TIMEOUT_SECONDS) as answer:
             people = json.loads(answer.read())["users"]
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
         logger.warning("The sign-in service did not list its accounts.")
@@ -179,12 +194,12 @@ def _signed_by_supabase(request) -> bool:
     ident = request.headers.get("webhook-id", "")
     stamp = request.headers.get("webhook-timestamp", "")
     given = request.headers.get("webhook-signature", "")
-    if not (ident and stamp.isdigit() and given):
+    try:
+        age = abs(time.time() - int(stamp))
+        secret = base64.b64decode(settings.CARNI_SMS_SECRET.removeprefix("v1,whsec_"))
+    except ValueError:  # neither a moment nor a key
         return False
-    if abs(time.time() - int(stamp)) > SMS_TOLERANCE_SECONDS:
-        return False
-    secret = base64.b64decode(settings.CARNI_SMS_SECRET.removeprefix("v1,whsec_"))
-    if not secret:
+    if not (ident and given and secret) or age > SMS_TOLERANCE_SECONDS:
         return False
     signed = f"{ident}.{stamp}.".encode() + request.body
     expected = "v1," + base64.b64encode(hmac.new(secret, signed, hashlib.sha256).digest()).decode()

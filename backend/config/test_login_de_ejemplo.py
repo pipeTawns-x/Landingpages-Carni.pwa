@@ -61,10 +61,20 @@ class SmsHookTests(SimpleTestCase):
                 self.assertEqual(self.post(self.body, **headers).status_code, 401)
         self.assertEqual(mail.outbox, [])
 
+    def test_a_malformed_stamp_or_secret_is_refused(self):
+        headers = signed(self.body)
+        self.assertEqual(
+            self.post(self.body, **{**headers, "HTTP_WEBHOOK_TIMESTAMP": "²"}).status_code, 401
+        )
+        with override_settings(CARNI_SMS_SECRET="v1,whsec_abc"):
+            self.assertEqual(self.post(self.body, **headers).status_code, 401)
+        self.assertEqual(mail.outbox, [])
+
 
 class _FakeLogin(BaseHTTPRequestHandler):
     seen = []
     answer = (200, {"ok": True})
+    jump = None
 
     def _serve(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -78,6 +88,8 @@ class _FakeLogin(BaseHTTPRequestHandler):
         self.send_header("X-Supabase-Api-Version", "2024-01-01")
         self.send_header("Set-Cookie", "nothing=for-the-browser")
         self.send_header("Content-Length", str(len(payload)))
+        if type(self).jump:
+            self.send_header("Location", type(self).jump)
         self.end_headers()
         self.wfile.write(payload)
 
@@ -189,6 +201,23 @@ class ProxyTests(FakeLoginTestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(json.loads(response.content), {"code": "otp_expired"})
+
+    def test_each_door_takes_its_own_method(self):
+        for path, method in (("verify", "get"), ("token", "put"), ("user", "post")):
+            with self.subTest(path=path):
+                request = getattr(RequestFactory(), method)(f"/auth/v1/{path}")
+                self.assertEqual(self.call(request, path).status_code, 405)
+        self.assertEqual(_FakeLogin.seen, [])
+
+    def test_a_jump_of_the_login_is_not_followed(self):
+        _FakeLogin.answer = (303, {"jump": True})
+        _FakeLogin.jump = "/admin/users"
+        self.addCleanup(setattr, _FakeLogin, "jump", None)
+
+        response = self.call(RequestFactory().post("/auth/v1/verify"), "verify")
+
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual([path for _method, path, *_ in _FakeLogin.seen], ["/verify"])
 
     def test_the_doors_of_the_administrator_stay_closed(self):
         for path in ("admin/users", "admin", "x/../admin/users", "invite"):

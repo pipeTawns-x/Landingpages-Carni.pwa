@@ -15,7 +15,9 @@
 // (data-sms="si"), its phone with updateUser; #form-codigo signs in with a code instead of the
 // password and answers the same whether there is an account or not. Supabase Auth makes, sends,
 // expires and checks every code; this page only asks and shows the answer. Every call that sends
-// something carries a Turnstile token (data-captcha-key), which Supabase Auth verifies.
+// something carries a Turnstile token (data-captcha-key), which Supabase Auth verifies, except the
+// first SMS of an account (updateUser takes none): that one needs its session, and Supabase Auth
+// makes each account wait a minute between messages ([auth.sms] max_frequency).
 //
 // A forgotten password: the mail Supabase sends links back here with a one-use key in the fragment
 // (#type=recovery&token_hash=…, supabase/templates/recovery.html); the page trades it for a session,
@@ -55,8 +57,6 @@ const SMS_CAIDO = "No pudimos mandar el SMS en este momento. Inténtalo en un ra
 const MENSAJES = {
   invalid_credentials: "Correo o contraseña incorrectos.",
   email_not_confirmed: "Confirma tu correo antes de entrar: te enviamos un mensaje.",
-  user_already_exists: "Ese correo ya tiene una cuenta. Inicia sesión.",
-  email_exists: "Ese correo ya tiene una cuenta. Inicia sesión.",
   weak_password: "La contraseña es muy débil. Usa al menos 8 caracteres, con letras y números.",
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
   over_email_send_rate_limit: ESPERA_CODIGO,
@@ -361,7 +361,9 @@ function textoDestino({ para, canal, correo, telefono }) {
   if (para === "alta-correo") {
     return `Mandamos un código de 6 números a ${destino}. ¿Ya tenías cuenta con ese correo? Entonces inicia sesión.`;
   }
-  if (para === "alta-telefono") return `Mandamos un SMS con 6 números al ${destino}.`;
+  if (para === "alta-telefono") {
+    return `Si el ${destino} se puede usar, te llega un SMS con 6 números. ¿No llega? Cambia el número.`;
+  }
   return `Si ${destino} tiene una cuenta, te llega un código de 6 números en un momento.`;
 }
 
@@ -392,7 +394,7 @@ function mostrarCodigo(estado) {
 function mostrarTelefono(estado, error) {
   pendiente = estado;
   cambiarModo("telefono");
-  const rechazado = Boolean(error) && ["phone_exists", "validation_failed"].includes(error.code);
+  const rechazado = Boolean(error) && error.code === "validation_failed";
   formTelefono.querySelector("[data-sin-verificar]").hidden = !(estado.motivo === "reanudar" || (error && !rechazado));
   const texto = !error ? "" : rechazado ? TELEFONO_RECHAZADO : mensajeDe(error, SMS_CAIDO);
   mostrarError(formTelefono, texto);
@@ -401,7 +403,8 @@ function mostrarTelefono(estado, error) {
 async function confirmarTelefono(supabase, sesion, telefono, motivo) {
   const estado = { para: "alta-telefono", canal: "sms", telefono, sesion, motivo };
   const { error } = await supabase.auth.updateUser({ phone: telefono });
-  if (error) return mostrarTelefono(estado, error);
+  // The number of another account reads like a free one, so nobody finds out who buys here.
+  if (error && error.code !== "phone_exists") return mostrarTelefono(estado, error);
   return mostrarCodigo(estado);
 }
 
@@ -578,14 +581,14 @@ function iniciarRegistro(supabase, esperarSalida) {
         password: clave,
         options: { data: { full_name: nombre, phone: telefono, newsletter: campos.newsletter.checked }, ...ficha },
       }));
-      if (error) {
+      if (error && !["user_already_exists", "email_exists"].includes(error.code)) {
         return mostrarError(formRegistro, mensajeDe(error, "No se pudo crear la cuenta. Inténtalo de nuevo."));
       }
       campos.password.value = "";
       campos.password_confirm.value = "";
-      if (data.session) return seguir(supabase, formRegistro, data.session, `+52${telefono}`);
-      // An address that already has an account gets this same screen: Supabase Auth answers both
-      // alike, so that nobody can find out who buys here.
+      if (data?.session) return seguir(supabase, formRegistro, data.session, `+52${telefono}`);
+      // An address that already has an account gets this same screen, whatever Supabase Auth
+      // answers, so that nobody can find out who buys here.
       mostrarCodigo({ para: "alta-correo", canal: "correo", correo, telefono: `+52${telefono}` });
     });
   });
@@ -696,7 +699,7 @@ async function iniciar() {
   iniciarRecuperacion(supabase);
   iniciarCodigos(supabase, esperarSalida);
   iniciarClaveNueva(supabase);
-  await abrirEnlace(supabase);
+  await abrirEnlace(supabase).catch(() => mostrarAviso(`${SIN_CONEXION} Después recarga la página.`));
   // The forms show only once they have their handlers: a submit before that would post a password.
   raiz.hidden = false;
   // Loaded ahead, so a blocked script is told before the person fills anything in.
