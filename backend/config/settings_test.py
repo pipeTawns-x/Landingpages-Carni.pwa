@@ -82,3 +82,6 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # Tests that look at the log do it with assertLogs; everything else stays quiet.
 LOGGING = {**LOGGING, "handlers": {"console": {"class": "logging.NullHandler"}}}  # noqa: F405
+
+# Every test asks from the same address; the ones of the limit set their own.
+STORE_PAGES_PER_MINUTE = 100_000

@@ -17,9 +17,10 @@ import subprocess
 import sys
 
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from config.middleware import _content_security_policy
 from config.test_deploy import BACKEND_DIR, BASE_ENV
 from ventas.tests.support import make_store
 
@@ -176,3 +177,27 @@ class HttpsSettingsTests(SimpleTestCase):
 
         self.assertFalse(loaded["redirect"])
         self.assertEqual(loaded["hsts"], 31536000)
+
+
+class CaptchaCspTests(SimpleTestCase):
+    """The captcha of Cloudflare runs on the sign-in page and nowhere else."""
+
+    cloudflare = "https://challenges.cloudflare.com"
+
+    def policy(self, path):
+        directives = _content_security_policy(path).split("; ")
+        return {name: rest for name, _, rest in (d.partition(" ") for d in directives)}
+
+    @override_settings(TURNSTILE_SITE_KEY="1x00000000000000000000AA")
+    def test_only_the_sign_in_page_admits_it(self):
+        policy = self.policy("/acceso/")
+
+        self.assertEqual(policy["script-src"], f"'self' {self.cloudflare}")
+        self.assertEqual(policy["frame-src"], self.cloudflare)
+        for path in ("/", "/productos/", "/panel/"):
+            with self.subTest(path=path):
+                self.assertNotIn(self.cloudflare, _content_security_policy(path))
+
+    @override_settings(TURNSTILE_SITE_KEY="")
+    def test_without_a_site_key_the_page_stays_closed_to_it(self):
+        self.assertNotIn(self.cloudflare, _content_security_policy("/acceso/"))

@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from asistente.models import Lectura, ProductoLeido
 from asistente.selectores import parse
+from ventas import lectores
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,11 @@ class _Visit:
     def __init__(self):
         # No proxy of the environment: the store is asked directly.
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SameSiteOnly())
+        self.headers = {
+            "User-Agent": "carni-lector",
+            "Accept": "text/html",
+            lectores.HEADER: lectores.pase(),
+        }
         self.pages = 0
 
     def get(self, url):
@@ -87,9 +93,7 @@ class _Visit:
             time.sleep(PAUSE_SECONDS)
         self.pages += 1
         path = urlsplit(url).path
-        request = urllib.request.Request(
-            _ours(url), headers={"User-Agent": "carni-lector", "Accept": "text/html"}
-        )
+        request = urllib.request.Request(_ours(url), headers=self.headers)
         try:
             with self.opener.open(request, timeout=TIMEOUT_SECONDS) as response:
                 body = response.read(MAX_BYTES + 1)

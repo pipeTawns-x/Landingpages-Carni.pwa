@@ -12,7 +12,8 @@ from decimal import Decimal
 from math import ceil
 from types import SimpleNamespace
 
-from django.http import JsonResponse
+from django.conf import settings
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import cache_control, never_cache
@@ -26,6 +27,7 @@ from inventory import packages
 from inventory.models import store_image_url
 from ventas import catalog, checkout_total, domain, services, throttle
 from ventas.forms import CartLineForm
+from ventas.lectores import con_pase
 from ventas.views.carrito import line_data
 from ventas.views.comun import chosen_currency, currency_of, modes_of, moved_to, searched
 
@@ -71,6 +73,20 @@ def _start_of(number, size, total):
     return 0
 
 
+def _too_fast(request):
+    """The answer for an address that opens pages like a program; None for everybody else."""
+    if not throttle.too_many(request, "paginas", settings.STORE_PAGES_PER_MINUTE) or con_pase(
+        request
+    ):
+        return None
+    return HttpResponse(
+        "Abriste muchas páginas seguidas. Espera un minuto y vuelve a intentar.",
+        status=429,
+        headers={"Retry-After": "60"},
+        content_type="text/plain; charset=utf-8",
+    )
+
+
 def catalogue_context(request):
     """What the catalogue page shows for this address; NotFound for a cursor that is broken."""
     products, context = searched(request)
@@ -87,6 +103,8 @@ def catalogue_context(request):
 @require_safe
 def catalogo(request):
     """The public catalogue: each card opens the configuration of its product. Reads only."""
+    if refused := _too_fast(request):
+        return refused
     try:
         context = catalogue_context(request)
     except NotFound:
@@ -121,6 +139,8 @@ def _thickness(product):
 @require_safe
 def producto(request, pk):
     """The page of a product with its configuration (ventas:producto, /productos/<id>/)."""
+    if refused := _too_fast(request):
+        return refused
     product = get_object_or_404(catalog.active_products(), pk=pk)
     metadata = product.metadata if isinstance(product.metadata, dict) else {}
     extra = metadata.get("galeria", [])

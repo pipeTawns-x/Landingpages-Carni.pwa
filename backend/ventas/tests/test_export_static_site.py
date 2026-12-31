@@ -86,7 +86,7 @@ class ExportGuardTests(TestCase):
             call_command("export_static_site", "--out", out, "--base", "/repo", verbosity=0)
 
 
-@override_settings(ROOT_URLCONF="config.urls_preview", CARNI_PREVIEW=True)
+@override_settings(ROOT_URLCONF="config.urls_preview", CARNI_PREVIEW=True, STORE_PAGES_PER_MINUTE=1)
 class ExportStoreTests(TestCase):
     def setUp(self):
         call_command("preview_seed", verbosity=0)

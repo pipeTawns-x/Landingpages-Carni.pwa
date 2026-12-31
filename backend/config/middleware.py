@@ -36,9 +36,14 @@ def _content_security_policy(path):
     """The CSP of a response, as one header value. See SecurityHeadersMiddleware."""
     supabase = settings.SUPABASE_URL
     styles = "'self' 'unsafe-inline'" if path.startswith(reverse("admin:index")) else "'self'"
+    # The captcha of Cloudflare, on the sign-in page only
+    # (developers.cloudflare.com/turnstile/reference/content-security-policy/).
+    captcha = ""
+    if settings.TURNSTILE_SITE_KEY and path == reverse("ventas:acceso"):
+        captcha = " https://challenges.cloudflare.com"
     policy = [
         "default-src 'self'",
-        "script-src 'self'",
+        f"script-src 'self'{captcha}",
         f"style-src {styles}",
         f"img-src 'self' data: {supabase}",
         "font-src 'self'",
@@ -50,6 +55,8 @@ def _content_security_policy(path):
         # Stripe Checkout is hosted: the cart form answers 303 to checkout.stripe.com.
         "form-action 'self' https://checkout.stripe.com",
     ]
+    if captcha:
+        policy.append(f"frame-src{captcha}")
     if settings.SECURE_SSL_REDIRECT:
         policy.append("upgrade-insecure-requests")
     return "; ".join(policy)

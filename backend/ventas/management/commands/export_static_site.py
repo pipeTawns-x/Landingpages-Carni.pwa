@@ -29,6 +29,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django.test import Client
 
+from ventas import lectores
+
 START_PAGES = ("/", "/productos/", "/acceso/", "/carrito/", "/privacidad/", "/hasta-pronto/")
 PAGE_PREFIXES = ("/productos/", "/acceso/", "/carrito/", "/privacidad/", "/hasta-pronto/")
 # A static host answers the same file whatever the query string, so the copy cannot page the
@@ -221,7 +223,8 @@ class Command(BaseCommand):
 
     def _crawl(self, out: Path) -> int:
         host = "127.0.0.1" if "127.0.0.1" in settings.ALLOWED_HOSTS else "testserver"
-        client = Client(HTTP_HOST=host)
+        # It opens every page of the store at once, over the limit of pages a minute.
+        client = Client(HTTP_HOST=host, headers={lectores.HEADER: lectores.pase()})
         queue = [(page, page) for page in START_PAGES]
         seen = {folder for _, folder in queue}
         written = 0

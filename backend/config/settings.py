@@ -25,6 +25,7 @@ from .env import (
     parse_positive_int,
     parse_samesite,
 )
+from .lectores import AI_READERS_PATTERN
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -122,6 +123,13 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Answered with 403 by CommonMiddleware. robots.txt comes out before it (WhiteNoise), so whoever
+# asks for the rules can read them.
+DISALLOWED_USER_AGENTS = [AI_READERS_PATTERN]
+# Pages of products one address can open in a minute (ventas/views/productos.py): far more than
+# people open, less than a program that copies the store.
+STORE_PAGES_PER_MINUTE = 120
 
 ROOT_URLCONF = "config.urls"
 
@@ -251,6 +259,17 @@ SUPABASE_URL = parse_http_url(require_env("SUPABASE_URL"), "SUPABASE_URL").rstri
 # goes here. Not required at import (the rest of the site works without it); without it the
 # sign-in page answers 503 and says it is not configured.
 SUPABASE_PUBLISHABLE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+
+# The sign-in page (ventas/views/acceso.py). The site key of Cloudflare Turnstile is public; its
+# secret lives in Supabase Auth, which checks the captcha. Codes by SMS are offered only where
+# Supabase can send them (SMS_CODES=true once its provider is set).
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+SMS_CODES = os.environ.get("SMS_CODES", "").strip().lower() == "true"
+# Only the example store sets these three (config/settings_preview.py): its own sign-in service,
+# the mailbox where its text messages land and the secret that signs them.
+CARNI_LOGIN_SERVICE = ""
+CARNI_BUZON = ""
+CARNI_SMS_SECRET = ""
 
 # Webhook (Eduardo's n8n) that forwards the Agenda reminders to WhatsApp. It must be https; empty or
 # anything else means not connected.
