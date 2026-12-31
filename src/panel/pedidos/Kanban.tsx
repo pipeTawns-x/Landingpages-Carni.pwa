@@ -47,6 +47,8 @@ export interface KanbanProps<T extends { id: string }> {
   atributosTarjeta?: (item: T) => Record<string, string>;
   /** A card that stays where it is for now: its last move is still on the way. */
   quieta?: (item: T) => boolean;
+  /** Where the card flies while it is dragged; a modal dialog needs a layer above it. */
+  capa?: HTMLElement | null;
 }
 
 // The source card stays in the list at 40 % while its copy flies over the board.
@@ -280,7 +282,7 @@ export function Kanban<T extends { id: string }>(props: KanbanProps<T>) {
             </div>
           ) : null}
         </DragOverlay>,
-        document.body
+        props.capa ?? document.body
       )}
     </DndContext>
   );
