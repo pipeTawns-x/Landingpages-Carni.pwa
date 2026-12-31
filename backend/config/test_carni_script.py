@@ -28,6 +28,19 @@ exec sleep 20
 FAKE_PS = "#!/bin/sh\necho 'stripe listen'\n"
 
 
+def only_this_folder(folder, **more):
+    """All the script can reach: this folder and the system's own tools. Without `CARNI_ENV` it
+    would read the real `.env`, and with the PATH of the machine it would call the real Stripe.
+    """
+    return {
+        "PATH": f"{folder}:/usr/bin:/bin",
+        "DOCKER_LOG": str(Path(folder) / "log"),
+        "CARNI_ENV": str(Path(folder) / ".env"),
+        "TMPDIR": str(folder),
+        **more,
+    }
+
+
 class CarniScriptTests(SimpleTestCase):
     def run_with_keys(self, *steps, keys, tools=("docker", "stripe", "ps")):
         """Run the script once per step with this `.env`; return the outputs and what it asked."""
@@ -38,17 +51,13 @@ class CarniScriptTests(SimpleTestCase):
                 (home / name).write_text(fakes[name])
                 (home / name).chmod(0o755)
             (home / ".env").write_text(keys)
-            env = {
-                "PATH": f"{folder}:/usr/bin:/bin",
-                "DOCKER_LOG": str(home / "log"),
-                "CARNI_ENV": str(home / ".env"),
-                "TMPDIR": folder,
-            }
+            asked = home / "log.stripe"
+            note = home / "carni-stripe-8000.pid"
             said = ""
             for step in steps:
                 result = subprocess.run(
                     ["sh", str(SCRIPT), step],
-                    env=env,
+                    env=only_this_folder(folder),
                     capture_output=True,
                     text=True,
                     timeout=30,
@@ -56,14 +65,22 @@ class CarniScriptTests(SimpleTestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 said += result.stdout + result.stderr
-            asked = home / "log.stripe"
-            note = home / "carni-stripe-8000.pid"
+                if step == "prender" and note.exists():
+                    self.wait_until_it_listens(asked)
             return {
                 "said": said,
                 "docker": (home / "log.env").read_text(),
                 "stripe": asked.read_text() if asked.exists() else "",
                 "listener": int(note.read_text()) if note.exists() else None,
             }
+
+    def wait_until_it_listens(self, asked):
+        """The fake tool starts on its own, and its file goes away with the folder."""
+        for _ in range(200):
+            if asked.exists() and "--forward-to" in asked.read_text():
+                return
+            time.sleep(0.05)
+        self.fail("the fake `stripe listen` never started")
 
     def run_script(self, *args, **env):
         with tempfile.TemporaryDirectory() as folder:
@@ -74,7 +91,7 @@ class CarniScriptTests(SimpleTestCase):
             result = subprocess.run(
                 ["sh", str(SCRIPT), *args],
                 cwd=folder,
-                env={"PATH": f"{folder}:{os.environ['PATH']}", "DOCKER_LOG": str(log), **env},
+                env=only_this_folder(folder, **env),
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -94,6 +111,7 @@ class CarniScriptTests(SimpleTestCase):
         )
         self.assertEqual({folder for _project, folder, _command in calls}, {str(SCRIPT.parents[2])})
         self.assertIn("/acceso/", result.stdout)
+        self.assertIn("simulado", result.stdout)  # no key within reach, so no real Stripe
 
     def test_apagar_only_stops_so_nothing_is_lost(self):
         result, calls = self.run_script("apagar")
