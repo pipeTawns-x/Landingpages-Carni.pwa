@@ -4,7 +4,9 @@ It lives in Django: Supabase would need the master key of the project to close a
 store never holds it. A person who is blocked signs in to Supabase and stays at our door.
 """
 
-from django.contrib.auth import get_user_model
+import uuid
+
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -22,6 +24,20 @@ class NoSePuede(ValueError):
 
 def esta_bloqueada(account_id) -> bool:
     return CuentaBloqueada.objects.filter(pk=account_id, lifted_at__isnull=True).exists()
+
+
+def trae_una_bloqueada(request) -> bool:
+    """Whether this browser still holds the session of an account the owner closed.
+
+    Django no longer takes its user, so without asking it would pass for any visitor.
+    """
+    if request.user.is_authenticated or SESSION_KEY not in request.session:
+        return False
+    user = get_user_model().objects.filter(pk=request.session[SESSION_KEY], is_active=False).first()
+    try:
+        return user is not None and esta_bloqueada(uuid.UUID(user.get_username()))
+    except ValueError:  # a user of the blue admin, who has no account
+        return False
 
 
 def bloquear(account_id, reason: str, who: str) -> CuentaBloqueada:

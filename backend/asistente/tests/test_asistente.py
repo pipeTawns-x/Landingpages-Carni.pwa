@@ -1,6 +1,7 @@
 """`/api/v1/asistente/mensajes/`: what a person who writes to the chat sees."""
 
 import datetime
+import uuid
 from decimal import Decimal
 from unittest import mock
 
@@ -8,9 +9,11 @@ from django.core.cache import cache
 from django.test import Client, override_settings
 from django.utils import timezone
 
+from api.tests.test_cuenta import browser, make_account, open_session
 from asistente import compras, modelo
 from asistente.models import Alerta, Lectura, Mensaje
 from asistente.tests.support import SENTENCE, AssistantTestCase
+from cuentas import bloqueo
 from ventas import negocio
 from ventas.models import StoreProfile
 
@@ -51,6 +54,25 @@ class ConversationTests(AssistantTestCase):
         self.assertEqual(self.client.get(self.address).json()["mensajes"], [])
         self.sign_in(self.beto)
         self.assertEqual(len(self.client.get(self.address).json()["mensajes"]), 2)
+
+    def test_a_blocked_account_cannot_go_on_in_the_chat(self):
+        address = "/api/v1/asistente/mensajes/"
+        ana, visitor = browser(), browser()
+        account = uuid.uuid4()
+        make_account(account, "Ana Ruiz")
+        open_session(ana, account)
+        token = {"HTTP_X_CSRFTOKEN": ana.cookies["csrftoken"].value}
+        ask = {"mensaje": "¿a qué hora abren?"}
+        self.assertEqual(ana.post(address, ask, format="json", **token).status_code, 200)
+
+        bloqueo.bloquear(account, "Mensajes de riesgo", "duena")
+
+        refused = ana.post(address, ask, format="json", **token)
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(refused.json(), {"error": bloqueo.SUSPENDED})
+        visitor.get("/acceso/")
+        other = {"HTTP_X_CSRFTOKEN": visitor.cookies["csrftoken"].value}
+        self.assertEqual(visitor.post(address, ask, format="json", **other).status_code, 200)
 
     def test_a_visitor_needs_the_token_of_the_page_to_write_or_delete(self):
         strict = Client(enforce_csrf_checks=True)

@@ -62,7 +62,7 @@
           {% if persona.se_reconoce %}
           <details class="riesgo__negar">
             <summary>Negar el acceso</summary>
-            <p>{% if persona.cuenta %}No podrá entrar con su cuenta ni usar el chat. Le puedes devolver el acceso cuando quieras.{% else %}No podrá usar el chat el resto del día. Sin cuenta solo la reconocemos hoy.{% endif %}</p>
+            <p>{% if persona.cuenta %}No podrá entrar con su cuenta ni usar el chat con ella. La tienda la sigue viendo, como cualquier visita. Le puedes devolver el acceso cuando quieras.{% else %}No podrá usar el chat el resto del día. Sin cuenta solo la reconocemos hoy.{% endif %}</p>
             <form method="post" action="{% url 'api:asistente:acceso_negar' persona.id %}">{% csrf_token %}<button type="submit" class="riesgo__si">Sí, negar el acceso</button></form>
           </details>
           {% else %}

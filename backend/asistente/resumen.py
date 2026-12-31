@@ -182,6 +182,7 @@ def _entry(person, said, accounts, blocked, closed, today):
 
 def riesgo():
     """What «Mensajes de riesgo» shows in the Asistente."""
+    Alerta.soltar_vencidas()
     alive, today = Alerta.vigentes(), timezone.localdate()
     people = _people(alive)
     shown = _room(people)

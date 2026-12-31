@@ -151,9 +151,14 @@ class Alerta(models.Model):
         return cls.objects.filter(caduca__gt=timezone.now())
 
     @classmethod
+    def soltar_vencidas(cls):
+        """Drop the ones that expired: nobody promised to keep them longer."""
+        cls.objects.filter(caduca__lte=timezone.now()).delete()
+
+    @classmethod
     def anotar(cls, tipo, fragmento, cuenta=None, huella=""):
         """Keep a new alert and drop the ones that expired."""
-        cls.objects.filter(caduca__lte=timezone.now()).delete()
+        cls.soltar_vencidas()
         created = timezone.now()
         return cls.objects.create(
             tipo=tipo,

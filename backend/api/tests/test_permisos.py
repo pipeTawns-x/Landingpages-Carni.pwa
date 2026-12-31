@@ -23,7 +23,8 @@ from api.tests.test_cuenta import (
 )
 from asistente.models import Alerta, Mensaje
 from billing_profile.models import BillingProfile
-from cuentas import equipo
+from cuentas import bloqueo, equipo
+from cuentas.models import Trabajador
 from inventory.models import Product
 from panel.models import Profile
 from panel.tests import insert_profile, sign_in_as_panel_admin
@@ -278,6 +279,24 @@ class PermissionTableTests(TestCase):
 
     def test_a_worker_with_the_session(self):
         self.assert_table(self.signed_in(BETO), "worker")
+
+    def test_who_delivers_gets_what_any_worker_gets(self):
+        equipo.poner_reparto(Trabajador.objects.get(account_id=BETO).pk, True)
+        self.assert_table(self.signed_in(BETO), "worker")
+
+    def test_who_left_the_team_is_a_customer_again(self):
+        client = self.signed_in(BETO)
+        equipo.quitar(Trabajador.objects.get(account_id=BETO).pk)
+        self.assert_table(client, "customer")
+
+    def test_a_blocked_account_opens_nothing_of_an_account(self):
+        client = self.signed_in(ANA)
+        bloqueo.bloquear(ANA, "Mensajes de riesgo", "duena")
+        for (name, method), answers in TABLE.items():
+            if answers in (OWN, OF_CARLA):
+                with self.subTest(address=name, method=method):
+                    self.assertEqual(self.call(client, name, method).status_code, 401)
+                    self.assertEqual(self.call(with_key(ANA), name, method).status_code, 403)
 
     def test_the_administrator_with_the_key(self):
         self.assert_table(with_key(OWNER), "owner", by_key=True)

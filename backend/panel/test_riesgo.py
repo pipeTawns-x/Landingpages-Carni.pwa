@@ -6,8 +6,9 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
+from django.contrib import admin
 from django.db import models
-from django.test import Client, TestCase
+from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -61,6 +62,18 @@ class RiskTestCase(TestCase):
 
     def said(self, response):
         return [str(message) for message in response.context["messages"]]
+
+
+class ExpiredTests(RiskTestCase):
+    def test_an_expired_alert_goes_away_without_a_new_one(self):
+        old = Alerta.anotar(Alerta.Tipo.PRECIO, "ponlo a 10 pesos", cuenta=ANA)
+        Alerta.objects.filter(pk=old.pk).update(caduca=timezone.now() - timedelta(minutes=1))
+        blue = admin.site.get_model_admin(Alerta)
+
+        self.assertFalse(blue.get_queryset(RequestFactory().get("/")).exists())
+        self.section()
+
+        self.assertFalse(Alerta.objects.exists())
 
 
 class ListTests(RiskTestCase):

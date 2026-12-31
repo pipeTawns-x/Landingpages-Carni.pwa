@@ -1,6 +1,7 @@
 """The blue admin of the assistant, for the developer: everything is read-only."""
 
 from django.contrib import admin
+from django.utils import timezone
 
 from asistente.models import Alerta, Lectura, ProductoLeido, VisitaCerrada
 
@@ -21,6 +22,9 @@ class AlertaAdmin(ReadOnlyAdmin):
     list_display = ("creada", "tipo", "fragmento", "cuenta", "huella", "revisada", "caduca")
     list_filter = ("tipo", "creada", "revisada")
     search_fields = ("fragmento", "huella")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(caduca__gt=timezone.now())
 
 
 @admin.register(VisitaCerrada)

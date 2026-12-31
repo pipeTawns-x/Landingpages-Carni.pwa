@@ -58,6 +58,8 @@ def _conversation(cuenta):
 
 
 def _send(request, cuenta):
+    if cuenta is None and bloqueo.trae_una_bloqueada(request):
+        return _refused(bloqueo.SUSPENDED, 403)
     who = f"cuenta:{cuenta}" if cuenta else f"visita:{throttle.client_ip(request)}"
     if throttle.count(f"asistente:{who}", 60) > MESSAGES_PER_MINUTE:
         return _refused("Vas muy rápido. Espera un minuto y vuelve a escribir.", 429)
