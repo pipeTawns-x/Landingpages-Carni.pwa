@@ -42,6 +42,7 @@ from ventas.payments.gateway import CheckoutSession, PaymentProviderError
 from ventas.services import GatewayError
 from ventas.tests.payment_doors import PaymentDoors
 from ventas.tests.test_checkout_total import StubGateway, make_catalogue
+from ventas.views.carrito import PUBLIC_CART_KEY
 
 WEBHOOK_SECRET = "test-signing-secret-not-real"
 SECRET_KEY = "test-stripe-key-not-real"
@@ -549,6 +550,36 @@ class WebhookCreatesThePaidOrderTests(WebhookCase):
         self.assertEqual(response.context["order"].pk, order.pk)
         self.assertContains(response, order.folio)
         self.assertEqual(response.context["delivery_label"], "Recoger en tienda")
+
+    def put_in_the_bag(self):
+        """Add a kilo from the store's own page, and return the lines the session keeps."""
+        self.client.post(
+            reverse("ventas:tienda_agregar", args=[self.pierna.pk]),
+            {"mode": "weight", "amount": "1", "unit": "kg"},
+        )
+        return self.client.session[PUBLIC_CART_KEY]
+
+    def test_each_paid_order_empties_the_bag_it_was_bought_from(self):
+        for number in ("1", "2"):
+            with self.subTest(purchase=number):
+                self.put_in_the_bag()
+                attempt = self.started()
+                self.deliver(self.event(attempt, f"evt_{number}", payment_intent=f"pi_{number}"))
+
+                self.client.get(reverse("ventas:pedido_confirmado"))
+
+                self.assertNotIn(PUBLIC_CART_KEY, self.client.session)
+
+    def test_a_bag_started_after_paying_survives_another_look_at_the_order(self):
+        attempt = self.started()
+        self.deliver(self.event(attempt))
+        self.client.get(reverse("ventas:pedido_confirmado"))
+        new_bag = self.put_in_the_bag()
+
+        response = self.client.get(reverse("ventas:pedido_confirmado"))
+
+        self.assertEqual(response.context["order"].pk, PanelOrder.objects.get().pk)
+        self.assertEqual(self.client.session.get(PUBLIC_CART_KEY), new_bag)
 
     def test_the_thank_you_page_asks_the_door_never_the_attempts_table(self):
         # checkout_attempts has no privilege for the django role: only checkout_attempt_result.

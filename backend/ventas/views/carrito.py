@@ -46,6 +46,8 @@ PUBLIC_CART_KEY = cart.PUBLIC_SESSION_KEY
 LAST_ORDER_KEY = "tienda_ultimo_pedido"
 # The card checkout this session started; its order exists only once the webhook confirmed it.
 LAST_ATTEMPT_KEY = "tienda_ultimo_intento"
+# The paid attempt whose cart was already emptied (see `confirmado`).
+SPENT_ATTEMPT_KEY = "tienda_intento_gastado"
 STORE_CHANNEL = "web"
 # What a customer reads where `domain.ERROR_MESSAGES` is worded for the staff.
 STORE_MESSAGES = {
@@ -468,11 +470,13 @@ def confirmado(request):
         return render(request, "ventas/tienda/pedido_confirmado.html", context)
     if order is None:
         return redirect("ventas:catalogo")
-    if attempt_id:
-        # A GET with an effect, on purpose and idempotent: the order this session paid for now
-        # exists, so its cart is spent. Clearing an empty cart again changes nothing; nothing is
-        # charged or filed here.
+    if attempt_id and request.session.get(SPENT_ATTEMPT_KEY) != attempt_id:
+        # The payment comes back with a GET (Stripe's `success_url`) and its webhook has no
+        # session, so only this page can empty the cart that was just paid. Once per paid
+        # attempt: another look at the order, or a request from another site, leaves the cart
+        # the customer started afterwards alone. Nothing is charged or filed here.
         cart.clear(_slot(request))
+        request.session[SPENT_ATTEMPT_KEY] = attempt_id
     code_row = DeliveryCode.objects.filter(pk=order.pk, used_at__isnull=True).first()
     context = {
         "order": order,
