@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from ventas import domain, loyalty, services
+from ventas import avance, domain, loyalty, services
 from ventas.models import OrderPayment, OrderRefund, PanelOrder
 from ventas.payments import config
 from ventas.payments import gateway as provider_port
@@ -143,6 +143,8 @@ def cancel_if_covered(gateway, order_id, actor) -> bool:
             # the order cancelled already, which is what it wanted.
             if not _is_cancelled(order_id):
                 raise
+        # Nobody prepares it nor carries it any more.
+        avance.settle(order_id, "cancelled", staff=actor)
     return True
 
 

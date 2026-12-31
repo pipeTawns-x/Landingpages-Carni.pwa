@@ -29,7 +29,9 @@ from django.utils import timezone
 
 from inventory.models import Product
 from ventas.models import (
+    OrderAssignment,
     OrderPayment,
+    OrderRoute,
     PanelOrder,
     PaymentEvent,
     ShopSettings,
@@ -976,6 +978,16 @@ class RefundTests(RefundSetupMixin, WebhookCase):
         self.assertEqual(PanelOrder.objects.get().status, "cancelled")
         self.assertEqual(OrderPayment.objects.get().status, "refunded")
         self.assertEqual(self.gateway.refund_results, [(1, "re_1", "succeeded", None)])
+
+    def test_a_full_refund_takes_the_order_from_who_had_it(self):
+        OrderAssignment.objects.create(order_id=self.order.pk, staff_ref="beto", staff_name="Beto")
+        OrderRoute.objects.create(order_id=self.order.pk, staff_ref="luis", staff_name="Luis")
+
+        self.refund()
+
+        self.assertEqual(PanelOrder.objects.get().status, "cancelled")
+        self.assertIsNotNone(OrderAssignment.objects.get().released_at)
+        self.assertIsNotNone(OrderRoute.objects.get().released_at)
 
     def test_a_double_click_or_replay_refunds_once(self):
         self.refund()

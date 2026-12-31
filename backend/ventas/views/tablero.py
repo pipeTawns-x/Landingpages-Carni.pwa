@@ -744,8 +744,11 @@ def reembolsar(request):
 CODE_RESULTS = {
     "ok": ("success", "Código correcto: pedido entregado."),
     "used": ("error", "Ese código ya se usó."),
-    "locked": ("error", "El código se bloqueó tras 5 intentos. Vuelve a emitirlo."),
-    "expired": ("error", "El código ya caducó. Vuelve a emitirlo."),
+    "locked": (
+        "error",
+        "El código se bloqueó tras 5 intentos. Si reconoces a la clienta, usa «Entregado».",
+    ),
+    "expired": ("error", "El código ya caducó. Si reconoces a la clienta, usa «Entregado»."),
     "not_ready": ("error", "El pedido todavía no está listo."),
     "not_found": ("error", "Ese pedido no tiene código de entrega."),
 }
@@ -789,9 +792,7 @@ def validar_codigo(request):
             )
         else:
             if result == "ok":
-                from ventas import loyalty
-
-                loyalty.award(order_id, request.session.get(PANEL_SESSION_KEY))
+                avance.settle(order_id, "delivered", staff=request.session.get(PANEL_SESSION_KEY))
             level, text = CODE_RESULTS.get(result, ("error", domain.GENERIC_REFUSAL))
             (messages.success if level == "success" else messages.error)(
                 request, text, extra_tags=TAG

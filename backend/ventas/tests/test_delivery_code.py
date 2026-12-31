@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ventas import delivery
-from ventas.models import DeliveryCode, PanelOrder
+from ventas.models import DeliveryCode, OrderRoute, PanelOrder
 from ventas.tests.test_payments import WebhookCase
 
 
@@ -87,6 +87,16 @@ class RedeemTests(DeliveryCodeCase):
         self.assertIsNotNone(DeliveryCode.objects.get().used_at)
         self.validate(self.code)
         self.assertEqual(self.gateway.redeemed[-1], "used")
+
+    def test_the_code_checked_on_the_panel_closes_the_trip_of_who_carried_it(self):
+        self.ready()
+        OrderRoute.objects.create(order_id=self.order.pk, staff_ref="luis", staff_name="Luis")
+
+        self.validate("000000" if self.code != "000000" else "111111")
+        self.assertIsNone(OrderRoute.objects.get().delivered_at)
+        self.validate(self.code)
+
+        self.assertIsNotNone(OrderRoute.objects.get().delivered_at)
 
     def test_an_order_not_ready_is_not_delivered(self):
         self.validate(self.code)

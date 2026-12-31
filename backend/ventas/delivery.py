@@ -4,9 +4,9 @@ Six digits, derived, never stored in clear: `code = HMAC(key, "code|<order>|<non
 and only `HMAC(key, "verify|<order>|<code>")` is stored, with the nonce. The key is Django's
 `salted_hmac` on SECRET_KEY with the salt `carni-delivery-code-v1` and sha256 (Eduardo approved
 option (b), 2026-11-28): no new environment variable. Tradeoff: rotating SECRET_KEY voids the
-codes still alive; they expire within the delivery window + 24 h anyway, and a re-issue from the
-panel gives a new one. The owner's page can show the code again because it is derived from the
-nonce; a copy of the database is not enough to know it (SECRET_KEY is not in it).
+codes still alive; they expire within the delivery window + 24 h anyway, and the administrator can
+still close the order from the board. The customer's page can show the code again because it is
+derived from the nonce; a copy of the database is not enough to know it (SECRET_KEY is not in it).
 
 `redeem` is the one service for the counter (and, later, WhatsApp): the order and the code
 together, five wrong tries lock it, single use, and `ready → delivered` in the same transaction

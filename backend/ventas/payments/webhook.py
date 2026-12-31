@@ -95,13 +95,14 @@ def complete_paid_session(gateway, event_id: str, session: dict) -> str:
 
 def _issue_code(gateway, order_id):
     """§6.1: the paid order gets its delivery code. A failure never undoes the payment: the
-    order exists and the panel can re-issue the code. The code itself is never logged."""
+    order exists, and without a code only the administrator closes it. The code itself is never
+    logged."""
     from ventas import delivery
 
     try:
         delivery.issue(order_id, gateway)
     except (services.GatewayError, services.GatewayUnavailable):
-        logger.exception("The delivery code of order %s was not issued; re-issue it", order_id)
+        logger.exception("The delivery code of order %s was not issued", order_id)
 
 
 def refund_updated(gateway, event_id: str, event: dict) -> str:

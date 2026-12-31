@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from cuentas.models import Trabajador
 from ventas import puntos_telefono, services
+from ventas.domain import ERROR_MESSAGES
 from ventas.models import (
     OrderAssignment,
     OrderRefund,
@@ -26,9 +27,7 @@ from ventas.models import (
 
 logger = logging.getLogger(__name__)
 
-REFUND_UNDER_WAY = (
-    "El reembolso de este pedido sigue en proceso: no se puede avanzar hasta que se resuelva."
-)
+REFUND_UNDER_WAY = ERROR_MESSAGES["refund_under_way"]
 
 
 def refunds_under_way():
@@ -50,6 +49,15 @@ def advance(order_id, status, *, staff, name="", order=None) -> None:
     A move the store refuses raises what the gateway raises, and nothing else is written.
     """
     services.get_gateway().set_order_status(order_id, status, staff)
+    settle(order_id, status, staff=staff, name=name, order=order)
+
+
+def settle(order_id, status, *, staff, name="", order=None) -> None:
+    """The books of a move the store already made: who had the order, its trip and its points.
+
+    Two moves reach the store through another door and end here too: the delivery against a code
+    (`delivery.redeem`) and the cancel of a refund. Doing it twice changes nothing.
+    """
     _keep_books(order_id, status, order, staff, name)
     puntos_telefono.settle_phone_points(order_id, status, staff_ref=staff)
     if status == "delivered":
