@@ -3,12 +3,14 @@ import { Asistente } from '@src/asistente/Asistente';
 import { Trabajo } from '@src/components/TableroDeTrabajo/Trabajo';
 import { TarjetaNivel } from '@src/components/TarjetaNivel/TarjetaNivel';
 import { pintarRetrato } from '@src/ui/retrato';
-import { useCuenta, useResumen } from './hooks';
+import { Cargando, Fallo } from './Estados';
+import { useCuenta, useResumen, type Recurso } from './hooks';
 import { Equis } from './Iconos';
 import { Perfil } from './Perfil';
 import { Compras } from './secciones/Compras';
 import { Datos } from './secciones/Datos';
 import { Puntos } from './secciones/Puntos';
+import type { Cuenta } from './tipos';
 
 const SECCIONES = ['Compras', 'Puntos', 'Asistente', 'Datos'] as const;
 export type Seccion = (typeof SECCIONES)[number] | 'Trabajo';
@@ -17,6 +19,12 @@ interface MiCuentaProps {
   whatsapp?: string;
   inicial?: Seccion;
   cerrar: () => void;
+}
+
+/** The work board, once the store says that this account works in it. */
+function Taller({ cuenta }: { cuenta: Recurso<Cuenta> }): JSX.Element {
+  if (cuenta.estado === 'error') return <Fallo falla={cuenta.falla} reintentar={cuenta.recargar} />;
+  return cuenta.estado === 'listo' ? <Trabajo /> : <Cargando />;
 }
 
 export function MiCuenta({ whatsapp, inicial = 'Compras', cerrar }: MiCuentaProps): JSX.Element {
@@ -67,7 +75,7 @@ export function MiCuenta({ whatsapp, inicial = 'Compras', cerrar }: MiCuentaProp
           {seccion === 'Puntos' ? <Puntos cuenta={cuenta} resumen={resumen} /> : null}
           {seccion === 'Asistente' ? <Asistente lugar="cuenta" whatsapp={whatsapp} /> : null}
           {seccion === 'Datos' ? <Datos cuenta={cuenta} /> : null}
-          {seccion === 'Trabajo' && trabaja ? <Trabajo /> : null}
+          {seccion === 'Trabajo' ? <Taller cuenta={cuenta} /> : null}
         </div>
       </div>
     </div>

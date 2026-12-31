@@ -37,14 +37,17 @@ export function useTablero() {
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [enCurso, setEnCurso] = useState<string | null>(null);
   const ocupado = useRef(false);
+  const movidas = useRef(0);
   const anterior = useRef<Tablero | null>(null);
   const vivo = useRef(true);
 
   const traer = useCallback(async () => {
     if (ocupado.current) return;
+    const alPreguntar = movidas.current;
     try {
       const { data } = await api.get<Tablero>('trabajo/tablero/');
-      if (!vivo.current || ocupado.current) return;
+      // A board asked before a move does not know about it: the answer of the move is the good one.
+      if (!vivo.current || ocupado.current || movidas.current !== alPreguntar) return;
       const nuevo = recienLlegado(anterior.current, data);
       if (nuevo) setAviso({ texto: `Te tocó el pedido ${nuevo.folio}.`, error: false });
       anterior.current = data;
@@ -76,6 +79,7 @@ export function useTablero() {
     if (ocupado.current || !tablero) return false;
     const antes = tablero;
     ocupado.current = true;
+    movidas.current += 1;
     setEnCurso(pedido.id);
     setAviso(null);
     // Against a code the card waits: it may be the wrong one.

@@ -140,8 +140,8 @@
       "_as-number-CGtex2t5.js"
     ]
   },
-  "_montar-D3l23giI.js": {
-    "file": "assets/montar-D3l23giI.js",
+  "_montar-D5alBX9w.js": {
+    "file": "assets/montar-D5alBX9w.js",
     "name": "montar",
     "imports": [
       "_client-qoJOnyWg.js",
@@ -151,7 +151,7 @@
       "_formatearPrecio-P298Zt-X.js",
       "_as-number-CGtex2t5.js",
       "_index-eyINyVFr.js",
-      "_site-shell-DM9gmdQD.js"
+      "_site-shell-DdGxU77a.js"
     ],
     "css": [
       "assets/montar-CnlPm__r.css"
@@ -237,14 +237,14 @@
       "_client-qoJOnyWg.js"
     ]
   },
-  "_site-shell-DM9gmdQD.js": {
-    "file": "assets/site-shell-DM9gmdQD.js",
+  "_site-shell-DdGxU77a.js": {
+    "file": "assets/site-shell-DdGxU77a.js",
     "name": "site-shell",
     "imports": [
       "_search-discovery-DOAhzg2m.js"
     ],
     "dynamicImports": [
-      "_montar-D3l23giI.js"
+      "_montar-D5alBX9w.js"
     ]
   },
   "_solicitudLinea-CJKbVAv3.js": {
@@ -294,12 +294,12 @@
     ]
   },
   "src/acceso/server-acceso.ts": {
-    "file": "assets/server-acceso-B06s5jfL.js",
+    "file": "assets/server-acceso-CNrFleIk.js",
     "name": "server-acceso",
     "src": "src/acceso/server-acceso.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_site-shell-DM9gmdQD.js",
+      "_site-shell-DdGxU77a.js",
       "_search-discovery-DOAhzg2m.js"
     ]
   },
@@ -385,7 +385,7 @@
     ]
   },
   "src/entry/auth.tsx": {
-    "file": "assets/auth-CBTOCHc6.js",
+    "file": "assets/auth-DH8sGp-r.js",
     "name": "auth",
     "src": "src/entry/auth.tsx",
     "isEntry": true,
@@ -437,7 +437,7 @@
     ]
   },
   "src/entry/home.tsx": {
-    "file": "assets/home-DXm-vt0X.js",
+    "file": "assets/home-CSJhc2qY.js",
     "name": "home",
     "src": "src/entry/home.tsx",
     "isEntry": true,
@@ -509,7 +509,7 @@
     ]
   },
   "src/entry/products.tsx": {
-    "file": "assets/products-CDqHhHkI.js",
+    "file": "assets/products-BYhXktWD.js",
     "name": "products",
     "src": "src/entry/products.tsx",
     "isEntry": true,
@@ -536,13 +536,13 @@
     ]
   },
   "src/entry/shell.ts": {
-    "file": "assets/shell-Ck6cw7Xw.js",
+    "file": "assets/shell-Btfv8j5m.js",
     "name": "shell",
     "src": "src/entry/shell.ts",
     "isEntry": true,
     "imports": [
       "_search-discovery-DOAhzg2m.js",
-      "_site-shell-DM9gmdQD.js"
+      "_site-shell-DdGxU77a.js"
     ],
     "dynamicImports": [
       "src/boutique/scene.js"
@@ -581,7 +581,7 @@
     ]
   },
   "src/landing/server-store.tsx": {
-    "file": "assets/server-store-Ba02eBwC.js",
+    "file": "assets/server-store-BFoYCWhk.js",
     "name": "server-store",
     "src": "src/landing/server-store.tsx",
     "isDynamicEntry": true,
@@ -589,7 +589,7 @@
       "_search-discovery-DOAhzg2m.js",
       "_client-qoJOnyWg.js",
       "_Testimonios-pDOai83l.js",
-      "_site-shell-DM9gmdQD.js"
+      "_site-shell-DdGxU77a.js"
     ],
     "dynamicImports": [
       "js/modules/ui/hero-video.js",
@@ -622,13 +622,13 @@
     ]
   },
   "src/products/server-products.ts": {
-    "file": "assets/server-products-Bj5dOSa7.js",
+    "file": "assets/server-products-CbAme13a.js",
     "name": "server-products",
     "src": "src/products/server-products.ts",
     "isDynamicEntry": true,
     "imports": [
       "_search-discovery-DOAhzg2m.js",
-      "_site-shell-DM9gmdQD.js"
+      "_site-shell-DdGxU77a.js"
     ],
     "dynamicImports": [
       "src/asistente/montar.tsx"
@@ -665,13 +665,13 @@
     ]
   },
   "src/components/TableroDeTrabajo/TableroDeTrabajo.tsx": {
-    "file": "assets/TableroDeTrabajo-BN4Yb1wB.js",
+    "file": "assets/TableroDeTrabajo-B-zIH6Sm.js",
     "name": "TableroDeTrabajo",
     "src": "src/components/TableroDeTrabajo/TableroDeTrabajo.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_client-qoJOnyWg.js",
-      "_montar-D3l23giI.js",
+      "_montar-D5alBX9w.js",
       "_Kanban-TOSTsBWa.js",
       "_react-psT49Lhw.js",
       "_Asistente-Nr1keXKW.js",
@@ -680,7 +680,7 @@
       "_formatearPrecio-P298Zt-X.js",
       "_as-number-CGtex2t5.js",
       "_index-eyINyVFr.js",
-      "_site-shell-DM9gmdQD.js",
+      "_site-shell-DdGxU77a.js",
       "_cn-2dOUpm6k.js",
       "_index-BrfahQPH.js"
     ],

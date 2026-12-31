@@ -184,6 +184,24 @@ describe('el tablero de quien prepara', () => {
     });
     expect(within(columna(/Nuevos/)).getByText('2 kg Arrachera')).toBeInTheDocument();
   });
+
+  it('a board asked before a move does not undo it when it arrives late', async () => {
+    jest.useFakeTimers();
+    const antes = carnicero({ nuevos: [pedido('9', { mueve: TOMAR })] });
+    await abre(antes);
+    let llegaTarde: (respuesta: { data: Tablero }) => void = () => undefined;
+    get.mockReturnValueOnce(new Promise((resolve) => (llegaTarde = resolve)));
+    await act(async () => {
+      jest.advanceTimersByTime(20_000);
+    });
+    post.mockResolvedValue({ data: carnicero({ pedidos: { taken: [pedido('9')], preparing: [], ready: [] } }) });
+    await pulsa('Tomar pedido');
+
+    await act(async () => llegaTarde({ data: antes }));
+
+    expect(within(columna(/Tomado/)).getByText('2 kg Arrachera')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tomar pedido' })).not.toBeInTheDocument();
+  });
 });
 
 describe('el tablero de quien reparte', () => {

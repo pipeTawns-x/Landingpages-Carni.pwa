@@ -195,6 +195,23 @@ describe('the way in from the header', () => {
       expect(window.location.hash).toBe('');
     });
 
+    it('says what failed instead of an empty window, and tries again', async () => {
+      get.mockRejectedValue(new Error('sin red'));
+      window.history.replaceState(null, '', '/#trabajo');
+      pagina();
+      await act(async () => wireMiCuenta(document));
+      const cuerpo = ventana().querySelector('.mi-cuenta__cuerpo') as HTMLElement;
+      expect(await within(cuerpo).findByRole('alert')).toBeInTheDocument();
+
+      responde({ ...CUENTA, trabaja_en_la_tienda: true });
+      await act(async () => {
+        fireEvent.click(within(cuerpo).getByRole('button', { name: 'Reintentar' }));
+      });
+
+      expect(await screen.findByRole('button', { name: 'Trabajo' })).toHaveAttribute('aria-current', 'true');
+      expect(within(cuerpo).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('shows the purchases to who does not work in the store', async () => {
       await llega();
       expect(marco()).toHaveAttribute('data-seccion', 'Compras');
