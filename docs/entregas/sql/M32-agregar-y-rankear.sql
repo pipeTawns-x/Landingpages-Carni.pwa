@@ -30,8 +30,11 @@ ORDER BY total DESC;
 
 
 -- 2. HAVING: solo los productos con más de 50 unidades vendidas en el último mes.
---    SELECT ProductID, SUM(OrderQty) AS Cantidad FROM Sales.SalesOrderDetail
---    GROUP BY ProductID HAVING SUM(OrderQty) > 50 ORDER BY Cantidad DESC;
+--    SELECT d.ProductID, SUM(d.OrderQty) AS Cantidad
+--    FROM Sales.SalesOrderDetail AS d
+--    INNER JOIN Sales.SalesOrderHeader AS h ON h.SalesOrderID = d.SalesOrderID
+--    WHERE h.OrderDate >= DATEADD(MONTH, -1, (SELECT MAX(OrderDate) FROM Sales.SalesOrderHeader))
+--    GROUP BY d.ProductID HAVING SUM(d.OrderQty) > 50 ORDER BY Cantidad DESC;
 SELECT p.name AS producto, sum(i.quantity_kg) AS kilos
 FROM order_items AS i
 INNER JOIN products AS p ON p.id = i.product_id
@@ -40,7 +43,7 @@ WHERE o.created_at >= now() - interval '1 month'
 GROUP BY p.name
 HAVING sum(i.quantity_kg) > 50
 ORDER BY kilos DESC;
--- Filas: 3
+-- Filas: 3 el 31 de diciembre de 2026; cambia con la fecha en que se corre
 
 
 -- 3. SUM con OVER: cada renglón junto al total de su pedido, sin perder el detalle.
@@ -57,7 +60,7 @@ INNER JOIN products AS p ON p.id = i.product_id
 INNER JOIN orders AS o ON o.id = i.order_id
 WHERE o.created_at >= now() - interval '7 days'
 ORDER BY o.created_at DESC, i.subtotal DESC;
--- Filas: 70
+-- Filas: 58 el 31 de diciembre de 2026; cambia con la fecha en que se corre
 
 
 -- 4. ROW_NUMBER, RANK y DENSE_RANK dentro de cada pedido, del renglón más caro al más barato. Se
