@@ -132,3 +132,10 @@ FROM (VALUES ('RH'), ('Ventas')) AS s (esquema);
 --   * supabase/migrations/20261230000002_usuario_de_respaldo.sql crea el usuario que lo hace: lee todo
 --     y no cambia nada, ni por medio de una función.
 --   * «Corte de caja» baja todos los cortes de caja en un archivo para Excel (backend/ventas/hoja.py).
+
+
+-- Para abrir Paperclip.backup en otro PostgreSQL 17, donde no existen mi usuario ni mi carpeta:
+--   createdb Paperclip
+--   pg_restore --no-owner --no-privileges --no-tablespaces --dbname=Paperclip Paperclip.backup
+-- Los permisos de UsuarioVentas van dentro del respaldo; se piden quitando --no-privileges cuando ese
+-- usuario ya existe en el servidor.
