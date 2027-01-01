@@ -46,8 +46,8 @@ WHERE price_per_kg BETWEEN 20 AND 100;
 -- 15 filas
 
 
--- En la tienda: el catálogo ya deja escribir "desde" y "hasta" y elegir el orden. Con de $20 a $100
--- y "Más barato" pide esto, doce productos a la vez.
+-- En la tienda: el catálogo ya deja escribir "desde" y "hasta" y elegir el orden, doce productos a
+-- la vez. Aquí va con el precio de lista; la tienda compara el de hoy, ya con su oferta.
 SELECT name, price_per_kg, price_unit
 FROM products
 WHERE is_active
