@@ -19,11 +19,14 @@ DROP TABLE IF EXISTS practica."Ventas", practica."Ordenes", practica."Prueba";
 
 -- 1. Crear la tabla Ventas.
 --    CREATE TABLE Ventas (
---        NumeroOrden INT NOT NULL, FechaOrden DATETIME NOT NULL, FechaEntrega DATE,
---        Estatus VARCHAR(12) NOT NULL, NombreCliente VARCHAR(80) NOT NULL,
---        DomicilioEntrega VARCHAR(150), CompraOnline CHAR(1) NOT NULL,
---        MetodoPago VARCHAR(20) NOT NULL, Subtotal DECIMAL(10, 2) NOT NULL,
---        Observaciones VARCHAR(200));
+--        NumeroOrden INT NOT NULL PRIMARY KEY, FechaOrden DATETIME NOT NULL, FechaEntrega DATE,
+--        Estatus VARCHAR(12) NOT NULL
+--            CHECK (Estatus IN ('Pendiente', 'Cancelada', 'En Proceso', 'Completada')),
+--        NombreCliente VARCHAR(80) NOT NULL, DomicilioEntrega VARCHAR(150),
+--        CompraOnline CHAR(1) NOT NULL CHECK (CompraOnline IN ('S', 'N')),
+--        MetodoPago VARCHAR(20) NOT NULL
+--            CHECK (MetodoPago IN ('Tarjeta de Crédito', 'Tarjeta de Débito', 'Efectivo')),
+--        Subtotal DECIMAL(10, 2) NOT NULL CHECK (Subtotal >= 0), Observaciones VARCHAR(200));
 CREATE TABLE practica."Ventas" (
     "NumeroOrden"      integer        NOT NULL PRIMARY KEY,
     "FechaOrden"       timestamp(3)   NOT NULL,
@@ -115,5 +118,5 @@ FROM practica."Ordenes" ORDER BY "NumeroOrden";
 -- corte no se repite y una venta entra a un solo corte.
 SELECT conrelid::regclass AS tabla, conname AS regla, pg_get_constraintdef(oid) AS que_exige
 FROM pg_constraint
-WHERE conrelid::regclass::text LIKE '%ventas_cash%' AND contype IN ('u', 'c', 'f')
+WHERE conrelid::regclass::text LIKE '%ventas_cash%' AND contype = 'u'
 ORDER BY 1, 2;

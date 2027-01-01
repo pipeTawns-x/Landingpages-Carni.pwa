@@ -88,7 +88,7 @@
 <text x="418" y="621" class="k"></text><text x="464" y="621" class="a">inicio</text><text x="658" y="621" class="t">timestamptz</text>
 <text x="418" y="640" class="k"></text><text x="464" y="640" class="a">fin</text><text x="658" y="640" class="t">timestamptz ○</text>
 </g>
-<g><rect x="788" y="504" width="262" height="168" rx="7" class="c" stroke="#1f5f45"/><path d="M788 544V511a7 7 0 0 1 7 -7H1043a7 7 0 0 1 7 7V544Z" fill="#1f5f45"/><text x="800" y="522" class="n">PAGO</text><text x="800" y="537" class="s">ventas_cashmovement</text>
+<g><rect x="788" y="504" width="262" height="168" rx="7" class="c" stroke="#1f5f45"/><path d="M788 544V511a7 7 0 0 1 7 -7H1043a7 7 0 0 1 7 7V544Z" fill="#1f5f45"/><text x="800" y="522" class="n">PAGO</text><text x="800" y="537" class="s">orders y ventas_cashmovement</text>
 <text x="800" y="564" class="k">PK</text><text x="846" y="564" class="a p">id_pago</text><text x="1040" y="564" class="t">integer</text>
 <text x="800" y="583" class="k">FK·UQ</text><text x="846" y="583" class="a">id_pedido</text><text x="1040" y="583" class="t">integer</text>
 <text x="800" y="602" class="k">FK</text><text x="846" y="602" class="a">id_corte</text><text x="1040" y="602" class="t">integer ○</text>

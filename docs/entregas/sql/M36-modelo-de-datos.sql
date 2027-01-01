@@ -139,7 +139,7 @@ CREATE TABLE practica.detalle_pedido (
     precio      numeric(10, 2) NOT NULL,
     descuento   numeric(10, 2) NOT NULL DEFAULT 0,
     CONSTRAINT pk_detalle_pedido PRIMARY KEY (id_pedido, renglon),
-    CONSTRAINT fk_detalle_pedido FOREIGN KEY (id_pedido) REFERENCES practica.pedido (id_pedido) ON DELETE CASCADE,
+    CONSTRAINT fk_detalle_pedido FOREIGN KEY (id_pedido) REFERENCES practica.pedido (id_pedido),
     CONSTRAINT fk_detalle_producto FOREIGN KEY (id_producto) REFERENCES practica.producto (id_producto),
     CONSTRAINT chk_detalle_cantidad CHECK (cantidad > 0),
     CONSTRAINT chk_detalle_precio CHECK (precio >= 0),
