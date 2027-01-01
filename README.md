@@ -1,55 +1,4 @@
-# Carn<a id="m29-sql"></a>
-## Práctica M29 · Introducción a SQL — dónde se cumple cada punto
-
-Las cuatro consultas corren sobre la base de la tienda. La última se quedó en el catálogo: precio desde, precio hasta y el orden.
-
-| Punto del enunciado | Dónde se cumple |
-|---|---|
-| Traer todo de una tabla | [`M29-introduccion-a-sql.sql:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L18), sobre `profiles`. |
-| Filtrar por un puesto | [`:25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L25), con `WHERE`. |
-| Ordenar de la fecha más reciente a la más antigua | [`:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L33), con `ORDER BY … DESC`. |
-| Productos entre dos precios | [`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L41), con `BETWEEN`. |
-
-La clase usa SQL Server con AdventureWorks2022; la tienda usa PostgreSQL. Cada consulta lleva arriba, comentada, la versión del enunciado.
-
-### De la dirección a la consulta
-
-```mermaid
-flowchart LR
-    F["Formulario del catálogo<br/>desde, hasta y orden"] --> D["/productos/?precio_desde=20<br/>&precio_hasta=100&orden=precio"]
-    A["API /api/v1/productos/"] --> P
-    D --> P["PriceFilter<br/>limpia lo que se escribió"]
-    P --> S["WHERE precio BETWEEN 2000 AND 10000<br/>ORDER BY precio, nombre"]
-    S --> C["Charolas de 12 con cursor"]
-```
-
-| Patrón | Dónde | Para qué |
-|---|---|---|
-| Objeto de valor | [`filtros.py:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L58) | Un solo lugar decide qué precio y qué orden pide una dirección, para la página y para la API. |
-| Una sola regla de precio | [`filtros.py:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L23) | Se compara lo que cuesta hoy, con su descuento, y no el precio de lista. |
-| Mejora progresiva | [`filtro.ts`](src/products/filtro.ts) | Sin JavaScript el formulario tiene su botón; con él se manda solo. |
-
-### Más allá del mínimo
-
-- Se puede escribir «1,200» o «$1,200», y los dos precios al revés dicen lo mismo.
-- El filtro viaja con la categoría, la búsqueda y el resto de las charolas.
-- Los precios se comparan en centavos enteros, para que el cursor no repita ni se salte productos.
-
-### Cómo comprobarlo
-
-```bash
-docker compose run --rm pruebas python manage.py test ventas.tests.test_filtro_precio
-```
-
-```bash
-docker exec -w /workspace carni-panel npm test -- src/products
-```
-
-### Funciones futuras
-
-- Enseñar cuántos productos hay en cada rango antes de elegirlo.
-
-i-mvp — MVP Frontend + Arquitectura Objetivo
+# Carni-mvp — MVP Frontend + Arquitectura Objetivo
 
 ![Banner Carni-mvp](public/img/recursos_web/banercarnimvp.png)
 
@@ -1061,6 +1010,57 @@ A mano: `docker compose up`, entra en `/acceso/` como Ana Montes o Beto Salas y 
 - El folio de cada compra todavía es un código largo.
 - La factura electrónica (CFDI): hoy solo se guarda qué dirección llevaría.
 - Cambiar el nombre o el teléfono desde la ventana.
+
+<a id="m29-sql"></a>
+## Práctica M29 · Introducción a SQL — dónde se cumple cada punto
+
+Las cuatro consultas corren sobre la base de la tienda. La última se quedó en el catálogo: precio desde, precio hasta y el orden.
+
+| Punto del enunciado | Dónde se cumple |
+|---|---|
+| Traer todo de una tabla | [`M29-introduccion-a-sql.sql:18`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L18), sobre `profiles`. |
+| Filtrar por un puesto | [`:25`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L25), con `WHERE`. |
+| Ordenar de la fecha más reciente a la más antigua | [`:33`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L33), con `ORDER BY … DESC`. |
+| Productos entre dos precios | [`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/docs/entregas/sql/M29-introduccion-a-sql.sql#L41), con `BETWEEN`. |
+
+La clase usa SQL Server con AdventureWorks2022; la tienda usa PostgreSQL. Cada consulta lleva arriba, comentada, la versión del enunciado.
+
+### De la dirección a la consulta
+
+```mermaid
+flowchart LR
+    F["Formulario del catálogo<br/>desde, hasta y orden"] --> D["/productos/?precio_desde=20<br/>&precio_hasta=100&orden=precio"]
+    A["API /api/v1/productos/"] --> P
+    D --> P["PriceFilter<br/>limpia lo que se escribió"]
+    P --> S["WHERE precio BETWEEN 2000 AND 10000<br/>ORDER BY precio, nombre"]
+    S --> C["Charolas de 12 con cursor"]
+```
+
+| Patrón | Dónde | Para qué |
+|---|---|---|
+| Objeto de valor | [`filtros.py:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L58) | Un solo lugar decide qué precio y qué orden pide una dirección, para la página y para la API. |
+| Una sola regla de precio | [`filtros.py:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m29/backend/ventas/filtros.py#L23) | Se compara lo que cuesta hoy, con su descuento, y no el precio de lista. |
+| Mejora progresiva | [`filtro.ts`](src/products/filtro.ts) | Sin JavaScript el formulario tiene su botón; con él se manda solo. |
+
+### Más allá del mínimo
+
+- Se puede escribir «1,200» o «$1,200», y los dos precios al revés dicen lo mismo.
+- El filtro viaja con la categoría, la búsqueda y el resto de las charolas.
+- Los precios se comparan en centavos enteros, para que el cursor no repita ni se salte productos.
+
+### Cómo comprobarlo
+
+```bash
+docker compose run --rm pruebas python manage.py test ventas.tests.test_filtro_precio
+```
+
+```bash
+docker exec -w /workspace carni-panel npm test -- src/products
+```
+
+### Funciones futuras
+
+- Enseñar cuántos productos hay en cada rango antes de elegirlo.
 
 <a id="folio"></a>
 ## Función nueva, fuera de las entregas · El folio del día
