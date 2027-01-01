@@ -25,7 +25,8 @@ ORDER BY nombre;
 -- Filas: 3
 
 
--- 2. LEFT JOIN: las cuentas que todavía no tienen ninguna compra.
+-- 2. LEFT JOIN: las cuentas que todavía no tienen ninguna compra. En la tienda cada cuenta es una
+--    persona, así que no hay clientes sin persona; lo que puede faltar es la compra.
 --    SELECT c.CustomerID FROM Sales.Customer AS c
 --    LEFT JOIN Person.Person AS p ON p.BusinessEntityID = c.PersonID
 --    WHERE p.BusinessEntityID IS NULL;
@@ -91,6 +92,7 @@ ORDER BY name;
 
 
 -- 7. CASE y COALESCE: si el comentario habla de cómo cortar la pieza. Sin comentario dice 'Sin nota'.
+--    El puesto de cada quien ya salió en el punto 1; aquí los dos se usan con la nota del renglón.
 --    SELECT BusinessEntityID, COALESCE(JobTitle, 'No Title') AS Puesto,
 --           CASE WHEN JobTitle LIKE '%Manager%' THEN 'Gerente' ELSE 'No es gerente' END AS EsGerente
 --    FROM HumanResources.Employee;

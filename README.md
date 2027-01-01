@@ -1081,14 +1081,14 @@ Los ocho puntos corren en [`M30-crear-y-modificar-tablas.sql`](https://github.co
 
 | Punto del enunciado | Dónde se cumple |
 |---|---|
-| 1. Crear la tabla Ventas | [`:27`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L27), con sus diez columnas; el estatus, la bandera y la forma de pago solo aceptan los valores del enunciado. |
-| 2. Cinco registros o más | [`:49`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L49): seis. |
-| 3. Renombrarla a Ordenes | [`:68`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L68) |
-| 4. Agregar Fecha de Envío | [`:75`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L75) |
-| 5. CompraOnline pasa a BanderaCompraOnline | [`:80`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L80) |
-| 6. Tabla Prueba con cinco registros | [`:88`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L88) |
-| 7. Vaciarla y borrarla | [`:95`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L95) |
-| 8. Eliminar solo las canceladas | [`:106`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L106): salen dos y quedan cuatro. |
+| 1. Crear la tabla Ventas | [`:30`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L30), con sus diez columnas; el estatus, la bandera y la forma de pago solo aceptan los valores del enunciado. |
+| 2. Cinco registros o más | [`:52`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L52): seis. |
+| 3. Renombrarla a Ordenes | [`:71`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L71) |
+| 4. Agregar Fecha de Envío | [`:78`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L78) |
+| 5. CompraOnline pasa a BanderaCompraOnline | [`:83`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L83) |
+| 6. Tabla Prueba con cinco registros | [`:91`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L91) |
+| 7. Vaciarla y borrarla | [`:98`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L98) |
+| 8. Eliminar solo las canceladas | [`:109`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m30/docs/entregas/sql/M30-crear-y-modificar-tablas.sql#L109): salen dos y quedan cuatro. |
 
 ### Las tablas del corte de caja
 
@@ -1151,13 +1151,13 @@ Las consultas corren sobre la base de la tienda, en [`M31-relacionar-tablas.sql`
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | `INNER JOIN` | [`:23`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L23): quien trabaja en la tienda, con su nombre y su puesto. |
-| `LEFT JOIN` | [`:34`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L34): las cuentas que todavía no compran. |
-| `RIGHT JOIN` | [`:46`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L46): los pedidos de quien compró sin cuenta. |
-| `FULL OUTER JOIN` | [`:58`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L58): los productos y lo que la gente pide de cada uno. |
-| `CROSS JOIN` | [`:72`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L72): cada producto con cada categoría. |
-| `UNION` y `UNION ALL` | [`:81`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L81) y [`:87`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L87): 96 nombres distintos y 155 con repetidos. |
-| `CASE` con `COALESCE` | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L97): si la nota pide un corte especial. |
-| `ISNULL` | [`:112`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L112): en PostgreSQL es `COALESCE`. |
+| `LEFT JOIN` | [`:35`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L35): las cuentas que todavía no compran. |
+| `RIGHT JOIN` | [`:47`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L47): los pedidos de quien compró sin cuenta. |
+| `FULL OUTER JOIN` | [`:59`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L59): los productos y lo que la gente pide de cada uno. |
+| `CROSS JOIN` | [`:73`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L73): cada producto con cada categoría. |
+| `UNION` y `UNION ALL` | [`:82`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L82) y [`:88`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L88): 96 nombres distintos y 155 con repetidos. |
+| `CASE` con `COALESCE` | [`:99`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L99): si la nota pide un corte especial. |
+| `ISNULL` | [`:114`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m31/docs/entregas/sql/M31-relacionar-tablas.sql#L114): en PostgreSQL es `COALESCE`. |
 
 ### Qué ventas entran al corte de caja
 
@@ -1204,10 +1204,10 @@ Las consultas corren sobre los renglones de los pedidos de la tienda, en [`M32-a
 | Punto del enunciado | Dónde se cumple |
 |---|---|
 | Totales por producto | [`:20`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L20): renglones, kilos, total y promedio de los doce cortes. |
-| `HAVING` con más de 50 | [`:41`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L41): tres cortes pasaron de 50 kilos en el último mes. |
-| `SUM` con `OVER (PARTITION BY …)` | [`:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L53): cada renglón junto al total de su pedido. |
-| `ROW_NUMBER`, `RANK` y `DENSE_RANK` | [`:78`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L78): en pedidos con empate, que es donde se distinguen. |
-| Total mayor a 5,000, de mayor a menor | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L97): once cortes. |
+| `HAVING` con más de 50 | [`:44`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L44): tres cortes pasaron de 50 kilos en el último mes. |
+| `SUM` con `OVER (PARTITION BY …)` | [`:56`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L56): cada renglón junto al total de su pedido. |
+| `ROW_NUMBER`, `RANK` y `DENSE_RANK` | [`:81`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L81): en pedidos con empate, que es donde se distinguen. |
+| Total mayor a 5,000, de mayor a menor | [`:100`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m32/docs/entregas/sql/M32-agregar-y-rankear.sql#L100): once cortes. |
 
 ### Cómo se reparte un corte
 
@@ -1303,9 +1303,9 @@ Los seis puntos corren sobre la base de la tienda, en [`M34-vistas-funciones-y-p
 | Vista con el producto y su precio | [`:21`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L21), `v_costo_producto_simple`. |
 | Vista con el historial de costos | [`:37`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L37), `v_producto_con_costo`: el precio de hoy junto a lo que costó cada compra. |
 | Función de descuento | [`:53`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L53), `fn_calcular_descuento`. |
-| Función que limpia un texto | [`:80`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L80), `fn_limpiar_texto`. |
-| Procedimiento con un precio mínimo | [`:97`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L97). En PostgreSQL un `PROCEDURE` no devuelve filas: las deja en un cursor. |
-| Ejecutarlo con 1000 | [`:112`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L112): siete productos. |
+| Función que limpia un texto | [`:81`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L81), `fn_limpiar_texto`. |
+| Procedimiento con un precio mínimo | [`:98`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L98). En PostgreSQL un `PROCEDURE` no devuelve filas: las deja en un cursor. |
+| Ejecutarlo con 1000 | [`:113`](https://github.com/pipeTawns-x/Landingpages-Carni.pwa/blob/ebac-m34/docs/entregas/sql/M34-vistas-funciones-y-procedimientos.sql#L113): siete productos. |
 
 ### La misma regla de los dos lados
 

@@ -75,6 +75,7 @@ LIMIT 5;
 --        SET @Texto = UPPER(LTRIM(RTRIM(@Texto)));
 --        SET @Texto = REPLACE(REPLACE(REPLACE(@Texto, 'Á', 'A'), 'É', 'E'), 'Í', 'I');
 --        SET @Texto = REPLACE(REPLACE(@Texto, 'Ó', 'O'), 'Ú', 'U');
+--        SET @Texto = REPLACE(REPLACE(@Texto, 'Ü', 'U'), 'Ñ', 'N');
 --        RETURN @Texto;
 --    END;
 CREATE OR REPLACE FUNCTION practica.fn_limpiar_texto(p_texto text)

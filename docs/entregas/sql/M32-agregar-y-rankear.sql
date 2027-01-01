@@ -30,8 +30,11 @@ ORDER BY total DESC;
 
 
 -- 2. HAVING: solo los productos con más de 50 unidades vendidas en el último mes.
---    SELECT ProductID, SUM(OrderQty) AS Cantidad FROM Sales.SalesOrderDetail
---    GROUP BY ProductID HAVING SUM(OrderQty) > 50 ORDER BY Cantidad DESC;
+--    SELECT d.ProductID, SUM(d.OrderQty) AS Cantidad
+--    FROM Sales.SalesOrderDetail AS d
+--    INNER JOIN Sales.SalesOrderHeader AS h ON h.SalesOrderID = d.SalesOrderID
+--    WHERE h.OrderDate >= DATEADD(MONTH, -1, (SELECT MAX(OrderDate) FROM Sales.SalesOrderHeader))
+--    GROUP BY d.ProductID HAVING SUM(d.OrderQty) > 50 ORDER BY Cantidad DESC;
 SELECT p.name AS producto, sum(i.quantity_kg) AS kilos
 FROM order_items AS i
 INNER JOIN products AS p ON p.id = i.product_id

@@ -57,7 +57,7 @@ Si todo se apuntara en un solo renglón, se vería así:
 
 Hay un dato que parece repetido y no lo es: el precio del detalle. Es el de ese día, y cambiar el del producto no debe cambiar lo que ya se vendió.
 
-Y hay tres que no se guardan, porque se calculan: el total del pedido, el nivel del cliente y lo que debía haber en la caja. En la tienda este último sí se copia al cerrar el corte de caja, como una foto de ese momento que ya no debe cambiar.
+Y hay tres que no se guardan, porque se calculan: el total del pedido, el nivel del cliente y lo que debía haber en la caja. En la tienda, el total del pedido y lo que debía haber sí se guardan, cada uno en su momento, como una foto que ya no debe cambiar.
 
 ## 5. El modelo en SQL
 
