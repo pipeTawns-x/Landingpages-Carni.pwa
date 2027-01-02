@@ -203,6 +203,8 @@ def tablero_de(worker: Trabajador) -> dict:
     return {
         "papel": worker.role,
         "nombre": worker.name,
+        # Out of hours a board keeps neither the screen on nor the page behind asking.
+        "abierta": window.is_open,
         "columnas": [column._asdict() for column in COLUMNAS[worker.role]],
         "pedidos": orders,
         "modo": "automatico" if automatic else "libre",

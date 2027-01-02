@@ -48,6 +48,12 @@ class DeliveryWindow:
                     for hour in (self.schedule.opens, self.schedule.closes)
                 )
 
+    @property
+    def is_open(self):
+        """Whether the store is open at this moment."""
+        opens, closes = next(self._open(self.now, 1), (self.now, self.now))
+        return opens <= self.now < closes
+
     def promised_at(self, paid_at):
         """When the store promised an order: the hours of the window after it was paid."""
         left = datetime.timedelta(hours=self.hours)

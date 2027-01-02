@@ -47,6 +47,12 @@ class VistaDeLaCuenta(APIView):
     authentication_classes = [LlaveSupabase, SessionAuthentication]
     permission_classes = [ConCuenta]
 
+    def permission_denied(self, request, message=None, code=None):
+        """Who has no session reads our words; DRF answers them in its own, made for programs."""
+        if not request.successful_authenticator:
+            raise NotAuthenticated(ConCuenta.message)
+        super().permission_denied(request, message=message, code=code)
+
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
         response["Cache-Control"] = "private, no-store"

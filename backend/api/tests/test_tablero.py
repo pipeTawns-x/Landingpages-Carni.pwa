@@ -29,6 +29,7 @@ from ventas.models import (
 )
 from ventas.services import GatewayError
 from ventas.tests.support import FakeGateway, make_store
+from ventas.ventana import DeliveryWindow
 
 BOARD = "/api/v1/trabajo/tablero/"
 BETO = uuid.UUID("00000000-0000-4000-8000-00000000b001")
@@ -101,6 +102,11 @@ class ButcherTests(BoardCase):
             {column: self.ids_in(board, column) for column in board["pedidos"]},
             {"taken": [], "preparing": [], "ready": []},
         )
+
+    def test_it_says_whether_the_store_is_open(self):
+        for is_open in (True, False):
+            with self.subTest(is_open), mock.patch.object(DeliveryWindow, "is_open", is_open):
+                self.assertIs(self.board()["abierta"], is_open)
 
     def test_an_order_goes_from_taken_to_ready_in_the_hands_of_one_person(self):
         order = make_order(status="confirmed")
@@ -435,7 +441,10 @@ class DoorTests(BoardCase):
 
         self.assertEqual(with_key(ANA).get(BOARD).status_code, 403)
         self.assertEqual(self.move(order, "taken", ANA).status_code, 403)
-        self.assertEqual(self.client.get(BOARD).status_code, 401)
+        answer = self.client.get(BOARD)
+        self.assertEqual(answer.status_code, 401)
+        # Shown as it is, on the board and in every section of the account.
+        self.assertEqual(answer.json()["detail"], "Entra a tu cuenta para ver esto.")
 
     def test_the_browser_needs_its_csrf_token(self):
         order = make_order(status="confirmed")

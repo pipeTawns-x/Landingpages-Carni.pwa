@@ -66,6 +66,24 @@ class PromisedTimeTests(SimpleTestCase):
                 self.assertEqual(found.late_since, at(21, "16:00"))
 
 
+class OpenTests(SimpleTestCase):
+    def test_it_is_open_from_the_opening_hour_until_it_closes(self):
+        for name, now, expected in (
+            ("before opening", at(21, "07:59"), False),
+            ("it opens", at(21, "08:00"), True),
+            ("the last minute", at(21, "16:59"), True),
+            ("it closes", at(21, "17:00"), False),
+            ("a closed Sunday", at(27, "12:00"), False),
+        ):
+            with self.subTest(name):
+                self.assertIs(window(now).is_open, expected)
+
+    def test_a_schedule_that_never_opens_is_closed(self):
+        for broken in (Schedule("", *STORE[1:]), Schedule("1", STORE.closes, STORE.opens)):
+            with self.subTest(broken):
+                self.assertIs(window(at(21, "20:00"), schedule=broken).is_open, False)
+
+
 class LateRuleTests(SimpleTestCase):
     def test_an_order_is_late_when_its_promised_time_is_over(self):
         for now in (
