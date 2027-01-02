@@ -38,8 +38,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.25rem 1rem;
-  /* The window has its close button in this corner. */
-  padding-right: 2.5rem;
 }
 
 .trabajo__cabeza p {
@@ -72,6 +70,68 @@
 
 .trabajo__aviso[data-error] {
   background: var(--tr-rojo);
+}
+
+/* What arrived stays until somebody takes it: whoever comes from the cutting table still reads it. */
+.trabajo__aviso[data-espera] {
+  background: var(--tr-cobre);
+}
+
+/* --- The switch of the bell ------------------------------------------------------------------- */
+.trabajo__avisos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+}
+
+/* With room, the switch goes to the edge of the columns and its words before it. */
+@media (min-width: 48rem) {
+  .trabajo__avisos {
+    flex-direction: row-reverse;
+    margin-left: auto;
+  }
+}
+.trabajo__interruptor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tr-tinta);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trabajo__palanca {
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0.125rem;
+  border: 1px solid var(--tr-tenue);
+  border-radius: 99px;
+  background: var(--tr-papel);
+}
+
+.trabajo__palanca::before {
+  content: "";
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--tr-tenue);
+}
+
+.trabajo__interruptor[aria-checked=true] .trabajo__palanca {
+  border-color: var(--tr-verde);
+  background: var(--tr-verde);
+}
+
+.trabajo__interruptor[aria-checked=true] .trabajo__palanca::before {
+  background: #fff;
+  translate: 1.25rem 0;
 }
 
 .trabajo__pendientes {
@@ -459,7 +519,16 @@
     cursor: grab;
   }
 }
+.trabajo .etapa__tarjeta[data-reciente] .labor {
+  outline: 3px solid var(--tr-cobre);
+  /* Inside: the list scrolls and would cut a frame around the card. */
+  outline-offset: -3px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .trabajo__palanca::before {
+    transition: translate 160ms var(--tr-suave);
+  }
   .labor__boton {
     transition: scale 120ms var(--tr-suave);
   }

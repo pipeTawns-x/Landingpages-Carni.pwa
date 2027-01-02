@@ -32,6 +32,7 @@ const TOMAR = { a: 'taken', texto: 'Tomar pedido' };
 const carnicero = (mas: Partial<Tablero> = {}): Tablero => ({
   papel: 'carnicero',
   nombre: 'Beto',
+  abierta: true,
   columnas: [
     { id: 'taken', titulo: 'Tomado', corto: 'Tomado' },
     { id: 'preparing', titulo: 'En preparación', corto: 'Preparar' },

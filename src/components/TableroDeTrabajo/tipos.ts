@@ -27,6 +27,8 @@ export interface PedidoDeTrabajo {
 export interface Tablero {
   papel: Papel;
   nombre: string;
+  /** Whether the store is open right now: out of hours the screen and the page behind rest. */
+  abierta: boolean;
   columnas: { id: string; titulo: string; corto: string }[];
   pedidos: Record<string, PedidoDeTrabajo[]>;
   /** Dealt out by the store to the first one who is free, or taken by whoever is faster. */
